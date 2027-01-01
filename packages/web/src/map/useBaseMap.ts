@@ -66,6 +66,24 @@ function useMeshRead(p: MapPartProps['p'], layer: MapLayer, wanted: boolean): Me
     return wanted && read?.key === key ? read.is : null;
 }
 
+/** What the mesh as read says of the floor's height; null while it says nothing. */
+function heightRead(read: MeshRead | null, hasPainted: boolean): boolean | null {
+    if (read && 'sheet' in read) return read.sheet === null;
+    /* a painted floor's mesh is read only once it is tilted: until then it is taken to have height */
+    return hasPainted ? true : null;
+}
+
+/**
+ * Whether the floor shown can be tilted: it has a mesh, and one with height (MAP-647). Until the mesh
+ * is read it is what the game's floor before was, and not for its first, so the button never comes only to go.
+ */
+function useTilts(gameId: string | null | undefined, hasMesh: boolean, known: boolean | null) {
+    const last = useRef<{ gameId: typeof gameId; tilts: boolean } | null>(null);
+    if (!hasMesh) return false;
+    if (known !== null) last.current = { gameId, tilts: known };
+    return last.current?.gameId === gameId && (last.current?.tilts ?? false);
+}
+
 /** Whether the mesh is the picture this view shows: tilted, or Render with no picture of its own. */
 const meshIsPicture = (v: MapPartProps['v']): boolean =>
     v.base.hasMeshLayer &&
@@ -98,7 +116,11 @@ function useNoGraphics(meshKey: string) {
 /** The floor's mesh for `useBaseMap`: what was read of it, and what the Map says when it can't draw. */
 function useFloorMesh(p: MapPartProps['p'], v: MapPartProps['v'], layer: MapLayer, hides: boolean) {
     const isPicture = meshIsPicture(v);
-    const read = useMeshRead(p, layer, v.base.hasMeshLayer && (hides || isPicture));
+    const { hasMeshLayer, renderedMapUrl } = v.base;
+    /* in Outline too where nothing is painted: only the mesh says whether the floor tilts */
+    const wanted = hides || isPicture || !renderedMapUrl;
+    const read = useMeshRead(p, layer, hasMeshLayer && wanted);
+    const tilts = useTilts(p.gameId, hasMeshLayer, heightRead(read, Boolean(renderedMapUrl)));
     const { noGraphics, onNoGraphics, retry } = useNoGraphics(meshKeyOf(p, layer));
     const sheet = read && 'sheet' in read ? read.sheet : null;
     const readProblem = read && 'problem' in read ? read.problem : null;
@@ -111,7 +133,8 @@ function useFloorMesh(p: MapPartProps['p'], v: MapPartProps['v'], layer: MapLaye
     })();
     return {
         /* a flat sheet needs no 3D graphics, so a device that has none draws it all the same */
-        hasMesh: v.base.hasMeshLayer && (!noGraphics || sheet !== null),
+        hasMesh: hasMeshLayer && (!noGraphics || sheet !== null),
+        tilts,
         sheet,
         /* not read yet: no 3D canvas is made for what may turn out to be a flat sheet */
         pending: isPicture && read === null,
@@ -185,6 +208,7 @@ export function useBaseMap(
     return {
         kind,
         sheet: mesh.sheet,
+        tilts: mesh.tilts,
         meshPending: mesh.pending,
         meshUnread: mesh.unread,
         pictureProblem:
@@ -206,7 +230,7 @@ export function baseMapProps(
     v: MapPartProps['v'],
     shown: ReturnType<typeof useBaseMap>,
 ): BaseMapProps {
-    const { pictureProblem: _said, ...drawn } = shown;
+    const { pictureProblem: _said, tilts: _tilts, ...drawn } = shown;
     return {
         ...drawn,
         view: v.view3d,

@@ -6,6 +6,7 @@
 import { FLOOR_LIST_GAMES } from './ui-check-floors.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 import { IPAD_LANDSCAPE } from './ui-check-slots.mjs';
+import { untilSo } from './ui-check-still.mjs';
 
 const BANNER = '.trail-tag-label';
 /* longer than the echo's round trip and the frame that would switch the floor */
@@ -39,6 +40,7 @@ async function showFloorWithPins(page, own) {
 
 async function checkFollow(page, { own, who, report }) {
     await page.locator('.map-bar-bottom .tool-btn', { hasText: 'Follow' }).click();
+    await untilSo(async () => (await shownFloor(page)) === own && (await followLit(page)) === 1);
     await page.waitForTimeout(SETTLE_MS);
     const floor = await shownFloor(page);
     report(floor === own, `${who}: Follow left the Map on "${floor}", the player is on "${own}"`);

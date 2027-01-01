@@ -34,10 +34,11 @@ Before writing code, decide how it will be tested. If a function is hard to test
 - **Bug fixes**: a regression test that fails without the fix. Prove it: break the code, watch the
   test fail, restore it. Put no `timeout` round a script that does this: killed midway, it leaves the
   code broken (2026-12-27).
-  Read the run's "Tests N failed" line before calling a proof done: in zsh an unquoted `$var`
-  holding several paths stays one word, so `yarn vitest run $files` ran "No test files found" and
-  looked like a pass (2026-12-08; the same split gave `check-and-commit` one bogus path). Pass
-  paths literally or through `xargs -a <file>`.
+  Read the run's "Tests" and "Errors" lines: a run with every test green failed on one error, which its first run
+  had shown too (2027-01-01). In zsh an unquoted `$var` of several paths stays one word, so `yarn vitest run $files` ran
+  "No test files found" and looked like a pass (2026-12-08): pass paths literally or through `xargs -a <file>`.
+  Look that the break was really made (`git diff`), and that no other fix covers the same case: a `sed` on macOS
+  changed nothing, and two tests of a drag passed without its fix (2027-01-01).
 - **Plugin releases and pins** (in the core) take no shell loop, so no word to split:
   `yarn release-plugins` and `node tools/pin-plugin.mjs <id>@<version>...` take every plugin in
   one call. Why: on 2026-12-16 a pin loop over "id version" pairs still passed a pair as one word,
@@ -91,7 +92,8 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   (2026-12-31), every check green.
 - **A check that presses a controller waits 700 ms after the page loads** and after a question opens:
   a press in the first half second is ignored on purpose (STEAMENTRY-04), which reads as a control
-  that can't be reached (2026-12-29).
+  that can't be reached (2026-12-29). What a press brings is waited for by what shows that it has come, and the last thing
+  that moves the page is waited for before the press; a cause is reproduced before a wait is added (DEMO-74, 2027-01-01).
   The same holds for a press right after the page places the focus on a row or switch: it ignores a press
   for 300 ms then too (STEAMENTRY-28), so a check waits 450 ms after focus lands before the press that opens
   or changes it. A new guard that ignores input is searched for in `tools/ui-check-*` and `tests/` by the
@@ -114,8 +116,9 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   Zelda's pages (2026-12-26). A drawn thing with a real shape is compared with the real one's outline.
 - A before and after picture is taken on current `main`, at the spoiler level a new player has. One
   from an older build showed text that "Show how" already hid (2026-12-28).
-- A deliberate change to an approved screen: `MABEL_APPROVE_BASELINES=1 yarn ui:demo`, look at
-  `tests/ui-baselines/`, and commit the images with the change.
+- A deliberate change to an approved screen: look at and commit what
+  `MABEL_DEMO_GAMES=ship-of-harkinian,doom MABEL_APPROVE_BASELINES=1 yarn ui:demo` writes (the games with baselines).
+- A changed size or threshold is worked out for every demo floor at every demo size before the commit (2027-01-01).
 
 ## Test if meaningful
 
@@ -217,6 +220,8 @@ see if the code were wrong.
   2026-12-25). So does a rule for which label or name is drawn, over every map: #649's tests passed
   and one floor of 73 changed (2026-12-26). And one that holds a picture back, over the real packs' pages: a
   row lost its picture of Bombchus, for the item is called "Bombchu" (2026-12-27).
+- **A file copied to every plugin repo is first run in a scaffold installed with PnP:** a test that wanted `node_modules`
+  failed in the first repo to take it (#1480, 2027-01-01).
 - **A shared check for the plugins runs over every pinned plugin and the branches in progress before it is kept,**
   and says when it found nothing to look at. One that passed all 13 pins failed two games being built, and
   passed a repo that keeps its pack elsewhere without reading it (#1238, 2026-12-31).
@@ -225,7 +230,8 @@ see if the code were wrong.
 - **Test the wiring, not only the function:** one test goes through the caller that should use it, or it
   passes with nothing calling it (floor signs, 2026-12-27). Before a signal is ignored as an echo, start the
   action from every page that has it in the real app: "Show on map" relied on the echo to change floor, and
-  every unit test passed (#1183, 2026-12-30).
+  every unit test passed (#1183, 2026-12-30). A rule that two recorded decisions make together is tried through the
+  real path as well: each was right, and together no plugin ever updated itself (#1484, 2027-01-01).
 - **A check that a page quotes the app leaves out words only a screen reader gets** (`.visually-hidden`): nobody
   sees them on the screen being quoted (2026-12-27).
 - **A new kind of file in the web build has its content type and caching tested in the daemon**
@@ -260,7 +266,8 @@ see if the code were wrong.
 - **A fault on someone's device starts with its system's version,** and the fix is read against that version's own
   source. Keep awake was fixed three times for the newest Safari; the iPad was on 16.7, where a Home Screen page is
   granted the lock and sleeps all the same (#838, 2026-12-28).
-- **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28).
+- **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28). A wait
+  of a day is tested with the clock set back too: a last look ahead of the clock stopped every later one (2027-01-01).
 - **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
   off the sandbox its session read through, and nothing said so (2026-12-28).
 - **A field the sdk makes optional is sent once through the launch wrapper's road too:** a boss may have no position, and the daemon's own check of what
@@ -281,7 +288,8 @@ see if the code were wrong.
 - **A flag that answers a later question carries what it was said for, and when it ends.** A "Not now"
   kept when a launch wrapper took a game over was cleared only when that game stopped, so a game
   that never started, another build, or a forget left it answering the next question with no ask
-  (#1039, 2026-12-29). Key it by the run's identity (build, start) and clear it on every exit.
+  (#1039, 2026-12-29). Key it by the run's identity (build, start) and clear it on every exit. A yes covers exactly
+  the lines that were shown: a card that lists less must accept less (#1484, 2027-01-01).
 - **A test that mounts a page with `createRoot` unmounts it in `afterEach`.** A mounted hook that polls
   (the pad's) went on pressing Escape into later tests (#1029, 2026-12-29).
 - **A test of a page that places focus mounts it attached to the document** (`render(..., { attached: true })`,
@@ -396,8 +404,9 @@ The report (an artifact) and the job summary name each one, with its file and li
 
 - **Kill it with a test**: one that fails on the mutant and passes on the code (break the code by
   hand as above, watch it fail). Never lower `mutation-score-floor.json` to make a night green.
-- The floor per scope only rises: after a better run, `gh run download <run> -D reports/mutation`,
-  then `yarn mutation:floor <scope> --update` raises it, never lowers it.
+- The floor per scope only rises, and is the lowest score of three whole runs, rounded down (`docs/specs/mutation.md`): one run's
+  own score leaves no room, so don't set it with `yarn mutation:floor <scope> --update` (2027-01-01). A run's report:
+  `gh run download <run> -D reports/mutation`.
 - A red night opens the issue "mutation: the nightly run is red"; the next green one closes it. A new
   scheduled job tells someone when it fails, in the change that adds it. Why: this one failed every
   night for its first eight and nobody knew (#1121).

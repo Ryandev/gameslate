@@ -57,9 +57,8 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
 
 ## Design calls made while building (2026-12-21, for the maintainer's review)
 
-- **The floors start at 0.** No run has measured them yet; a number made up here would be a
-  guess that either fails the first night or hides a weak score. One manual run of the workflow
-  (all scopes), then `node tools/mutation-floor.mjs <scope> --update` from each report, sets them.
+- **The floors started at 0** until runs had measured them: a number made up here would have been a
+  guess that either fails the first night or hides a weak score.
 - **Only the scope's own tests run** (`vitest.mutation.config.ts`): Stryker's dry run needs the
   suite green, and the whole repo's holds tests that read the machine (tests that need a built
   demo or Windows) and have nothing to say about a mutant.
@@ -71,6 +70,13 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   were 8% of the mutants and three quarters of the time. And what only the two files in `LEFT_OUT`
   would notice shows as a survivor. Mutants that broke the run itself (errored) aren't counted
   either: no test judged them. On 2026-12-30 that was 4,792 static and 34 errored.
-- **First scores (2026-12-30):** sdk 66.62%, daemon 79.17%, web 76.24%. The floors are still 0: raising
-  them is a change of its own.
+- **The first floors (2027-01-01) are the lowest of three whole runs, rounded down to a whole number:**
+  sdk 66, daemon 79, web 76. A score wobbles by some tenths from run to run, and a floor set to one run's
+  own score, as `--update` sets it, has no room for that: the next ordinary night would open a false alarm.
+
+  | Run | sdk | daemon | web |
+  |---|---|---|---|
+  | 2026-12-30, the first | 66.62% | 79.17% | 76.24% |
+  | 2026-12-30, 52711604747 | 67.02% | 79.5% | 76.54% |
+  | 2027-01-01, 53153199723 | 68.70% | 79.58% | 77.10% |
 - **The plugin repos** (n64, ps1 first, through the sdk template) are a later change.

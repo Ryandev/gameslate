@@ -177,9 +177,11 @@ export function outgoingTransform(from: MapLayer, to: MapLayer, vb: ViewBox): st
 
 /**
  * Where the view goes once the new floor is shown, when the place kept is well outside what the
- * floor draws (its landmarks' extent, padded): the middle of that extent. Null while it is on it.
+ * floor draws (its landmarks' extent, padded): the middle of that extent. Null while it is on it, or
+ * where the floor has no landmarks to say.
  */
 export function recentreIfOffFloor(floor: MapLayer, vb: ViewBox, place: Point): Point | null {
+    if (floor.landmarks.length === 0) return null;
     const spots = floor.landmarks.map(l => toDrawing(floor.affine, l.world[0], l.world[2]));
     const us = spots.map(s => s.u);
     const vs = spots.map(s => s.v);

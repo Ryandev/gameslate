@@ -280,8 +280,11 @@ From then on, only builds that the root key's chain signs are installed.
   `update\`, so no plugin may read either: WINDOWS-07). Elsewhere, Settings shows no Updates
   section. Linux has an updater of its own (LINUXINSTALL-21), on from the first
   start, whose place in Settings is #1316's.
-  - Settings → Updates has a switch, "Check for updates and install them", **off by default**.
-    While it is off, nothing is fetched and nothing is staged unless the tester taps a button.
+  - Settings → Updates has a switch, "Check for updates and install them", **on by default**
+    (the maintainer, 2027-01-01: "We should assume automatic updates, have on by default, users can
+    turn off"; this replaces the off default of 2026-12-17). A saved off stays off, since it may be
+    the tester's choice; with nothing saved it is on. While it is off, nothing is fetched and nothing
+    is staged unless the tester taps a button.
   - The section shows:
     - the version the PC runs, and the version the page runs;
     - when the last check was, and what it found;
@@ -290,8 +293,8 @@ From then on, only builds that the root key's chain signs are installed.
     there and says "The PC's update status couldn't be read." (a hidden section would read as
     "no updater"). Its text sits on dark plates; a refusal or failure is in the warning colour.
 
-  _(#37: Settings shows "the version the page runs and the one the PC runs"; the off default is
-  the maintainer's brief for this build, 2026-12-17)_
+  _(#37: Settings shows "the version the page runs and the one the PC runs"; the default was off
+  on the maintainer's brief of 2026-12-17 and is on since 2027-01-01, #1316)_
 - **UPDATES-09** With the switch on, the PC checks a minute after each start (and after the
   switch is turned on) and every 24 hours after that, and stages what it finds. A check that
   couldn't finish (GitHub unreachable, the disk) is tried again an hour later. **Check now** checks once, whatever the switch: with
@@ -549,6 +552,26 @@ its absence is a failure: a build too broken to clear the mark is put back.
   and checks the real launcher puts it back and the real daemon records it, then that the next
   start runs the version installed; then it stages a copy of the installed build, and checks
   the real daemon ends its trial and the copy stays.
+
+### The Apps list's version (#1477)
+
+Setup writes the Apps list entry's `DisplayVersion` once; an update swaps the build in without
+Setup, so the entry kept the version first installed (2.5.0 after the run updated to 2.6.0).
+
+- **UPDATES-37** Once an update's first start is confirmed (UPDATES-24), the running Mabel writes
+  its own version as `DisplayVersion` of the installer's Apps list entry
+  (`HKCU\...\Uninstall\{AppId}_is1`, the AppId of `Mabel.iss`), through `reg.exe` started by its full path
+  in `%SystemRoot%\System32` (no usable `SystemRoot`: nothing written). It writes only when this folder holds Inno's
+  record naming Mabel (`installIn`, the same test the uninstaller uses) and the entry's
+  `Inno Setup: App Path` is this Mabel's own folder, compared in a form that survives the console's
+  code page (an accent in the Windows name changes nothing); a zip's Mabel, or a copy in another
+  folder, leaves it alone, and it doesn't write when the entry already says the version. A write that fails is logged and
+  changes nothing else. The tests never touch the registry: the entry is passed in.
+- **UPDATES-38** A build that doesn't start is put back (UPDATES-21, 25) and never confirms, so
+  the Apps list keeps the older number, which is the version that runs. A start with no update
+  writes nothing. The `windows` job's live installer test (UPDATES-27) holds both: after the
+  staged build that fails, the entry still says the installed version; after the staged copy
+  that starts, it says the version that runs, even when the entry was set to another.
 
 ### A moved repository
 

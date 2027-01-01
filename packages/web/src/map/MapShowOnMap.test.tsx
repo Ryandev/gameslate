@@ -116,6 +116,9 @@ function Harness() {
     const [viewed, setViewed] = useState<ViewedArea | null>(null);
     const memo = useRef({
         now: { current: false },
+        press: { current: null },
+        level: { current: null },
+        game: { current: null },
         resume: { current: false },
         layer: { current: null as string | null },
     }).current;

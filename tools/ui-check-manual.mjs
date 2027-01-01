@@ -20,6 +20,7 @@ import { chromium } from 'playwright';
 import { contrast, luminance } from './css-colour.mjs';
 import { kindChecks } from './ui-check-manual-kinds.mjs';
 import { noteMetrics, pageMetrics } from './ui-check-manual-metrics.mjs';
+import { pickSubtab } from './ui-check-nav.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HARNESS = path.join(ROOT, 'tools/manual-harness');
@@ -295,8 +296,7 @@ async function titleCheck(page, base, ok) {
     const entries = await page.$$eval('.ref-bar-entry', es => es.map(e => e.textContent));
     let seen = '';
     for (const name of entries) {
-        await page.getByRole('button', { name, exact: true }).click();
-        await page.waitForTimeout(50);
+        await pickSubtab(page.getByRole('button', { name, exact: true }));
         seen += `\n${await page.$eval('.ref-page', el => el.textContent)}`;
     }
     const lost = wanted.filter(t => !seen.includes(t));

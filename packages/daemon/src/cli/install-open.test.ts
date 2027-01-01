@@ -29,6 +29,7 @@ const linuxDesktop: OsDesktop = {
     uninstallsFromPage: false,
     installFolderOf: () => null,
     findInstall: () => ({ install: { kind: 'unsupported' }, uninstaller: null }),
+    recordInstalledVersion: () => Promise.resolve('unsupported'),
     pathSeparator: '/',
     hasScreen: env => env.DISPLAY !== undefined && env.SSH_CONNECTION === undefined,
     elevated: env => env.ELEVATED === '1',

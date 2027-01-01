@@ -1,5 +1,10 @@
 import { useState, type RefObject } from 'react';
-import type { InstalledInfo, PluginPermission, PluginPreview } from '@mabelguide/sdk';
+import {
+    fileLineKeys,
+    type InstalledInfo,
+    type PluginPermission,
+    type PluginPreview,
+} from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
 import { FileLines } from './PluginFiles.js';
@@ -202,7 +207,7 @@ export function AddPlugin(props: {
 function UpdateLine(props: {
     info: InstalledInfo;
     busy: boolean;
-    onUpdate: (sha256: string) => void;
+    onUpdate: (sha256: string, fileKeys: string[]) => void;
 }) {
     const update = props.info.update;
     if (!update) return null;
@@ -219,7 +224,7 @@ function UpdateLine(props: {
                         type="button"
                         className="spot-action-btn primary"
                         disabled={props.busy}
-                        onClick={() => props.onUpdate(update.sha256)}
+                        onClick={() => props.onUpdate(update.sha256, fileLineKeys(update.wants))}
                     >
                         {update.wants.length > 0 ? 'Allow and update' : 'Update'}
                     </button>
@@ -239,7 +244,7 @@ function PinLine(props: {
     info: InstalledInfo;
     busy: boolean;
     problem: string | null;
-    onInstall: (sha256: string) => void;
+    onInstall: (sha256: string, fileKeys: string[]) => void;
 }) {
     const pin = props.info.index;
     if (!pin) return null;
@@ -258,7 +263,7 @@ function PinLine(props: {
                         className="spot-action-btn primary"
                         disabled={props.busy}
                         aria-label={`${pin.wants.length > 0 ? 'Allow and update' : 'Update'} ${props.name}`}
-                        onClick={() => props.onInstall(pin.sha256)}
+                        onClick={() => props.onInstall(pin.sha256, fileLineKeys(pin.wants))}
                     >
                         {pin.wants.length > 0 ? 'Allow and update' : 'Update'}
                     </button>
@@ -300,16 +305,16 @@ export function InstalledControls(props: {
             <UpdateLine
                 info={info}
                 busy={busy}
-                onUpdate={sha256 => run(() => api.update(id, sha256))}
+                onUpdate={(sha256, fileKeys) => run(() => api.update(id, sha256, fileKeys))}
             />
             <PinLine
                 name={id}
                 info={info}
                 busy={busy}
                 problem={pinProblem}
-                onInstall={sha256 =>
+                onInstall={(sha256, fileKeys) =>
                     run(() =>
-                        api.installKnown(id, sha256).then(
+                        api.installKnown(id, sha256, fileKeys).then(
                             () => setPinProblem(null),
                             /* Recovered: the refusal is shown at the plugin (setPinProblem). */
                             (e: unknown) =>

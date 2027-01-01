@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { chromium } from 'playwright';
+import { untilSo } from './ui-check-still.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HARNESS = path.join(ROOT, 'tools/floor-tags-harness');
@@ -187,8 +188,9 @@ async function checkSize(ctx, name, size) {
         const at = await lock.first().boundingBox();
         /* a real tap at its middle: whatever is on top of it takes it */
         await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-        await page.waitForTimeout(300);
-        const after = await page.locator('.fl-btn.active').innerText();
+        const shown = () => page.locator('.fl-btn.active').innerText();
+        await untilSo(async () => (await shown()) !== before);
+        const after = await shown();
         ok(after !== before, `MAP-352: a tap on the locked tag stayed on ${before}`);
     }
     if (ctx.shots) await page.screenshot({ path: path.join(ctx.shots, `i596-tags-${name}.png`) });
@@ -364,8 +366,9 @@ async function checkCrowd(ctx, name, size) {
             signs[i].form === 'mark' ? sign : sign.locator('.map-floor-label')
         ).boundingBox();
         await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-        await page.waitForTimeout(300);
-        const now = await page.locator('.fl-btn.active').innerText();
+        const shown = () => page.locator('.fl-btn.active').innerText();
+        await untilSo(async () => (await shown()) === names[i]);
+        const now = await shown();
         ok(now === names[i], `MAP-369: tag ${i} ("${names[i]}") opened ${now}`);
         await goTo4F();
     }

@@ -5,7 +5,7 @@
  */
 
 import { channels } from './css-colour.mjs';
-import { openPanel, PANEL_LABEL } from './ui-check-nav.mjs';
+import { openPanel, pickSubtab, PANEL_LABEL } from './ui-check-nav.mjs';
 
 /* a phone held upright, and the same phone on its side: Note's word goes only upright */
 const PHONE_UPRIGHT = { width: 360, height: 780 };
@@ -121,8 +121,7 @@ async function checkChapterCounts(page, game, expect) {
     const counts = [];
     const chapterCounts = [];
     for (let i = 0; i < Math.max(1, await tabs.count()); i++) {
-        if (await tabs.count()) await tabs.nth(i).click();
-        await page.waitForTimeout(200);
+        if (await tabs.count()) await pickSubtab(tabs.nth(i));
         counts.push(...(await measureUntrackedCounts(page)));
         chapterCounts.push(...(await measureChapterCounts(page)));
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { untilStill } from '../tools/ui-check-still.mjs';
+import { untilSo, untilStill } from '../tools/ui-check-still.mjs';
 
 describe('waiting for a smooth scroll to arrive (SETTINGS-174)', () => {
     const clocked = () => {
@@ -24,5 +24,24 @@ describe('waiting for a smooth scroll to arrive (SETTINGS-174)', () => {
         const { clock, sleep } = clocked();
         await untilStill(() => 5, { sleep });
         expect(clock.t).toBe(300);
+    });
+});
+
+describe('waiting for what a press brings (STEAMENTRY-03)', () => {
+    const clocked = () => {
+        const clock = { t: 0 };
+        return { clock, sleep: (ms: number) => Promise.resolve(void (clock.t += ms)) };
+    };
+
+    it('waits as long as it takes, and goes on as soon as it is there', async () => {
+        const { clock, sleep } = clocked();
+        expect(await untilSo(() => clock.t >= 1200, { sleep })).toBe(true);
+        expect(clock.t).toBe(1200);
+    });
+
+    it('says so when it never comes, at the limit', async () => {
+        const { clock, sleep } = clocked();
+        expect(await untilSo(() => false, { sleep, maxMs: 1000 })).toBe(false);
+        expect(clock.t).toBe(1000);
     });
 });

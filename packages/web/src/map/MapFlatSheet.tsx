@@ -29,7 +29,7 @@ export function pieceTransform(piece: FlatPiece, view: MapView3D): string {
 }
 
 /**
- * A floor whose mesh is a flat picture (MAP-598), drawn with ordinary images at any tilt or turn:
+ * A floor whose mesh is a flat picture (MAP-598), drawn with ordinary images however it is turned:
  * the pieces the spoiler level draws, bottom to top.
  */
 export function MapFlatSheet({

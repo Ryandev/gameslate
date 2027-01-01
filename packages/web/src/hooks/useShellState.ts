@@ -50,6 +50,9 @@ export function useShellState() {
     /* MAP-311: whether the Map follows the player now, and whether to again on coming back */
     const followMemo = useRef<NonNullable<MapPanelProps['followMemo']>>({
         now: { current: false },
+        press: { current: null },
+        level: { current: null },
+        game: { current: null },
         resume: { current: false },
         layer: { current: null },
     });

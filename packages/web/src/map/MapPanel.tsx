@@ -1,18 +1,25 @@
 import { useId, useMemo, useRef } from 'react';
 import { layerViewBox } from '@mabelguide/sdk';
+import { isSharedFloor } from '../session/sharedLayers.js';
 import { useArrivalFloor } from './arrivalFloor.js';
 import { useOwnFloor } from '../hooks/useSharedFloorFollow.js';
 import { withOwnPlaceOpening } from './openPlace.js';
 import { useFloorTags } from '../hooks/useFloorTags.js';
 import { routeDestination, waypointFocus } from './map-focus.js';
-import { restoreFollow, takeReturnLayer, useMirrorFollow } from '../hooks/useFollowMemo.js';
+import {
+    followOnOpening,
+    forgetOtherGamesPress,
+    takeReturnLayer,
+    useMirrorFollow,
+} from '../hooks/useFollowMemo.js';
 import { useOnPlaceChange } from '../hooks/useOnPlaceChange.js';
 import { useMapGestures } from '../hooks/useMapGestures.js';
 import { useMapLayer } from '../hooks/useMapLayer.js';
 import { useMapPopovers, type MapPopovers } from '../hooks/useMapPopovers.js';
 import { useMapRouting, type MapElements } from '../hooks/useMapRouting.js';
-import { useFocusOnArrival, useMapView } from '../hooks/useMapView.js';
+import { useFocusOnArrival, useMapView, useTiltOf } from '../hooks/useMapView.js';
 import { useMapCellFocus } from '../hooks/useCellFocus.js';
+import { useCloseStart } from '../hooks/useCloseStart.js';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
 import { useBaseMap } from './useBaseMap.js';
 import { MapBottomBar } from './MapBottomBar.js';
@@ -95,10 +102,12 @@ function useStageGestures(v: ReturnType<typeof useMapView>, pop: MapPopovers, el
         applyCameraDom: camera.applyCameraDom,
         syncHudState: camera.syncHudState,
         clampPan: camera.clampPan,
+        tookZoom: camera.tookZoom,
+        tookDrag: camera.tookDrag,
         angles3dRef: v.angles3dRef,
         setAngles3d: v.setAngles3d,
         gesturesEnabledRef: v.gesturesEnabledRef,
-        hasMeshRef: v.hasMeshRef,
+        canTiltRef: v.canTiltRef,
         recomputeStageGeometryRef: v.recomputeStageGeometryRef,
         zoomAroundPointRef: v.zoomAroundPointRef,
     });
@@ -138,6 +147,38 @@ function useShapedProps(p: MapPanelProps, floor: { viewBox?: readonly [number, n
     return own ? { ...p, mapConfig, placeViewBox: p.mapConfig.viewBox } : p;
 }
 
+/* Where the Map goes by itself, in this order: what another screen asked for, then the player's own
+ * floor where nothing was (MAP-633). */
+function useArrivals(
+    p: MapPanelProps,
+    layer: ReturnType<typeof useMapLayer>,
+    v: ReturnType<typeof useMapView>,
+    routing: ReturnType<typeof useMapRouting>,
+) {
+    const { activeLayer } = layer;
+    v.camera.levelIsKept = p.viewing === undefined && !isSharedFloor(activeLayer);
+    /* the player's press of Follow and their level outlast the panel */
+    if (p.followMemo) {
+        forgetOtherGamesPress(p.followMemo, p.gameId);
+        v.camera.followPress = p.followMemo.press;
+        v.camera.chosenLevel = p.followMemo.level;
+    }
+    useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: p.mapConfig.layers });
+    useMapCellFocus(p, layer, v);
+    useCloseStart(p, layer, v);
+}
+
+/** What the shown floor is drawn with, and whether that lets it be tilted. */
+function useFloorPicture(
+    p: MapPanelProps,
+    v: ReturnType<typeof useMapView>,
+    { activeLayer, playerLayer }: ReturnType<typeof useMapLayer>,
+) {
+    const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
+    useTiltOf(v, { tilts: baseMap.tilts, isFlat: baseMap.sheet !== null });
+    return baseMap;
+}
+
 export function MapPanel(props: MapPanelProps) {
     const layer = useMapLayer(props);
     const { activeLayer, playerLayer } = layer;
@@ -148,6 +189,7 @@ export function MapPanel(props: MapPanelProps) {
     const v = useMapView({
         ...p,
         activeLayer,
+        playerHere: activeLayer.id === playerLayer.id && p.viewing === undefined,
         setManualLayerId: layer.setManualLayerId,
         localAssetsRev,
         stageElRef: el.stage,
@@ -164,12 +206,11 @@ export function MapPanel(props: MapPanelProps) {
         layer.setManualLayerId(arrive(p.viewing?.layerId) ?? takeReturnLayer(p.followMemo));
         pop.closeAll();
         v.resetForNewPlace(p.viewing !== undefined);
-        restoreFollow(p.followMemo, camera);
+        followOnOpening(p, camera);
     });
     useMirrorFollow(p, v.hudState.follow, camera);
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
-    useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: p.mapConfig.layers });
-    useMapCellFocus(p, layer, v);
+    useArrivals(p, layer, v, routing);
     const pins = useVisiblePins(p, activeLayer, v);
     const pinName = usePinNamer(p);
     const pop = useMapPopovers({
@@ -195,7 +236,7 @@ export function MapPanel(props: MapPanelProps) {
             pop.showSpotHint(p.getSpotHint(pins.destination()));
         }
     };
-    const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
+    const baseMap = useFloorPicture(p, v, layer);
     const parts = { p, activeLayer, playerLayer, v, pins, pop, el, baseMap };
     const zoomKeys = useZoomKeysA11y();
     const floorTags = useFloorTags(p, { layer, routing, v, pins });
