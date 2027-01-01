@@ -154,7 +154,7 @@ describe('the installer script', () => {
         expect(routine('procedure QuitTrays')).toMatch(
             /if HasPid\(Pids, Owner\) then[\s\S]*PostMessage\(Wnd, WM_COMMAND, TRAY_QUIT, 0\)/,
         );
-        const stop = routine('function StopMabel');
+        const stop = routine('function StopFound');
         expect(stop.indexOf('QuitTrays')).toBeLessThan(stop.indexOf('EndProcesses'));
         expect(stop).toMatch(/WaitForFolder\(Dir, STOP_WAIT_MS\)/);
         expect(ISS).toContain('STOP_WAIT_MS = 20000;');
@@ -164,6 +164,25 @@ describe('the installer script', () => {
             /if CurUninstallStep = usUninstall then[\s\S]*StopMabel[\s\S]*RaiseException\(Problem\)/,
         );
         expect(ISS).toMatch(/CloseApplications=no/);
+    });
+
+    it('INSTALLER-16: a press that Setup is still answering is answered before Windows is asked, and a refused question is never passed over', () => {
+        const find = routine('function FolderProcesses');
+        expect(find.indexOf('ReplyMessage(0);')).toBeGreaterThan(0);
+        expect(find.indexOf('ReplyMessage(0);')).toBeLessThan(find.indexOf('CreateOleObject('));
+        /* nothing else asks Windows through COM: each such place would need the same */
+        expect(ISS.match(/CreateOleObject\(/g)).toHaveLength(1);
+        expect(routine('function StopMabel')).toMatch(
+            /try\s+Result := StopFound\(Dir\);\s+except\s+Result := UnaskedProblem\(Dir\);/,
+        );
+        /* both programs FolderProcesses looks for, or a running one is missed */
+        const unasked = routine('function UnaskedProblem');
+        expect(unasked).toContain("RunsFrom(AddBackslash(Dir) + 'app\\Mabel.exe')");
+        expect(unasked).toContain("RunsFrom(AddBackslash(Dir) + 'app\\node\\node.exe')");
+        expect(unasked).toMatch(/Quit it from its tray icon .*, then try again\./);
+        expect(routine('function RunsFrom')).toMatch(
+            /fmOpenReadWrite or fmShareDenyNone[\s\S]*except\s+Result := True;/,
+        );
     });
 
     it("INSTALLER-07, INSTALLER-09: an update's build is removed on uninstall and replaced on upgrade, and the Updates switch survives a second Setup", () => {

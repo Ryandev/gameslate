@@ -150,6 +150,12 @@ used the zip to run the undo there before deleting the zip.
   `Mabel-certificate-key-left-behind.txt`, into the home folder naming the folder and why it
   matters (the key is trusted by every device that installed Mabel's certificate). A later
   uninstall that does remove `tls\` deletes the note. The uninstall itself still finishes.
+- **INSTALLER-16** Install pressed by a screen reader or voice control installs as a click does, over
+  a running Mabel too. They press by a message they wait on, and Windows lets Setup ask nothing of it
+  until that is answered, so Setup answers it before it asks which programs run. When Windows can't be
+  asked at all, and Mabel's own programs in the folder aren't in use, Setup goes on; in use, it says
+  how to quit Mabel and to try again, with nothing installed. (Seen 2027-01-01: pressed so, Setup
+  stopped with "Runtime error … SWbemLocator".)
 
 ## Criteria: the disc, found by itself (`packages/daemon/src/game-folders/disc-search.ts`)
 
