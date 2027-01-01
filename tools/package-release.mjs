@@ -30,6 +30,9 @@ export const RELEASE_FILES = [
      * (docs/specs/linux-install.md): deploy/linux/verify-release.mjs checks both against the tag */
     ['deploy/linux/install-release.sh', 'install-release.sh'],
     ['deploy/linux/print-address.mjs', 'print-address.mjs'],
+    /* what installs an update Mabel asked for (LINUXINSTALL-66 to 70) */
+    ['deploy/linux/mabel-update.service', 'mabel-update.service'],
+    ['deploy/linux/mabel-update.path', 'mabel-update.path'],
     /* the Node it is installed with, so the tarball's signature covers it (LINUXINSTALL-59) */
     ['deploy/linux/node-pin', 'node-pin'],
     /* the entry in Steam (docs/specs/steam-entry.md) */

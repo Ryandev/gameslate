@@ -113,6 +113,8 @@ DATA="$HOME/.local/share/mabel"
 BIN="$HOME/.local/bin"
 UNIT_DIR="$HOME/.config/systemd/user"
 SERVICE=mabel.service
+# what installs an update Mabel asked for (LINUXINSTALL-66 to 70): the first is started by the second
+UPDATE_UNITS="mabel-update.service mabel-update.path"
 WAIT_SECONDS="${MABEL_WAIT_SECONDS:-60}"
 # the daemon reads other programs' memory through /proc: where the kernel says how far it may
 YAMA_FILE="${MABEL_YAMA_FILE:-/proc/sys/kernel/yama/ptrace_scope}"
@@ -163,6 +165,7 @@ leave() {
     echo "Mabel install: it ended before it was done. $BACK_NOTE" >&2
   fi
   rm -f "$CMD_NEW" "$UNIT_NEW" "$UNIT_CHECK" "$WANTED_NEW" "$LAUNCHER_RECORD_NEW"
+  for unit in $UPDATE_UNITS; do rm -f "$UNIT_DIR/.$unit.new-$$"; done
   for left in $LAUNCH_PUT; do rm -f "$BIN/.launcher-$left.new-$$"; done
   [ -z "$STATUS" ] || rm -f "$STATUS"
   # the old install's files are kept when they couldn't be put back: they are all that is left of it
@@ -584,7 +587,7 @@ remove_stale() {
 }
 # a stale .old-* is not among them: it can be all that is left of the old install, and goes only once
 # this run's new install has answered
-remove_stale "$DATA"/.new-* "$DATA"/.*.back-* "$DATA"/installed/.*.back-* "$BIN"/.mabel.new-* "$BIN"/.launcher-*.new-* "$BIN"/.mabel.back-* "$BIN"/.*-mabel.back-* "$BIN"/.*-mabel.new.back-* "$UNIT_DIR"/.mabel.service.new-* "$UNIT_DIR"/.mabel.service.desktop-* "$UNIT_DIR"/.mabel.service.back-*
+remove_stale "$DATA"/.new-* "$DATA"/.*.back-* "$DATA"/installed/.*.back-* "$BIN"/.mabel.new-* "$BIN"/.launcher-*.new-* "$BIN"/.mabel.back-* "$BIN"/.*-mabel.back-* "$BIN"/.*-mabel.new.back-* "$UNIT_DIR"/.mabel.service.new-* "$UNIT_DIR"/.mabel.service.desktop-* "$UNIT_DIR"/.mabel.service.back-* "$UNIT_DIR"/.mabel-update.*.new-* "$UNIT_DIR"/.mabel-update.*.back-*
 
 # --- the plugin choice (PLUGINS-05, 27, 86 to 88): made ready here, moved in with the swap ------------
 # The daemon reads it once, when it starts. A list or none is written when given; the default (all of
@@ -733,6 +736,12 @@ if same_file "$UNIT_CHECK" "$UNIT_DIR/$SERVICE"; then :; else
   ready_file "$UNIT_CHECK" "$UNIT_DIR/$SERVICE" "$UNIT_NEW"
 fi
 rm -f "$UNIT_CHECK"
+NEW_UPDATE_UNITS=''
+for unit in $UPDATE_UNITS; do
+  if same_file "$HERE/$unit" "$UNIT_DIR/$unit"; then continue; fi
+  NEW_UPDATE_UNITS="$NEW_UPDATE_UNITS $unit"
+  ready_file "$HERE/$unit" "$UNIT_DIR/$unit" "$UNIT_DIR/.$unit.new-$$"
+done
 
 # --- the program and Node: copied beside the old, then swapped in, and the old put back if it fails ----
 # marked <moved|copied> <had|none> <name in $OLD> <its place>: one line of the mark. What an earlier
@@ -746,6 +755,7 @@ swap_lines() {
   [ -z "$NEW_PROGRAM" ] || marked_move .mabel-version
   [ -z "$NEW_CMD" ] || marked_copy command "$BIN/mabel"
   [ -z "$NEW_UNIT" ] || marked_copy unit "$UNIT_DIR/$SERVICE"
+  for unit in $NEW_UPDATE_UNITS; do marked_copy "$unit" "$UNIT_DIR/$unit"; done
   for put in $LAUNCH_PUT; do marked_copy "launchers/$put" "$BIN/$put"; done
   [ -z "$NEW_RECORD" ] || marked_copy launchers.sha256 "$LAUNCHER_RECORD"
   if [ -n "$CHOICE" ]; then
@@ -776,7 +786,7 @@ keep_aside() {
   elif is_there "$DATA/$1"; then put_in "$DATA/$1" "$OLD/$1"; fi
 }
 
-if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE$LAUNCH_PUT$NEW_RECORD" ]; then
+if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$NEW_UPDATE_UNITS$CHOICE$LAUNCH_PUT$NEW_RECORD" ]; then
   clear_stage
   { mkdir "$NEW" && { [ -n "$HALF" ] || mkdir "$OLD"; }; } || die "couldn't make a folder in $DATA (is the disk full?). Nothing was changed."
   ITEMS=''
@@ -797,6 +807,7 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE$LAUNCH_PUT$NEW_RECORD" ];
   # what the command and the unit were, kept until the restart works
   [ -z "$NEW_CMD" ] || keep_copy "$BIN/mabel" command "mabel command"
   [ -z "$NEW_UNIT" ] || keep_copy "$UNIT_DIR/$SERVICE" unit "$SERVICE"
+  for unit in $NEW_UPDATE_UNITS; do keep_copy "$UNIT_DIR/$unit" "$unit" "$unit"; done
   [ -z "$CHOICE" ] || keep_copy "$WANTED" wanted "plugin choice"
   for put in $LAUNCH_PUT; do keep_copy "$BIN/$put" "launchers/$put" "$put"; done
   [ -z "$NEW_RECORD" ] || keep_copy "$LAUNCHER_RECORD" launchers.sha256 "record of the console launchers"
@@ -849,6 +860,9 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE$LAUNCH_PUT$NEW_RECORD" ];
   if [ -n "$NEW_UNIT" ]; then
     put_in "$UNIT_NEW" "$UNIT_DIR/$SERVICE" || swap_failed "put the $SERVICE user service in place"
   fi
+  for unit in $NEW_UPDATE_UNITS; do
+    put_in "$UNIT_DIR/.$unit.new-$$" "$UNIT_DIR/$unit" || swap_failed "put $unit in place"
+  done
   for put in $LAUNCH_PUT; do
     put_in "$BIN/.launcher-$put.new-$$" "$BIN/$put" || swap_failed "put $put in place"
   done
@@ -886,6 +900,7 @@ if [ -n "$LAUNCHERS" ]; then
   done
 fi
 if [ -n "$NEW_UNIT" ]; then did "wrote the $SERVICE user service"; else unchanged "the $SERVICE user service is set up"; fi
+if [ -n "$NEW_UPDATE_UNITS" ]; then did "wrote the units that install an update"; else unchanged "the units that install an update are set up"; fi
 
 # --- the service: the old install is kept until it has restarted, and put back if it hasn't -----------
 # the files that are in stay in, and no Mabel answers from them. The old install may be the only working
@@ -957,6 +972,16 @@ if [ -z "$answered" ]; then
   leave_new_in
   die "Mabel was installed but didn't answer within $WAIT_SECONDS seconds: see 'journalctl --user -u mabel'.$kept"
 fi
+# what waits for an update to be asked for: only now, since an install that is put back may have had none.
+# Mabel works without it, so a refusal is said and the install stands (LINUXINSTALL-70)
+wait_for_requests() {
+  # the list is two words: two units
+  # shellcheck disable=SC2086
+  user_systemctl enable $UPDATE_UNITS > /dev/null 2>&1 || return 1
+  [ -z "$NEW_UPDATE_UNITS" ] || { user_systemctl restart mabel-update.path; return; }
+  user_systemctl is-active --quiet mabel-update.path || user_systemctl start mabel-update.path
+}
+wait_for_requests || echo "Note: systemd didn't take mabel-update.path, so Mabel on this PC won't update itself. See 'systemctl --user status mabel-update.path'; running this install line again tries once more."
 # answered: from here the new install stays. The old one goes only once the mark has, or the next login
 # would put back what is no longer there
 trap '' INT TERM HUP PIPE QUIT

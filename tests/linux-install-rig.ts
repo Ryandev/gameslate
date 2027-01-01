@@ -28,6 +28,8 @@ export const REPO = path.resolve(import.meta.dirname, '..');
 export const LINUX = path.join(REPO, 'deploy/linux');
 export const STUB = fs.readFileSync(path.join(LINUX, 'install.sh'), 'utf8');
 export const VERSION = '1.2.3';
+/* what installs an update (LINUXINSTALL-66 to 70): vouched for by the tarball's signed entry alone */
+export const UPDATE_UNITS = ['mabel-update.service', 'mabel-update.path'];
 /* the entry in Steam and its helper (docs/specs/steam-entry.md) */
 const STEAM_ENTRY = ['gs-steam-entry', 'gs-steam-entry.mjs'];
 /* the core's index of plugins, as the tag holds it: made-up ids, so no real plugin is named here */
@@ -212,6 +214,7 @@ export function build(version: string, changes: Tamper = {}): Built {
      * every release built in it pins the same bytes (the fake nodejs.org serves one file). */
     if (tamper.newNode === true) nodeTarball = fakeNodeTarball(base, version);
     else nodeTarball ??= fakeNodeTarball(base);
+    for (const unit of UPDATE_UNITS) fs.cpSync(path.join(LINUX, unit), path.join(folder, unit));
     const pin = `${NODE_VERSION} ${NODE_FILE} ${tamper.nodePinSha ?? sha256(nodeTarball)}\n`;
     write(path.join(folder, 'node-pin'), pin);
 
@@ -528,9 +531,10 @@ export function pcTools(without: string[]): string {
                 /* on-stop, on-restart: the test's own lines, run as the service does either */
                 'case "$*" in',
                 '  "--user stop "*) [ ! -f "$FAKE_STATE/on-stop" ] || . "$FAKE_STATE/on-stop" ;;',
-                '  "--user restart "*) [ ! -f "$FAKE_STATE/on-restart" ] || . "$FAKE_STATE/on-restart" ;;',
+                '  "--user restart mabel.service") [ ! -f "$FAKE_STATE/on-restart" ] || . "$FAKE_STATE/on-restart" ;;',
                 'esac',
                 'case "$*" in',
+                '  *mabel-update*) [ ! -f "$FAKE_STATE/updater-refused" ]; exit $? ;;',
                 '  *show-environment*) [ ! -f "$FAKE_STATE/on-show" ] || . "$FAKE_STATE/on-show"; [ ! -f "$FAKE_STATE/manager-down" ]; exit $? ;;',
                 '  *daemon-reload*) [ ! -f "$FAKE_STATE/reload-fails" ]; exit $? ;;',
                 '  *is-active*) [ -f "$FAKE_STATE/active" ]; exit $? ;;',

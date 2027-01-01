@@ -521,26 +521,29 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   which goes when Mabel stops): `update-now` or `update-when-idle`, and no other. The updater removes
   both before anything else, without opening or following one, and with both there it is a tap. A folder there with something in it is left alone: nothing is installed, and
   the result says `failed`, `internal`.
-- _LINUXINSTALL-67 (not built: #1436) `mabel-update.service` runs only what is installed, as the player, with
-  `NoNewPrivileges=yes`, `UMask=0077` and the variables that could change what runs, or where it
-  downloads from, unset. It claims no file box. Downloads have time limits, the swap has none. It names no
-  order with `mabel.service`. It spaces its own runs, so that no number of requests makes systemd
-  stop listening._
-- _LINUXINSTALL-68 (not built: #1436) At login the service runs when a swap was left open or a result was left
+- **LINUXINSTALL-67** `mabel-update.service` runs only what is installed, as the player, with
+  `NoNewPrivileges=yes`, `UMask=0077` and the variables that could change what runs, whose files it
+  touches or where it downloads from set there or cleared. It claims no file box. Downloads have time limits, the swap has none. It names no
+  order with `mabel.service`. It waits 10 s after each run, and after 20 runs in 10 minutes
+  systemd stops waiting for requests until the next login or install, so a request that can't be taken away
+  doesn't ask for ever.
+- **LINUXINSTALL-68** At login the service runs when a swap was left open or a result was left
   at `working`, and only then: it finishes LINUXINSTALL-54's recovery with the shell alone, since Node may be
-  among the files that were moved, then says how it ended. It installs nothing that wasn't asked for._
-- _LINUXINSTALL-69 (not built: #1436) Only an install made by `install-release.sh` updates itself. The
+  among the files that were moved, then says how it ended. It installs nothing that wasn't asked for.
+- **LINUXINSTALL-69** Only an install made by `install-release.sh` updates itself. The
   developers' deploys (`tools/deploy-chimeraos.mjs`, `deploy/install-chimeraos.sh`) install no update
-  unit and take the version record away, and the updater refuses an install without one._
-- _LINUXINSTALL-70 (not built: #1436) The installer puts the two units in place with the same care as
+  unit and take the version record away, and the updater refuses an install without one.
+- **LINUXINSTALL-70** The installer puts the two units in place with the same care as
   `mabel.service` (LINUXINSTALL-33), and enables them once the new Mabel has answered. If that fails the
-  install stands, and it says that this PC won't update itself. The uninstall commands take them away._
+  install stands, and it says that this PC won't update itself. The uninstall commands take them away.
 - _LINUXINSTALL-71 (not built: Settings' side, #1316) Settings → Updates on Linux shows the result above in the
-  core's words, and says "The updater on this PC didn't start" when a request isn't picked up._
+  core's words, and says "The updater on this PC didn't start" when a request hasn't been picked up 30 s
+  after it was made. Always 30 s. (the lead, 2027-01-01)_
 
 ## Testing
 
 `tests/linux-install*.test.ts` run the real scripts in a temporary home folder against a fake
 release served from a local HTTP server on port 0, with `uname`, `systemctl` and `sysctl` faked on
 `PATH`, keys made for the test, and no network. It can't run a real systemd or the real daemon:
-what remains for a real PC is the runsheet in #23's PR.
+what remains for a real PC is the runsheet in #23's PR. `tests/linux-update*.test.ts` hold the updater the same
+way; that systemd starts it, and starts it again at login after a power cut, is seen on a real PC.

@@ -1,0 +1,40 @@
+[Unit]
+Description=Mabel: installs the update that was asked for
+# The wait at the end spaces the runs. A name that can't be taken away would ask for ever: after 20 runs
+# in 10 minutes systemd stops waiting, until the next login or install (nobody taps that often).
+StartLimitIntervalSec=600
+StartLimitBurst=20
+# At login it runs only when a run was stopped (the PC went off): a swap that is half done, or an
+# update that never said how it ended. Any one of these is enough; the last two are requests.
+ConditionPathExists=|%h/.local/share/mabel/.swap/mark
+ConditionPathExists=|%h/.local/share/mabel/update/attempt.json
+ConditionPathExists=|%h/.local/share/mabel/update/work
+ConditionPathExists=|%t/mabel/update-now
+ConditionPathExists=|%t/mabel/update-when-idle
+# No Before= or After= mabel.service: this one stops and starts it.
+
+# Not boxed in like mabel.service, which can't write its own program: this runs as the player, and
+# only what is installed (docs/specs/linux-install.md, "Updating itself").
+[Service]
+Type=oneshot
+WorkingDirectory=%h
+# What could change which program runs, whose files it touches or where it downloads from is set here or
+# cleared, whatever the session has. The port is only for a mabel.service that names none.
+Environment=MABEL_PORT=4310
+Environment=HOME=%h
+Environment=XDG_RUNTIME_DIR=%t
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+UnsetEnvironment=MABEL_GITHUB_BASE MABEL_RAW_BASE MABEL_NODE_BASE MABEL_VERSION MABEL_PLUGINS MABEL_WAIT_SECONDS MABEL_YAMA_FILE MABEL_SOCK
+UnsetEnvironment=NODE_OPTIONS NODE_PATH NODE_EXTRA_CA_CERTS NODE_TLS_REJECT_UNAUTHORIZED NODE_USE_ENV_PROXY LD_PRELOAD LD_LIBRARY_PATH BASH_ENV ENV TMPDIR TAR_OPTIONS GZIP
+NoNewPrivileges=yes
+UMask=0077
+# A half-done swap is put right with the shell alone: Node may be one of the files that were moved.
+# "-": the next line then says what came of it, when there is a Node to say it
+ExecStartPre=-/bin/sh -c 'if [ -f "%h/.local/share/mabel/.swap/mark" ]; then exec sh "%h/.local/share/mabel/.swap/install-release.sh" --recover; fi'
+ExecStart=%h/.local/share/mabel/node/bin/node %h/.local/share/mabel/mabel.mjs apply-update
+# The downloads have limits of their own, and a swap is never cut short
+TimeoutStartSec=infinity
+ExecStopPost=/bin/sh -c 'sleep 10'
+
+[Install]
+WantedBy=default.target

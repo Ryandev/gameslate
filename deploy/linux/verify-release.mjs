@@ -66,6 +66,9 @@ export const TAG_COPIES = {
 /** Files the installer never reads or runs: the README and the plugin
  * exception, which it doesn't copy (web/ holds one: packages/web/vite.config.ts). (The two licence
  * files are copied, so they are tag copies.) */
+/** What the tarball's signed entry alone vouches for, in this release as in a later one: the install line
+ * before it fetches no copy of them (LINUXINSTALL-58). */
+const BY_THE_ENTRY = ['mabel-update.service', 'mabel-update.path'];
 const INERT = [/^README\.md$/, /^PLUGIN-EXCEPTION\.md$/];
 /** A console launcher, which the installer puts in the home folder's bin (LINUXINSTALL-42): the
  * tag's copy of it is `deploy/<its name>`. None is required, but one whose copy the install line
@@ -266,6 +269,7 @@ export function classify(rel) {
     if (SIGNED_FILES.includes(rel) || SIGNED_FOLDERS.some(f => rel.startsWith(`${f}/`)))
         return 'signed';
     if (rel in TAG_COPIES || LAUNCHER.test(rel)) return 'tag';
+    if (BY_THE_ENTRY.includes(rel)) return 'entry';
     return INERT.some(re => re.test(rel)) ? 'inert' : null;
 }
 

@@ -71,8 +71,9 @@ on the same network.
    Plugins live in `~/.local/share/mabel/installed/`.
 7. To uninstall (the one-line install, or these steps), close Steam, then run in a terminal on the PC:
    ```
+   systemctl --user disable --now mabel-update.path mabel-update.service
    systemctl --user disable --now mabel.service
-   rm -f ~/.config/systemd/user/mabel.service ~/.local/bin/mabel
+   rm -f ~/.config/systemd/user/mabel.service ~/.config/systemd/user/mabel-update.service ~/.config/systemd/user/mabel-update.path ~/.local/bin/mabel
    sh -c 'cd ~/.local/bin && { [ -f ~/.local/share/mabel/launchers.sha256 ] && while read -r h n; do [ ! -L "$n" ] && [ -f "$n" ] && echo "$h  $n" | sha256sum -c --status && rm -f "$n"; done < ~/.local/share/mabel/launchers.sha256; for f in *-mabel *-mabel.new; do if [ -e "$f" ] || [ -L "$f" ]; then echo "left ~/.local/bin/$f"; fi; done; }'
    systemctl --user daemon-reload
    ~/.local/share/mabel/gs-steam-entry shortcut remove && rm -rf ~/.local/share/mabel
