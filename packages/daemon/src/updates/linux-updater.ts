@@ -1,12 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { compareVersions, PluginVersionSchema } from '@mabelguide/sdk';
+import {
+    compareVersions,
+    PluginVersionSchema,
+    type LinuxAsked,
+    type LinuxOutcome,
+} from '@mabelguide/sdk';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import { isDiskError } from './disk-error.js';
 import type { LinuxEntry } from './linux-entry.js';
 import { fetchRelease, newestRelease, type ReadyRelease } from './linux-release.js';
 import { takeRequest } from './linux-requests.js';
-import type { Asked, LinuxOutcome } from './linux-result.js';
 import { LinuxUpdateFolder, UpdateRecordUnreadable, type Attempt } from './linux-update-folder.js';
 import { UpdateUnreachable } from './release-fetch.js';
 import { UpdateRefused, type SeenStatement } from './signed-files.js';
@@ -77,7 +81,7 @@ export class LinuxUpdater {
         this.folder.emptyWork();
         const stillHalf = this.closeInterrupted();
         this.folder.clearWork();
-        let asked: Asked | null;
+        let asked: LinuxAsked | null;
         try {
             asked = takeRequest(this.opts.requestDir);
         } catch (e) {
@@ -116,7 +120,11 @@ export class LinuxUpdater {
         return fs.existsSync(path.join(this.opts.dataDir, '.swap/mark'));
     }
 
-    private say(asked: Asked, outcome: LinuxOutcome, installed = this.installedVersion()): void {
+    private say(
+        asked: LinuxAsked,
+        outcome: LinuxOutcome,
+        installed = this.installedVersion(),
+    ): void {
         console.error(`[updates] ${JSON.stringify(outcome)}`);
         this.folder.say({
             format: 1,
@@ -165,7 +173,7 @@ export class LinuxUpdater {
     }
 
     /* an update that went in with its mark left behind (a disk that failed) is put back at the next login */
-    private sayIfPutBack(asked: Asked, { version }: { version: string }): void {
+    private sayIfPutBack(asked: LinuxAsked, { version }: { version: string }): void {
         const installed = this.installedVersion();
         if (installed === null || compareVersions(installed, version) >= 0) return;
         this.say(asked, { kind: 'put-back', version, why: 'interrupted' });
@@ -202,7 +210,7 @@ export class LinuxUpdater {
         return { kind: 'put-back', version, why };
     }
 
-    private async update(asked: Asked): Promise<LinuxOutcome> {
+    private async update(asked: LinuxAsked): Promise<LinuxOutcome> {
         const installed = this.installedVersion();
         if (installed === null) return { kind: 'off', reason: 'not-a-release' };
         const { rootKey } = this.opts;

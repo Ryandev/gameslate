@@ -1,30 +1,13 @@
 import { z } from 'zod';
 import { PluginIdSchema, PluginVersionSchema, Sha256Schema } from './plugin-package/manifest.js';
+import { UpdateRefusalSchema } from './update-refusals.js';
+import { LinuxUpdatesPartSchema } from './updates-linux.js';
 
 /*
  * What the PC's updater tells Settings → Updates (docs/specs/updates.md). Every outcome is one of
  * a closed list the page words itself (UPDATES-19): nothing a download said is shown but the
  * signed manifest's release notes, as plain text.
  */
-
-/** Why a check refused what it fetched: a check failed, so nothing was installed. */
-export const UPDATE_REFUSALS = [
-    'statement-signature',
-    'statement-invalid',
-    'statement-older',
-    'statement-expired',
-    'no-release-key',
-    'manifest-signature',
-    'manifest-invalid',
-    'older-version',
-    'zip-mismatch',
-    'files-mismatch',
-    'plugins-mismatch',
-    'wrong-host',
-    'too-large',
-] as const;
-export const UpdateRefusalSchema = z.enum(UPDATE_REFUSALS);
-export type UpdateRefusal = z.infer<typeof UpdateRefusalSchema>;
 
 /** Why a check couldn't finish, with nothing wrong in what it fetched: the network, writing to
  * the disk, or anything else (`internal`, said in Mabel's window). */
@@ -118,6 +101,10 @@ export const UpdatesResponseSchema = z.discriminatedUnion('updater', [
                 .object({ version: PluginVersionSchema, notes: ReleaseNotesSchema })
                 .strict()
                 .nullable(),
+            /** what is new in the version the PC runs; left out when its notes aren't known */
+            installedNotes: ReleaseNotesSchema.optional(),
+            /** only on Linux, where a unit of its own installs what Mabel asks for (LINUXINSTALL-74) */
+            linux: LinuxUpdatesPartSchema.optional(),
         })
         .strict(),
 ]);

@@ -1,3 +1,4 @@
+import { LinuxResultSchema, type LinuxResult } from '@mabelguide/sdk';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,7 +14,6 @@ import {
 import { packReproducibleTarGz } from '../../../../tools/reproducible-tar.mjs';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import { newKey, statementFile } from '../testing/tester-release.js';
-import { LinuxResultSchema, type LinuxResult } from './linux-result.js';
 import { LinuxUpdater, type GameAnswer, type LinuxUpdaterOptions } from './linux-updater.js';
 
 /* docs/specs/linux-install.md, "Updating itself": the updater over a fake GitHub and a fake installer.
