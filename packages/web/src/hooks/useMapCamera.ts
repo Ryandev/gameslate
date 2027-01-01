@@ -377,15 +377,21 @@ export class MapCamera {
         if (!this.isAsOpened()) this.takeView();
     };
 
+    /** The player pressed Follow on, here or on another place's map: it zooms in, which ends a choice of
+     * the whole floor (MAP-43). */
+    noteFollowPressed = (): void => {
+        this.followPress.current = 'on';
+        if (this.chosenLevel.current === MIN_ZOOM) this.chosenLevel.current = null;
+    };
+
     /** The player's press. */
     toggleFollow = (): void => {
         const c = this.camRef.current;
-        this.followPress.current = c.follow ? 'off' : 'on';
         if (!c.follow) {
-            /* it zooms in, which ends a choice of the whole floor */
-            if (this.chosenLevel.current === MIN_ZOOM) this.chosenLevel.current = null;
+            this.noteFollowPressed();
             return this.resumeFollow();
         }
+        this.followPress.current = 'off';
         c.follow = false;
         this.redraw();
     };

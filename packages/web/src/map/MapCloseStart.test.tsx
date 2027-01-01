@@ -513,6 +513,20 @@ describe('MAP-633: the Map opens close to the player', () => {
             expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
         });
 
+        it('a choice of the whole floor ends with Follow pressed on another place’s map too', async () => {
+            const followMemo = memo();
+            const map = await open({ at: ON_WIDE, followMemo });
+            for (const _ of [3, 5, 8, 1]) map.tap();
+            const viewing = { hereName: 'Here', onFollow: () => undefined };
+            await map.go({ at: null, followMemo, locationId: 'far', viewing });
+            map.r.click(map.r.button('Follow'));
+            followMemo.resume.current = true;
+            await map.go({ at: ON_WIDE, followMemo });
+            expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
+            await map.go({ at: ON_MID, followMemo });
+            expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
+        });
+
         it.each([
             ['the wheel', (el: HTMLElement) => wheel(el, -100)],
             ['a pinch', (el: HTMLElement) => pinch(el, 100, 150)],

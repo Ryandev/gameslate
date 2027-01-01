@@ -45,7 +45,7 @@ function MapBarNotes(props: {
 
 /* Follow on another place's map goes back to the player: their press, made where no Follow is */
 const pressedOnVisit = (camera: MapPartProps['v']['camera'], onFollow: () => void) => () => {
-    camera.followPress.current = 'on';
+    camera.noteFollowPressed();
     onFollow();
 };
 
