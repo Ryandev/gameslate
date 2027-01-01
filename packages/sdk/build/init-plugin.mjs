@@ -100,6 +100,10 @@ function auditDates(today) {
 /** the address a plugin of ours gets when none is given: the release step refuses it for anyone else's repository */
 export const OUR_ADDRESS = 'https://github.com/mabelguide/mabelguide-';
 
+/** What `mabel-plugin init` says when it used our address for the plugin's repository (PLUGINS-105). */
+export const ourAddressNotice = id =>
+    `package.json's "repository" is ${OUR_ADDRESS}${id}, which is ours: it has to be your own https://github.com/<owner>/<repo> (or run init again with --repository), because the QR code holds it and your release page stops until it is the repository it is released from.`;
+
 /**
  * Writes a new plugin into `dir` (which must not exist, be empty, or hold only a `.git`), makes
  * it a git repository with the hook installed and the files staged. `sdkApi` and `sdkVersion`

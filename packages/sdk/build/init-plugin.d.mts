@@ -17,3 +17,9 @@ export interface InitPluginOptions {
 
 /** The identity declared in the new .mailmap (the git config's), or undefined when git has none. */
 export function initPlugin(options: InitPluginOptions): { name: string; email: string } | undefined;
+
+/** What init says when it used our address for the plugin's repository. */
+export function ourAddressNotice(id: string): string;
+
+/** The address a plugin of ours gets when none is given. */
+export const OUR_ADDRESS: string;

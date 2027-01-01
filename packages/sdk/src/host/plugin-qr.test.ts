@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { initPlugin } from '../../build/init-plugin.mjs';
+import { initPlugin, OUR_ADDRESS, ourAddressNotice } from '../../build/init-plugin.mjs';
 import { REPOSITORY_REFUSED, repositoryAddress, writePluginQr } from '../../build/plugin-qr.mjs';
 import { SDK_API } from '../index.js';
 
@@ -327,30 +327,16 @@ describe('PLUGINS-105: the plugin toolkit draws the code of the repository addre
         expect(refused).toThrow(REPOSITORY_REFUSED);
     });
 
-    it('PLUGINS-105: init without --repository says the address is ours and has to be theirs', () => {
-        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-qr-say-')), 'p');
-        const run = spawnSync(process.execPath, [BIN, 'init', dir, '--id', 'demo'], {
-            encoding: 'utf8',
-        });
-        expect(run.status).toBe(0);
-        expect(run.stdout).toMatch(
-            /is ours: it has to be your own https:\/\/github\.com\/<owner>\/<repo>/,
+    it('PLUGINS-105: init without --repository says the address is ours and has to be theirs, and the command says it', () => {
+        const notice = ourAddressNotice('demo');
+        expect(notice).toContain(`${OUR_ADDRESS}demo`);
+        expect(notice).toMatch(
+            /is ours: it has to be your own https:\/\/github\.com\/<owner>\/<repo>.*--repository/,
         );
-        const given = spawnSync(
-            process.execPath,
-            [
-                BIN,
-                'init',
-                path.join(path.dirname(dir), 'q'),
-                '--id',
-                'demo',
-                '--repository',
-                'https://github.com/a/b',
-            ],
-            { encoding: 'utf8' },
-        );
-        expect(given.status).toBe(0);
-        expect(given.stdout).not.toMatch(/is ours/);
+        /* the command prints it exactly when no --repository was given (it needs a built sdk and a git
+         * identity to run, which a CI runner's unit job has neither of) */
+        const bin = fs.readFileSync(BIN, 'utf8');
+        expect(bin).toContain('if (!values.repository) console.log(ourAddressNotice(values.id));');
     });
 
     describe('the release page step', () => {

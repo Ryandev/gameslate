@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import fs from 'node:fs';
 import { buildPlugin } from '../build/build-plugin.mjs';
-import { initPlugin, OUR_ADDRESS } from '../build/init-plugin.mjs';
+import { initPlugin, ourAddressNotice } from '../build/init-plugin.mjs';
 import { REPOSITORY_REFUSED, writePluginQr } from '../build/plugin-qr.mjs';
 
 /*
@@ -194,11 +194,7 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         coreVersion: values['core-version'] ?? pkg.mabel.testedCore,
         ...(values.repository ? { repository: values.repository } : {}),
     });
-    if (!values.repository) {
-        console.log(
-            `package.json's "repository" is ${OUR_ADDRESS}${values.id}, which is ours: it has to be your own https://github.com/<owner>/<repo> (or run init again with --repository), because the QR code holds it and your release page stops until it is the repository it is released from.`,
-        );
-    }
+    if (!values.repository) console.log(ourAddressNotice(values.id));
     console.log(
         `created ${dir} (a git repository, its files staged): cd ${dir} && yarn install && yarn run check`,
     );
