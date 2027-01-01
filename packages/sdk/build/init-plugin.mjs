@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writePluginQr } from './plugin-qr.mjs';
 
 /*
  * Scaffolds a new plugin repository from template/: a working example plugin, a test that runs
@@ -120,6 +121,8 @@ export function initPlugin({ dir, id, name, sdkApi, sdkVersion, coreVersion, tod
     const manifestFile = path.join(dir, 'plugin/manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
     fs.writeFileSync(manifestFile, `${JSON.stringify({ ...manifest, sdkApi }, null, 2)}\n`);
+    /* the README's QR code (PLUGINS-105), so its picture is there from the first commit */
+    writePluginQr({ dir });
     initRepo(dir);
     return identity;
 }
