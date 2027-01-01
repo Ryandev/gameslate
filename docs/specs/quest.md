@@ -277,3 +277,10 @@
   and none is counted as met or not met: no badge, no tick, and those kept back are "Not tracked".
 - **QUEST-106** One rule in the sdk (`actorNamed`) says whether an actor may be named. Ref's list, the Where line
   of every card (QUEST-13), an item's "Dropped by" (ITEMS-93) and the plugin tests' label check (TEMPLATE-33) ask it.
+
+## Names under small pictures (#1486)
+
+- **QUEST-107** The name under a picture in a grid (the enemies, a manual's page, a slot of Ref) goes to a new
+  line at a space or a hyphen first, then before a capital inside a word ("Shadow / Dog"), after a middle dot or before a bracket. A word still too wide
+  for its tile is drawn in smaller letters, down to 8 px (7.5 px on a manual's phone page, REFMAN-43), and only
+  then breaks. Checked in the browser, in Chromium and WebKit, at two phones' widths and an iPad's. _(#1486: "Woodpeck / er" on a phone)_

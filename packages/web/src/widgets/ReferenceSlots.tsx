@@ -18,6 +18,7 @@ import { useGridColumns } from '../hooks/useGridColumns.js';
 import { slotGridColumns } from './slot-columns.js';
 import { detailsAfter, tipPercent } from './actorGridLayout.js';
 import { RowDetails, useKeepInPlace } from './RowDetails.js';
+import { TileName, tileNameStyle } from './TileName.js';
 
 /*
  * A Ref section drawn as a game's quest screen: its entries' pictures in a grid, greyed until
@@ -100,12 +101,17 @@ function EntrySlot(props: {
                     <span className="mm-mask-fallback">{entry.title}</span>
                 )}
             </button>
-            {icon && (
-                <span className="slot-name" aria-hidden="true">
-                    {entry.title}
-                </span>
-            )}
+            {icon && <SlotName title={entry.title} />}
         </div>
+    );
+}
+
+/** The name under a slot's picture. */
+export function SlotName({ title }: { title: string }) {
+    return (
+        <span className="slot-name" aria-hidden="true" style={tileNameStyle(title)}>
+            <TileName name={title} />
+        </span>
     );
 }
 
