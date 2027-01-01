@@ -59,7 +59,7 @@ describe('TEMPLATE-33: liveLabelsHeld', () => {
         });
         const found = liveLabelsHeld(cat, [{ name: 'the warden room', state }]);
         expect(found.problems).toEqual([
-            'the warden room: enemy "Orrin" names "Orrin, the warden", which Ref, Missions or the walkthrough still hold back in this state',
+            'the warden room: enemy "Orrin" names "Orrin, the warden", which Ref or the walkthrough still hold back in this state',
         ]);
         expect(found.marks).toBe(1);
         expect(found.bossStates).toBe(1);
@@ -107,11 +107,72 @@ describe('TEMPLATE-33: liveLabelsHeld', () => {
         );
     });
 
-    it('judges at the level given: the name is no longer held back at the last level', () => {
+    it('judges at the level given: the last level holds nothing back, so nothing is named', () => {
         const cat = pack();
         const state = at(cat, s => {
             s.enemies = [mark('Orrin', true)];
         });
-        expect(liveLabelsHeld(cat, [{ name: 'x', state }], 'all').problems).toEqual([]);
+        expect(liveLabelsHeld(cat, [{ name: 'x', state }]).problems).toHaveLength(1);
+        expect(liveLabelsHeld(cat, [{ name: 'x', state }], { level: 'all' }).problems).toEqual([]);
+    });
+
+    it('names a label that gives away a walkthrough step still held back', () => {
+        const cat: Catalogue = {
+            ...pack(),
+            reference: [],
+            walkthrough: {
+                chapters: [
+                    {
+                        id: 'c',
+                        title: 'The keep',
+                        steps: [
+                            {
+                                id: 's',
+                                title: 'Beat Gorvath',
+                                text: 'Fight.',
+                                done: { flag: 'gorvath' },
+                                revealWhen: { flag: 'gorvath_met' },
+                            },
+                        ],
+                    },
+                ],
+            },
+        };
+        const state = at(cat, s => {
+            s.enemies = [mark('Beat Gorvath')];
+        });
+        expect(liveLabelsHeld(cat, [{ name: 'keep', state }]).problems).toEqual([
+            expect.stringContaining('enemy "Beat Gorvath" names "Beat Gorvath"'),
+        ]);
+    });
+
+    it('names a label that gives away an enemy the actor notes hold back by seenWhen, and not one that is met (QUEST-10)', () => {
+        const cat: Catalogue = { ...pack(), reference: [] };
+        const actors = {
+            warden: { name: 'Orrin', seenWhen: { flag: 'warden_met' } },
+            slime: { name: 'Green Slime', seenWhen: { flag: 'slime_met' } },
+        };
+        const state = at(cat, s => {
+            s.flags = { ...s.flags, slime_met: true };
+            s.enemies = [mark('Orrin', true), mark('Green Slime')];
+        });
+        const found = liveLabelsHeld(cat, [{ name: 'room', state }], { actors });
+        expect(found.problems).toEqual([expect.stringContaining('enemy "Orrin" names "Orrin"')]);
+        expect(liveLabelsHeld(cat, [{ name: 'room', state }]).said).toContain(
+            'no actor notes were given',
+        );
+        const safe: Catalogue = {
+            ...cat,
+            actorNotes: { file: 'a.json', reference: { id: 'e', title: 'E', namesSafe: true } },
+        };
+        expect(liveLabelsHeld(safe, [{ name: 'room', state }], { actors }).problems).toEqual([]);
+    });
+
+    it('does not name a label for sharing a word with an item that is not held yet', () => {
+        const cat: Catalogue = { ...pack(), items: [{ id: 'potion', label: 'Fire Sword' }] };
+        const state = at(cat, s => {
+            s.npcs = [mark('Fire Sword Knight')];
+        });
+        expect(liveLabelsHeld(cat, [{ name: 'hall', state }]).problems).toEqual([]);
     });
 });
