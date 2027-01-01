@@ -204,6 +204,7 @@
 - **SHELL-31** The no-game line's live region (`role="status"`) is on the screen, empty, whenever
   no game streams, before any line is in it, so a screen reader announces the first line
   (iOS VoiceOver may miss a region created together with its text); an empty one takes no room.
+  In Settings the card at the top says it, in a live region of its own (SETTINGS-896, 899).
   _(#100, review finding)_
 - **SHELL-32** A game Mabel knows, running in a version no plugin has checked, is said in plain
   words that name it: "We found <game>, but this version isn't supported yet." The name is the
@@ -378,3 +379,7 @@
 - **SHELL-79** The two addresses the page opens, the games list and the Discord invite, are one
   constant each in the web app, and equal the site's own (`DISCORD_URL` in `tools/site/shell.mjs`;
   the games list is the site's front page at its `games` section). _(#1317)_
+- **SHELL-81** Everything pressed on the no-game page is a finger's size (44 px or more each way), the
+  games link included, and lies over nothing else pressed; the words of a button are never parted by a
+  gap in the middle ("Ask on Discord"); and the small Connect button is in the middle of the page,
+  under the questions. _(#1355)_

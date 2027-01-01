@@ -283,6 +283,28 @@ p.share-line {
 .share-help .unpaired-answer {
     overflow-wrap: anywhere;
 }
+/* Settings → Help (SETTINGS-846): its groups stand apart, and the answers it shares with the no-game
+ * page (SETTINGS-901) sit where its own do, at its own size */
+.help-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.share-help .no-game-q-body {
+    padding: 0;
+    font-size: inherit;
+}
+.share-help .unpaired-answer .help-certificate {
+    margin: 12px 0 0;
+}
+.share-help .no-game-actions {
+    margin-top: 10px;
+}
+/* the first line's link reaches a finger's 44 px downward: over it is the question's own button */
+.share-help .no-game-link {
+    padding: 0 0 26px;
+    margin: 0 0 -26px;
+}
 
 /* a Danger zone row this device may not use (SETTINGS-848): its own look, greyed; the reason isn't */
 .settings-row-button.is-refused {

@@ -1340,7 +1340,7 @@ no sub-pages" (`docs/game-skins.md`).
   leaving Settings takes the address off. The address is read against the closed list of pages:
   anything else (an unknown page, a path, markup) opens the list, and is never used to build a
   path or HTML; the exceptions are a plugin's own page under Plugins (SETTINGS-313) and
-  Share's two, `#settings/share/add` and `#settings/share/help` (PAIRING-141, SETTINGS-846), from a closed list too. A page that is not there (Updates outside the tester's build) opens the list and the
+  Share's two, `#settings/share/add` and `#settings/share/help` (PAIRING-141, SETTINGS-846), and Help's question `#settings/help/set-up` (SETTINGS-901), from closed lists too. A page that is not there (Updates outside the tester's build) opens the list and the
   address says so. Back and Forward follow the address: a Settings address opens Settings at
   that page, an empty one (a Settings address going to none: Back out of Settings) closes it, and any other
   (a pairing link's, which its own reader takes) leaves Settings, and the page it is on, as it is.
@@ -1368,8 +1368,8 @@ no sub-pages" (`docs/game-skins.md`).
 - **SETTINGS-165** A state is a mark and a word, never a colour alone: a row's state shows
   "●" and its word; a plugin that isn't installed shows "○" and its word.
 - **SETTINGS-167** The list opens with a header card: what is playing ("Playing" and the game's
-  title, or "No game playing"), how many devices are connected, and the page's one lead action,
-  "Add a phone or tablet", solid red, which opens Share with another device.
+  title, or why nothing is, SETTINGS-896 to 900), how many devices are connected, and the page's one
+  lead action, "Add a phone or tablet", solid red, which opens Share with another device.
 - **SETTINGS-168** Under the header card, "Needs you" lists only what the app knows waits on the
   player now: a plugin update that wants a new permission ("Review the <plugin> update", "It wants
   to read something new"), and the plugin updates that are ready to install ("Install <n>
@@ -1807,6 +1807,42 @@ missing is the number on the cog.
   opened from the list (Settings, then the page's title); the home has none.
 - **SETTINGS-301** The green dot in the header card ("Playing <game>") is a circle whatever the
   game's name does: with a name long enough for two lines it keeps its width equal to its height.
+- **SETTINGS-896** With no game running the header card says so and what to do: "No game running",
+  "Start a game and it’ll appear here.", an outlined button "How to set up a game" that opens Help
+  in the app, at that question (SETTINGS-901), then "Add a phone or tablet", and the devices line under the buttons. The two buttons
+  stand side by side where both fit and one under the other on a phone. The words are announced to a
+  screen reader when they change (`role="status"`). With a game playing the card is as SETTINGS-167
+  says. _(the maintainer, 2026-12-31: "What makes more sense is rolling it into the display where we
+  show what game is currently playing & if no game is playing, we say that along with a hint/message
+  to the help to set it up"; the drawing: "mock up looks good")_
+- **SETTINGS-897** The card never says "No game running" when that isn't known or isn't so. While the
+  page is still waiting for its first answer it says "Connecting…"; when the PC can't be reached,
+  "Can’t reach your PC" and "Trying again…"; when this page can't read the PC's Mabel (SHELL-20),
+  "Can’t read your PC"; when a game was allowed and its first data is on its way (FIRSTRUN-22),
+  "Waiting for <game>…"; and when a game runs that isn't being read (started without Mabel, blocked,
+  waiting for an answer, an unsupported version, its plugin stopped), "A game is running, but Mabel
+  isn’t reading it", with the reason in the strip above. That last one has "What to try", which opens Help at
+  "My game doesn’t show up" (SETTINGS-901), or, for a game started without Mabel, "How to set up a
+  game". A game that was allowed and has sent nothing for 30 seconds
+  (FIRSTRUN-22) is one that isn't being read. _(the maintainer, 2026-12-31, "mock up looks good"; the cases
+  agreed the same day)_
+- **SETTINGS-898** A dropped link changes nothing on the card for 5 seconds (SHELL-26), the number of
+  devices included; after that, and before the first answer, the number isn't known and isn't said.
+  The 5 seconds are the shell's: Settings opened while the link is down says what it would have said
+  open all along, and a game being played stays named.
+- **SETTINGS-899** While Settings is open the no-game strip above it doesn't say what the card does. On
+  the front page it is empty; on the pages under it, it says only that the PC can't be reached and
+  that no plugin is installed or could be (PLUGINS-94, 95). The strips about something else (a game that isn't read, a question, a
+  stopped plugin, a page to reload) stay on every page. _(the maintainer, 2026-12-31: "I also think we
+  need a rethink for this toast notification, its not that useful as we are stuck on the settings page
+  anyway")_
+- **SETTINGS-900** With no plugin installed the card says that instead of "No game running", since no
+  game would appear: "No game plugins", why ("Mabel needs one to read a game." or "They couldn’t be
+  installed.") and "Open Plugins", which opens Settings → Plugins; while the chosen ones are on their
+  way, "No game plugins yet" and "They’re on their way.", with no such button. Until the PC has said
+  which plugins it has the card says "Checking for a game…", and when it can't be read "Can’t tell if a
+  game is running", "Your PC didn’t say which plugins it has. Trying again…": neither says anything of
+  a plugin or that no game runs. What is known of a running game is said all the same.
 - **SETTINGS-302** "Needs you" follows the cog's number (SETTINGS-202, 204): where the page may
   not change things (a visitor's phone that is not paired, or a page the PC has not answered
   yet) the list shows no items, no amber dot on a row and no "Needs you" wording.
@@ -3046,13 +3082,20 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   puts it away. The focus then goes back to **Rename**. An answer to a Save that comes after Cancel
   touches no field opened since; a refusal is then said on the device's row until the next Rename. The field and the buttons are 44 px or
   more, and the field's text 16 px or more, so iOS doesn't zoom.
-- **SETTINGS-846** **Help** is a page of Settings, first in the Help group, `#settings/help`. Under
-  "Sharing with other devices" it has three questions, all closed, one answered at a time: "Is it
-  safe on public Wi-Fi?", "It won't connect", "What is the primary device?". The i of Share opens it
-  a step under Share, `#settings/share/help`, with the first question open and in view; the step
-  before returns to Share. Mabel's certificate to compare is in the first answer on the PC's own
+- **SETTINGS-846** **Help** is a page of Settings, first in the Help group, `#settings/help`: questions
+  under three titles, all closed, one answered at a time on the whole page. "Your games": "How do I set
+  up Mabel with my game?", "My game doesn’t show up", "Where are my maps?". "Sharing with other
+  devices": "It won’t connect", "The browser says it isn’t safe" (PAIRING-146),
+  "Android won’t open the certificate" (PAIRING-147), "Is it safe on public Wi-Fi?",
+  "What is the primary device?". "Anything
+  else": "What does Mabel read and send?", "Still stuck?". The i of Share opens it
+  a step under Share, `#settings/share/help`, with the public Wi-Fi question open and in view; the step
+  before returns to Share. Mabel's certificate to compare is in the browser's answer on the PC's own
   page only, while other devices may connect (PAIRING-20). The answers hold on every device that can
-  read them: a new code is made "on the PC or the primary device".
+  read them: a new code is made "on the PC or the primary device". Everything pressed is 44 px or more
+  each way and lies over nothing else pressed; underlined text opens the browser, a button changes the
+  page. _(the maintainer, 2026-12-31: "review what can go under help & expand it to match what should be
+  there"; the drawing: "mock up looks good")_
 - **SETTINGS-847** The i is a link of 44 x 44 px or more, named "Is it safe on public Wi-Fi?", that no
   part of the switch's own row covers: a press on it never turns sharing off, by touch, key or
   controller.
@@ -3060,6 +3103,25 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   not reset, its row keeps its place, icon and chevron, greyed, and a press says under it "Only the
   primary device or the PC can do this." and opens nothing; that line is there, empty, before the
   press, so a screen reader reads the words out. Replaces SETTINGS-422's sentence.
+- **SETTINGS-901** "How do I set up Mabel with my game?" and "Still stuck?" in Help are the no-game
+  page's own answers (SHELL-58, 59, 71, 76, 78), drawn from the same place, never a second copy. The
+  first has an address, `#settings/help/set-up`, which opens Help with it open and in view, after a
+  reload too; "How to set up a game", on the card at the top of Settings (SETTINGS-896), goes there.
+  "My game doesn’t show up" has one too, `#settings/help/no-show`, where "What to try" goes (SETTINGS-897).
+  _(the maintainer, 2026-12-31: "it goes to the readme & is pretty useless, we wrote out some text for a
+  page, why can we just not have that under Settings->Help and then the link stays in app to the
+  settings->help redirect")_
+- **SETTINGS-902** "My game doesn’t show up" says to look on the games list, whose page for the game
+  names the version that works; that compressed discs can't be read; that after a Not now it asks again
+  when the game is started again; how a Never is undone (Remove permissions, SETTINGS-119), with a button
+  that opens Permissions; and, on a PC that says it isn't
+  Windows, to start the game again if it was running when it was set up.
+- **SETTINGS-903** "Where are my maps?" says they are built once from the player's own copy, that each
+  shows as it is built, where to build after a Not now, and that a game's page says where Mabel looked
+  for its files, with a button that opens Supported games.
+- **SETTINGS-904** "What does Mabel read and send?" says in four lines what `PRINCIPLES.md` promises: it
+  reads the game and never changes it or its saves; no account, no tracking, and what Chat sends to the
+  AI the player chose; a problem report only when sent; and what it goes online for.
 - **SETTINGS-882** The models we have tried are one small table (`ai/tried-models.ts`): the type, the
   model, the date, what was asked, one line on why, and whether it did well. The table holds only
   what a test showed (Gemini 3.8 Flash worked out a Majora's Mask switch room; the smaller 3.5

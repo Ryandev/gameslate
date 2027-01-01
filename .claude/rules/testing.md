@@ -86,8 +86,9 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   approved screenshot (`tools/ui-baselines.mjs`), proved to fail without it, as a logic fix gets
   a unit test. Prove a CSS check by appending the breakage to the built CSS for one run,
   in the file that check's page really loads (2026-12-27). Look at its picture at every size the
-  CSS names, a TV's included, and have the check measure that nothing leaves its box: at 1920 x 1080
-  a code's digits stood outside theirs with every check green (2026-12-29).
+  CSS names, a TV's included, and have the check measure that nothing leaves its box, and the gap
+  between things: a code's digits stood outside theirs (2026-12-29) and a line lay against the list over it
+  (2026-12-31), every check green.
 - **A check that presses a controller waits 700 ms after the page loads** and after a question opens:
   a press in the first half second is ignored on purpose (STEAMENTRY-04), which reads as a control
   that can't be reached (2026-12-29).
@@ -284,9 +285,9 @@ see if the code were wrong.
   nothing. Prove it: break the code and see it fail. Why: #1148's first test for a redraw inside the quiet
   time passed vacuously on the old code (2026-12-30).
 - **A changed criterion is looked for by id in `tools/` and `tests/`** (`git grep MAP-578 tools tests`): the
-  demo check that holds the old wording is changed with it, not found by the demo. A component's new prop is
-  looked for there by the component's name, and a layout change by the box it moves: `tools/` mounts components
-  by hand and measures boxes, and the typecheck sees neither (#1183, 2026-12-30).
+  demo check that holds the old wording is changed with it, not found by the demo. For a component's new prop or
+  layout, commit, `yarn build:web`, then `node tools/ui-checks-for-diff.mjs origin/main`: it runs every
+  standalone check that draws a changed file, which the typecheck doesn't see (#1183; two crashed on a prop, 2026-12-31).
 - **Words built from another part's string are tested with that part's real string,** never one made up for
   the test: a reason that already ended in a full stop got a second one (#942, #1023, 2026-12-29).
 - **A page that polls and changes things is tested with its answers late, lost and out of order**
