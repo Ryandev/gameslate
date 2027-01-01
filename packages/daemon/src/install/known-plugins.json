@@ -176,14 +176,14 @@
         {
             "id": "gamecube",
             "repo": "mabelguide/mabelguide-gamecube",
-            "version": "0.16.0",
-            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.16.0/gamecube-0.16.0.zip",
-            "sha256": "d2614ec8e64db496e008c7a33cb64075a094cadd8ab3a78a8dbd98b7667bb40d",
+            "version": "0.17.0",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.17.0/gamecube-0.17.0.zip",
+            "sha256": "6dd6de0aee4a1b1ace5ce2f8eb490ba7ab27a80842700419b299781cb6d9dede",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.16.0",
+                "version": "0.17.0",
                 "minSdk": "0.63.0",
                 "sdkApi": 5,
                 "credits": [
@@ -352,6 +352,7 @@
                     },
                     {
                         "id": "resident-evil-4",
+                        "mapsSince": "0.17.0",
                         "title": "Resident Evil 4",
                         "aliases": [
                             "re4"
@@ -389,7 +390,7 @@
                     },
                     {
                         "id": "super-mario-sunshine",
-                        "mapsSince": "0.9.1",
+                        "mapsSince": "0.17.0",
                         "title": "Super Mario Sunshine",
                         "aliases": [
                             "sms"
@@ -517,7 +518,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "8c83a5597ce23e304d62c43bb1712d49095b5e68afd416474ae0fdc4117183d0"
+                    "sha256": "7be274cda134f3108432bb6160fec2f45dba648e8a10b76b153f6cfbfc3dd9fc"
                 },
                 "wasm": [
                     {
@@ -531,7 +532,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "9b9e085756c0a060888015052f240b4505d30db459d86a33a9c7ff6f925ce44a"
+                    "sha256": "aa9f674c15120b460e3d9e92868af8e781e8bea61217211b5a12e0247490f687"
                 }
             }
         },
@@ -1778,14 +1779,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.24.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.24.0/ps1-0.24.0.zip",
-            "sha256": "2bcc8cd2cd5943933782fdde4881d7b38306c4614787b60648a730aa1e81c8a8",
+            "version": "0.25.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.25.0/ps1-0.25.0.zip",
+            "sha256": "734615599e98175efbda7f9c75c7e3447ffb73d31277f683a210b83f87af1627",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.24.0",
+                "version": "0.25.0",
                 "sdkApi": 5,
                 "minSdk": "0.59.0",
                 "games": [
@@ -2327,7 +2328,7 @@
                         "aliases": [
                             "ff8"
                         ],
-                        "mapsSince": "0.23.0",
+                        "mapsSince": "0.25.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy VIII (US Discs 1 to 4, SLUS-00892 / 00908 / 00909 / 00910)",
@@ -2578,7 +2579,7 @@
                                 ]
                             }
                         ],
-                        "mapsSince": "0.24.0"
+                        "mapsSince": "0.25.0"
                     }
                 ],
                 "credits": [
@@ -2778,11 +2779,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "b70a12cf04a17cfa7741f8aa42302763320d6909162f72bbce563bf37537c61c"
+                    "sha256": "79b48b82fc651f5ec286765f372314f0f3a40649177f926cbde5b0a0034f3182"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "d244d0585c436ea0ea31b3244f9e96e4441ca339382a27ead4917c91b9ad61f8"
+                    "sha256": "7c885426e7a7c1e7c02eb93add4c05f88b395e986a5efa0f9e730bcc6346388a"
                 }
             }
         },
@@ -3198,14 +3199,14 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.8.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.8.0/snes-0.8.0.zip",
-            "sha256": "b8cc85683c1a60caa844b848db7c851ea3c1773806ee8e8f75bb51ca9eee247f",
+            "version": "0.9.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.9.0/snes-0.9.0.zip",
+            "sha256": "3782ea9e42a05a32de1ef5ad98d641edffcc1f225ccffa1892670bd38e0c89f3",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.8.0",
+                "version": "0.9.0",
                 "sdkApi": 5,
                 "minSdk": "0.63.0",
                 "credits": [
@@ -3445,7 +3446,7 @@
                     },
                     {
                         "id": "super-mario-rpg",
-                        "mapsSince": "0.3.0",
+                        "mapsSince": "0.9.0",
                         "title": "Super Mario RPG",
                         "aliases": [
                             "smrpg"
@@ -3477,7 +3478,7 @@
                     },
                     {
                         "id": "secret-of-mana",
-                        "mapsSince": "0.3.0",
+                        "mapsSince": "0.9.0",
                         "title": "Secret of Mana",
                         "aliases": [
                             "som",
@@ -3514,11 +3515,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "f5c437edd083482b150d9ccb675c4e4526264d5da7e75de49b4ae6ad23040df4"
+                    "sha256": "789646f5a39fad2bd098ffd7b76f013c029e9865305f82a646baa7261c61f372"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "87b6124489cda19e326d32d09917eb9b3e6c9a8b3818fadb178313724d2e8b06"
+                    "sha256": "4213a6ef2327dc27f8dd77f45a4cddb4109b24b5f005973e05d904ec71aff800"
                 }
             }
         },
