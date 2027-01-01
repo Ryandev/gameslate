@@ -227,6 +227,30 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   switch (the page's request is sent in its place), SmartScreen, Windows' firewall question, a real
   phone, a real game, a desktop edition of Windows.
 
+- **WINDOWS-30** The same workflow shows the next release before it is one. Each run builds 2.6.0's
+  source as 999.0.1 and the branch's code as 999.0.2, to trust a root key made in that run: the key
+  and its statement are all that differs from a release's build. github.com on that machine is a server
+  of its own, which gives these builds as Mabel's releases and hands every other request on to the real
+  one. 999.0.1 is installed and set up as in WINDOWS-29, and must become 999.0.2 by itself with
+  nothing lost. Then, switched off and started again with a newer version out, it asks for no update.
+  Switched on, it fetches 999.0.3, whose start fails: 999.0.2 is put back, Settings says so, nothing is
+  lost, and it isn't fetched again. The private keys are in the script's memory only, and nothing built
+  is uploaded.
+
+  Not seen by it: the release workflow's own signing, and what WINDOWS-29 doesn't see.
+
+- **WINDOWS-31** After that update nothing is pressed for the plugins. At the first check after the
+  start, a plugin whose version on the new Mabel's own list is newer, and that asks for nothing new, is
+  at that version, and no plugin is past its version on the list. A check a day later installs a newer
+  one that waited; a runner can't wait a day, so Mabel is quit and the times it saved are moved back 25
+  hours. When nothing newer is out, the run warns that this part wasn't seen. Until #1434's "its own
+  list at once" is built, a plugin that stays behind the list is a warning too, not a failure.
+
+- **WINDOWS-32** What Setup does about updates, with the same kind of build. A plain first install has
+  "Keep Mabel up to date" ticked and leaves no `updates-start-off`. Run again, unticked or not, it
+  writes none, and Mabel's record of the switch stays byte for byte, on or off. A first install with
+  the box unticked leaves the file, empty; a second Setup leaves it there, and the uninstall removes it.
+
 ### RetroArch left alone (the maintainer, 2026-12-18)
 
 - **WINDOWS-25** The setup never turns RetroArch's network commands on, never starts RetroArch,

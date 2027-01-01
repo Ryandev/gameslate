@@ -127,15 +127,27 @@ export function processesOf(app) {
     return said.split(/\r?\n/).filter(line => line !== '');
 }
 
+/* a text Setup left at Windows' Apps list entry, or null when Mabel isn't in the list */
+function appsListText(name) {
+    const asked = spawnSync('reg.exe', ['query', UNINSTALL_KEY, '/v', name], { encoding: 'utf8' });
+    if (asked.status !== 0) return null;
+    const text = /\sREG_SZ(?:[ \t]+([^\r\n]*))?/.exec(asked.stdout);
+    if (!text) throw new Error(`the Apps list entry's ${name} is no text: ${asked.stdout}`);
+    return (text[1] ?? '').trim();
+}
+
 /** The version Windows' Apps list shows, or null when Mabel isn't in it. */
 export function versionInAppsList() {
-    const asked = spawnSync('reg.exe', ['query', UNINSTALL_KEY, '/v', 'DisplayVersion'], {
-        encoding: 'utf8',
-    });
-    if (asked.status !== 0) return null;
-    const version = /DisplayVersion\s+REG_SZ\s+(\S+)/.exec(asked.stdout)?.[1];
-    if (!version) throw new Error(`the Apps list entry names no version: ${asked.stdout}`);
+    const version = appsListText('DisplayVersion');
+    if (version === '') throw new Error('the Apps list entry names no version');
     return version;
+}
+
+/** The boxes ticked when Setup last ran, as Setup itself wrote them down. */
+export function tickedInSetup() {
+    const tasks = appsListText('Inno Setup: Selected Tasks');
+    if (tasks === null) throw new Error('Setup wrote down no boxes');
+    return tasks.split(',').filter(task => task !== '');
 }
 
 const runToEnd = (program, extra) => {
@@ -144,7 +156,8 @@ const runToEnd = (program, extra) => {
         throw new Error(`${path.basename(program)} ended with ${ended.status ?? ended.signal}`);
 };
 
-export const installMabel = setup => runToEnd(setup, []);
+/** `extra`: what an Advanced install would have chosen, as Setup's own arguments. */
+export const installMabel = (setup, extra = []) => runToEnd(setup, extra);
 export const uninstallMabel = places => runToEnd(path.join(places.app, 'unins000.exe'), []);
 
 /** As "Run Mabel now" on Setup's last page: Setup is 32-bit, so through the 32-bit cmd. */
