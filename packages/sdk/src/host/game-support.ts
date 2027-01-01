@@ -22,6 +22,7 @@ import {
 } from '../game-support/support-render.js';
 import { isSafeGameId } from '../game-support/support-text.js';
 import { mapsDirProblem } from './built-game.js';
+import { checkBuiltLinks } from './built-links.js';
 import { compareOrSay } from './compare-with-code.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
@@ -315,6 +316,11 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
         unchecked.push(...loaded.unchecked);
         reads.push(loaded.read);
         if (loaded.entry) entries.push(loaded.entry);
+        if (ctx && opts.mapsDir !== undefined) {
+            const links = checkBuiltLinks(opts.mapsDir, { gameId, catalogue: ctx.pack.catalogue });
+            problems.push(...links.problems);
+            unchecked.push(...links.unchecked);
+        }
     }
 
     if (problems.length === 0) {
