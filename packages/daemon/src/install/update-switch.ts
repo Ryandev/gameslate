@@ -19,17 +19,22 @@ import {
 /*
  * The one Updates switch, plugins' side (PLUGINS-100, UPDATES-08): the switch a player saved wins;
  * with none saved, the updater's saved answer stands in for it (a tester who turned Mabel's updates
- * off has not chosen to keep the plugins' on); with neither, on unless the install said updates start off (LINUXINSTALL-73). The route saves both answers each
- * time, so after the first press nothing is left to fall back on.
+ * off has not chosen to keep the plugins' on); with neither, on unless the install said updates start off
+ * (LINUXINSTALL-73). The route saves both answers each time, so after the first press nothing is left to
+ * fall back on. An install that said so after an earlier one's yes was left behind goes first.
  */
 export function pluginSwitchOn(
     from: PluginUpdateSwitch,
     updaterOn: () => boolean | null,
 ): () => boolean {
-    return () =>
-        savedPluginUpdateChecksAt(from.configDir) ??
-        updaterOn() ??
-        updatesStartOn(from.updatesStartOffFile);
+    return () => {
+        const mabelOn = updaterOn();
+        const startsOn = updatesStartOn(from.updatesStartOffFile);
+        /* every press saves both, so a Mabel that is still off where the install said "off" was never turned
+         * on since: a yes in config.json is then an earlier install's, and the newer no wins */
+        if (!startsOn && mabelOn === false) return false;
+        return savedPluginUpdateChecksAt(from.configDir) ?? mabelOn ?? startsOn;
+    };
 }
 
 /** The plugins' part of Settings → Updates: its switch, Check now, and the last check's record. */

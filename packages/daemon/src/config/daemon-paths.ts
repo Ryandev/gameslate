@@ -83,5 +83,13 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
         wantedFile: path.join(env.MABEL_APP_DIR ?? installRoot, WANTED_FILE),
         /* the installer's "automatic updates start off" (LINUXINSTALL-73), beside it */
         updatesStartOffFile: path.join(env.MABEL_APP_DIR ?? installRoot, UPDATES_START_OFF_FILE),
+        /* an install with an updater of its own beside it (LINUXINSTALL-74): what shows that it is one,
+         * the folder that updater writes and Mabel only reads, and where Mabel leaves a request */
+        ownUpdater: {
+            versionFile: path.join(installRoot, '.mabel-version'),
+            unitFile: path.join(home, '.config/systemd/user/mabel-update.path'),
+            updateDir: path.join(installRoot, 'update'),
+            requestDir: ipcEndpoint.kind === 'unix-socket' ? path.dirname(ipcEndpoint.path) : null,
+        },
     };
 }

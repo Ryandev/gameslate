@@ -106,6 +106,7 @@ describe('mabel apply-update', () => {
     it('LINUXINSTALL-60: checks with the root key and the statement floor this build holds', () => {
         const options = updaterOptions({
             bundleDir: '/nowhere',
+            configDir: '/nowhere/config',
             socketPath: '/nowhere/run/mabel.sock',
             port: 1,
             version: '2.6.0',
@@ -115,11 +116,35 @@ describe('mabel apply-update', () => {
         expect(options.floor).toMatchObject({ serial: 7 });
     });
 
+    it('LINUXINSTALL-64: reads the Updates switch from Mabel’s settings and the install beside it', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-apply-update-'));
+        try {
+            const options = updaterOptions({
+                bundleDir: dir,
+                configDir: path.join(dir, 'config'),
+                socketPath: path.join(dir, 'run/mabel.sock'),
+                port: 1,
+                version: '2.6.0',
+                fetchFor: () => () => Promise.reject(new Error('nothing is fetched')),
+            });
+            expect(options.isSwitchOn()).toBe(true);
+            fs.writeFileSync(path.join(dir, 'updates-start-off'), '');
+            expect(options.isSwitchOn()).toBe(false);
+            fs.rmSync(path.join(dir, 'updates-start-off'));
+            fs.mkdirSync(path.join(dir, 'config'));
+            fs.writeFileSync(path.join(dir, 'config/updates.json'), '{');
+            expect(() => options.isSwitchOn()).toThrow();
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     it('LINUXINSTALL-66, 69: takes the request from beside Mabel’s socket, and an install with no version record updates nothing', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-apply-update-'));
         try {
             const pc = {
                 bundleDir: path.join(dir, 'mabel'),
+                configDir: path.join(dir, 'config'),
                 socketPath: path.join(dir, 'run/mabel.sock'),
                 port: 1,
                 version: '2.6.0',

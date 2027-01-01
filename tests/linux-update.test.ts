@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LinuxUpdater, type GameAnswer } from '../packages/daemon/src/updates/linux-updater.js';
-import { LinuxResultSchema } from '../packages/daemon/src/updates/linux-result.js';
+import { LinuxResultSchema } from '@mabelguide/sdk';
 import { publicKeyText } from '../tools/update-signing.mjs';
 import {
     build,
@@ -60,6 +60,7 @@ async function installed() {
             fetch,
             fetchLarge: fetch,
             askGame: () => Promise.resolve(game),
+            isSwitchOn: () => true,
             run: async (program, args) => {
                 const line = [program, ...args].map(word => `'${word}'`).join(' ');
                 const ended = await pc.run(

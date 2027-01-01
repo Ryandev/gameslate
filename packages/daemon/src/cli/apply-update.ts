@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { guardNotNull } from '@mabelguide/sdk';
 import { wallClockMs } from '@mabelguide/sources';
 import { readCapped, type FetchFn } from '../install/fetch-plugin.js';
+import { UPDATES_START_OFF_FILE } from '../config/updates-start.js';
+import { savedSwitchIsOn } from '../updates/linux-looks.js';
 import {
     LinuxUpdater,
     type GameAnswer,
@@ -81,6 +83,8 @@ export async function servicePort(service = SERVICE_ENVIRONMENT): Promise<number
 
 export interface ApplyUpdatePc {
     bundleDir: string;
+    /** Mabel's settings folder, where the Updates switch is saved */
+    configDir: string;
     /** Mabel's socket, whose folder is its runtime folder; null where the OS has none */
     socketPath: string | null;
     port: number;
@@ -89,10 +93,11 @@ export interface ApplyUpdatePc {
 }
 
 export function updaterOptions(pc: ApplyUpdatePc): LinuxUpdaterOptions {
-    const { socketPath } = pc;
+    const { bundleDir, configDir, socketPath } = pc;
+    const updatesStartOffFile = path.join(bundleDir, UPDATES_START_OFF_FILE);
     guardNotNull(socketPath, 'this computer has no folder for requests');
     return {
-        dataDir: pc.bundleDir,
+        dataDir: bundleDir,
         requestDir: path.dirname(socketPath),
         ownVersion: pc.version,
         rootKey: UPDATE_ROOT_KEY,
@@ -101,6 +106,7 @@ export function updaterOptions(pc: ApplyUpdatePc): LinuxUpdaterOptions {
         fetch: pc.fetchFor(SMALL_FETCH_TIMEOUT_MS),
         fetchLarge: pc.fetchFor(ZIP_FETCH_TIMEOUT_MS),
         askGame: async () => askGame((await servicePort()) ?? pc.port),
+        isSwitchOn: () => savedSwitchIsOn({ configDir, updatesStartOffFile }),
         run: runToEnd,
     };
 }
