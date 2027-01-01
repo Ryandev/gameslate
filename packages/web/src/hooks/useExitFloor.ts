@@ -15,6 +15,18 @@ export interface ExitFloor {
     left: FloorLeft | undefined;
 }
 
+/** The floor just left, while the floor that tap showed is the one shown, in the place it was left:
+ * floor ids repeat between places, so another place's floor of the same name lights nothing. */
+export function floorLeftNow(
+    tapped: { left: FloorLeft; onFloor: string } | undefined,
+    shownFloorId: string,
+    placeId: string,
+): FloorLeft | undefined {
+    return tapped?.onFloor === shownFloorId && tapped.left.placeId === placeId
+        ? tapped.left
+        : undefined;
+}
+
 export function useExitFloor(
     p: Pick<MapPanelProps, 'locationId' | 'mapConfig' | 'gameState' | 'catalogue'>,
     {
@@ -53,6 +65,6 @@ export function useExitFloor(
         floorTags.onShowFloor({ floor: floorId, focus: (back ?? lm).world });
     };
     /* only on the floor the tap showed: a floor picked by hand later lights nothing (MAP-640) */
-    const left = tapped?.onFloor === activeLayer.id ? tapped.left : undefined;
+    const left = floorLeftNow(tapped, activeLayer.id, p.locationId);
     return { floorOf, go, left };
 }

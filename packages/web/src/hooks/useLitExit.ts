@@ -22,7 +22,8 @@ export function useLitExit(
 ): readonly string[] {
     const [lit, setLit] = useState<readonly string[]>(NONE);
     const found = [
-        ...(from ? backExitsOf(drawn, from) : []),
+        /* the tap just made: a stair tap later than the tap into this place lights only its own way back */
+        ...(from && !floorLeft ? backExitsOf(drawn, from) : []),
         ...(floorLeft ? backFloorExitsOf(drawn, floorLeft) : []),
     ].map(lm => lm.id);
     const key = found.join('\n');
