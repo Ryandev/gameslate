@@ -2,13 +2,16 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     RECORD_FILE,
     gatedFiles,
     gatedProblems,
+    gameLines,
     isGated,
+    mergeRecords,
     run,
+    runOptions,
     recordOf,
     skippedLines,
     wantedVariables,
@@ -16,7 +19,7 @@ import {
 } from '../tools/gated-tests.mjs';
 
 /*
- * The tests that need a disc or a cartridge, and what a release asks of them (RELPAGE-17, 18,
+ * The tests that need a disc or a cartridge, and what a release asks of them (RELPAGE-17 to 25,
  * `docs/specs/release-page.md` (in the core repo)).
  *
  * The same file is the core's `tests/gated-tests.test.ts` and the plugin template's
@@ -118,7 +121,10 @@ describe('what the check says of gated tests', () => {
         const record = recordOf(gatedFiles(REPORT, '/work', readSource), 'abc123');
         expect(record).toEqual({
             tree: 'abc123',
-            games: { red: { passed: 0, skipped: 2 }, blue: { passed: 1, skipped: 1 } },
+            games: {
+                red: { passed: 0, skipped: 2, failed: 0 },
+                blue: { passed: 1, skipped: 1, failed: 0 },
+            },
         });
         expect(JSON.stringify(record)).not.toMatch(/disc\.test|cart\.test|\/work/);
     });
@@ -128,7 +134,7 @@ describe('what the check says of gated tests', () => {
 function releasedWithDiscTests() {
     git('init', '-q');
     git('remote', 'add', 'origin', 'https://github.com/o/r.git');
-    write('.gitignore', `${RECORD_FILE}\n`);
+    write('.gitignore', `${RECORD_FILE}\n.gated-tests.report.json\n`);
     commit('feat: the game', {
         'plugin/manifest.json': JSON.stringify({
             id: 'demo',
@@ -268,13 +274,318 @@ describe('the gated files alone', () => {
         const record = JSON.parse(fs.readFileSync(path.join(repo, RECORD_FILE), 'utf8'));
         expect(record).toEqual({
             tree: workingTree(repo),
-            games: { red: { passed: 1, skipped: 1 } },
+            games: { red: { passed: 1, skipped: 1, failed: 0 } },
         });
     });
 
-    it('RELPAGE-19: a failing run writes no record and gives its exit status', () => {
+    it('RELPAGE-20: a run that left no report records nothing and gives its exit status', () => {
         releasedWithPlainNamedDiscTests();
         expect(run(repo, { onlyGated: true, spawn: () => ({ status: 3 }) })).toBe(3);
         expect(fs.existsSync(path.join(repo, RECORD_FILE))).toBe(false);
+    });
+});
+
+const BLUE_TEST = 'plugin/blue/x.test.ts';
+/* the released repo with a second game that has a disc test, both games in the notes */
+function releasedWithTwoGames(notes = '') {
+    git('init', '-q');
+    git('remote', 'add', 'origin', 'https://github.com/o/r.git');
+    write('.gitignore', `${RECORD_FILE}\n.gated-tests.report.json\n`);
+    const games = [
+        { id: 'red', title: 'The red Game', mapsSince: '1.0.0' },
+        { id: 'blue', title: 'The blue Game', mapsSince: '1.0.0' },
+    ];
+    const gated = `${SOURCE}describe.skipIf(!disc)('x', () => {});\n`;
+    commit('feat: the games', {
+        'plugin/manifest.json': JSON.stringify({
+            id: 'demo',
+            name: 'Demo Station',
+            version: '1.0.0',
+            games,
+        }),
+        'plugin/red/pack.ts': 'red',
+        'plugin/blue/pack.ts': 'blue',
+        [DISC_TEST]: gated,
+        [BLUE_TEST]: gated,
+        'package.json': JSON.stringify({ dependencies: { '@mabelguide/sdk': '^0.52.0' } }),
+        LICENSE: 'the licence',
+    });
+    git('tag', 'v1.0.0');
+    commit('feat(red,blue): doors', {
+        'plugin/red/pack.ts': 'x',
+        'plugin/blue/pack.ts': 'x',
+        'release-notes/1.0.1.md': `# Doors\n\n## The red Game\n\n- Doors are red.\n\n## The blue Game\n\n- Doors are blue.\n${notes}`,
+    });
+}
+interface FileResult {
+    file: string;
+    /** each test's result */
+    tests: string[];
+    status?: string;
+}
+/* stands in for `yarn vitest run`: writes the report vitest would, and says what it was asked */
+function fakeVitest(results: FileResult[], status: number | null = 0, during = () => {}) {
+    const seen: string[][] = [];
+    const spawn = (_command: string, args: string[]) => {
+        seen.push(args);
+        during();
+        const out = /--outputFile\.json=(.+)$/.exec(args.at(-1) ?? '')?.[1] ?? '';
+        const testResults = results.map(r => ({
+            name: path.join(repo, r.file),
+            status: r.status ?? (r.tests.includes('failed') ? 'failed' : 'passed'),
+            assertionResults: r.tests.map(t => ({ status: t })),
+        }));
+        fs.writeFileSync(out, JSON.stringify({ testResults }));
+        return { status };
+    };
+    return { seen, spawn };
+}
+const readGames = () => {
+    const { games }: { games: Record<string, object> } = JSON.parse(
+        fs.readFileSync(path.join(repo, RECORD_FILE), 'utf8'),
+    );
+    return games;
+};
+const PASSED = { passed: 2, skipped: 0, failed: 0 };
+const redPasses = { file: DISC_TEST, tests: ['passed', 'passed'] };
+const bluePasses = { file: BLUE_TEST, tests: ['passed', 'passed'] };
+const blueFails = { file: BLUE_TEST, tests: ['passed', 'failed'] };
+let said: string[] = [];
+beforeEach(() => {
+    said = [];
+    vi.spyOn(console, 'log').mockImplementation((line: string) => void said.push(line));
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('a record for each game', () => {
+    it("RELPAGE-20: one game's failure leaves the other's record, and the failed one is refused, a Not run line or not", () => {
+        releasedWithTwoGames('\nNot run: blue: its disc is elsewhere\n');
+        const { spawn } = fakeVitest([redPasses, blueFails], 1);
+        expect(run(repo, { onlyGated: true, spawn })).toBe(1);
+        expect(readGames()).toEqual({ red: PASSED, blue: { passed: 0, skipped: 0, failed: 1 } });
+        const r = check();
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain('The blue Game: 1 of its disc or cartridge tests failed');
+        expect(r.stderr).not.toContain('The red Game');
+    });
+
+    it('RELPAGE-20: a file that could not be loaded, or that a crashed run never reached, is a failure', () => {
+        releasedWithTwoGames();
+        const broken = fakeVitest([{ file: BLUE_TEST, tests: [], status: 'failed' }], 1);
+        run(repo, { onlyGated: true, spawn: broken.spawn });
+        expect(readGames()).toEqual({
+            red: { passed: 0, skipped: 0, failed: 1 },
+            blue: { passed: 0, skipped: 0, failed: 1 },
+        });
+    });
+
+    it('RELPAGE-20: a run that failed with no file to blame records nothing', () => {
+        releasedWithTwoGames();
+        const { spawn } = fakeVitest([redPasses, bluePasses], 1);
+        expect(run(repo, { onlyGated: true, spawn })).toBe(1);
+        expect(fs.existsSync(path.join(repo, RECORD_FILE))).toBe(false);
+    });
+});
+
+describe('the games a release changes, alone', () => {
+    it("RELPAGE-21: --games runs those games' files and adds them to the same tree's record", () => {
+        releasedWithTwoGames();
+        const red = fakeVitest([redPasses]);
+        run(repo, { onlyGated: true, games: ['red'], spawn: red.spawn });
+        expect(red.seen[0]).toContain(DISC_TEST);
+        expect(red.seen[0]).not.toContain(BLUE_TEST);
+        expect(readGames()).toEqual({ red: PASSED });
+        const one = check();
+        expect(one.status).toBe(1);
+        expect(one.stderr).toContain('The blue Game: no record of its disc or cartridge tests');
+        expect(one.stderr).toContain('run --only-gated --games blue');
+        expect(one.stderr).not.toContain('The red Game');
+
+        const blue = fakeVitest([bluePasses]);
+        run(repo, { onlyGated: true, games: ['blue'], spawn: blue.spawn });
+        expect(readGames()).toEqual({ red: PASSED, blue: PASSED });
+        expect(check().status).toBe(0);
+    });
+
+    it('RELPAGE-21: a "Not run" line does not stand in for a game the record lacks', () => {
+        releasedWithTwoGames('\nNot run: blue: no disc here\n');
+        run(repo, { onlyGated: true, games: ['red'], spawn: fakeVitest([redPasses]).spawn });
+        expect(check().stderr).toContain('The blue Game: no record of its disc');
+    });
+
+    it('RELPAGE-21: the record of another tree is dropped whole, and the tree is the one the run started on', () => {
+        releasedWithTwoGames();
+        run(repo, { onlyGated: true, games: ['red'], spawn: fakeVitest([redPasses]).spawn });
+        write('plugin/blue/pack.ts', 'y');
+        const before = workingTree(repo);
+        const edits = fakeVitest([bluePasses], 0, () => write('plugin/blue/pack.ts', 'z'));
+        run(repo, { onlyGated: true, games: ['blue'], spawn: edits.spawn });
+        expect(readGames()).toEqual({ blue: PASSED });
+        const record: unknown = JSON.parse(fs.readFileSync(path.join(repo, RECORD_FILE), 'utf8'));
+        expect(record).toMatchObject({ tree: before });
+        expect(before).not.toBe(workingTree(repo));
+    });
+
+    it('RELPAGE-21: a game with no gated tests is refused before anything runs, and so is a flag that makes no sense', () => {
+        releasedWithTwoGames();
+        const { seen, spawn } = fakeVitest([]);
+        expect(() => run(repo, { onlyGated: true, games: ['red', 'green'], spawn })).toThrow(
+            'no gated tests of green; the games with some: blue, red',
+        );
+        expect(seen).toEqual([]);
+        expect(runOptions([])).toEqual({});
+        expect(runOptions(['--only-gated'])).toEqual({ onlyGated: true });
+        expect(runOptions(['--only-gated', '--games', 'red,blue'])).toEqual({
+            onlyGated: true,
+            games: ['red', 'blue'],
+        });
+        for (const wrong of [
+            ['--games', 'red'],
+            ['--only-gated', '--games'],
+            ['--only-gated', '--games', ','],
+            ['--only-gated', 'red'],
+            ['--only-gated', '--games', 'red', 'blue'],
+        ])
+            expect(runOptions(wrong), wrong.join(' ')).toBeUndefined();
+    });
+
+    it('RELPAGE-21: a repo with no gated tests runs none of its others under --only-gated', () => {
+        git('init', '-q');
+        commit('feat: x', { 'plugin/red/plain.test.ts': 'it("x", () => {});\n' });
+        const { seen, spawn } = fakeVitest([]);
+        expect(run(repo, { onlyGated: true, spawn })).toBe(0);
+        expect(seen).toEqual([]);
+    });
+});
+
+describe('a plain check after a good run', () => {
+    it('RELPAGE-22: skips leave the pass of the same tree as it was, and the release goes through', () => {
+        releasedWithTwoGames();
+        run(repo, { onlyGated: true, spawn: fakeVitest([redPasses, bluePasses]).spawn });
+        const skips = [DISC_TEST, BLUE_TEST].map(file => ({ file, tests: ['skipped', 'passed'] }));
+        run(repo, { spawn: fakeVitest(skips).spawn });
+        expect(readGames()).toEqual({ red: PASSED, blue: PASSED });
+        expect(check().status).toBe(0);
+        /* on another tree the pass says nothing any more */
+        write('plugin/red/pack.ts', 'y');
+        run(repo, { spawn: fakeVitest(skips).spawn });
+        expect(readGames()).toMatchObject({ red: { passed: 1, skipped: 1 } });
+    });
+
+    const all = { passed: 3, skipped: 0, failed: 0 };
+    const some = { passed: 1, skipped: 2, failed: 0 };
+    const failed = { passed: 0, skipped: 0, failed: 1 };
+    it.each([
+        ['fewer skips replace more', some, all, false, all],
+        ['more skips leave fewer, with the discs asked for too', all, some, true, all],
+        ['a failure replaces a pass', all, failed, false, failed],
+        ['a plain check’s skips leave a failure', failed, some, false, failed],
+        ['the gated run’s skips replace a failure', failed, some, true, some],
+        ['a pass replaces a failure', failed, all, false, all],
+        /* the old form, with no count of failures */
+        [
+            'an old record’s pass is kept',
+            { passed: 3, skipped: 0 },
+            some,
+            false,
+            { passed: 3, skipped: 0 },
+        ],
+    ])('RELPAGE-22: %s', (_, was, now, onlyGated, kept) => {
+        const merged = mergeRecords(
+            { tree: 't', games: { red: was } },
+            { tree: 't', games: { red: now } },
+            { onlyGated },
+        );
+        expect(merged).toEqual({ tree: 't', games: { red: kept } });
+    });
+});
+
+describe('what it says, and the notes', () => {
+    it('RELPAGE-23: a setting read with findLocalEnv is named as the others are', () => {
+        /* put together here, as ENV is */
+        const read = (fn: string, name: string) => `const x = ${fn}Env('${name}', 'why');\n`;
+        const source = read('findLocal', 'RED_SAVES') + read('requireLocal', 'RED_RUN');
+        expect(wantedVariables(source)).toEqual(['RED_RUN', 'RED_SAVES']);
+    });
+
+    it('RELPAGE-24: the gated run ends with one line for each game in the record', () => {
+        releasedWithTwoGames();
+        run(repo, { onlyGated: true, games: ['red'], spawn: fakeVitest([redPasses]).spawn });
+        run(repo, { onlyGated: true, games: ['blue'], spawn: fakeVitest([blueFails], 1).spawn });
+        expect(said.slice(-2)).toEqual([
+            'gated tests of blue: 0 passed, 0 skipped, 1 failed',
+            'gated tests of red: 2 passed, 0 skipped, 0 failed',
+        ]);
+        const redSkips = fakeVitest([{ file: DISC_TEST, tests: ['skipped'] }]);
+        run(repo, { onlyGated: true, games: ['red'], spawn: redSkips.spawn });
+        expect(said.slice(-2)).toEqual([
+            'gated tests of blue: 0 passed, 0 skipped, 1 failed',
+            'gated tests of red: 2 passed, 0 skipped, 0 failed (from an earlier run on this tree: this one skipped more)',
+        ]);
+        expect(gameLines({ tree: 't', games: { red: { passed: 1, skipped: 2 } } })).toEqual([
+            'gated tests of red: 1 passed, 2 skipped, 0 failed',
+        ]);
+    });
+
+    it('RELPAGE-24: the report that ends the check names each game too', () => {
+        releasedWithTwoGames();
+        const tool = path.join(path.dirname(RELEASE_PAGE), 'gated-tests.mjs');
+        write('tools/gated-tests.mjs', fs.readFileSync(tool, 'utf8'));
+        run(repo, {
+            spawn: fakeVitest([redPasses, { file: BLUE_TEST, tests: ['skipped'] }]).spawn,
+        });
+        expect(said).toEqual([]);
+        const r = spawnSync(
+            process.execPath,
+            [path.join(repo, 'tools/gated-tests.mjs'), 'report'],
+            {
+                env: outsideGit,
+                encoding: 'utf8',
+            },
+        );
+        expect(r.stderr).toBe('');
+        expect(r.stdout.trim().split('\n')).toEqual([
+            `gated tests all skipped: ${BLUE_TEST} (1 skipped): wanted RED_DISC_PATH, RED_ROM_PATH`,
+            'gated tests of blue: 0 passed, 1 skipped, 0 failed',
+            'gated tests of red: 2 passed, 0 skipped, 0 failed',
+        ]);
+    });
+
+    it('RELPAGE-25: a "Not run" line committed after the run leaves its record good, and any other change does not', () => {
+        releasedWithTwoGames();
+        const skipsOne = { file: BLUE_TEST, tests: ['passed', 'skipped'] };
+        run(repo, { onlyGated: true, spawn: fakeVitest([redPasses, skipsOne]).spawn });
+        expect(check().stderr).toContain('The blue Game: 1 of its disc or cartridge tests skipped');
+        const notes = fs.readFileSync(path.join(repo, 'release-notes/1.0.1.md'), 'utf8');
+        commit('docs: what was not run', {
+            'release-notes/1.0.1.md': `${notes}\nNot run: blue: its save is elsewhere\n`,
+        });
+        const r = check();
+        expect(r.stderr).toBe('');
+        expect(r.status).toBe(0);
+        /* only the folder at the root: one of the name elsewhere counts */
+        commit('fix(red): doors', { 'plugin/red/release-notes/x.md': 'x' });
+        expect(check().stderr).toContain(
+            'The red Game: its disc or cartridge tests last ran on another tree',
+        );
+    });
+
+    it('RELPAGE-25: a gated file that names release-notes is refused, by the run and by the check of a release', () => {
+        releasedWithTwoGames();
+        /* an ordinary test may: no record speaks for it */
+        commit('test(red): the notes', {
+            'plugin/red/plain.test.ts': 'it("release-notes", () => {});\n',
+        });
+        run(repo, { onlyGated: true, spawn: fakeVitest([redPasses, bluePasses]).spawn });
+        expect(check().status).toBe(0);
+        commit('test(red): a disc test that reads the notes', {
+            [DISC_TEST]: `${SOURCE}it.skipIf(!disc)('reads release-notes/', () => {});\n`,
+        });
+        const refusal = `may not read release-notes/, which its record leaves out (RELPAGE-25): ${DISC_TEST}`;
+        const { seen, spawn } = fakeVitest([redPasses, bluePasses]);
+        expect(() => run(repo, { onlyGated: true, spawn })).toThrow(refusal);
+        expect(() => run(repo, { spawn })).toThrow(refusal);
+        expect(seen).toEqual([]);
+        expect(check().stderr).toContain(refusal);
     });
 });

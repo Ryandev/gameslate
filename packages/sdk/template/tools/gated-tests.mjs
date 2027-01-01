@@ -7,12 +7,14 @@
  *   node tools/gated-tests.mjs run      yarn test, keeping what ran: the record and the report
  *   node tools/gated-tests.mjs run --only-gated
  *                                       the gated files alone, on the machine that has the discs
+ *   node tools/gated-tests.mjs run --only-gated --games <id>,<id>
+ *                                       those of these games alone, added to the same tree's record
  *   node tools/gated-tests.mjs report   names each gated file with a skipped test, and the
- *                                       variable names it wanted (never a value)
+ *                                       variable names it wanted (never a value), then each game's result
  *
- * The record (`.gated-tests.json`, git-ignored) holds, per game, how many gated tests passed and
- * skipped and the tree they ran on: no path, no file name, no machine's name. The report file
- * (`.gated-tests.report.json`) holds paths and stays on this machine.
+ * The record (`.gated-tests.json`, git-ignored) holds, per game, how many gated tests passed,
+ * skipped and failed, and the tree they ran on: no path, no file name, no machine's name. The report
+ * file (`.gated-tests.report.json`) holds paths and stays on this machine.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,6 +24,8 @@ import { fileURLToPath } from 'node:url';
 
 export const RECORD_FILE = '.gated-tests.json';
 export const REPORT_FILE = '.gated-tests.report.json';
+/* left out of the tree a record is of: a "Not run" line is written after the run (RELPAGE-25) */
+const NOTES_DIR = 'release-notes';
 
 /* a test that gates itself on something: `it.skipIf(x)`, `describe.runIf(x)`, `x ? describe : describe.skip` */
 const GATES = /\.(?:skipIf|runIf)\s*\(|\?\s*(?:describe|it|test)(?:\.\w+)*\s*:/;
@@ -35,12 +39,12 @@ export const isGated = (file, source) =>
 /** The game a gated test file belongs to: `plugin/<id>/x.disc.test.ts` is `<id>`. */
 export const gameOfTest = file => /^plugin\/([^/]+)\//.exec(file)?.[1];
 
-/** The variable names a test file's source reads: a property of the environment, an index into it, or `requireLocalEnv` of a name. */
+/** The variable names a test file's source reads: a property of the environment, an index into it, or `requireLocalEnv` or `findLocalEnv` of a name. */
 export function wantedVariables(source) {
     const names = new Set();
     const shapes = [
         /\benv\.([A-Z][A-Z0-9_]+)\b/g,
-        /\b(?:env\[|requireLocalEnv\()\s*['"]([A-Z][A-Z0-9_]+)['"]/g,
+        /\b(?:env\[|(?:require|find)LocalEnv\()\s*['"]([A-Z][A-Z0-9_]+)['"]/g,
     ];
     for (const shape of shapes) for (const m of source.matchAll(shape)) names.add(m[1]);
     return [...names].sort();
@@ -49,16 +53,17 @@ export function wantedVariables(source) {
 /** The gated files of a vitest JSON report: `{ file, game, passed, skipped, failed }`, file from `root`. */
 export function gatedFiles(report, root, readSource) {
     const files = [];
-    for (const { name, assertionResults } of report.testResults) {
+    for (const { name, status, assertionResults } of report.testResults) {
         const file = path.relative(root, name).split(path.sep).join('/');
         if (gameOfTest(file) === undefined || !isGated(file, readSource(file))) continue;
-        const count = status => assertionResults.filter(a => a.status === status).length;
+        const count = result => assertionResults.filter(a => a.status === result).length;
         files.push({
             file,
             game: gameOfTest(file),
             passed: count('passed'),
             skipped: count('pending') + count('skipped') + count('todo'),
-            failed: count('failed'),
+            /* a file that couldn't be loaded failed with no test to show for it */
+            failed: count('failed') || (status === 'failed' ? 1 : 0),
         });
     }
     return files;
@@ -79,16 +84,50 @@ export function skippedLines(files, readSource) {
     return lines;
 }
 
-/** Per game: how many gated tests passed and skipped, on `tree`. Holds no path. */
+/** Per game: how many gated tests passed, skipped and failed, on `tree`; a failed game has no pass. Holds no path. */
 export function recordOf(files, tree) {
     const games = {};
     for (const f of files) {
         if (f.game === undefined) continue;
-        const was = games[f.game] ?? { passed: 0, skipped: 0 };
-        games[f.game] = { passed: was.passed + f.passed, skipped: was.skipped + f.skipped };
+        const was = games[f.game] ?? { passed: 0, skipped: 0, failed: 0 };
+        games[f.game] = {
+            passed: was.passed + f.passed,
+            skipped: was.skipped + f.skipped,
+            failed: was.failed + f.failed,
+        };
     }
+    for (const game of Object.values(games)) if (game.failed > 0) game.passed = 0;
     return { tree, games };
 }
+
+/** The record with a run's games put in: what `was` says of the same tree stays, unless the run knows better (RELPAGE-22). */
+export function mergeRecords(was, now, { onlyGated }) {
+    if (was?.tree !== now.tree) return now;
+    const games = { ...was.games };
+    for (const [id, next] of Object.entries(now.games)) {
+        const old = games[id];
+        /* a run without the discs only skips: it says nothing of a pass, nor, unasked, of a failure */
+        const knowsLess =
+            old !== undefined &&
+            !next.failed &&
+            next.skipped > old.skipped &&
+            !(old.failed && onlyGated);
+        if (!knowsLess) games[id] = next;
+    }
+    return { tree: now.tree, games };
+}
+
+/** One line for each game of a record: its counts, and whether the run just done, `now`, knew less than they say. */
+export const gameLines = (record, now) =>
+    Object.entries(record.games)
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(
+            ([id, g]) =>
+                `gated tests of ${id}: ${g.passed} passed, ${g.skipped} skipped, ${g.failed ?? 0} failed` +
+                (now?.games[id] && now.games[id] !== g
+                    ? ' (from an earlier run on this tree: this one skipped more)'
+                    : ''),
+        );
 
 const git = (repo, args, env = {}) =>
     execFileSync('git', ['-C', repo, ...args], {
@@ -97,30 +136,44 @@ const git = (repo, args, env = {}) =>
         stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
 
-/** The tree the working tree would commit: what is tracked or new and not ignored. */
-export function workingTree(repo) {
+/** The tree of what `fill` puts in an empty index, without the notes. */
+function treeWithoutNotes(repo, fill) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-gated-'));
     try {
         const env = { GIT_INDEX_FILE: path.join(dir, 'index') };
-        git(repo, ['add', '-A'], env);
+        git(repo, fill, env);
+        git(repo, ['rm', '-r', '-f', '-q', '--cached', '--ignore-unmatch', '--', NOTES_DIR], env);
         return git(repo, ['write-tree'], env);
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }
 }
 
-const RUN_GATED = 'node tools/gated-tests.mjs run --only-gated';
+/** The tree the working tree would commit, the notes left out: what is tracked or new and not ignored. */
+export const workingTree = repo => treeWithoutNotes(repo, ['add', '-A']);
+
+const readRecord = repo => {
+    const file = path.join(repo, RECORD_FILE);
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
+};
 
 /** One game's reason its gated tests don't vouch for this tree, or undefined when they do. */
-function reasonFor({ title, own, record, tree, excused }) {
+function reasonFor({ id, title, record, tree, excused }) {
+    const runIt = `node tools/gated-tests.mjs run --only-gated --games ${id}`;
+    const there = `run ${runIt} on this commit, where the discs are`;
     if (record === undefined)
-        return `${title}: no record of its disc or cartridge tests running (${RECORD_FILE}): run ${RUN_GATED} on this commit, where the discs are`;
+        return `${title}: no record of its disc or cartridge tests running (${RECORD_FILE}): ${there}`;
     if (record.tree !== tree)
-        return `${title}: its disc or cartridge tests last ran on another tree than this release's: run ${RUN_GATED} on this commit, where the discs are`;
+        return `${title}: its disc or cartridge tests last ran on another tree than this release's: ${there}`;
+    const own = record.games[id];
+    if (own === undefined)
+        return `${title}: no record of its disc or cartridge tests running on this commit: ${there}`;
+    if (own.failed)
+        return `${title}: ${own.failed} of its disc or cartridge tests failed on this commit: fix them and ${there}`;
     if (excused) return undefined;
-    const fix = `set the variables the check names and run ${RUN_GATED}, or write "Not run: <game id>: <why>" in the notes`;
-    if (!own || own.passed === 0)
-        return `${title}: its disc or cartridge tests all skipped on this commit (${own?.skipped ?? 0} skipped, 0 passed): ${fix}`;
+    const fix = `set the variables the check names and run ${runIt}, or write "Not run: <game id>: <why>" in the notes`;
+    if (own.passed === 0)
+        return `${title}: its disc or cartridge tests all skipped on this commit (${own.skipped} skipped, 0 passed): ${fix}`;
     if (own.skipped > 0)
         return `${title}: ${own.skipped} of its disc or cartridge tests skipped on this commit (${own.passed} passed): ${fix}`;
     return undefined;
@@ -133,9 +186,17 @@ function gatedPaths(repo, at) {
         : git(repo, ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'plugin/']);
     const source = f =>
         at ? git(repo, ['show', `${at}:${f}`]) : fs.readFileSync(path.join(repo, f), 'utf8');
-    return [...new Set(names.split('\n'))]
+    const gated = [...new Set(names.split('\n'))]
+        /* a file taken out and not committed yet is still listed */
+        .filter(f => at || fs.existsSync(path.join(repo, f)))
         .filter(f => gameOfTest(f) !== undefined && f.endsWith('.test.ts'))
         .filter(f => isGated(f, source(f)));
+    const readsNotes = gated.filter(f => source(f).includes(NOTES_DIR));
+    if (readsNotes.length)
+        throw new Error(
+            `a disc or cartridge test may not read ${NOTES_DIR}/, which its record leaves out (RELPAGE-25): ${readsNotes.join(', ')}`,
+        );
+    return gated;
 }
 
 /** A game with gated tests at `at`, and no record of them passing on that tree, is named. */
@@ -143,14 +204,13 @@ export function gatedProblems({ repo, at, games, notRun = [] }) {
     const gated = new Set(gatedPaths(repo, at).map(gameOfTest));
     const wanted = games.filter(g => gated.has(g.id));
     if (!wanted.length) return [];
-    const file = path.join(repo, RECORD_FILE);
-    const record = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
-    const tree = git(repo, ['rev-parse', `${at}^{tree}`]);
+    const record = readRecord(repo);
+    const tree = treeWithoutNotes(repo, ['read-tree', at]);
     return wanted
         .map(g =>
             reasonFor({
+                id: g.id,
                 title: g.title,
-                own: record?.games?.[g.id],
                 record,
                 tree,
                 excused: notRun.includes(g.id),
@@ -169,24 +229,64 @@ export function requireGatedTests({ repo, at = 'HEAD', notes, release }) {
         throw new Error(`disc or cartridge tests that didn't run:\n- ${problems.join('\n- ')}`);
 }
 
-/** Runs the tests (the gated files alone with `onlyGated`), writes the report and the record; the exit status. */
-export function run(repo, { onlyGated = false, spawn = spawnSync } = {}) {
+/** The gated files to run: all of them, or those of `games`, each of which must have some. */
+function filesOf(repo, games) {
+    const all = gatedPaths(repo, undefined);
+    if (!games) return all;
+    const known = new Set(all.map(gameOfTest));
+    const unknown = games.filter(g => !known.has(g));
+    if (unknown.length)
+        throw new Error(
+            `no gated tests of ${unknown.join(', ')}; the games with some: ${[...known].sort().join(', ')}`,
+        );
+    return all.filter(f => games.includes(gameOfTest(f)));
+}
+
+/** What a run says of its gated files, or undefined when nothing can be told from it. */
+function resultsOf({ repo, out, status, wanted, readSource }) {
+    if (!fs.existsSync(out)) return undefined;
+    const report = JSON.parse(fs.readFileSync(out, 'utf8'));
+    /* it failed, and no file says why: an error outside every test, which could touch any of them */
+    if (status !== 0 && !report.testResults.some(f => f.status === 'failed')) return undefined;
+    const files = gatedFiles(report, repo, readSource);
+    if (status === 0) return files;
+    const told = new Set(files.map(f => f.file));
+    const lost = wanted.filter(f => !told.has(f));
+    return [
+        ...files,
+        ...lost.map(file => ({ file, game: gameOfTest(file), passed: 0, skipped: 0, failed: 1 })),
+    ];
+}
+
+/** Runs the tests (the gated files alone with `onlyGated`, of `games` alone when given), writes the report and the record; the exit status. */
+export function run(repo, { onlyGated = false, games, spawn = spawnSync } = {}) {
+    const wanted = filesOf(repo, games);
+    /* vitest given no file runs them all */
+    if (onlyGated && !wanted.length) {
+        console.log('no gated tests in this repo');
+        return 0;
+    }
+    /* the tree the tests see: an edit made during the run is not what they vouch for */
+    const tree = workingTree(repo);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-gated-'));
     const out = path.join(dir, 'report.json');
     try {
-        const which = onlyGated ? ['vitest', 'run', ...gatedPaths(repo, undefined)] : ['test'];
+        const which = onlyGated ? ['vitest', 'run', ...wanted] : ['test'];
         const { status } = spawn(
             'yarn',
             [...which, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`],
             { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] },
         );
-        if (status !== 0) return status ?? 1;
         const readSource = f => fs.readFileSync(path.join(repo, f), 'utf8');
-        const files = gatedFiles(JSON.parse(fs.readFileSync(out, 'utf8')), repo, readSource);
+        const files = resultsOf({ repo, out, status, wanted, readSource });
+        if (files === undefined) return status || 1;
         fs.writeFileSync(path.join(repo, REPORT_FILE), `${JSON.stringify(files)}\n`);
-        const record = recordOf(files, workingTree(repo));
+        const now = recordOf(files, tree);
+        const record = mergeRecords(readRecord(repo), now, { onlyGated });
         fs.writeFileSync(path.join(repo, RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
-        return 0;
+        /* the whole check ends with `report`, which prints them */
+        if (onlyGated) for (const line of gameLines(record, now)) console.log(line);
+        return status ?? 1;
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -196,16 +296,33 @@ function report(repo) {
     const files = JSON.parse(fs.readFileSync(path.join(repo, REPORT_FILE), 'utf8'));
     for (const line of skippedLines(files, f => fs.readFileSync(path.join(repo, f), 'utf8')))
         console.log(line);
+    const record = readRecord(repo);
+    if (record) for (const line of gameLines(record)) console.log(line);
+}
+
+const USAGE = 'usage: gated-tests.mjs run [--only-gated [--games <id>,<id>]] | report';
+
+/** The options of `run`, or undefined when they make no sense. */
+export function runOptions(args) {
+    if (!args.length) return {};
+    const [only, flag, list, ...rest] = args;
+    if (only !== '--only-gated' || rest.length) return undefined;
+    if (flag === undefined) return { onlyGated: true };
+    const games = list?.split(',').filter(Boolean);
+    return flag === '--games' && games?.length ? { onlyGated: true, games } : undefined;
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-    const [command, flag] = process.argv.slice(2);
-    if (command === 'run' && (flag === undefined || flag === '--only-gated'))
-        process.exit(run(repo, { onlyGated: flag === '--only-gated' }));
-    else if (command === 'report') report(repo);
-    else {
-        console.error('usage: gated-tests.mjs run [--only-gated] | report');
-        process.exit(1);
+    const [command, ...args] = process.argv.slice(2);
+    const options = command === 'run' ? runOptions(args) : undefined;
+    try {
+        if (options) process.exitCode = run(repo, options);
+        else if (command === 'report' && !args.length) report(repo);
+        else throw new Error(USAGE);
+    } catch (err) {
+        /* said in one line: a wrong name or flag is the caller's to put right */
+        console.error(err instanceof Error ? err.message : err);
+        process.exitCode = 1;
     }
 }
