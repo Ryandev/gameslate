@@ -425,14 +425,14 @@ describe('the safety section', () => {
             .split('\n## ')[2]
             ?.match(/^- \*\*/gm);
         expect(list).toHaveLength(8);
-        /* the hourly check is Linux's: the Windows build has no timer (UPDATES-17) */
-        expect(fetches).toMatch(/a minute after it starts and then hourly/);
+        /* the timer is Linux's: the Windows build has none (UPDATES-17) */
+        expect(fetches).toMatch(/a minute after it starts and then looks every\s+hour/);
         expect(fetches).toMatch(
             /In the Windows tester build only the check for Mabel's own updates \(below\) runs on a timer/,
         );
-        expect(fetches).toMatch(/when you open the settings \(at most once a minute\)/);
+        expect(fetches).toMatch(/when you open the settings\s+under the same rule/);
         expect(read('packages/daemon/src/install/update-timers.ts')).toMatch(
-            /if \(testerBuild\) return \[\]/,
+            /if \(deps\.testerBuild\) return \[\]/,
         );
         expect(read('docs/specs/updates.md')).toMatch(
             /never re-read on a timer in the tester's build/,

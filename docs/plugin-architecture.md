@@ -841,7 +841,7 @@ The boundary is made real inside this repo first, then repos are split:
    from (PLUGINS-09).
    The zip reader refuses symlinks, absolute and `..` names, encryption, zip64, and more than
    5,000 entries, 32 MiB per file or 128 MiB in all (`packages/daemon/src/install/`). Each manifest
-   URL is re-read a minute after start, hourly, and when the cog opens; a newer version asking for
+   URL is re-read a minute after start, then when a day has passed since the last check (looked at hourly), and when the cog opens under the same rule (PLUGINS-100); a newer version asking for
    the same or fewer permissions installs itself once none of its games is running (per-plugin
    switch, on by default), and one asking for more waits for consent to exactly that version (the
    confirmation carries its zip's sha256). A version whose zip passed its hash and then failed

@@ -26,7 +26,7 @@ import { inspectForInstall } from '../plugins/loader.js';
 import { settleAtStart } from './install-recovery.js';
 import { readInstallState, STATE_FILE } from './install-state.js';
 import { PluginInstaller } from './installer.js';
-import type { KnownEntry } from './known-plugins.js';
+import { latestManifestUrl, type KnownEntry } from './known-plugins.js';
 
 describe('PluginInstaller: adding a plugin by URL', () => {
     it('previews the plugin, its games and permissions without installing anything', async () => {
@@ -1018,9 +1018,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
             url: entry.url,
             autoUpdate: false,
         });
-        /* never looked at again by itself */
+        /* looked at again only at the link the core makes from the index (PLUGINS-97) */
         await installer.checkForUpdates();
-        expect(s.net.requests).toEqual([entry.url]);
+        expect(s.net.requests).toEqual([entry.url, latestManifestUrl(entry.repo)]);
         expect(installer.info('demo', path.join(root, 'plugins', 'demo'))).toMatchObject({
             updates: false,
             autoUpdate: false,

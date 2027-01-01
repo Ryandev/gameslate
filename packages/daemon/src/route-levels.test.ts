@@ -70,7 +70,7 @@ function fullContext(): HttpContext {
         registry: new Map(),
         pluginControl: emptyPluginControl(tmp, {
             installer,
-            routes: new InstallRoutes(installer, () => 0, path.join(tmp, 'plugins-wanted.json')),
+            routes: new InstallRoutes(installer, path.join(tmp, 'plugins-wanted.json')),
         }),
         problems: new ProblemRoutes({ log, coreVersion: '2.0.0', webDistDir, os: 'linux x64' }),
         updates: new UpdateRoutes(null),

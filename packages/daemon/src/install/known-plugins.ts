@@ -43,12 +43,19 @@ export const KnownEntryFieldsSchema = z.object({
     manifest: PluginManifestSchema,
 });
 
+/** The zip of a release in its repository (SETTINGS-87's shape), made by the core. */
+export const releaseZipUrl = (repo: string, id: string, version: string): string =>
+    `https://github.com/${repo}/releases/download/v${version}/${id}-${version}.zip`;
+
+/** The link of an index plugin's newest manifest, made by the core from the index (PLUGINS-97). */
+export const latestManifestUrl = (repo: string): string =>
+    `https://github.com/${repo}/releases/latest/download/manifest.json`;
+
 /* the shape SETTINGS-86, 87 name, held at runtime as well as by the build's test */
 export const namesItsOwnRelease = (k: z.infer<typeof KnownEntryFieldsSchema>): boolean =>
     k.manifest.id === k.id &&
     k.manifest.version === k.version &&
-    k.url ===
-        `https://github.com/${k.repo}/releases/download/v${k.version}/${k.id}-${k.version}.zip`;
+    k.url === releaseZipUrl(k.repo, k.id, k.version);
 export const OWN_RELEASE_MESSAGE = 'a known plugin names its own id, version and release zip';
 
 const KnownEntrySchema = KnownEntryFieldsSchema.refine(namesItsOwnRelease, OWN_RELEASE_MESSAGE);
