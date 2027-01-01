@@ -76,6 +76,9 @@ export async function checkedEntry(
          * the player sees it; its kind goes to the daily check's record */
         const said = e instanceof Error ? e.message : String(e);
         log('update check for %s failed: %s', id, said);
-        return { entry: { ...entry, checkError: said }, failure: failureKindOf(e) };
+        const failure = failureKindOf(e);
+        /* an index plugin's failure is said in the core's words, never a plugin's or a server's text */
+        const shown = index ? CHECK_FAILURE_SENTENCES[failure] : said;
+        return { entry: { ...entry, checkError: shown }, failure };
     }
 }

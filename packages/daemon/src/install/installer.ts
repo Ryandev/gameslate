@@ -353,7 +353,9 @@ export class PluginInstaller {
     /** Re-reads every manifest: a plugin added by link at its link, an index plugin at the link
      * the core makes from the index (PLUGINS-97); then installs the updates that may install
      * themselves. Says how many plugins it asked about and how the first failure failed. */
-    checkForUpdates(): Promise<{ checked: number; failure: CheckFailureKind | null }> {
+    checkForUpdates(
+        which: { indexPlugins: boolean } = { indexPlugins: true },
+    ): Promise<{ checked: number; failure: CheckFailureKind | null }> {
         return this.serial(async () => {
             this.retryAfterCheck.clear();
             let checked = 0;
@@ -362,7 +364,11 @@ export class PluginInstaller {
                 const index = entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined;
                 /* a zip added by its address has no manifest; an index plugin the index has
                  * dropped has no link to make */
-                if (entry.kind === 'zip' || (entry.kind === 'index' && !index)) continue;
+                if (
+                    entry.kind === 'zip' ||
+                    (entry.kind === 'index' && !(index && which.indexPlugins))
+                )
+                    continue;
                 const result = await checkedEntry(this.opts, id, entry, index);
                 this.save(id, result.entry);
                 checked++;

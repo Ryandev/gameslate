@@ -177,9 +177,13 @@ export type Fetched =
       };
 
 /** The `.zip.sha256` beside a zip URL: its hash, or null when there is none (a 404). */
-async function sidecarHash(fetchFn: FetchFn, zipUrl: string): Promise<string | null> {
+async function sidecarHash(
+    fetchFn: FetchFn,
+    zipUrl: string,
+    hostOk?: (url: URL) => boolean,
+): Promise<string | null> {
     const url = `${zipUrl}.sha256`;
-    const resp = await get(fetchFn, url, url);
+    const resp = await get(fetchFn, url, url, hostOk);
     if (resp.status === HTTP_NOT_FOUND) return null;
     guard(resp.ok, `${url}: HTTP ${resp.status}`);
     const text = (await readCapped(resp, SIDECAR_MAX_BYTES, url)).toString('utf8');
@@ -199,7 +203,7 @@ export async function fetchPluginSource(
     const { body } = await download(fetchFn, url, BUNDLE_MAX_BYTES, url, hostOk);
     if (body.subarray(0, ZIP_MAGIC.length).equals(ZIP_MAGIC)) {
         const sha256 = sha256Of(body);
-        const published = await sidecarHash(fetchFn, url);
+        const published = await sidecarHash(fetchFn, url, hostOk);
         guard(
             !published || published === sha256,
             `the zip's sha256 is ${sha256}, its .sha256 file says ${published}`,

@@ -5,6 +5,7 @@ import { firstStartRig, pinFor } from '../testing/first-start-rig.js';
 import { makeRelease, type ReleaseOptions } from '../testing/plugin-release.js';
 import { root, versionOn } from '../testing/install-harness.js';
 import { PluginInstaller } from './installer.js';
+import { CHECK_FAILURE_SENTENCES } from './update-check.js';
 import { readInstallState, STATE_FILE } from './install-state.js';
 import { latestManifestUrl, releaseZipUrl, type KnownEntry } from './known-plugins.js';
 import { readUpdateState, UPDATE_STATE_FILE, writeUpdateState } from './update-state.js';
@@ -94,7 +95,7 @@ describe('PLUGINS-97: an index plugin’s link is made by the core', () => {
         publish('1.1.0', { id: 'other', games: ['other-game'] });
         const outcome = await installer.checkForUpdates();
         expect(outcome).toEqual({ checked: 1, failure: 'wrong-plugin' });
-        expect(infoOf(installer)?.checkError).toMatch(/now serves other/);
+        expect(infoOf(installer)?.checkError).toBe(CHECK_FAILURE_SENTENCES['wrong-plugin']);
         expect(versionOn()).toBe('1.0.0');
         expect(rig.requests).toEqual([latestManifestUrl('o/mabel-demo')]);
     });
@@ -107,7 +108,7 @@ describe('PLUGINS-97: an index plugin’s link is made by the core', () => {
         rig.s.routes.set('https://evil.example/manifest.json', '{}');
         const outcome = await installer.checkForUpdates();
         expect(outcome.failure).toBe('unreadable');
-        expect(infoOf(installer)?.checkError).toMatch(/evil\.example.*refused/);
+        expect(infoOf(installer)?.checkError).toBe(CHECK_FAILURE_SENTENCES.unreadable);
         expect(rig.requests).toEqual([latestManifestUrl('o/mabel-demo')]);
         expect(versionOn()).toBe('1.0.0');
     });
@@ -123,6 +124,29 @@ describe('PLUGINS-97: an index plugin’s link is made by the core', () => {
         expect(rig.requests).not.toContain('https://evil.example/demo.zip');
         expect(versionOn()).toBe('1.0.0');
         expect(infoOf(installer)?.checkError).toMatch(/refused/);
+    });
+
+    it('a link that serves a zip has its sidecar fetched on GitHub only, and is refused', async () => {
+        const { rig, installer, publish } = await installedFrom('o/mabel-demo');
+        const release = publish('1.1.0');
+        const link = latestManifestUrl('o/mabel-demo');
+        rig.s.routes.set(link, release.zip);
+        rig.s.routes.set(`${link}.sha256`, { location: 'https://evil.example/x.sha256' });
+        rig.s.routes.set('https://evil.example/x.sha256', 'a'.repeat(64));
+        const outcome = await installer.checkForUpdates();
+        expect(outcome.failure).toBe('unreadable');
+        expect(rig.requests).not.toContain('https://evil.example/x.sha256');
+    });
+
+    it('PLUGINS-100: the cog opening asks no index plugin; the daily check does', async () => {
+        const { rig, installer, publish } = await installedFrom('o/mabel-demo');
+        publish('1.1.0');
+        const cog = await installer.checkForUpdates({ indexPlugins: false });
+        expect(cog).toEqual({ checked: 0, failure: null });
+        expect(rig.requests).toEqual([]);
+        expect(versionOn()).toBe('1.0.0');
+        await installer.checkForUpdates();
+        expect(rig.requests).toContain(latestManifestUrl('o/mabel-demo'));
     });
 
     it('the autoUpdate false saved with an index install is not a choice: a newer version installs itself', async () => {

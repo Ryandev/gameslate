@@ -121,7 +121,8 @@ export class InstallRoutes {
         if (this.now() - this.lastCheckAt >= CHECK_THROTTLE_MS) {
             this.lastCheckAt = this.now();
             /* the outcome is the daily timer's to record; this only re-reads the manifests */
-            void (await this.installer.checkForUpdates());
+            /* index plugins are checked by the daily timer (PLUGINS-100), not each time the cog opens */
+            void (await this.installer.checkForUpdates({ indexPlugins: false }));
         }
         return { ok: true };
     }
