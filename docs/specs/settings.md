@@ -1907,7 +1907,8 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-312** A plugin's state is one of these words after a mark, the first that holds: "Update
   wants a new permission" (waiting on you, the only amber), "Update ready", "Needs an update", "Not
   tested with this version", "Not checked" (its last update check failed; SETTINGS-907), "Built in", "Up to date". A plain zip,
-  which gets no update checks, says "No updates: added from a zip" and never "Up to date".
+  which gets no update checks, says "No updates: added from a zip" and never "Up to date". A plugin from Mabel's own list is
+  checked and updated too, so it never says that.
 - **SETTINGS-313** Each plugin page has its own address, `#settings/plugins/<id>`, and its
   credits `#settings/plugins/<id>/credits`. The id is matched against the plugins the PC lists and
   is never used to build a path or HTML: an id the PC doesn't list opens the Plugins list. Breadcrumbs

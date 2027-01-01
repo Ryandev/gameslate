@@ -19,7 +19,11 @@ import { REFUSAL_WORDS, updateBadge } from '../connection/updates.js';
 import { mabelPart } from '../connection/updates-mabel.js';
 import { UNPAIRED_NOTE } from './pairing-notes.js';
 import {
+    PLUGINS_SWITCH_UNREAD,
+    SWITCHES_DISAGREE,
     UNREACHED,
+    UPDATES_HOLD_MS,
+    UPDATES_IDLE_POLL_MS,
     UPDATES_POLL_MS,
     UpdatesSection,
     useUpdates,
@@ -44,7 +48,8 @@ const mabel = (status: UpdateStatus, over: Partial<Running> = {}): Running => ({
     lastCheckAt: null,
     status,
     staged: null,
-    plugins: PLUGINS,
+    /* the one switch sets both (UPDATES-36) */
+    plugins: { ...PLUGINS, on: over.on ?? true },
     ...over,
 });
 const linux = (
@@ -227,6 +232,27 @@ describe('UpdatesSection: the page', () => {
         const s = section({ updater: false, plugins: { ...PLUGINS, on: null } });
         expect(s.button(/Keep Mabel up to date/)?.disabled).toBe(true);
         expect(s.text()).toContain("Whether plugins update by themselves can't be read.");
+    });
+
+    it('UPDATES-40: with Mabel’s switch and the plugins’ not the same, or the plugins’ unreadable, the page says so in one line', () => {
+        const disagree = section(
+            mabel({ kind: 'up-to-date' }, { on: true, plugins: { ...PLUGINS, on: false } }),
+        );
+        expect(disagree.container.querySelector('.update-warning')?.textContent).toBe(
+            SWITCHES_DISAGREE,
+        );
+        disagree.unmount();
+        const unread = section(
+            mabel({ kind: 'up-to-date' }, { on: true, plugins: { ...PLUGINS, on: null } }),
+        );
+        expect(unread.container.querySelector('.update-warning')?.textContent).toBe(
+            PLUGINS_SWITCH_UNREAD,
+        );
+        unread.unmount();
+        const same = section(
+            mabel({ kind: 'up-to-date' }, { on: true, plugins: { ...PLUGINS, on: true } }),
+        );
+        expect(same.container.querySelector('.update-warning')).toBeNull();
     });
 
     it('UPDATES-19: notes show as text, a bullet mark is dropped, and no link or markup is made', () => {
@@ -466,7 +492,7 @@ describe('UpdatesSection: a version that did not install (UPDATES-43, UPDATES-26
         [
             'Windows: put back',
             mabel({ kind: 'put-back', version: '2.7.0' }, { on: false }),
-            "Mabel 2.7.0 didn't start, so 2.6.0 was put back. It won't install by itself again.",
+            "Mabel 2.7.0 didn't start, so Mabel 2.6.0 was put back. It won't install by itself again.",
         ],
         [
             'Linux: put back, it failed',
@@ -479,9 +505,24 @@ describe('UpdatesSection: a version that did not install (UPDATES-43, UPDATES-26
             "Mabel 2.7.0 didn't finish installing. You still have 2.6.0.",
         ],
         [
+            'Linux: put back, it ended each time it started',
+            linux({ kind: 'put-back', version: '2.7.0', why: 'crashed' }),
+            "Mabel 2.7.0 didn't start, so Mabel 2.6.0 was put back. It won't install by itself again.",
+        ],
+        [
+            'Linux: put back, it ran and did not answer',
+            linux({ kind: 'put-back', version: '2.7.0', why: 'no-answer' }),
+            "Mabel 2.7.0 started but didn't answer in time, so Mabel 2.6.0 was put back. It won't install by itself again.",
+        ],
+        [
+            'Linux: the old one is back and silent (code 14), switch on or off',
+            linux({ kind: 'failed', reason: 'silent' }),
+            "Mabel didn't answer after the update, so the old one was put back. It won't install by itself again.",
+        ],
+        [
             'Linux: held',
             linux({ kind: 'held', version: '2.7.0' }),
-            "Mabel 2.7.0 didn't start, so 2.6.0 was put back. It won't install by itself again.",
+            "Mabel 2.7.0 didn't start, so Mabel 2.6.0 was put back. It won't install by itself again.",
         ],
         [
             'Linux: not picked up in 30 s',
@@ -503,6 +544,78 @@ describe('UpdatesSection: a version that did not install (UPDATES-43, UPDATES-26
         },
     );
 
+    it('LINUXINSTALL-71: a failed or refused word is forgotten after a later check, or for another version, and Install is back', () => {
+        const words: LinuxOutcome[] = [
+            { kind: 'failed', reason: 'unreachable' },
+            { kind: 'refused', reason: 'zip-mismatch' },
+        ];
+        for (const word of words) {
+            const later = section(
+                linux(word, { kind: 'none' }, { on: false, lastCheckAt: CHECKED_AT + 1 }, found()),
+            );
+            expect(lines(later)).toContain('Mabel 2.7.0 is available.');
+            expect(later.container.querySelector('.update-warning')).toBeNull();
+            later.click(later.button('Install'));
+            expect(later.acts).toEqual([{ route: 'install', body: {} }]);
+            later.unmount();
+            /* not after it: the word is still the newest thing said */
+            const same = section(
+                linux(word, { kind: 'none' }, { on: false, lastCheckAt: CHECKED_AT }, found()),
+            );
+            expect(same.container.querySelector('.update-warning')).not.toBeNull();
+            same.unmount();
+            /* put in by hand: what runs is not what made the word, so Up to date shows */
+            const byHand = section({
+                ...linux(null),
+                linux: {
+                    request: { kind: 'none' },
+                    result: {
+                        format: 1,
+                        at: CHECKED_AT,
+                        asked: 'idle',
+                        installed: '2.5.0',
+                        outcome: word,
+                    },
+                },
+            });
+            expect(lines(byHand)).toEqual(['Mabel 2.6.0', 'Up to date.']);
+            byHand.unmount();
+        }
+    });
+
+    it('LINUXINSTALL-71: a failed install has Try again while a version is found, and not otherwise', () => {
+        for (const on of [true, false]) {
+            const withVersion = section(
+                linux({ kind: 'failed', reason: 'disk' }, { kind: 'none' }, { on }, found()),
+            );
+            expect(withVersion.button('Try again')).toBeDefined();
+            withVersion.unmount();
+            const without = section(
+                linux({ kind: 'failed', reason: 'disk' }, { kind: 'none' }, { on }),
+            );
+            expect(without.button('Try again')).toBeUndefined();
+            without.unmount();
+        }
+    });
+
+    it('LINUXINSTALL-71: code 14 never says it installs once you stop playing, and a later check does not undo it', () => {
+        for (const on of [true, false]) {
+            const s = section(
+                linux(
+                    { kind: 'failed', reason: 'silent' },
+                    { kind: 'none' },
+                    { on, lastCheckAt: CHECKED_AT + 1 },
+                    found(),
+                ),
+            );
+            expect(s.text()).not.toContain('installs once you stop playing');
+            expect(s.container.querySelector('.update-warning')?.textContent).toContain(
+                "It won't install by itself again.",
+            );
+            s.unmount();
+        }
+    });
+
     it('Linux: half installed says to run the install line again, with Copy and no Try again', () => {
         const s = section(linux({ kind: 'half-installed', version: '2.7.0' }));
         expect(s.container.querySelector('.update-warning')?.textContent).toBe(
@@ -515,7 +628,7 @@ describe('UpdatesSection: a version that did not install (UPDATES-43, UPDATES-26
     it('UPDATES-26: with no version to name (the switch turned off) there is the sentence and no Try again', () => {
         const s = section(mabel({ kind: 'put-back', version: null }, { on: false }));
         expect(s.container.querySelector('.update-warning')?.textContent).toBe(
-            "An update didn't start, so 2.6.0 was put back. Updates were turned off so it doesn't install again.",
+            "An update didn't start, so Mabel 2.6.0 was put back. Updates were turned off so it doesn't install again.",
         );
         expect(s.button('Try again')).toBeUndefined();
     });
@@ -793,19 +906,144 @@ describe('useUpdates (UPDATES-46)', () => {
         try {
             const pc = heldPc();
             const h = renderHook(() => useUpdates());
-            await pc.last(PC).answer(answer({ kind: 'checking' }));
+            await pc.last(PC).answer(answer({ kind: 'up-to-date' }));
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(UPDATES_IDLE_POLL_MS);
+            });
+            await pc.last(PC).drop();
+            expect(h.result.current.error).toBe(UNREACHED);
+            expect(h.result.current.data).toMatchObject({ status: { kind: 'up-to-date' } });
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(UPDATES_IDLE_POLL_MS);
+            });
+            await pc.last(PC).answer(answer({ kind: 'up-to-date' }));
+            expect(h.result.current.error).toBeNull();
+            expect(h.result.current.data).toMatchObject({ status: { kind: 'up-to-date' } });
+            h.unmount();
+        } finally {
+            warn.mockRestore();
+            vi.useRealTimers();
+        }
+    });
+
+    const fakeTime = () =>
+        vi.useFakeTimers({
+            toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'],
+        });
+
+    it('UPDATES-46: with the page open and nothing running it asks every 30 s, and again when the link returns or the page wakes', async () => {
+        fakeTime();
+        try {
+            const pc = heldPc();
+            const h = renderHook(() => useUpdates());
+            await pc.last(PC).answer(answer({ kind: 'up-to-date' }));
+            expect(pc.count(PC)).toBe(1);
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(UPDATES_IDLE_POLL_MS - 1);
+            });
+            expect(pc.count(PC)).toBe(1);
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(1);
+            });
+            expect(pc.count(PC)).toBe(2);
+            await pc.last(PC).answer(answer({ kind: 'up-to-date' }));
+            act(() => {
+                window.dispatchEvent(new Event('online'));
+            });
+            expect(pc.count(PC)).toBe(3);
+            act(() => {
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            expect(pc.count(PC)).toBe(4);
+            h.unmount();
+            act(() => {
+                window.dispatchEvent(new Event('online'));
+            });
+            expect(pc.count(PC)).toBe(4);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('UPDATES-46: while an update installs, reads lost for under 10 minutes say nothing; after that they do', async () => {
+        fakeTime();
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const pc = heldPc();
+            const h = renderHook(() => useUpdates());
+            await pc
+                .last(PC)
+                .answer(
+                    linux(
+                        { kind: 'working', step: 'installing', version: '2.7.0' },
+                        { kind: 'none' },
+                        {},
+                        found(),
+                    ),
+                );
+            await pc.last(PC).drop();
+            expect(h.result.current.error).toBeNull();
+            for (
+                let passed = 0;
+                passed < UPDATES_HOLD_MS - UPDATES_POLL_MS;
+                passed += UPDATES_POLL_MS
+            ) {
+                await act(async () => {
+                    await vi.advanceTimersByTimeAsync(UPDATES_POLL_MS);
+                });
+                await pc.last(PC).drop();
+            }
+            expect(h.result.current.error).toBeNull();
             await act(async () => {
                 await vi.advanceTimersByTimeAsync(UPDATES_POLL_MS);
             });
             await pc.last(PC).drop();
             expect(h.result.current.error).toBe(UNREACHED);
-            expect(h.result.current.data).toMatchObject({ status: { kind: 'checking' } });
+            /* an answer starts the count again */
             await act(async () => {
                 await vi.advanceTimersByTimeAsync(UPDATES_POLL_MS);
             });
-            await pc.last(PC).answer(answer({ kind: 'up-to-date' }));
+            await pc
+                .last(PC)
+                .answer(
+                    linux(
+                        { kind: 'working', step: 'installing', version: '2.7.0' },
+                        { kind: 'none' },
+                        {},
+                        found(),
+                    ),
+                );
             expect(h.result.current.error).toBeNull();
-            expect(h.result.current.data).toMatchObject({ status: { kind: 'up-to-date' } });
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(UPDATES_POLL_MS);
+            });
+            await pc.last(PC).drop();
+            expect(h.result.current.error).toBeNull();
+            h.unmount();
+        } finally {
+            warn.mockRestore();
+            vi.useRealTimers();
+        }
+    });
+
+    it('UPDATES-46: a press that was lost, older than an answer already taken, says nothing', async () => {
+        fakeTime();
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const pc = heldPc();
+            const h = renderHook(() => useUpdates());
+            await pc.last(PC).answer(answer({ kind: 'up-to-date' }));
+            act(() => h.result.current.act({ route: 'check', body: {} }));
+            act(() => {
+                window.dispatchEvent(new Event('online'));
+            });
+            await pc.last(PC).answer(answer({ kind: 'up-to-date' }));
+            await pc.last('POST /api/updates/check').drop();
+            expect(h.result.current.error).toBeNull();
+            /* one newer than the answer taken is said */
+            act(() => h.result.current.act({ route: 'check', body: {} }));
+            await pc.last('POST /api/updates/check').drop();
+            expect(h.result.current.error).toBe(UNREACHED);
             h.unmount();
         } finally {
             warn.mockRestore();

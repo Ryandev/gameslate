@@ -156,8 +156,16 @@ export class LinuxUpdates implements SettingsUpdater {
         return this.looks.outcome;
     }
 
+    /* a `working` older than any step takes was cut off: the page is not told it is still installing
+     * (LINUXINSTALL-74); the request still counts the run's age for itself */
+    private isCutOff(result: LinuxResult | null): boolean {
+        if (result?.outcome.kind !== 'working') return false;
+        const now = this.opts.now();
+        return result.at <= now && now - result.at >= STEP_AT_MOST_MS;
+    }
+
     private linuxPart(result: LinuxResult | null): LinuxUpdatesPart {
-        return { result, request: this.request(result) };
+        return { result: this.isCutOff(result) ? null : result, request: this.request(result) };
     }
 
     /* the updater takes one request at a time: one left during a run waits until that run has ended */

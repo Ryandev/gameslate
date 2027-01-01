@@ -393,6 +393,24 @@ describe('a request made during a run of the updater', () => {
     });
 });
 
+describe('a result left at working', () => {
+    it('LINUXINSTALL-74: is in the answer for 70 minutes, and after that the updater cut it off and it is not', () => {
+        const s = setup();
+        const updates = s.make();
+        s.pc.now = 1_000_000;
+        s.say({ kind: 'working', step: 'installing', version: '2.7.0' });
+        const at = s.pc.now;
+        s.pc.now = at + 70 * MINUTE - 1;
+        expect(updates.view().linux?.result?.outcome.kind).toBe('working');
+        s.pc.now = at + 70 * MINUTE;
+        expect(updates.view().linux?.result).toBeNull();
+        /* a word that is not at work stays as long as it is there */
+        s.say({ kind: 'failed', reason: 'unreachable' });
+        s.pc.now += DAY;
+        expect(updates.view().linux?.result?.outcome.kind).toBe('failed');
+    });
+});
+
 describe('the switch as the updater reads it from the disk', () => {
     const switchOf = (s: ReturnType<typeof setup>) => ({
         configDir: s.configDir,

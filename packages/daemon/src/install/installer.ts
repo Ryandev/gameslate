@@ -141,6 +141,13 @@ export class PluginInstaller {
         return keptDir !== undefined && path.dirname(path.resolve(dir)) === path.resolve(keptDir);
     }
 
+    /* a plain zip has no manifest to look at, and an index plugin the index dropped has no link to make;
+     * a manifest plugin and one of the core's index are both looked at (checkForUpdates) */
+    private isChecked(id: string, entry: { kind: 'manifest' | 'zip' | 'index' }): boolean {
+        if (entry.kind === 'zip') return false;
+        return entry.kind === 'manifest' || known.knownEntry(id, this.index) !== undefined;
+    }
+
     /** What the cog shows for a loaded plugin: null for a preset (loaded from another folder). */
     info(id: string, dir: string): InstalledInfo | null {
         const entry = this.find(id);
@@ -152,7 +159,7 @@ export class PluginInstaller {
         const automatic = this.installsItself(entry) && this.updatesAllowed();
         return {
             url: entry.url,
-            updates: entry.kind === 'manifest',
+            updates: this.isChecked(id, entry),
             autoUpdate: entry.autoUpdate,
             update: pending
                 ? {

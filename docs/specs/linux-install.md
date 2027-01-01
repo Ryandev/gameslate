@@ -528,7 +528,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | `put-back` | `version`, `why` | the old install is back. `failed`: the new one didn't go in; `crashed`: it ended each time it was started; `no-answer`: it ran and didn't answer in 180 s; `interrupted`: the PC stopped half-way |
   | `half-installed` | `version` | the old install couldn't be fully put back: the next login tries again, and LINUXINSTALL-72's file says what to run |
   | `refused` | `reason`: UPDATES-19's list | a check failed; nothing was installed |
-  | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (Mabel doesn't answer: the switch asked whether a game is read, or the old install is back and silent, and then the switch doesn't try that version again), `internal` | it couldn't finish; nothing was installed |
+  | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (Mabel didn't say whether a game is read), `silent` (the old install is back and doesn't answer, code 14: the switch doesn't try that version again), `internal` | it couldn't finish; nothing was installed |
   | `off` | `reason`: `no-key`, `record-unreadable`, `not-a-release` (LINUXINSTALL-69) | this install can't update itself |
 
   A `working` left by a stop is closed by the unit at the next login or the next request, and so is an
@@ -563,9 +563,15 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
     `not-picked-up`: "The updater didn't start." and Try again.
   - `working`: "Mabel 2.7.0 is installing. This page comes back by itself." (`checking`: "Checking…").
     `game-running` and `failed` with `no-answer`, switch on: the installs-once sentence. `switched-off`: with the
-    switch off "Mabel 2.7.0 is available." and Install. `held`: "Mabel 2.7.0 didn't start, so 2.6.0 was put back. It
+    switch off "Mabel 2.7.0 is available." and Install. `held`: "Mabel 2.7.0 didn't start, so Mabel 2.6.0 was put back. It
     won't install by itself again." `put-back`: "Mabel 2.7.0 didn't install. You still have 2.6.0." (`interrupted`:
-    "Mabel 2.7.0 didn't finish installing. You still have 2.6.0."), each with Try again; `half-installed`: "Mabel
+    "Mabel 2.7.0 didn't finish installing. You still have 2.6.0."; `crashed`: the `held` sentence; `no-answer`: "Mabel
+    2.7.0 started but didn't answer in time, so Mabel 2.6.0 was put back. It won't install by itself again."), each with Try
+    again; `failed` with `silent`, either way the switch is: "Mabel didn't answer after the update, so the old one was put
+    back. It won't install by itself again." and Try again, never the installs-once sentence. A `failed` or `refused`
+    word counts only while it is newer than the last check and was made by the version that runs: after a check
+    since, or an install made by hand, it is gone, and what the check found (Install, or "Up to date.") shows. A `failed`
+    one with a version found has Try again; `half-installed`: "Mabel
     2.7.0 only installed in part. Run the install line again to repair it." with Copy. `refused`, `failed`, `off`: one
     sentence each; `installed` for the version that runs is "Up to date." with its notes (LINUXINSTALL-75).
   - No Windows words: `update\state.json` and "its window says why" are never said. (the lead, 2027-01-01)
@@ -577,7 +583,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
     `waiting`, asked for and not taken yet; or `not-picked-up`, still not taken 30 s later. All but
     `none` say since when.
   - The updater takes one request at a time, so one made during a run is `waiting` while the result says `working`,
-    and for 30 s after that run's last word. A `working` older than 70 minutes, longer than any step takes, was cut off and no longer counts.
+    and for 30 s after that run's last word. A `working` older than 70 minutes, longer than any step takes, was cut off and no longer counts: `GET /api/updates` leaves it out (`linux.result` null), so the page never decides its age.
   - Mabel looks a minute after its start and then once a day, as on Windows (UPDATES-09), with LINUXINSTALL-60's checks,
     and downloads no release itself. With the switch on, a newer release is asked for with `update-when-idle`,
     at once when no game is read, else once the game ends; Check now does the same. One the updater holds isn't

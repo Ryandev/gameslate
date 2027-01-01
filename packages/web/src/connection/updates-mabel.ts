@@ -4,6 +4,7 @@
 import {
     compareVersions,
     type LinuxOutcome,
+    type LinuxResult,
     type LinuxUpdatesPart,
     type PluginAsk,
     type UpdateStatus,
@@ -113,8 +114,8 @@ function available(view: UpdaterView, version: string): MabelPart {
 function putBackWords(version: string | null, installed: string): Sentence {
     return warn(
         version === null
-            ? `An update didn't start, so ${installed} was put back. Updates were turned off so it doesn't install again.`
-            : `Mabel ${version} didn't start, so ${installed} was put back. It won't install by itself again.`,
+            ? `An update didn't start, so Mabel ${installed} was put back. Updates were turned off so it doesn't install again.`
+            : `Mabel ${version} didn't start, so Mabel ${installed} was put back. It won't install by itself again.`,
     );
 }
 
@@ -247,20 +248,41 @@ function withStaged(view: UpdaterView, part: MabelPart): MabelPart {
 const foundVersion = (status: UpdateStatus): string | null =>
     status.kind === 'available' ? status.version : null;
 
-/* the updater's last word about a version counts only while that version is newer than the one that
- * runs, and until a newer one is found (as UPDATES-26 keeps a put-back until one is) */
-function isCurrent(view: UpdaterView, outcome: LinuxOutcome): boolean {
-    if (
-        outcome.kind !== 'put-back' &&
-        outcome.kind !== 'held' &&
-        outcome.kind !== 'half-installed' &&
-        outcome.kind !== 'game-running' &&
-        outcome.kind !== 'switched-off'
-    )
-        return true;
-    if (compareVersions(outcome.version, view.installed) <= 0) return false;
+/* a word about a version counts only while that version is newer than the one that runs, and until a
+ * newer one is found (as UPDATES-26 keeps a put-back until one is) */
+function isVersionStillWaiting(view: UpdaterView, version: string): boolean {
+    if (compareVersions(version, view.installed) <= 0) return false;
     const found = foundVersion(view.status);
-    return found === null || compareVersions(found, outcome.version) <= 0;
+    return found === null || compareVersions(found, version) <= 0;
+}
+
+/* a word about no version (a refusal, a failure) counts only for the version that made it, and until a
+ * check comes after it: what that check found (Install, or "Up to date.") is then what shows */
+function isOfThisRun(view: UpdaterView, result: LinuxResult, isSinceChecked: boolean): boolean {
+    if (result.installed !== view.installed) return false;
+    return !isSinceChecked || result.at >= (view.lastCheckAt ?? 0);
+}
+
+function isCurrent(view: UpdaterView, result: LinuxResult): boolean {
+    const { outcome } = result;
+    switch (outcome.kind) {
+        case 'working':
+        case 'up-to-date':
+        case 'installed':
+        case 'off':
+            return true;
+        case 'put-back':
+        case 'held':
+        case 'half-installed':
+        case 'game-running':
+        case 'switched-off':
+            return isVersionStillWaiting(view, outcome.version);
+        case 'refused':
+            return isOfThisRun(view, result, true);
+        case 'failed':
+            /* a silent old install holds that release, whatever a later check finds */
+            return isOfThisRun(view, result, outcome.reason !== 'silent');
+    }
 }
 
 const OFF_WORDS = {
@@ -275,16 +297,20 @@ const FAILED_WORDS = {
     internal: FAILURE_WORDS.internal,
     busy: 'Another install of Mabel is running.',
     'no-answer': "Mabel didn't say whether a game is being read, so nothing was installed.",
+    silent: "Mabel didn't answer after the update, so the old one was put back. It won't install by itself again.",
 } as const;
 
 function failed(view: UpdaterView, reason: keyof typeof FAILED_WORDS): MabelPart {
     /* with the switch on it waits for the game like any other: one sentence (UPDATES-41) */
     if (reason === 'no-answer' && view.on)
         return { ...NONE, sentences: [installsOnce(foundVersion(view.status))] };
+    /* a failed install is tried again while there is a version to try; the silent one is held */
+    const canTry =
+        reason === 'no-answer' || reason === 'silent' || foundVersion(view.status) !== null;
     return {
         ...NONE,
         sentences: [warn(FAILED_WORDS[reason])],
-        primary: reason === 'no-answer' ? install('Try again') : null,
+        primary: canTry ? install('Try again') : null,
         badge: 'Failed',
     };
 }
@@ -305,6 +331,26 @@ function working(view: UpdaterView, version: string | null): MabelPart {
         primary: view.on ? null : install('Install', true),
         working: true,
     };
+}
+
+/* a version put back: each way it went has its words, and all are held (the switch leaves it alone) */
+function putBackWordsOf(
+    version: string,
+    why: Extract<LinuxOutcome, { kind: 'put-back' }>['why'],
+    installed: string,
+): Sentence {
+    switch (why) {
+        case 'failed':
+            return warn(`Mabel ${version} didn't install. You still have ${installed}.`);
+        case 'interrupted':
+            return warn(`Mabel ${version} didn't finish installing. You still have ${installed}.`);
+        case 'crashed':
+            return putBackWords(version, installed);
+        case 'no-answer':
+            return warn(
+                `Mabel ${version} started but didn't answer in time, so Mabel ${installed} was put back. It won't install by itself again.`,
+            );
+    }
 }
 
 function afterTheWord(view: UpdaterView, outcome: LinuxOutcome): MabelPart | null {
@@ -330,13 +376,7 @@ function afterTheWord(view: UpdaterView, outcome: LinuxOutcome): MabelPart | nul
         case 'put-back':
             return {
                 ...NONE,
-                sentences: [
-                    warn(
-                        outcome.why === 'failed'
-                            ? `Mabel ${outcome.version} didn't install. You still have ${installed}.`
-                            : `Mabel ${outcome.version} didn't finish installing. You still have ${installed}.`,
-                    ),
-                ],
+                sentences: [putBackWordsOf(outcome.version, outcome.why, installed)],
                 primary: install('Try again'),
                 badge: 'Put back',
             };
@@ -398,13 +438,13 @@ function fromRequest(view: UpdaterView, linux: LinuxUpdatesPart): MabelPart | nu
 }
 
 function fromLinux(view: UpdaterView, linux: LinuxUpdatesPart): MabelPart | null {
-    const word = linux.result?.outcome ?? null;
+    const { result } = linux;
     /* at work, the run's own words come before a request made meanwhile */
-    if (word?.kind === 'working') return afterTheWord(view, word);
+    if (result?.outcome.kind === 'working') return afterTheWord(view, result.outcome);
     const asked = fromRequest(view, linux);
     if (asked !== null) return asked;
-    if (word === null || !isCurrent(view, word)) return null;
-    return afterTheWord(view, word);
+    if (result === null || !isCurrent(view, result)) return null;
+    return afterTheWord(view, result.outcome);
 }
 
 /** Mabel's part of the page for what the PC sends (UPDATES-40 to 44). */

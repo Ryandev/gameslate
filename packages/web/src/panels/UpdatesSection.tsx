@@ -29,13 +29,17 @@ export type UpdateAction =
 
 /* while a check runs or an update installs, the PC is asked again this often (UPDATES-46) */
 export const UPDATES_POLL_MS = 2000;
+/* and otherwise, with the page open, this often: a result written meanwhile comes without a reload */
+export const UPDATES_IDLE_POLL_MS = 30_000;
+/* while an update installs, Mabel is stopped and started: reads lost for this long are no news */
+export const UPDATES_HOLD_MS = 10 * 60 * 1000;
 export const UNREACHED = "Mabel's update status couldn't be read.";
 
 const isRunning = (data: UpdatesResponse | null): boolean =>
     data !== null && data.updater && mabelPart(data).working;
 
 /** The PC's updater, null until it answers; `act` sends a change and takes the answer. An answer older
- * than one already taken is dropped, whichever request it belongs to (UPDATES-46). */
+ * than one already taken is dropped, whichever request it belongs to, and so is a failure (UPDATES-46). */
 export function useUpdates(enabled = true): {
     data: UpdatesResponse | null;
     error: string | null;
@@ -45,19 +49,30 @@ export function useUpdates(enabled = true): {
     const [error, setError] = useState<string | null>(null);
     const issued = useRef(0);
     const taken = useRef(0);
+    /* when the reads began to fail without one answered between, ms since the epoch */
+    const failingSince = useRef<number | null>(null);
+    const running = isRunning(data);
+    const runningNow = useRef(running);
+    runningNow.current = running;
     const take = useCallback(async (seq: number, r: Response) => {
         guard(r.ok, `HTTP ${r.status}`);
         const next = UpdatesResponseSchema.parse(await r.json());
         if (seq < taken.current) return;
         taken.current = seq;
+        failingSince.current = null;
         setData(next);
         setError(null);
     }, []);
-    const fail = useCallback((e: unknown) => {
+    const fail = useCallback((seq: number, e: unknown) => {
         console.warn('[updates]', e);
+        /* a request older than an answer taken says nothing of the PC now */
+        if (seq < taken.current) return;
+        const now = Date.now();
+        failingSince.current ??= now;
+        /* while it installs, Mabel stops and starts again: that is not news for a while */
+        if (runningNow.current && now - failingSince.current < UPDATES_HOLD_MS) return;
         setError(UNREACHED);
     }, []);
-    const running = isRunning(data);
     useEffect(() => {
         if (!enabled) return undefined;
         let stopped = false;
@@ -67,7 +82,7 @@ export function useUpdates(enabled = true): {
             return fetch('/api/updates', { cache: 'no-store' })
                 .then(r => (stopped ? undefined : take(seq, r)))
                 .catch((e: unknown) => {
-                    if (!stopped) fail(e);
+                    if (!stopped) fail(seq, e);
                 });
         };
         /* read() ends in its own catch, which says so (fail), so nothing is left to wait for */
@@ -76,10 +91,18 @@ export function useUpdates(enabled = true): {
             /* read() ends in its own catch, which says so (fail) */
             void read();
         };
-        const timer = running ? setInterval(again, UPDATES_POLL_MS) : undefined;
+        /* the link returning, or the page waking: what came meanwhile is read at once */
+        const onReturn = () => {
+            if (document.visibilityState !== 'hidden') again();
+        };
+        const timer = setInterval(again, running ? UPDATES_POLL_MS : UPDATES_IDLE_POLL_MS);
+        window.addEventListener('online', onReturn);
+        document.addEventListener('visibilitychange', onReturn);
         return () => {
             stopped = true;
             clearInterval(timer);
+            window.removeEventListener('online', onReturn);
+            document.removeEventListener('visibilitychange', onReturn);
         };
     }, [enabled, running, take, fail]);
     const act = useCallback(
@@ -93,7 +116,7 @@ export function useUpdates(enabled = true): {
                 body: JSON.stringify(action.body),
             })
                 .then(r => take(seq, r))
-                .catch(fail);
+                .catch((e: unknown) => fail(seq, e));
         },
         [take, fail],
     );
@@ -125,10 +148,23 @@ const Lines = (props: { sentences: readonly Sentence[] }) => (
 /* the switch as the PC says it: Mabel's own where it has one, else the plugins' */
 function switchOf(data: UpdatesResponse): boolean | null {
     if (!data.updater) return data.plugins.on;
-    const { status } = data;
-    return status.kind === 'no-key' || status.kind === 'state-unreadable'
-        ? data.plugins.on
-        : data.on;
+    return usesMabelsSwitch(data) ? data.on : data.plugins.on;
+}
+
+export const PLUGINS_SWITCH_UNREAD = "Whether plugins update by themselves can't be read.";
+export const SWITCHES_DISAGREE =
+    'Mabel and its plugins are set differently. This switch sets both.';
+
+/* the switch as the PC says it, in Mabel's own where it has one */
+const usesMabelsSwitch = (data: UpdatesResponse): boolean =>
+    data.updater && data.status.kind !== 'no-key' && data.status.kind !== 'state-unreadable';
+
+/* the one line for a switch the page cannot show whole: the plugins' unreadable, or not as Mabel's */
+function switchNote(data: UpdatesResponse, on: boolean | null): string | null {
+    if (on === null || data.plugins.on === null) return PLUGINS_SWITCH_UNREAD;
+    if (usesMabelsSwitch(data) && data.updater && data.plugins.on !== data.on)
+        return SWITCHES_DISAGREE;
+    return null;
 }
 
 export function UpdatesSection(props: {
@@ -143,6 +179,7 @@ export function UpdatesSection(props: {
     const { data, act } = props;
     const mayChange = props.mayChange === true;
     const on = switchOf(data);
+    const note = switchNote(data, on);
     const mabel = data.updater ? mabelPart(data) : null;
     const plugins = pluginsPart(data.plugins, on === true, props.plugins);
     const lastCheckAt = Math.max(
@@ -165,11 +202,7 @@ export function UpdatesSection(props: {
                 ) : (
                     <NoUpdater />
                 )}
-                {on === null && (
-                    <p className="update-warning">
-                        Whether plugins update by themselves can't be read.
-                    </p>
-                )}
+                {note !== null && <p className="update-warning">{note}</p>}
                 {plugins.shown && (
                     <>
                         <h3 className="update-heading">Plugins</h3>

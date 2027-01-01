@@ -539,9 +539,9 @@ its absence is a failure: a build too broken to clear the mark is put back.
     this in mind.
 - **UPDATES-26** Settings → Updates says so, in the warning colour, with the badge "Put back" (the words are
   UPDATES-43's, since 2027-01-01, #1316):
-  - "Mabel <version> didn't start, so <installed> was put back. It won't install
+  - "Mabel <version> didn't start, so Mabel <installed> was put back. It won't install
     by itself again." and **Try again**.
-  - With no version to name (the switch turned off): "An update didn't start, so <installed> was
+  - With no version to name (the switch turned off): "An update didn't start, so Mabel <installed> was
     put back. Updates were turned off so it doesn't install again." No Try again: there is no version to try.
 
   It stays while a check with the switch on (the daily one, or Check now) finds that version,
@@ -665,11 +665,14 @@ have automatic updates on, but still show whats in the new version + an install 
   just "Mabel 2.7.0 is available." with Install, and no sentence of its own.
 - **UPDATES-43** **A version that did not install, either way the switch is:** the warning colour, the sentence and
   **Try again** (the version is in the sentence, not in the button): "Mabel 2.7.0 didn't install. You still have
-  2.6.0." (it failed or was interrupted); "Mabel 2.7.0 didn't start, so 2.6.0 was put back. It won't install by itself
+  2.6.0." (it failed or was interrupted); "Mabel 2.7.0 didn't start, so Mabel 2.6.0 was put back. It won't install by itself
   again." (put back, held); "The updater didn't start." (asked for and not taken in 30 s, Linux); "Mabel 2.7.0 only
   installed in part. Run the install line again to repair it." with **Copy** and no Try again. A newer version found
   replaces the sentence about an older one. A refusal is "Update refused: <reason>. Nothing was installed." The
-  only buttons are Check now and, when it is the player's turn, one more.
+  only buttons are Check now and, when it is the player's turn, one more. On Linux a failed or refused install
+  is forgotten after a later check, or when the version that runs is not the one that made it, and a failed one
+  with a version found has Try again; the words for a put-back that crashed, went unanswered or was silent are
+  LINUXINSTALL-71's.
 - **UPDATES-44** After an update, under "Mabel 2.7.0" and "Up to date.", "What's new in 2.7.0" stands with
   `installedNotes` (UPDATES-39), with the switch on or off, as plain text; with none the heading is left out.
   "It was 2.6.0" is not said.
@@ -679,8 +682,11 @@ have automatic updates on, but still show whats in the new version + an install 
   nobody has no row. A check that failed for a reason the list does not name is the PC's own sentence for it
   (`PLUGIN_CHECK_FAILURE_WORDS`, the same sentences as the plugin's own page), never a plugin's or a server's text.
 - **UPDATES-46** The page asks again every 2 s while a check runs or an update installs, so it comes back by itself;
-  an answer older than one already shown is dropped, and a lost answer leaves what was shown with "Mabel's update
-  status couldn't be read." until the next one.
+  an answer older than one already shown is dropped (a failure too: a lost read older than an answer taken says nothing),
+  and a lost answer leaves what was shown with "Mabel's update status couldn't be read." until the next one. With the
+  page open it also asks every 30 s and again when the link returns, and while an update installs a lost answer is
+  held for 10 minutes before the page says it couldn't be read. When the plugins' switch and Mabel's disagree, or the
+  plugins' can't be read, the page says so in one line.
 - **UPDATES-47** No sentence on the page says "PC" (a Steam Deck's owner does not think of one), and on Linux none says
   `update\state.json` or that Mabel's window says why. The words Linux has for what the updater did are
   LINUXINSTALL-71's.

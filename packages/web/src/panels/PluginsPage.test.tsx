@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installedInfo, knownPlugin, pluginsApi, pluginView, SHA } from '../testing/plugins.js';
@@ -295,6 +297,23 @@ describe('SETTINGS-314: an installed plugin page', () => {
         expect(text).toContain('Credits');
         /* each game is a link to its permissions (SETTINGS-591) */
         expect(r.container.querySelector('a[href="#settings/permissions/game-a"]')).not.toBeNull();
+    });
+
+    it('SETTINGS-314: a long address breaks after its slashes, never in a word, and reads as the address', () => {
+        window.location.hash = '#settings/plugins/idtech1';
+        const url = 'https://example.test/idtech1/manifest.json';
+        const r = page(
+            pluginsApi({
+                plugins: [pluginView({ id: 'idtech1', installed: installedInfo({ url }) })],
+            }),
+        );
+        const address = r.container.querySelector('.plugin-address');
+        expect(address?.textContent).toBe(url);
+        /* a break is offered after each slash, and nowhere else */
+        expect(address?.querySelectorAll('wbr')).toHaveLength(url.split('/').length - 1);
+        const css = readFileSync(path.resolve(__dirname, 'settings-plugins.css'), 'utf8');
+        expect(css).toMatch(/\.plugin-fact dd \{[^}]*overflow-wrap:\s*break-word/);
+        expect(css).toMatch(/\.plugin-fact dd \{[^}]*min-width:\s*0/);
     });
 
     it('says "Author not given" for an installed plugin that names none, on its row and its page', () => {
