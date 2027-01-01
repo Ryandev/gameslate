@@ -469,3 +469,6 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
 - **A new rule is asked of the old lines too:** eight ways out were marked before their script lets anybody through (Final Fantasy VIII, 2027-01-01).
 - **When something may be told is tried on every text a pack can show,** the hints and the lists built on the player's PC too, and not on the page where it was
   found. What a person's page says is read beside when it is shown: "comes along" stood there before they do (Breath of Fire IV, 2026-12-31).
+- **A question or hint for a scene is tied to the scene, not to the step.** Read the script from the first choice to the end: the mark that ended the
+  opera's step is set before its first line is asked, and a clock started long after its step began. Test with the marks as they stand inside the
+  scene, and name only the enemy who is there by then (Final Fantasy VI, 2027-01-01).

@@ -554,3 +554,5 @@ Read before you write the plugin's tests.
 - **A break-it run shows three things: the edit landed, the test ran, and it failed.** vitest writes FAIL to stderr, so a script that
   read only stdout said "not caught" eight times of tests that all bite; a gated test that was skipped looks like a pass (2027-01-01).
 - **A survey of many things has one in it that must fail.** Without it, "none found" and "never looked" read the same (2027-01-01).
+- **A hint's answer is tied to its words.** A test that read the right answers from the cartridge passed with the hint's sentence changed: build the
+  sentence from what was read, and ask for it in the hint (Final Fantasy VI, 2027-01-01).
