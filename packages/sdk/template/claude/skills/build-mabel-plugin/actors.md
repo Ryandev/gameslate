@@ -356,3 +356,6 @@ Read before you read the game's actor list, or put enemies or people on a map or
   enemies, and the health test had woken all those under a roof as in the first world (A Link to the Past, 2027-01-01).
 - **One that passes for a statue, a skull or a bush has no mark until it moves,** isn't met by being near, and isn't named in Ref by its room: a mark
   tells which statue is the live one. Decided by the lead, 2027-01-01 (A Link to the Past).
+- **A list of enemies made from who stands there as a battle begins leaves out whoever comes later.** Read every place of each battle, filled or not,
+  each enemy's own orders for who it calls in, and who is fought for a bet: seven had no card and no mark, bosses among them. A test lists
+  everybody who can come and the few left out, each with why (Final Fantasy VI, 2027-01-01).
