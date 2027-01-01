@@ -58,6 +58,7 @@ function fakeCamera(
         centerOnMapPointAtZoom: (u, v, z) => calls.push(`at ${u},${v} x${z}`),
         centerOnMapPoint: (u, v) => calls.push(`centre ${u},${v}`),
         isMapPointOnScreen: () => onScreen,
+        playerPoint: () => null,
         arrival: null,
     };
     return { camera, calls };

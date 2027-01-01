@@ -200,7 +200,8 @@ export class WasmTimeout extends Error {
     readonly code = TIMEOUT_CODE;
 }
 
-const isWasmTimeout = (e: unknown): boolean =>
+/** Whether `e` is the watchdog's: what it ran was stopped halfway. */
+export const isWasmTimeout = (e: unknown): boolean =>
     typeof e === 'object' && e !== null && 'code' in e && e.code === TIMEOUT_CODE;
 
 /**
@@ -212,9 +213,14 @@ const isWasmTimeout = (e: unknown): boolean =>
 export interface WasmWatchdog {
     /** `what` names the call in an error ("add.wasm add") */
     run<T>(ms: number, fn: () => T, what: string): T;
+    /** how long this thread has worked, in milliseconds: what other programs take of the PC isn't in it */
+    workedMs(): number;
 }
 
 let watchdog: WasmWatchdog | null = null;
+/* whether `runWatched` is running now: one watchdog inside another is refused, since code that runs
+ * past both their times uses both up with its one stop */
+let isWatching = false;
 
 /**
  * Installed once, by a Node entry (wasm-host.ts importing itself): a second, different watchdog
@@ -225,6 +231,22 @@ export function setWasmWatchdog(w: WasmWatchdog): void {
     guard(watchdog === null || watchdog === w, 'a WebAssembly watchdog is already installed');
     watchdog = w;
 }
+
+/** `fn`, stopped after `ms` wherever it is, where this host has a watchdog; a page has none, and its
+ * Worker is stopped from outside. Stopped, it throws what `isWasmTimeout` knows. */
+export function runWatched<T>(ms: number, fn: () => T, what: string): T {
+    if (!watchdog) return fn();
+    guard(!isWatching, 'one watched call inside another');
+    isWatching = true;
+    try {
+        return watchdog.run(ms, fn, what);
+    } finally {
+        isWatching = false;
+    }
+}
+
+/** How long this thread has worked; a page can't know, and counts the time that passes. */
+export const workedMs = (): number => watchdog?.workedMs() ?? performance.now();
 
 interface Instance {
     exports: WebAssembly.Exports;
@@ -324,7 +346,8 @@ export class WasmInstances {
     }
 
     /* `run` with a watchdog: past `ms` V8 is stopped wherever it is, even inside a loop with no
-     * calls in it, and the error comes back here */
+     * calls in it, and the error comes back here. A long straight run of its instructions ends first,
+     * however long it is, so no module runs as its plugin loads (quickjs-guest-core.ts). */
     private timed<T>(ms: number, what: string, run: () => T): T {
         guard(!this.stopped, `WebAssembly is switched off: ${this.stopped}`);
         const timeout = Math.ceil(ms);
@@ -334,7 +357,7 @@ export class WasmInstances {
             `${what}: this host has no way to stop a WebAssembly module that never returns, so it runs none`,
         );
         try {
-            return watchdog.run(timeout, run, what);
+            return runWatched(timeout, run, what);
         } catch (e) {
             if (isWasmTimeout(e)) {
                 this.stopped = `${what} ran past its ${timeout} ms budget and was stopped`;

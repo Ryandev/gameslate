@@ -1,0 +1,1 @@
+- **NEXT** (PLUGINLOAD-35): a plugin has 80 MB while its game is read, in place of 64, for now; `mabel-plugin validate` refuses one that takes more than 85% of it to open, and says how much it needs and that a file for each game is the way out

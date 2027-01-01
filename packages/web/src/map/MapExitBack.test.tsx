@@ -147,6 +147,9 @@ describe('MAP-553, MAP-554, MAP-555: through the real taps, one after another', 
         });
         const memo = {
             now: { current: false },
+            press: { current: null },
+            level: { current: null },
+            game: { current: null },
             resume: { current: false },
             layer: { current: null },
         };

@@ -277,7 +277,8 @@ Read before you write the plugin's tests.
   `mabel-plugin open-list plugin --built dist/<id> --maps <folder> --all` gives the numbers and names, on freshly built
   maps; add `featureList: 2` once every id is answered, then hold it with `mabel-plugin support` and the same folders, on
   built maps before each commit of a mark the tool counts: with no `--maps` it says only "not checked", and a half the maps refuse passed (EarthBound, 2027-01-01). A
-  number typed by hand is stale the day work lands. **A "yes" starts at 80%: do its two "Yes" parts too;** a bare one
+  number typed by hand is stale the day work lands. A yes that comes from a changed counting rule is listed beside the
+  yeses that moved, and a score never justifies a screen that tells the player less (2027-01-01). **A "yes" starts at 80%: do its two "Yes" parts too;** a bare one
   hid five of Metroid Prime's 72 enemies with no picture (2027-01-01). The new score is not published until the
   maintainer has seen every game's before and after.
 - **A claim about the Map in `support.json` is given as a `count`, never a bare "yes" held by a test of the card.**
@@ -337,8 +338,8 @@ Read before you write the plugin's tests.
   who has looked at each value on a real screen replaces it with "Every value read was seen on screen." (never both, nor an empty `## Caveats`): never write that line to pass the check.
   The standing lists for older games, `GAMES_WITHOUT_CAVEATS` and `MARKS_NOT_HELD_YET`, are in your own `plugin/held-marks.ts`. `plugin/caveats.test.ts` fails on the markers "(untested)", "(not seen)", "(no run)"
   or a bullet starting "not seen" / "no run" anywhere else, unless the line links to a Caveats that has entries (`#caveats`). Deleting the markers is not the fix (Final Fantasy IV, 2026-12-31).
-- **Measure the plugin's load beside its `describe` whenever a game joins:** a new game loads with all the others, each step has 3 s, and past it the
-  app refuses every game of the plugin ("loading: interrupted" in the daemon's log, which on a busy machine is the machine: least of several runs).
+- **Measure the plugin's load beside its `describe` whenever a game joins:** a new game loads with all the others, each step has 3 s of work (15 s on the clock), and past it the
+  app refuses every game of the plugin ("loading: interrupted" in the daemon's log).
   `mabel-plugin validate` counts the work, prints it and refuses 250 steps (TEMPLATE-34): read the number after each block that adds data.
   - A budget of your own counts work too, not the clock, which passed until the machine was busy. What costs
     most is asking which steps name a thing: one shared search of the texts for every game (mabelguide-ps1's LOAD-01 to 04).

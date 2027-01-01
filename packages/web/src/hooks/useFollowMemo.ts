@@ -23,11 +23,33 @@ export function useMirrorFollow(
 /** On coming back to the player's place: Follow on again, if it was on, once. */
 export function restoreFollow(
     memo: Memo | undefined,
-    camera: { camRef: { current: { follow: boolean } }; toggleFollow: () => void },
+    camera: { camRef: { current: { follow: boolean } }; resumeFollow: () => void },
 ) {
     if (!memo?.resume.current) return;
     memo.resume.current = false;
-    if (!camera.camRef.current.follow) camera.toggleFollow();
+    if (!camera.camRef.current.follow) camera.resumeFollow();
+}
+
+/** On opening the Map again, from another tab too: Follow as it was left, where the player had pressed
+ * it on (MAP-633). Before what another screen asked to show, which ends it. */
+export function followOnOpening(
+    p: Pick<MapPanelProps, 'followMemo' | 'viewing'>,
+    camera: Parameters<typeof restoreFollow>[1],
+): void {
+    const memo = p.viewing ? undefined : p.followMemo;
+    if (memo?.now.current && memo.press.current === 'on') memo.resume.current = true;
+    restoreFollow(p.followMemo, camera);
+}
+
+/** A press of Follow and the zoom button's level go with the game they were made in; a game that stopped
+ * and came back keeps them. */
+export function forgetOtherGamesPress(memo: Memo, gameId: string | null | undefined): void {
+    if (!gameId || memo.game.current === gameId) return;
+    if (memo.game.current !== null) {
+        memo.press.current = null;
+        memo.level.current = null;
+    }
+    memo.game.current = gameId;
 }
 
 /** The floor of the player's own place picked on the way back from another's, once. */

@@ -377,8 +377,8 @@ Beside REPORTS-25, from its security review (#137):
     plugin switched off).
   - **Every other call keeps its budget:** a poll of 600 ms still switches the plugin off.
   - **The worst load is longer:** each of the load's two steps (evaluating the code, then `describe`) has its own 3 s, so a load can take about 6 s before it is refused, up from about 3.25 s.
-  - **The asset sandbox:** its first call (`listAssets`) is held to `ASSET_LIMITS.callMs` (600 s), far
-    above its load's 10 s, so it has no such problem and is unchanged.
+  - **The asset sandbox:** asked its games at the load, it has its load's 10 s (PLUGINLOAD-26); a build's first
+    call (`listAssets`) is held to `ASSET_LIMITS.callMs` (600 s), and is unchanged.
   - _(#1200, 2026-12-30: a laptop at a load of 18 measured the call at 143 to 166 ms, and once at 577 ms)_
 
 ### Not built yet
