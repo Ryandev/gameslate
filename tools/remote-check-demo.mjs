@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parsePlugins, readAll, stagePlugins } from './remote-check-plugins.mjs';
+import { judgeParts } from './remote-check-resume.mjs';
 
 /* the build, then the demo itself without the laptop's wait-for-quiet (the runner keeps the
  * PC's own count): one step, so a rerun after a pause builds again */
@@ -196,6 +197,35 @@ function readCacheFile(runDir, name, what, maxBytes) {
     return JSON.parse(text.toString('utf8'));
 }
 
+/* tools/demo-progress.mjs's name for it */
+export const PROGRESS_FILE = '.cache/demo-progress.json';
+const MAX_PROGRESS_BYTES = 1024 * 1024;
+const isText = value => typeof value === 'string';
+const isTexts = value => Array.isArray(value) && value.every(isText);
+const isPassed = p =>
+    isText(p?.name) &&
+    Number.isInteger(p.checks) &&
+    Array.isArray(p.reach) &&
+    p.reach.every(r => isTexts(r) && r.length === 2);
+const isFailure = f => isText(f?.line) && (f.part === undefined || isText(f.part));
+
+/** What the run's demo wrote down, checked; undefined when it had not begun (still building). */
+export function readProgress(runDir) {
+    const got = readCacheFile(runDir, PROGRESS_FILE, "the demo's progress", MAX_PROGRESS_BYTES);
+    if (got === undefined) return undefined;
+    const valid =
+        isText(got?.build) &&
+        SHA256.test(got.build) &&
+        typeof got.rebuilt === 'boolean' &&
+        isTexts(got.parts) &&
+        isTexts(got.started) &&
+        [got.passed, got.failed, got.setAside].every(Array.isArray) &&
+        got.passed.every(isPassed) &&
+        [...got.failed, ...got.setAside].every(isFailure);
+    if (!valid) throw new Error(`the demo's progress ${PROGRESS_FILE} isn't in the form expected`);
+    return got;
+}
+
 /** The unreleased builds the run's own build says it installed over the pins, as `{ id, version }`. */
 export function readInstalledBuilds(runDir) {
     const installed = readCacheFile(runDir, INSTALLED_FILE, "the build's record", 64 * 1024);
@@ -217,7 +247,8 @@ export function readDemoStamp(runDir) {
  * The demo job, once the run's folder is installed: the plugin releases fetched (here, with the
  * network the sandbox lacks), any unreleased builds the laptop sent put beside them, the build,
  * the demo (`io.again`, the runner's demoOnce), then its screenshots kept for the laptop and the
- * stamp it wrote. `{ status, attempts, demo, shots, builds }`: `builds` is what it really ran over.
+ * stamp it wrote. `{ status, attempts, progress, demo, shots, builds }`: `builds` is what it really ran
+ * over, `progress` what the demo wrote down of its parts (REMOTE-36).
  */
 export async function runDemo(layout, args, io) {
     const run = layout.run(args.runId);
@@ -245,9 +276,15 @@ export async function runDemo(layout, args, io) {
     if (shots.skipped > 0)
         io.say(`remote demo: ${shots.skipped} file(s) in .harness not sent back`);
     const last = attempts[attempts.length - 1];
+    const progress = readProgress(run);
+    /* the one place an exit 0 becomes a pass (remote-check-resume.mjs) */
+    const notPassed = last.status === 0 ? judgeParts(args, progress) : undefined;
+    if (notPassed !== undefined)
+        io.say(`remote demo: it exited 0 but has not passed: ${notPassed}`);
     return {
-        status: last.status,
+        status: notPassed === undefined ? last.status : 1,
         attempts,
+        progress,
         demo: readDemoStamp(run),
         shots: shots.copied,
         ...(args.plugins === undefined ? {} : { builds: readInstalledBuilds(run) }),

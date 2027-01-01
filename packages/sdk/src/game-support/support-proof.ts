@@ -1,5 +1,7 @@
 import { guard } from '../guard.js';
 import { FEATURE_LIST, type FeatureValue } from './support-features.js';
+import { COUNTED_FROM_PACK } from './full-count/counted-ids.js';
+import { findFullFeature } from './full-list/full-list.js';
 import type { FeatureEntryRecord } from './support-features-schema.js';
 import type { SupportFile } from './support-file.js';
 import type { Proof } from './support-proof-schema.js';
@@ -90,18 +92,25 @@ function markLook(
         : undefined;
 }
 
+/* what the pack alone shows, by the 66's own word or by the full list's count */
+const SHOWN_BY_PACK: ReadonlySet<string> = new Set([
+    ...FEATURE_LIST.filter(f => f.readFromPack).map(f => f.id),
+    ...COUNTED_FROM_PACK.filter(id => !FEATURE_LIST.some(f => f.id === id)),
+]);
+
 /** The mark a feature reads with its proof looked at: a `yes` or `partial` that code can't count
- * and has no holding proof reads `no`. What the app gives every game, and what the pack shows, need none. */
+ * and has no holding proof reads `no`, and so does a `na` whose proof doesn't hold. What the app gives every game, and what the pack shows, need none. */
 export function markWithProof(
     id: string,
     entry: FeatureEntryRecord,
     checks: ProofChecks,
 ): MarkedFeature {
-    const def = FEATURE_LIST.find(f => f.id === id);
+    const def = findFullFeature(id);
     guard(def !== undefined, `"${id}" is not a feature of the list`);
-    if (entry.state === 'no' || entry.state === 'na') return kept(entry.state);
-    if ('appGives' in def || def.readFromPack) return kept(entry.state);
     const proof = entry.proof;
+    if (entry.state === 'no' || (entry.state === 'na' && proof === undefined))
+        return kept(entry.state);
+    if (def.count.kind === 'app' || SHOWN_BY_PACK.has(id)) return kept(entry.state);
     if (proof === undefined) return no('no proof');
     const problem =
         proof.kind === 'test' ? markTest(id, proof, checks) : markLook(id, proof, checks);

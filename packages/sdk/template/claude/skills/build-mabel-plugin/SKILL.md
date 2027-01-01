@@ -10,6 +10,11 @@ network, no Node APIs) and gets only what the core hands it: a game's memory (`G
 state (plus `memory.log?.(...)` for session-deduplicated diagnostic lines), and the player's own files (`InputFile`s) for assets. Work through the steps in order. Don't
 skip verification: a wrong address that looks plausible is worse than no address.
 
+**Fleshing out a game? Start from what it lacks,** by name:
+`yarn mabel-plugin open-list plugin --built dist/<id> --game <game-id> --maps <built maps>` (the folder
+`extract-assets --out-dir` wrote; without it, no pictures). Do what a player would miss first, and find
+unknown totals in the game's data.
+
 **Before anything else, is it a game we support?** Single player, no anti-cheat, and nothing for playing
 against other people (PvP, ranked or competitive network play). Co-op is fine. Check whether it has
 anti-cheat, in any mode, and whether other people can turn up as opponents, and write down what you

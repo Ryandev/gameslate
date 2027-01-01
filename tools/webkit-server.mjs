@@ -2,7 +2,7 @@
 /*
  * The laptop's WebKit for a remote demo (remote-demo.mjs, docs/remote-check.md), run inside a
  * namespace that has no network but its own loopback and none of this user's files but Node,
- * node_modules, WebKit and this folder (`webkitNamespace` in remote-demo.mjs). Playwright's
+ * node_modules, WebKit and this folder (`webkitNamespace` in remote-demo-webkit.mjs). Playwright's
  * run-server listens on that loopback; this file stands in front of it on a unix socket, which
  * the laptop's ssh forwards to the PC's run, and lets through one connection only: the first,
  * asking for WebKit, at the run's token path, with its network exposed as the client's loopback

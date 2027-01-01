@@ -293,7 +293,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   on the first game's demo. They share the build and the one WebKit (REMOTE-12); each has a demo
   daemon (its own, never another that answers on the port), a port taken as it starts and a
   Chromium, and the next starts when one ends. The run says how long each part took and how many
-  checks were made.
+  checks were made, those of the parts a resumed run kept (REMOTE-36) included, and how many it kept.
 - **DEMO-70** How many run at once is what the machine has room for: a part for every 4 threads and
   every 2.5 GB of free memory, 1 at least and 4 at most. `MABEL_DEMO_PARTS=<n>` decides instead
   (1: in turn, as before #914), and any other value is refused.

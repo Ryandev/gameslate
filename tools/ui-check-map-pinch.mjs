@@ -12,6 +12,7 @@
  * floor for it to find (MAP-571).
  * The judging is pure: tests/ui-check-map-pinch.test.ts runs it on made-up samples.
  */
+import { reach, reachedBy } from './demo-reach.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 
 export const SIZES = [
@@ -37,8 +38,6 @@ const PICTURED_WAIT_MS = 30_000;
 
 const ENGINES = ['chrome', 'webkit'];
 const pinchKey = (engine, size) => `${engine}, ${size}`;
-/** The engines and sizes in which a game's Map had a picture of the ground and the pinch zoomed it. */
-const reachedAt = new Set();
 
 /** Whether a pinch measured anything: a picture was there, and the frames zoomed it. */
 export const pinchReached = (rest, frames) =>
@@ -46,7 +45,7 @@ export const pinchReached = (rest, frames) =>
 
 /** The run's failures when, in a full run (a run over some games is excused), an engine pinched no
  * picture of the ground in any game, at one of the sizes (MAP-570). */
-export function mapPinchUnreached(onlyGames, reached = reachedAt) {
+export function mapPinchUnreached(onlyGames, reached = reachedBy('map-pinch')) {
     if (onlyGames) return [];
     return ENGINES.flatMap(engine => SIZES.map(([size]) => pinchKey(engine, size)))
         .filter(where => !reached.has(where))
@@ -331,7 +330,8 @@ export async function checkMapPinch({ browser, engine, game, url, ready, expect 
             await pinchStep(page, 'touchend', 0);
             await page.waitForTimeout(SETTLE_MS);
             const after = await sample(page);
-            if (pinchReached(rest, frames.filter(Boolean))) reachedAt.add(pinchKey(engine, size));
+            if (pinchReached(rest, frames.filter(Boolean)))
+                reach('map-pinch', pinchKey(engine, size));
             const at = `[${game}] the Map's ground in a pinch, ${engine}, ${size}`;
             judgePinch(
                 at,

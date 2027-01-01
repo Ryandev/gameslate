@@ -13,7 +13,7 @@ const directive = (name: string): string[] =>
         ?.slice(1) ?? [];
 
 describe("the web page's Content-Security-Policy", () => {
-    it('SETTINGS-29: lets the page reach https only at the fixed-address AI types', () => {
+    it('SETTINGS-29: names the fixed-address AI types as the https origins, and no https: wildcard', () => {
         const fixed = AI_KINDS.filter(k => !AI_KIND_INFO[k].editableAddress).map(
             k => new URL(AI_KIND_INFO[k].defaultAddress('')).origin,
         );
@@ -23,7 +23,8 @@ describe("the web page's Content-Security-Policy", () => {
         expect(connect.filter(s => s.startsWith('https://')).sort()).toEqual(
             [...AI_PROVIDER_ORIGINS].sort(),
         );
-        /* http stays open for a server of the player's own on the LAN */
+        /* http stays open for a server of the player's own on the LAN; it also matches https in a CSP,
+         * so an https address of the player's own is refused by the web app (ai-settings), not here */
         expect(connect).toEqual(expect.arrayContaining(["'self'", 'ws:', 'http:']));
     });
 

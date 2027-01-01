@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type GameSupport } from './game-support.js';
 import { FEATURE_LIST, featureEntries, type FeatureValue } from './support-features.js';
 import {
+    FeatureListSchema,
     featureProblems,
     FeaturesSchema,
     withAppGiven,
@@ -191,7 +192,9 @@ const record = () => {
             /** what to call the game on a page (Ship of Harkinian, not Ocarina of Time) */
             displayName: textField(NAME_MAX_CHARS).optional(),
             links: z.array(SupportLinkSchema).default([]),
-            /** every feature of the list, by id (support-features.ts) */
+            /** 2: `features` answers every id of the full list (SUPPORT-45) */
+            featureList: FeatureListSchema.optional(),
+            /** every feature of the list, by id (support-features.ts, full-list/) */
             features: FeaturesSchema,
             tested: TestedSchema.optional(),
             pictures: PicturesSchema.default([]),
@@ -205,7 +208,8 @@ const record = () => {
 
 export const SupportFileSchema = record()
     .superRefine((file, ctx) => {
-        for (const [path, message] of featureProblems(file.features, file.notInGameReasons)) {
+        const { features, notInGameReasons, featureList } = file;
+        for (const [path, message] of featureProblems(features, notInGameReasons, featureList)) {
             ctx.addIssue({ code: z.ZodIssueCode.custom, path, message });
         }
     })

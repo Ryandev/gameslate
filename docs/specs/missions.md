@@ -441,7 +441,8 @@
   keeps the words readable, and couldn't be made out)_
 - **MISSIONS-77** A timeline entry (`ui.timelines`) may leave out `status`: a list of values only, such as a game's own
   best results, has none that is true. It is drawn plain: no pill, not dimmed, and neither "Hide completed side quests" nor
-  "Hide completed main quests" hides it; it keeps its Ask Guide button and its Show on map. An entry with a status is
-  drawn as before. An older core refuses a view with an entry that has none, so a plugin using it requires the sdk that adds
+  "Hide completed main quests" hides it; it keeps its Ask Guide button and its Show on map, and
+  with no question has no empty space at its right. An entry with a status is drawn as before. An older core refuses a view with an entry that has none, so a plugin using it requires the sdk that adds
   it (the lead names it when it is published). On a phone a timeline's heading of two words keeps to one line, and a
-  sentence beside it goes under it when they don't fit. _(#1373, Pikmin 2's High Scores)_
+  sentence beside it goes under it when they don't fit; a heading too long for the page breaks
+  inside its box. _(#1373, Pikmin 2's High Scores)_

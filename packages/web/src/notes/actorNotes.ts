@@ -1,5 +1,5 @@
 import {
-    actorLabelToSlug,
+    actorNotesKey,
     ActorNotesFileSchema,
     effectiveLandmarkKind,
     type ActorFacts,
@@ -69,17 +69,4 @@ export function findActorFacts(
     const key = actorNotesKey(notes, lm);
     const facts = key === undefined ? undefined : notes[key];
     return key === undefined || facts === undefined ? undefined : { key, facts };
-}
-
-/** The notes entry of an actor: the one it names, else its label's key; none when the file lacks
- * both, and none for one the game calls "?" (MAP-302, MAP-632), whatever it names. The one place the
- * key is worked out: the card's facts and the token's picture use it. */
-export function actorNotesKey(
-    notes: ActorNotes,
-    lm: Pick<MapLandmark, 'label' | 'notes'>,
-): string | undefined {
-    if (lm.label === '?') return undefined;
-    if (lm.notes !== undefined && Object.hasOwn(notes, lm.notes)) return lm.notes;
-    const key = actorLabelToSlug(lm.label);
-    return Object.hasOwn(notes, key) ? key : undefined;
 }

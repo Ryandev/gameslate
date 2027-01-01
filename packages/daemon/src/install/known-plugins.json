@@ -3198,14 +3198,14 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.6.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.6.0/snes-0.6.0.zip",
-            "sha256": "df2828fa75f72c466f5e1506b928f5af6b2e0edd7d58ab57237fba8629eb21ab",
+            "version": "0.7.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.7.0/snes-0.7.0.zip",
+            "sha256": "066010e9d0cc1fcc4a4ddc9861131996d44a6a4cb8e9874bced7717c6047006f",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.6.0",
+                "version": "0.7.0",
                 "sdkApi": 5,
                 "minSdk": "0.61.0",
                 "credits": [
@@ -3313,6 +3313,7 @@
                 "games": [
                     {
                         "id": "a-link-to-the-past",
+                        "mapsSince": "0.7.0",
                         "title": "The Legend of Zelda: A Link to the Past",
                         "aliases": [
                             "alttp",
@@ -3511,11 +3512,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "f698ff2098f3169888d70f54b928866fea32dba9719b65bf71430b9f63241224"
+                    "sha256": "dd13fcccf22789fcf06aedff77ff7223ec2640477f53df4dd4eaf2253441d62a"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "32e572624b68e794f87a7305509bcfec40c17a2681971191792d8d7624f89a03"
+                    "sha256": "c14dd70ef559c41af4372ff5f997f1ce846caab31d1ededc8fd7ee520fa0b2ae"
                 }
             }
         },

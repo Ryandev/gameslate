@@ -13,6 +13,7 @@ import { chromium } from 'playwright';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 import { howProblems } from './missions-how-problems.mjs';
 import { trailInkProblems } from './missions-trail-ink.mjs';
+import { measureLists, valueProblems } from './missions-value-problems.mjs';
 
 /* the steps this check's walkthrough draws after the Next one */
 const PICTURES_LATER_STEPS = 3;
@@ -252,7 +253,11 @@ async function inPage(browser, sheet, markup, { size, frame = '' }) {
             }),
         ),
     );
-    const m = { ...(await page.evaluate(measure)), ...(await page.evaluate(measureTrail)) };
+    const m = {
+        ...(await page.evaluate(measure)),
+        ...(await page.evaluate(measureTrail)),
+        ...(await page.evaluate(measureLists)),
+    };
     await page.close();
     return m;
 }
@@ -377,7 +382,7 @@ async function main() {
         path.join(ROOT, 'packages/web/dist/assets'),
         path.join(ROOT, 'packages/web/src/widgets/step-pictures.css'),
     );
-    const { drawn, clearTimes, sideQuests } = await load();
+    const { drawn, clearTimes, sideQuests, values } = await load();
     const browser = await chromium.launch();
     const failures = [];
     try {
@@ -394,6 +399,10 @@ async function main() {
                 ...timeProblems(
                     await inPage(browser, sheet, clearTimes(), { size: SIZES[name] }),
                 ).map(p => `${name}: ${p}`),
+                ...valueProblems(
+                    await inPage(browser, sheet, values(), { size: SIZES[name], frame: 'page' }),
+                    name === 'ipad',
+                ).map(p => `${name}: ${p}`),
             );
     } finally {
         await browser.close();
@@ -405,7 +414,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        'ui-check-missions-pictures: cards, trail, Next card and plain list hold (MISSIONS-42 to 52, 59, 60)',
+        'ui-check-missions-pictures: cards, trail, Next card and plain list hold (MISSIONS-42 to 52, 59, 60, 77)',
     );
 }
 

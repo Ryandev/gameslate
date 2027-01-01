@@ -8,6 +8,7 @@ import { slotItemIds } from '../catalogue/catalogue.js';
 import { collectReferences, evaluate, type Condition } from '../condition.js';
 import { resolveNamedConditions } from '../catalogue/resolve-named-conditions.js';
 import type { GameState } from '../types.js';
+import { markForShare, type CountedMark } from './counted-mark.js';
 
 /*
  * The marks a pack alone can settle (docs/specs/game-support.md, SUPPORT-38 to 41; #1284 step 2):
@@ -16,18 +17,7 @@ import type { GameState } from '../types.js';
  * it fails the check or gets a note, one that claims less passes.
  */
 
-export type CountedMark = 'yes' | 'partial' | 'no';
-
-/** The share of things that makes a `yes`, and a `partial`, in tenths (integers: no rounding at the edge). */
-const YES_TENTHS = 8;
-const PARTIAL_TENTHS = 1;
-
-/** The mark for `found` of `total` things; with none to count there is nothing to see: `no`. */
-export function markForShare(found: number, total: number): CountedMark {
-    if (total <= 0) return 'no';
-    if (found * 10 >= total * YES_TENTHS) return 'yes';
-    return found * 10 >= total * PARTIAL_TENTHS ? 'partial' : 'no';
-}
+export { markForShare, type CountedMark };
 
 /** What the count reads: the built pack and the facts of the sources that serve it. */
 export interface CountInput {
@@ -101,7 +91,7 @@ const EMPTY_STATE: GameState = {
 /* A condition not met on an empty save keeps the thing back. A new save reads a counter it names
  * as 0 and a flag as false, so each one the condition names is given that value here; anything
  * else unknown (a flag set, a mission) counts as unmet. */
-const notMetWhenEmpty = (cond: Condition | undefined): boolean => {
+export const notMetWhenEmpty = (cond: Condition | undefined): boolean => {
     if (cond === undefined) return false;
     const refs = collectReferences(cond);
     const state: GameState = {
@@ -421,11 +411,13 @@ const RANK: Record<CountedMark, number> = { no: 0, partial: 1, yes: 2 };
  * A record's features against the count. A record that claims `yes` where the pack shows only
  * `partial` fails, naming the id, for the ids compared today (`FAILING_IDS`; one that claims
  * something where the pack has nothing is the code check's, and is said once there). Every other
- * difference, and every other id, is a note: the games' repos are not ready for more.
+ * difference, and every other id, is a note: the games' repos are not ready for more. An id the record
+ * is held to (`isHeld`: one that answers the full list) fails when it claims more than the pack shows.
  */
 export function compareWithCount(
     features: Features,
     counted: CountedMarks,
+    isHeld: (id: string) => boolean = () => false,
 ): { problems: string[]; notes: string[] } {
     const problems: string[] = [];
     const notes: string[] = [];
@@ -437,7 +429,9 @@ export function compareWithCount(
             if (mark !== 'no')
                 problems.push(`${id} is "${state}" but the pack shows only "${mark}"`);
         } else if (claimed > RANK[mark]) {
-            notes.push(`${id} is "${state}" but the pack shows "${mark}"`);
+            (isHeld(id) ? problems : notes).push(
+                `${id} is "${state}" but the pack shows "${mark}"`,
+            );
         } else if (claimed < RANK[mark] && !PRESENCE_ONLY.includes(id)) {
             notes.push(`${id} is "${state}" but the pack shows "${mark}": it can be marked more`);
         }

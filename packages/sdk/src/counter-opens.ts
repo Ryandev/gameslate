@@ -18,8 +18,8 @@ export function findCounterChecklist(
     return cat.collectibles.find(s => s.counter === counterId);
 }
 
-/* the counters the Items page draws as cards or in its counter row */
-function countersOnItems(cat: Catalogue): Set<string> {
+/** The counters the Items page draws as cards or in its counter row: those a tap can open. */
+export function countersOnItems(cat: Catalogue): Set<string> {
     return new Set([
         ...(cat.counterRow ?? []).flatMap(c => (c.kind === 'count' ? [c.counter] : [])),
         ...cat.inventoryLayouts.flatMap(l => (l.kind === 'counters' ? l.counters : [])),

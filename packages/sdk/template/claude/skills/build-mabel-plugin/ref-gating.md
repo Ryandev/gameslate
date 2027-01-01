@@ -7,6 +7,10 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
     said Sonic "holds" two emeralds that the next scene's sleeping gas takes, so it was wrong
     for nearly all the time it showed. And a part never tells another story's ending, even a
     scene its own character sees ("Big has Froggy back", in Sonic's story; SA-19).
+  - **Nothing hangs on one mark of the save alone: the game may take it back.** Whoever was met, beaten or told of is told by that
+    mark or any later step of the story. The test drops each mark in turn from a save near the end, and every entry still shows.
+    Why: late in EarthBound two people and the first boss read as never met, and only a picture of a recorded run showed it
+    (2027-01-01); the walkthrough's steps had the rule already, the people and bosses didn't.
   - **A new README Caveat changes the pack's README tests.** A pack whose test counts its
     Caveats (mabelguide-dreamcast SA-03) fails on the bullet a manual adds: run the whole pack's
     tests, not only the manual's, before the lenses.
@@ -455,3 +459,9 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
   guide's list of it holds only what its writer knew.
 - **In a list of things to hunt whose names give nothing away, hold back the place, not the name:** with "Titan" held back, the bag would not
   name the Titan Bangle (Final Fantasy VII, 2026-12-31).
+- **A hint or a need names only what can still be had whenever it shows.** For each ask from which count to which the thing can be had, and say so while it can.
+  The end isn't where a door shuts but where the way to it does: a lift gave no ride long before its door was locked. Five of Final Fantasy VIII's
+  side quests sent the player for what was over, or didn't say that it would be (2027-01-01).
+- **A new rule is asked of the old lines too:** eight ways out were marked before their script lets anybody through (Final Fantasy VIII, 2027-01-01).
+- **When something may be told is tried on every text a pack can show,** the hints and the lists built on the player's PC too, and not on the page where it was
+  found. What a person's page says is read beside when it is shown: "comes along" stood there before they do (Breath of Fire IV, 2026-12-31).
