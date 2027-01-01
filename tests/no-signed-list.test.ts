@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SIGNED_KINDS } from '../deploy/linux/verify-release.mjs';
 import { SIGNED_KINDS as TOOL_KINDS } from '../tools/update-signing.mjs';
+import { codeFiles, repoFiles } from './scanned-files.js';
 
 /*
  * PLUGINS-107: the signed plugin list of #547 is gone (#1434). Nothing in Mabel asks the network
@@ -14,23 +14,15 @@ import { SIGNED_KINDS as TOOL_KINDS } from '../tools/update-signing.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const SELF = 'tests/no-signed-list.test.ts';
 
-const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-})
-    .split('\n')
-    .filter(f => f !== '' && fs.existsSync(path.join(ROOT, f)));
-
-/* code and configuration; Markdown, the specs and the captured older installs' files tell history */
-const CODE = /\.(ts|tsx|mjs|mts|js|json|ya?ml|sh|iss|cmd|ps1)$/;
-const scanned = files.filter(
+const files = repoFiles(ROOT);
+const scanned = codeFiles(
+    ROOT,
     f =>
-        CODE.test(f) &&
-        f !== SELF &&
-        !f.startsWith('docs/') &&
-        !f.startsWith('tests/fixtures/') &&
-        !f.includes('node_modules/') &&
-        !f.endsWith('yarn.lock'),
+        f === SELF ||
+        f.startsWith('docs/') ||
+        f.startsWith('tests/fixtures/') ||
+        f.includes('node_modules/') ||
+        f.endsWith('yarn.lock'),
 );
 
 /* written in pieces so this file is not one of the places it looks */

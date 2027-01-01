@@ -718,11 +718,6 @@ Never an agent's to read or make: the keys (`docs/signing.md`, `security-design.
   `release` environment, after the same approval. The maintainer reads the run's summary and
   approves each run (PLUGINS-19), and keeps the root-signed statement current (it must have 30
   days left when the job runs).
-- **Two GitHub settings, for the maintainer's sitting:** (1) in the repo's `release` environment,
-  "Deployment branches and tags": add the tag rule `plugin-list-*` beside `v*`; (2) in Settings →
-  Rules → Rulesets, a tag ruleset on `plugin-list-*` that limits creating, updating and deleting
-  those tags to the maintainer, as for `v*` (`docs/signing.md`, "Once", step 4). Until both are
-  set, the `plugin-list` job can't run, by design.
 - The list's fields (PLUGINS-15): `product`, `sequence`, `issuedAt`, `expires`, and for each plugin
   `id`, `repo`, `version`, `url`, `sha256`, `size`, `manifest`.
 

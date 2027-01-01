@@ -277,6 +277,13 @@ describe('PLUGINS-110: off means off', () => {
         return { installer, pendingOf, rig };
     }
 
+    it('SETTINGS-908: a waiting update says it installs by itself only while the switch is on', async () => {
+        const { pendingOf } = await waitedOut();
+        expect(pendingOf()).toMatchObject({ automatic: true });
+        savePluginUpdateChecks(configDir, false);
+        expect(pendingOf()).toMatchObject({ automatic: false, waitingForGame: false });
+    });
+
     it('the switch turned off while an update waits: the minute pass does not install it', async () => {
         const { installer } = await waitedOut();
         savePluginUpdateChecks(configDir, false);

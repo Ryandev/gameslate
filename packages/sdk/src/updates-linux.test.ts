@@ -26,6 +26,7 @@ describe("how an update on Linux went, as the updater's file says it", () => {
             { kind: 'half-installed', version: '2.7.0' },
             { kind: 'refused', reason: 'manifest-signature' },
             { kind: 'failed', reason: 'no-answer' },
+            { kind: 'failed', reason: 'silent' },
             { kind: 'off', reason: 'not-a-release' },
         ];
         for (const outcome of outcomes) {

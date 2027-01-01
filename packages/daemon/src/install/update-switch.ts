@@ -8,7 +8,12 @@ import type { MabelDaemon } from '../server.js';
 import type { PluginUpdates } from '../updates/update-routes.js';
 import type { PluginInstaller } from './installer.js';
 import type { InstallRoutes } from './install-routes.js';
-import { readUpdateState, writeUpdateState, type UpdateState } from './update-state.js';
+import {
+    readUpdateState,
+    rememberingRecord,
+    writeUpdateState,
+    type UpdateState,
+} from './update-state.js';
 import {
     dailyPluginCheck,
     pluginCheckNow,
@@ -71,10 +76,10 @@ export function wirePluginUpdates(o: {
     const timerDeps: UpdateTimerDeps = {
         installer: install.installer,
         checksOn: pluginSwitchOn(paths, updaterOn),
-        record: {
+        record: rememberingRecord({
             read: () => readUpdateState(paths.installerFolders.root),
             write: state => writeUpdateState(paths.installerFolders.root, state),
-        },
+        }),
     };
     const dailyCheck = dailyPluginCheck(timerDeps);
     daemon.updates.plugins = pluginUpdatesPart({

@@ -421,11 +421,11 @@ describe('SettingsPage', () => {
         });
     });
 
-    it('SETTINGS-158: an address for Updates when the PC has no updater shows the list, and the address says so', async () => {
+    it('SETTINGS-158: an address for Updates opens it when the PC has no updater of its own: the plugins’ half is there (UPDATES-40)', async () => {
         window.location.hash = '#settings/updates';
         const r = await withUpdates({ updater: false, plugins: NO_PLUGINS });
-        expect(r.container.querySelector('.settings-row')).not.toBeNull();
-        expect(window.location.hash).toBe('#settings');
+        expect(r.text()).toContain('Keep Mabel up to date');
+        expect(window.location.hash).toBe('#settings/updates');
     });
 
     it('SETTINGS-158: an address for a page that is not in the list shows the list, and the address says so', async () => {
@@ -435,9 +435,9 @@ describe('SettingsPage', () => {
         expect(window.location.hash).toBe('#settings');
     });
 
-    it('UPDATES-08: an Updates card, before About, only when the PC has an updater', async () => {
+    it('UPDATES-40: an Updates card, before About, whenever the PC answers, with or without an updater of its own', async () => {
         const none = await withUpdates({ updater: false, plugins: NO_PLUGINS });
-        expect(heads(none).map(h => h[0])).not.toContain('Updates');
+        expect(heads(none).map(h => h[0])).toContain('Updates');
         leave(none);
         const tester = await withUpdates({
             updater: true,
@@ -476,7 +476,7 @@ describe('SettingsPage', () => {
         });
         expect(heads(unread).map(h => h[0])).toContain('Updates');
         open(unread, 'Updates');
-        expect(unread.text()).toContain("The PC's update status couldn't be read.");
+        expect(unread.text()).toContain("Mabel's update status couldn't be read.");
     });
 
     it('SETTINGS-157: lists its pages in order, each a row, with a mark and a word for a state', () => {

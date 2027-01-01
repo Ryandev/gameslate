@@ -291,7 +291,8 @@ wait_for_answer() {
       NO_ANSWER="$ENDING"
       return 1
     fi
-    [ -z "$last_try" ] || return 1
+    # an end first seen at the last question gets its second look too
+    [ -z "$last_try" ] || [ -n "$seen_ending" ] || return 1
     sleep 1
   done
 }
