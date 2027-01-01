@@ -6,7 +6,7 @@ import {
     fightsByChanceProblems,
     isHeldToFullList,
     leftOutLines,
-    openFeatures,
+    openList,
     openListLines,
     parseSupportFile,
     type GamePack,
@@ -18,7 +18,8 @@ import { loadQuickJs } from './quickjs-guest.js';
 
 /*
  * `mabel-plugin open-list <gamesDir> --built <builtDir> [--maps <dir>] [--game <id>]`: what each game
- * doesn't have yet, by name (docs/specs/game-support.md, SUPPORT-52).
+ * doesn't have yet, by name, and what its `yes`es still lack (docs/specs/game-support.md, SUPPORT-52,
+ * SUPPORT-55).
  */
 
 export interface OpenListOptions {
@@ -53,7 +54,7 @@ function linesFor(pack: GamePack, { gamesDir, mapsDir, isWhole }: OpenListOption
         mapsDir === undefined ? undefined : findBuiltGame(mapsDir, { gameId: pack.id, catalogue });
     const record = recordOf(gamesDir, pack.id);
     const found = countFullList({ catalogue, theme, built });
-    const open = openFeatures(record ?? { features: {} }, found);
+    const list = openList(record ?? { features: {} }, found, { hasMaps: built !== undefined });
     const answered = record ?? { features: {}, notInGameReasons: {} };
     const { problems, notes } = compareWithFullCount(answered, found, id =>
         isHeldToFullList(id, record?.featureList),
@@ -65,7 +66,7 @@ function linesFor(pack: GamePack, { gamesDir, mapsDir, isWhole }: OpenListOption
             ? 'No built maps were given (--maps)'
             : 'The --maps folder has no built maps of this game';
     const lines = [
-        ...openListLines(record?.displayName ?? pack.title, open, { isWhole }),
+        ...openListLines(record?.displayName ?? pack.title, list, { isWhole }),
         '',
         ...(tooHigh.length > 0
             ? ['Marked higher than the code finds:', ...tooHigh.map(line => `  ${line}`), '']
