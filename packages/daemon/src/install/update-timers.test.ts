@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CheckFailureKind } from './update-check.js';
-import { NEVER_CHECKED, type UpdateState } from './update-state.js';
+import { NEVER_CHECKED, rememberingRecord, type UpdateState } from './update-state.js';
 import {
     dailyPluginCheck,
     pluginCheckNow,
@@ -195,5 +195,29 @@ describe('schedulePluginUpdates', () => {
         expect(r.checks()).toBe(1);
         expect(r.writes).toEqual([]);
         for (const t of timers) clearTimeout(t);
+    });
+});
+
+describe('a record the disk refuses', () => {
+    it('UPDATES-36: a check whose record could not be written is not due again an hour later', async () => {
+        let clock = 10 * DAY_MS;
+        const r = rig({ now: () => clock });
+        const refused: UpdateTimerDeps['record'] = {
+            read: r.deps.record.read,
+            write: () => {
+                throw new Error('disk full');
+            },
+        };
+        const daily = dailyPluginCheck({ ...r.deps, record: rememberingRecord(refused) });
+        await expect(daily()).rejects.toThrow('disk full');
+        clock += HOUR_MS;
+        await daily();
+        clock += HOUR_MS;
+        await daily();
+        expect(r.checks()).toBe(1);
+        /* a day on, it is due again */
+        clock += DAY_MS;
+        await expect(daily()).rejects.toThrow('disk full');
+        expect(r.checks()).toBe(2);
     });
 });

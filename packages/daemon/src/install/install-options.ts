@@ -33,12 +33,16 @@ export interface InstallerOptions {
     updatesOn?: () => boolean;
     /** keeps the player's Allows to read a plugin's games only for these builds, those the version in
      * use and the one installed both list as the same kind, and forgets the rest (SETTINGS-906).
-     * Asked before the install and again once it has loaded. Throws why not, and the version is
-     * then not installed. Nothing forgotten when left out */
+     * Asked once the new version has loaded and its record is saved (a version refused costs no
+     * Allow). Throws why not: the version is then installed, and the plugin says so. Nothing
+     * forgotten when left out */
     keepBuildAllows?: (
         pluginId: string,
         kept: ReadonlyArray<{ gameId: string; buildId: string }>,
     ) => void;
+    /** throws why not while the Allows' file can't be read or written: asked before the version
+     * goes in, so what is kept or forgotten after it has a file to work on (SETTINGS-906) */
+    checkBuildAllows?: () => void;
     /** the files the player let each plugin read: an update asks for those it adds, and an
      * install or update the player confirmed accepts its own (FILES-07, 10) */
     fileGrants: Pick<

@@ -54,3 +54,25 @@ export function writeUpdateState(root: string, state: UpdateState): void {
     fs.writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
     replaceFile(temp, file);
 }
+
+/** A record that also keeps the last state written in memory, so a write the disk refuses (full,
+ * read-only) doesn't make the daily check due again every hour: a check time is read from memory
+ * when it is later than the disk's. The disk's error still reaches the caller. */
+export function rememberingRecord(record: {
+    read: () => UpdateState;
+    write: (state: UpdateState) => void;
+}): { read: () => UpdateState; write: (state: UpdateState) => void } {
+    let memory: UpdateState | null = null;
+    return {
+        read: () => {
+            const disk = record.read();
+            const remembered = memory?.lastCheckAt ?? null;
+            if (memory === null || remembered === null) return disk;
+            return disk.lastCheckAt === null || remembered > disk.lastCheckAt ? memory : disk;
+        },
+        write: state => {
+            memory = state;
+            record.write(state);
+        },
+    };
+}

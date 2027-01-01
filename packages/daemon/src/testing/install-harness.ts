@@ -55,6 +55,7 @@ function recordsIn(base: string) {
     const config = path.join(base, 'config');
     return {
         fileGrants: new FileGrants(config, () => {}),
+        checkBuildAllows: () => new ReadingConsents(config, () => {}).checkWritable(),
         keepBuildAllows: (id: string, kept: Parameters<ReadingConsents['keepBuildAllows']>[1]) => {
             const why = new ReadingConsents(config, () => {}).keepBuildAllows(id, kept);
             guard(why === 'forgot' || why === 'had-none', 'the Allows were not forgotten');

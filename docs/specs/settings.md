@@ -371,8 +371,9 @@
   the memory of soh.elf (Ship of Harkinian, build 0cd3fd52…)" for a program, "Read Ocarina of
   Time running in an emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…)" for an image. An
   update that turns an image into a program asks the player again (SETTINGS-905, 906); one that turns a
-  program into an image, or pins another image, asks for nothing (SETTINGS-905), but the Allow given for
-  that build id is forgotten, so the game asks before it is first read as an image (SETTINGS-906). _(the maintainer, 2026-12-13; asking again, review
+  program into an image, or pins another image, asks for nothing (SETTINGS-905). An Allow goes by its build id
+  (SETTINGS-830, 906): pinning another image leaves it; turning a program into an image forgets the one
+  given for that id, so the game asks before it is first read as an image. _(the maintainer, 2026-12-13; asking again, review
   2026-12-13; an image asks nothing, 2027-01-01)_
 - **SETTINGS-49** A game image is read only when both its header id and its sha1 match a build
   its plugin lists: an N64 ROM's sha1 is of its big-endian (.z64) bytes whichever order the
@@ -1303,7 +1304,11 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   is read: one for an id the version before did not list, one for an id the new version lists as another kind or
   not at all, and all of them when the version before can't be read. An Allow given while the install is
   still loading is not carried over either. A Never stays.
-  What `reading-consents.json` keeps is unchanged.
+  What `reading-consents.json` keeps is unchanged. A plugin added over an installed one (its link, or a
+  known plugin installed anew) keeps none, one pressed while it loads included (SETTINGS-126). A version
+  this PC refuses, or that fails to load, costs no Allow. The answers are only checked to be readable and
+  writable before the version goes in; when the file fails after it, the plugin says the new version is
+  installed but a saved answer could not be updated.
 - **SETTINGS-95** When the index pins a newer version than an index install holds, its card
   says "Update to <version>" and the update installs only when the player confirms, with the
   permissions it adds (the difference between the pin's and the accepted ones, downloads and

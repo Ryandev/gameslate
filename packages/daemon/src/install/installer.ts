@@ -724,11 +724,16 @@ export class PluginInstaller {
         const { id, version } = manifest;
         /* another version of a plugin in use: an Allow holds no kind, so only those for builds both
          * versions list as the same kind are kept, none while the version in use can't be read, and
-         * the same is asked again once the new one has loaded, for an Allow pressed meanwhile
-         * (SETTINGS-906). A plugin not installed yet has none to keep or forget here (SETTINGS-125) */
+         * none for a plugin added over it (SETTINGS-126). It is done once the new version is in, so
+         * a version this PC refuses costs the player nothing; before, the file is only checked to
+         * be readable and writable (SETTINGS-906). A plugin not installed yet has none to keep or
+         * forget here (SETTINGS-125) */
         const inUse = this.find(id) !== undefined || this.installedManifest(id) !== undefined;
-        const kept = keptBuilds(this.manifestInUse(id), manifest);
-        if (inUse) this.opts.keepBuildAllows?.(id, kept);
+        const kept =
+            how === 'added' || how === 'first-start'
+                ? []
+                : keptBuilds(this.manifestInUse(id), manifest);
+        if (inUse) this.opts.checkBuildAllows?.();
         const staged = unpackToStaging(this.opts.root, files, id);
         const installed: InstalledPlugin = {
             ...source,
@@ -761,7 +766,6 @@ export class PluginInstaller {
         } finally {
             staged.cleanup();
         }
-        if (inUse) this.opts.keepBuildAllows?.(id, kept);
         this.retryAfterCheck.delete(id);
         /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
          * asked for nothing new */
@@ -769,6 +773,23 @@ export class PluginInstaller {
         if (how === 'added' || how === 'confirmed') {
             recordYes(this.opts.fileGrants, manifest, lines);
             markInstalledByPlayer(this.opts.root, id, this.opts.now());
+        }
+        /* last, once the install's own records are made: the new version is in whatever this does */
+        if (inUse) this.keepAllowsAfterInstall(id, version, kept);
+    }
+
+    private keepAllowsAfterInstall(
+        id: string,
+        version: string,
+        kept: ReadonlyArray<{ gameId: string; buildId: string }>,
+    ): void {
+        try {
+            this.opts.keepBuildAllows?.(id, kept);
+        } catch (cause) {
+            throw new Error(
+                `${id} ${version} is installed, but a saved answer could not be updated: ${errorText(cause)}`,
+                { cause },
+            );
         }
     }
 

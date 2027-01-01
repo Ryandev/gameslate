@@ -10,6 +10,8 @@ import { addedHere } from '../config/permissions-here.js';
 import { installLatest, LATEST, root, setup, versionOn } from '../testing/install-harness.js';
 import { makeRelease } from '../testing/plugin-release.js';
 import type { PluginInstaller } from './installer.js';
+import { readInstallState } from './install-state.js';
+import { wasInstalledByPlayer } from './player-installs.js';
 
 /*
  * An image turned into a program waits, whatever its name (SETTINGS-905), and an Allow given for a
@@ -246,6 +248,52 @@ describe('SETTINGS-906: an Allow for a build id never outlives its kind', () => 
         await updateNow(installer);
         expect(versionOn()).toBe('1.2.0');
         expect(consentsOf().now().entries).toEqual([entryFor([OTHER.id], [OTHER.id])]);
+    });
+
+    it('SETTINGS-906: a plugin added over an installed one keeps no Allow pressed while it loads', async () => {
+        let during: (() => void) | null = null;
+        const s = setup({ beforeReload: () => during?.() });
+        const installer = await installLatest(s, { builds: [OTHER] });
+        s.latest({ version: '1.1.0', builds: [OTHER] });
+        during = () => {
+            consentsOf().record(entryFor([OTHER.id], [OTHER.id]), true);
+            during = null;
+        };
+        await installer.install(LATEST, (await installer.preview(LATEST)).sha256);
+        expect(during).toBeNull();
+        expect(versionOn()).toBe('1.1.0');
+        expect(consentsOf().now().entries).toEqual([]);
+    });
+
+    it('SETTINGS-906: a version the loader refuses costs the player no Allow', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { builds: [OTHER, IMAGE] });
+        const allow = entryFor([OTHER.id, IMAGE.id], [OTHER.id, IMAGE.id]);
+        consentsOf().record(allow, true);
+        /* the new version lists the image as a program: applied, it would forget that Allow */
+        s.latest({ version: '1.1.0', builds: [OTHER, asProgram('zelda')] });
+        s.world.refuse = '1.1.0';
+        await expect(updateNow(installer)).rejects.toThrow();
+        expect(versionOn()).toBe('1.0.0');
+        expect(consentsOf().now().entries).toEqual([allow]);
+    });
+
+    it('SETTINGS-906: when the answers fail to save after the version is in, it says so and the install is finished', async () => {
+        let during: (() => void) | null = null;
+        const s = setup({ beforeReload: () => during?.() });
+        const installer = await installLatest(s, { builds: [OTHER] });
+        s.latest({ version: '1.1.0', builds: [OTHER] });
+        /* the answers file is damaged while the new version loads: the first look at it was fine */
+        during = () => {
+            fs.writeFileSync(path.join(root, 'config', 'reading-consents.json'), '{ not json');
+            during = null;
+        };
+        await expect(
+            installer.install(LATEST, (await installer.preview(LATEST)).sha256),
+        ).rejects.toThrow(/1\.1\.0 is installed, but a saved answer could not be updated/);
+        expect(versionOn()).toBe('1.1.0');
+        expect(readInstallState(root).plugins['demo']?.version).toBe('1.1.0');
+        expect(wasInstalledByPlayer(root, 'demo')).toBe(true);
     });
 
     it('SETTINGS-906: the daemon wires the installer to the consent desk', () => {
