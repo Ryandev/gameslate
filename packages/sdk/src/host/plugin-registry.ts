@@ -88,6 +88,11 @@ function mapsProblem(dir: string, manifest: GameManifest): string | null {
             return `${locationId}'s layer ${missing.id} names ${missing.svg}, which isn't in its maps/`;
         }
     }
+    /* MAP-644: a shared floor names a file of the game's own maps/, as a place's floor does */
+    const sharedMissing = (manifest.sharedLayers ?? []).find(layer => !svgs.has(layer.svg));
+    if (sharedMissing) {
+        return `shared layer ${sharedMissing.id} names ${sharedMissing.svg}, which isn't in its maps/`;
+    }
     return null;
 }
 

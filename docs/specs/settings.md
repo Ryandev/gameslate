@@ -1276,7 +1276,7 @@ core: an older core carries older pins, and moving a PC to an older core is the 
 - **SETTINGS-92** Install installs nothing when the bytes' sha256 isn't the index's, when the
   zip's own manifest isn't that id and version, or when the permissions it grants aren't exactly
   the ones shown. _(the maintainer, 2026-12-15, #36)_
-- **SETTINGS-93** An index install is recorded as `kind: 'index'` with the zip's URL and sha256
+- **SETTINGS-93** _(its "never checked for updates" goes when PLUGINS-97 is built: #1434)_ An index install is recorded as `kind: 'index'` with the zip's URL and sha256
   and no manifest URL. It is never checked for updates, never installs by itself, has no
   auto-update switch. No plugin keeps a version to go back to (PLUGINS-09). _(the maintainer,
   2026-12-15, #36; review finding 1; last sentence 2026-12-25, #547)_

@@ -83,6 +83,21 @@ describe('open-list', () => {
         );
     });
 
+    it('SUPPORT-55: prints the parts of a yes for a built game, and what it lacks does not end the command on 1', async () => {
+        const base = sampleFile();
+        const features = {
+            ...base.features,
+            'ref.enemyPictures': { state: 'yes' as const, seen: 'a run' },
+        };
+        const text = await textOf({ record: { ...base, features } });
+        expect(text).toMatch(/^.* open, \d+ more (is|are) yes with something missing, \d+ more/);
+        expect(text).toMatch(/Yes, with no count[^]*\(ref\.enemyPictures\): --maps counts it/);
+        /* the maps were read, and the command says so to the list */
+        const withMaps = await textOf({ record: { ...base, features }, mapsDir: maps([]) });
+        expect(withMaps).not.toContain('--maps counts it');
+        expect(await run({ record: { ...base, features } })).toMatchObject({ isTooHigh: false });
+    });
+
     it('SUPPORT-52: a folder of maps that is not there is a refusal, and one without the game says so', async () => {
         const gone = path.join(maps([]), 'mistyped');
         expect(await textOf({ mapsDir: gone })).toBe(`refused: --maps: no folder at ${gone}`);

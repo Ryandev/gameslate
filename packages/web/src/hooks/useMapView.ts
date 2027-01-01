@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { goalPinVisible, resolveLayerSvgUrl, type MapLayer, type MapTrail } from '@mabelguide/sdk';
+import { goalPinVisible, type MapLayer, type MapTrail } from '@mabelguide/sdk';
+import { floorDrawingUrl } from '../session/floorDrawingUrl.js';
 import {
     spotlightFocus,
     trailDestination,
@@ -55,7 +56,7 @@ export function baseLayerFor(o: MapViewOptions, plan: PlanKind = 'lines') {
     const modes = modesFor(hasTexturedView, plan);
     const mode = modeShown(modes, modePicked(o.mapOptions, layer.opensAs));
     const rev = o.localAssetsRev ? `?r=${o.localAssetsRev}` : '';
-    const svgUrl = resolveLayerSvgUrl(o.registryBaseUrl, layer.svg);
+    const svgUrl = floorDrawingUrl(o.registryBaseUrl, layer.svg);
     return {
         /* MAP-32: a drawing the PC built carries the build's revision, as its render does, so a
          * rebuild while the Map is open is fetched again rather than kept from before */

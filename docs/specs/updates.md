@@ -408,7 +408,7 @@ From then on, only builds that the root key's chain signs are installed.
   `Mabel-2.4.0 (1)` works. The `windows-launcher` job in `ci.yml` runs the launcher on
   Windows over these cases (`tools/check-windows-launcher.mjs`). _(spec review 2026-12-17,
   correctness 5, 6, 14)_
-- **UPDATES-17** In the tester's build, plugins added by URL are never re-read on a timer and
+- **UPDATES-17** _(goes when PLUGINS-102 is built: #1434)_ In the tester's build, plugins added by URL are never re-read on a timer and
   never install an update by themselves. The cog's own **Update** tap still installs the update
   the tester saw. _(#37 review, finding 5)_
 - **UPDATES-18** These are the routes:

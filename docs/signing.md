@@ -51,7 +51,7 @@ machine has not been shown yet**: the first release shows it. If the hashes diff
 A pull request or push to `main` that changes the release tooling runs a rehearsal of the same
 workflow (UPDATES-28): the build, installer and vouch jobs, with no tag, no signing and no
 release. A rehearsal never asks for the `release` environment, so an approval request for a run
-that isn't a `v*` tag's or a `plugin-list-<n>` tag's (the signed plugin list,
+that isn't a `v*` tag's or a `plugin-list-<n>` tag's (the signed plugin list, replaced by one link per plugin in #1434 and removed last, PLUGINS-107;
 `docs/specs/plugins-separate.md`) is a fault: reject it.
 
 ## Before the statement expires

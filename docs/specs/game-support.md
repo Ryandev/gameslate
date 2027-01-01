@@ -285,6 +285,15 @@ and the cut-offs stay the maintainer's.
   out. With `--maps` it counts the built maps too. What a game
   leaves out on purpose stays `no` or `partial`, and the note that says so is printed with it, so nobody adds it back
   by mistake. The build and add-game skills start from it.
+- **SUPPORT-55** After the open ones, `open-list` prints what is marked `yes` and may still lack something, for a `yes` on a share
+  starts at 80% (SUPPORT-38), in two parts. "Yes, with something missing" holds each one known to lack something, with its count
+  and the missing ones by name. The count is the code's where there is one, else the record's. Where the total is the game's, the
+  record's names are added to the code's, each once, while both have the same number, for the code sees only what Mabel lists. What is missing and
+  not named is said as a number. "Yes, with no count or no total" has a line for each of the rest until it is known to have all,
+  with what would settle it: `--maps`, a count by hand when the maps were given, that Mabel lists none, or the game's own total.
+  The first line counts the open ones and both parts, and each part says in its own
+  lines what it means. Marks, stars and what the command ends on don't change. _(2027-01-01, #1435:
+  Metroid Prime's pictures of the enemies were a `yes`, and nothing named the four without one)_
 - **SUPPORT-54** `support --maps <folder>` also follows the built maps' links. It refuses a game where a pin's link leads to no pin of
   its own floor, the only place the card looks, and says whether that is a place, a pin of another floor or nothing. A way
   out to a place with no built map it says by name and doesn't refuse: a build of one disc of several has them, and a tap there opens
