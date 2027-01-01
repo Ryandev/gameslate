@@ -690,6 +690,34 @@ describe('a slow start is not a failed one', { timeout: 120_000 }, () => {
         expect(installed(pc)).toBe('1.4.0');
     });
 
+    it('LINUXINSTALL-57: rounds that are only slow, 40 s each, still come to an end', async () => {
+        const { pc } = await readyToUpdate();
+        const clock = clockOf(pc);
+        /* 10 s of each round are given back: were it all 40, the wait would go on until this answers */
+        const late = build('1.4.0', { daemon: clock.answersAfter(600) });
+        const env = { ...clock.env, FAKE_SLEEP_IS: '40' };
+        const run = await pc.run(env, [], updateLine(late, unpackedNode(late)));
+        expect(run.code, run.err).toBe(16);
+        expect(clock.waited()).toBe(240);
+    });
+
+    /* the last question is asked after the 36th sleep of 5 s */
+    it.each([
+        ['and still there at a second look is an end', [state('failed', 'failed', 0)], 15],
+        ['and gone at a second look is none', [state('inactive', 'dead', 1), runs(1)], 16],
+    ])(
+        'LINUXINSTALL-57: an end first seen at the last question, %s',
+        async (_what, states, code) => {
+            const { pc } = await readyToUpdate();
+            const clock = clockOf(pc);
+            serviceAfterSleeps(pc, [...Array.from({ length: 35 }, () => runs(0)), ...states]);
+            const silent = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
+            const run = await pc.run(clock.env, [], updateLine(silent, unpackedNode(silent)));
+            expect(run.code, run.err).toBe(code);
+            expect(clock.waited()).toBe(185);
+        },
+    );
+
     describe('on a PC that is put to sleep 30 s into the wait', () => {
         const HOUR_S = 3600;
         const sleepsAnHour = (pc: Pc) =>
