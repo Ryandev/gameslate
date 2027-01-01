@@ -235,19 +235,6 @@ describe('PluginInstaller: adding a plugin by URL', () => {
 });
 
 describe('PluginInstaller: updates', () => {
-    it("UPDATES-17: in the tester's build an update waits for the player's Update tap", async () => {
-        const s = setup({ selfUpdates: false });
-        const installer = await installLatest(s);
-        s.latest({ version: '1.1.0' });
-        await installer.checkForUpdates();
-        await installer.applyWaitingUpdates();
-        expect(versionOn()).toBe('1.0.0');
-        const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
-        expect(update).toMatchObject({ version: '1.1.0', automatic: false });
-        await installer.update('demo', update?.sha256 ?? '');
-        expect(versionOn()).toBe('1.1.0');
-    });
-
     it('installs a newer version with the same permissions by itself', async () => {
         const s = setup();
         const installer = await installLatest(s);

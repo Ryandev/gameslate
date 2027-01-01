@@ -84,7 +84,6 @@ function installerOver(routes: Map<string, FakeRoute>) {
         loaded,
         isRunning: () => false,
         reload: () => Promise.resolve(),
-        selfUpdates: true,
         fileGrants: new FileGrants(path.join(root, 'config'), () => {}),
     });
 }

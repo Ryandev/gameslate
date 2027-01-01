@@ -4,7 +4,7 @@ import { addedHere } from '../config/permissions-here.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { fetchPluginSource, githubHost, NetworkFailure, type FetchFn } from './fetch-plugin.js';
 import type { InstalledPlugin } from './install-state.js';
-import { latestManifestUrl, releaseZipUrl, type KnownEntry } from './known-plugins.js';
+import { latestManifestUrl, pinIsNewer, releaseZipUrl, type KnownEntry } from './known-plugins.js';
 
 const log = createDebug('mabel:install');
 
@@ -119,4 +119,22 @@ export async function checkedEntry(
         const shown = index ? CHECK_FAILURE_SENTENCES[failure] : said;
         return { entry: { ...entry, checkError: shown }, failure };
     }
+}
+
+/** A plugin kept at this Mabel's pin (PLUGINS-102): the pin waits as its update when it is newer
+ * than what is installed, with what it adds; nothing is asked on the network. */
+export function pinnedEntry(
+    deps: { fileGrants: Pick<FileGrants, 'getUnaccepted'> },
+    entry: InstalledPlugin,
+    pin: KnownEntry,
+): InstalledPlugin {
+    if (!pinIsNewer(pin, entry.version)) return { ...entry, pending: null };
+    const wants = [
+        ...addedHere(entry.permissions, pin.manifest),
+        ...fileGrantPermissions(deps.fileGrants.getUnaccepted(pin.manifest)),
+    ];
+    const bundle = { url: pin.url, sha256: pin.sha256 };
+    /* Mabel's own pin has waited as long as a release needs: it carries no first-seen day */
+    const pending = { manifest: pin.manifest, bundle, wants, firstSeenAt: 0, waitedOut: true };
+    return { ...entry, pending };
 }

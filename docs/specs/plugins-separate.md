@@ -644,13 +644,18 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   installs at once. An update that asks for anything new (a permission, memory, downloads: SETTINGS-95's
   difference) always waits for the player's yes and names it. (Built: `install/update-check.ts`,
   `installer.ts`; `install/update-wait.test.ts`. The card does not yet say "installs tomorrow".)
-- _PLUGINS-102 (not built: #1434) **Windows too.** UPDATES-17 goes: the packaged build checks as Linux does. The
-  Windows PC games keep their hand-made list (WINGAME-01, 02): a plugin with a game on it (today only
-  `shipofharkinian`) stays at the version this Mabel pins on Windows, its card says its updates come with Mabel,
-  and a newer pin installs by itself when it asks for nothing new. On Linux it updates like the rest. The
-  unsupported-version notice reads the loaded manifest, not the index. **PLUGINS-50 and WINGAME-02 read "the pinned one"** as
-  this Mabel's pin, so a plugin updated from its link is no longer it: its Windows games are not read and its card
-  says so, as above._
+- **PLUGINS-102** (#1434; the card's drawing is PLUGINS-109) **Windows too.** UPDATES-17 is gone: the packaged build
+  checks and installs updates as Linux does. The
+  Windows PC games keep their hand-made list (WINGAME-01, 02): an index plugin with a game on it (today only
+  `shipofharkinian`), where the OS reads PC games (`Os.games`, never a name), is asked nothing at its link, stays at
+  the version this Mabel pins, says in its state (`updatesWithMabel`) "This plugin's updates come with Mabel.",
+  and a newer pin installs by itself when it asks for nothing new (anything new waits for the player's yes). On Linux it
+  updates like the rest. The
+  unsupported-version notice reads the loaded manifest, not the index (`loader.ts`, PLUGINS-50). **PLUGINS-50 and WINGAME-02 read "the pinned one"** as
+  this Mabel's pin, so a plugin updated from its link is no longer it. Proved by: `install/held-with-mabel.test.ts`
+  (a fake Windows and a fake Linux through the real check) and `install/update-timers.test.ts`.
+- _PLUGINS-109 (not built: #1434) The card draws the sentence PLUGINS-102 puts in the plugin's state
+  (`updatesWithMabel`), a picture first (`design-calls.md`)._
 - _PLUGINS-103 (not built: #1434) **A newer plugin that needs a newer Mabel** (`minSdk`) waits, and Settings says so in
   the core's words._
 - _PLUGINS-104 (not built: #1434) **The QR code holds the repository's address**, `https://github.com/<owner>/<repo>`.

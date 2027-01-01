@@ -57,8 +57,6 @@ export function setup(
         others?: PluginManifest[];
         /** a version the loader refuses (as for a broken after-assets module) */
         refuse?: string;
-        /** false: the tester's build (UPDATES-17) */
-        selfUpdates?: boolean;
         /** the core's index of known plugins (SETTINGS-86) */
         known?: KnownEntry[];
         /** the installer's clock: a time of day, fixed at 1000 unless a test steps it */
@@ -98,7 +96,6 @@ export function setup(
         loaded: () => loaded,
         isRunning: games => games.some(g => world.running.includes(g)),
         reload: () => Promise.resolve(reloadNow()),
-        selfUpdates: opts.selfUpdates ?? true,
         fileGrants: grants,
         ...(opts.known ? { known: opts.known } : {}),
     });
