@@ -2,9 +2,9 @@
     "id": "snes",
     "name": "Super Nintendo",
     "author": "Ryandev",
-    "version": "0.6.0",
+    "version": "0.9.0",
     "sdkApi": 5,
-    "minSdk": "0.61.0",
+    "minSdk": "0.63.0",
     "credits": [
         {
             "name": "snesrev/zelda3 (MIT licence)",
@@ -110,6 +110,7 @@
     "games": [
         {
             "id": "a-link-to-the-past",
+            "mapsSince": "0.7.0",
             "title": "The Legend of Zelda: A Link to the Past",
             "aliases": [
                 "alttp",
@@ -174,6 +175,7 @@
         },
         {
             "id": "final-fantasy-vi",
+            "mapsSince": "0.8.0",
             "title": "Final Fantasy VI",
             "aliases": [
                 "ff6",
@@ -207,6 +209,7 @@
         },
         {
             "id": "earthbound",
+            "mapsSince": "0.8.0",
             "title": "EarthBound",
             "aliases": [
                 "eb",
@@ -239,7 +242,7 @@
         },
         {
             "id": "super-mario-rpg",
-            "mapsSince": "0.3.0",
+            "mapsSince": "0.9.0",
             "title": "Super Mario RPG",
             "aliases": [
                 "smrpg"
@@ -271,7 +274,7 @@
         },
         {
             "id": "secret-of-mana",
-            "mapsSince": "0.3.0",
+            "mapsSince": "0.9.0",
             "title": "Secret of Mana",
             "aliases": [
                 "som",
@@ -308,10 +311,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "f698ff2098f3169888d70f54b928866fea32dba9719b65bf71430b9f63241224"
+        "sha256": "789646f5a39fad2bd098ffd7b76f013c029e9865305f82a646baa7261c61f372"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "32e572624b68e794f87a7305509bcfec40c17a2681971191792d8d7624f89a03"
+        "sha256": "4213a6ef2327dc27f8dd77f45a4cddb4109b24b5f005973e05d904ec71aff800"
     }
 }

@@ -2101,3 +2101,39 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   never drawn more than 9,000 px long, about what six times comes to on a large tablet; six times itself
   is always allowed, and is more than that on a TV. A page turned on its
   side, or another floor, brings a closer zoom back to what the floor goes to there.
+- **MAP-637** (#1409) A way out may name the floor it leads to, `opensFloor` (a floor id, optional): a floor of the place in
+  `opensPlace`, or with none of the place the way out is on. A way out without it reads and draws as before.
+- **MAP-638** A floor that `opensFloor` names is looked up when the map is read, like `opensPlace` (MAP-491): one the
+  place does not have (its own floors and the shared floors offered there) fails, and the words name the pin, the floor
+  and the place. On a shared floor with no `opensPlace` every place that offers it must have the floor.
+- **MAP-639** Tapping a way out that names a floor of the place the Map shows shows that floor, with no card, under the
+  rules of MAP-518 (the level draws it by name, and the floor is not held back); a long press or a right click opens its
+  card. A way out that names the floor already shown keeps its card. With `opensPlace` naming another place, the tap opens
+  that place on that floor, in place of the floor MAP-574 would choose. A floor the level holds back is not opened this way either, in another place or here: the place opens on the floor it would choose itself (as long as another floor can be opened).
+- **MAP-640** On the floor a tap on such a way out shows, every way out there that names the floor just left lights for
+  1.5 s, as MAP-519 does for a place: only a pin the level draws counts, and it lights once.
+- **MAP-641** A way out's `opensFloor` makes no route and no floor tag: the routes Next and a route's steps draw are
+  those of a pack without it.
+- **MAP-642** The support feature "Tap a stair to change floor" (`map.stairLinks`) counts `landmark.opensFloor` among the
+  fields that make it, so a game whose ways between floors are ways out with `opensFloor` has it.
+
+- **MAP-643** A way to another floor that the walk data links and a pin drawn by name on the same floor also marks (an exit
+  whose `opensFloor` names the floor the link leads to, and whose `cell` is the link's `cell`) has no floor tag of its own.
+  Where either names no cell, both stay: no guess by distance. The link leaves before ways close together are made one, so
+  a plain door to the same floor keeps its tag. With the pin held back ("?") or filtered out, the tag is there; the route's
+  own tag stays and the route goes on using the link. _(#1421)_
+
+- **MAP-644** A game's registry data is accepted only when each of its shared floors (`sharedLayers`) names a file of
+  the game's own `maps/` folder, as `games/<gameId>/maps/<file>.svg`, the rule a place's floor already has. A name that is
+  anything else (a file it lacks, another game's file, an address with a scheme, `//host/…`, a backslash form, a leading
+  slash, dot segments, plain or encoded) is refused in the same words: "shared layer <id> names <name>, which isn't in
+  its maps/".
+
+- **MAP-645** The page asks for a floor's drawing only from its own address. A drawing address (a place's floor or a shared
+  one, in the Map and in a step's picture) that resolves, against where the page is, to another origin (`//host/…`,
+  `/\host/…`, `http:`, `https:`, `data:`, `javascript:`, `file:`) is treated as a drawing the PC does not have: nothing is
+  asked of the other origin, the floor draws no picture and nothing crashes.
+
+- **MAP-646** A shared floor that a plugin's asset code outputs names only a drawing built by an asset of the same run
+  (`maps/<id>.svg`); an address with a scheme, `//host/…`, a backslash form, a leading slash or dot segments, plain or
+  encoded, names none and fails that asset with nothing of it written.

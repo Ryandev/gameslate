@@ -161,6 +161,38 @@ describe('MapPanel marks the ways to other floors', () => {
     });
 });
 
+describe('MAP-643: a way whose pin is drawn has no tag of its own', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const withPin = (over: Record<string, unknown>): LocationMapConfig => {
+        const map = twoFloors();
+        const [first, ...rest] = map.layers;
+        if (!first) throw new Error('no layer');
+        const exitPin = pin('stairs', {
+            kind: 'exit',
+            label: 'To Floor 2',
+            world: [90, 0, 50],
+            opensFloor: 'f2',
+            ...over,
+        } as never);
+        return { ...map, layers: [{ ...first, landmarks: [exitPin] }, ...rest] };
+    };
+    const celled = { ...GRAPHS, f1: graph(0, [link(90, 'f2', { cell: 'a1' })]) };
+
+    it('leaves the link without a tag when the pin names the same floor and cell', async () => {
+        serve(celled);
+        const r = await openOn(0, { mapConfig: withPin({ cell: 'a1' }) });
+        expect(exitTags(r)).toEqual([]);
+    });
+
+    it('keeps the tag where the pin names no cell, or another', async () => {
+        serve(celled);
+        expect(exitTags(await openOn(0, { mapConfig: withPin({}) }))).toEqual(['Up to Floor 2']);
+        expect(exitTags(await openOn(0, { mapConfig: withPin({ cell: 'b2' }) }))).toEqual([
+            'Up to Floor 2',
+        ]);
+    });
+});
+
 describe('FloorExitTags', () => {
     const exit: FloorExit = {
         from: 'f1',

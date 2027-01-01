@@ -126,3 +126,49 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
   putting on GitHub by hand; it changes nothing itself. Its links have the
   project's own name, whatever the clone's origin says. A release from before the picture links it at the commit that
   brought it in. A version with no tag, or one never released (RELPAGE-13), is refused.
+- **RELPAGE-17** A plugin repo's `yarn run check` ends by naming each `*.disc.test.ts` and `*.cart.test.ts` file whose tests all
+  skipped, and the names of the variables it wanted (never a value): a skipped test still exits 0, and 1 passed with 59
+  skipped read as a pass (#1390, 2027-01-01). It also leaves `.gated-tests.json` (git-ignored): per game, how many gated tests
+  passed and skipped, and the tree they ran on. The record holds no path, no disc file name and no machine's name
+  (`tools/gated-tests.mjs`).
+- **RELPAGE-18** `release-page.mjs check` asks, for each game with a heading in the notes that has gated tests at the
+  released commit, for that record: none, one from another tree than the release's, or one with no test passed, stops the
+  release and names the game. A game with no gated tests, or no heading, asks for nothing, and neither does the core. The tag
+  message and the page ask nothing (the release run has no disc).
+- **RELPAGE-19** A gated test file is told by what it does, not by its name: a `plugin/<game>/*.test.ts` whose source has
+  `skipIf`, `runIf` or a `? describe :` (`machine-paths`, `env-example` and `assets.sandbox` gate on something else). `yarn run check`
+  names every gated file with a skipped test, and its counts, and RELPAGE-18 refuses a game with any skipped one (1 passed and
+  59 skipped included), unless the notes carry "Not run: <game id>: <why>", which stays off the page as "Left out" does and
+  excuses the skips, never a missing record. `node tools/gated-tests.mjs run --only-gated` runs the gated files alone, on the
+  machine that has the discs, and writes the record for the tree it ran on; the refusal names that command (#1390, 2027-01-01).
+- **RELPAGE-20** The record is kept game by game. A run with a failing test still exits with its failure, and records the other
+  games as they went; the failed one is recorded as failed with no test passed, so a release that names it is refused, with a
+  "Not run" line or without. A gated file that couldn't be loaded counts as failed, and so does one that never ran, whatever the
+  run's exit status was: the run then exits with a failure and names the file. A run with an error outside every test (one thrown
+  after its test ended, a worker that died) records nothing and says so, whatever else failed, for that error could touch any
+  game; so does one that failed with no file to say why (#1433, 2027-01-01: one failure cost eight games their record).
+- **RELPAGE-21** `node tools/gated-tests.mjs run --only-gated --games <id>,<id>` runs the gated files of those games alone and
+  puts them in the record of the same tree, beside the games already in it; a record of another tree is dropped whole. When a
+  file changes while the tests run, they vouch for no tree: nothing is recorded, and the run says so in one line. A run with
+  `--only-gated`, which is there to record, then exits with a failure; a plain one keeps the tests' own exit status, for people
+  work on files a commit doesn't name while its check runs. The report that ends the check then says that no run vouches for the
+  files as they are, and never shows an older run's skips or another tree's counts as this one's. A
+  name with no gated tests is refused before anything runs, naming the games that have some, and so is `--games` without
+  `--only-gated`. A game the record lacks is refused by name, with a "Not run" line or without, and the refusal gives the command
+  that runs it (#1433: two games take 9 minutes, all eight 28).
+- **RELPAGE-22** On one tree, a run that skips more of a game's tests than the record does leaves that game as it was, so a
+  plain `yarn run check` with no disc set can't spoil a good record. A failure always replaces what was there, and only a run of
+  that game with no failure and no skip replaces a failure, so skips can't hide one behind a "Not run" line (ruled by the lead,
+  2027-01-01). The line that says a failure was kept gives the way out for tests that always skip: supply their files, or delete
+  the record and run again. The record is read again just before it is written, so a failure another run recorded meanwhile
+  isn't lost. It is written whole or not at all. One that can't be read is named before the tests start, and counts as
+  none (#1433).
+- **RELPAGE-23** The names a skipped file wanted are read from `findLocalEnv('X')` as from `env.X`, `env['X']` and
+  `requireLocalEnv('X')` (#1433: every line of a repo that reads its settings so said "names no variable it wanted").
+- **RELPAGE-24** `run --only-gated`, and the report that ends `yarn run check`, print one line for each game in the record: how
+  many of its gated tests passed, skipped and failed. The run says so of a game whose counts are an earlier run's (RELPAGE-22, #1433).
+- **RELPAGE-25** The tree of a record, and the release's it is held to, leave out `release-notes/` and only that folder, so a "Not
+  run" line can be written after the run it speaks of. That is safe because the record speaks for the disc and cartridge tests
+  alone, and none of them reads the folder: a gated file that names `release-notes` is refused, by the run and by the check of a
+  release. The limit: a gated file that reads the folder through a helper it imports isn't seen. Two checks of the whole repo do read it (the old name, the gaming PC's address); no record holds them, and the full
+  check runs both on the exact tree before every commit (#1433; decided by the lead, 2027-01-01).

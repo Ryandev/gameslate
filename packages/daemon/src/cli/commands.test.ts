@@ -162,7 +162,7 @@ describe('the lines printed by status and at start', () => {
         expect(lines.at(-1)).toBe(`  ${SECURITY_NOTICE}`);
         /* the spec's words, written out: the one constant feeds Settings and these lines */
         expect(SECURITY_NOTICE).toBe(
-            "The connection is encrypted. On a device that installed Mabel's certificate, your browser checks it's really your PC. On one that went past the warning instead, it can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a device that trusts it would trust any site the PC signs for. A device sees nothing of Mabel until you pair it on the PC; only a paired device can open it, change pins and notes, or install plugins and build maps. If your browser warns about the certificate again when you didn't change anything, don't continue. Your AI key is never sent to the PC.",
+            "The connection is encrypted. On a device that installed Mabel's certificate, your browser checks it's really your PC: if it warns about the certificate there again later, don't continue. On one that went past the warning instead, it can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a device that trusts it would trust any site the PC signs for. A device sees nothing of Mabel until you pair it on the PC; only a paired device can open it, change pins and notes, or install plugins and build maps. Your AI key is never sent to the PC.",
         );
     });
 

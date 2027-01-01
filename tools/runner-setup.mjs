@@ -28,6 +28,7 @@ export const RUNNER_FILES = [
     'tools/remote-check-group.mjs',
     'tools/remote-check-lease.mjs',
     'tools/remote-check-plugins.mjs',
+    'tools/remote-check-resume.mjs',
     'tools/remote-check-sandbox.mjs',
     'tools/remote-check-silence.mjs',
     'tools/remote-check-slots.mjs',

@@ -14,6 +14,7 @@ import {
 } from '@mabelguide/sdk';
 import { logUnnamedCells } from '../map/unnamed-cell-log.js';
 import { pinAsShownOnMap } from '../spoilers/pinSpoilers.js';
+import { hintForLevel } from './hint-parts.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { DATA_RULE, dataSection, promptJson } from './prompt-data.js';
 import { guideSection } from './prompt-guide.js';
@@ -113,10 +114,9 @@ function gameData(p: SystemPromptParams) {
     };
 }
 
-/* SPOILERS-15: curated notes only at levels 2 and 3, and never one naming something unseen */
-function hintsForLevel<T>(scope: SpoilerScope, hints: T[]): T[] {
-    if (scope.level === 'found') return [];
-    return hints.filter(h => !scope.namesUnseen(JSON.stringify(h)));
+/* SPOILERS-15: curated notes only at levels 2 and 3, and never a part naming something unseen (#1422) */
+function hintsForLevel(scope: SpoilerScope, hints: FilteredHint[]): FilteredHint[] {
+    return hints.flatMap(h => hintForLevel(scope, h) ?? []);
 }
 
 /* The sections a question may do without, when the whole is over its limit (CHAT-24). */

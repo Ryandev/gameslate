@@ -1,6 +1,6 @@
 import {
     layerViewBox,
-    resolveLayerSvgUrl,
+    shownActorPicture,
     type EvaluationContext,
     type GameState,
     type MapLandmark,
@@ -15,6 +15,7 @@ import { findPinOnMap } from '../chat/nudge.js';
 import { projectOnCameraFloor } from '../map/camera-view.js';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
 import type { ImageExt } from '../widgets/common.js';
+import { floorDrawingUrl } from '../session/floorDrawingUrl.js';
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import { floorWithheld } from '../spoilers/floorSpoilers.js';
 import type { PlaceCells, PlaceOutline, PlacePicture, StepArt } from '../widgets/step-art.js';
@@ -83,7 +84,7 @@ function placeOf(
 
 /* the floor's drawing, the build's own one asked for by its revision */
 function planUrlOf(deps: StepArtDeps, layer: MapLayer): string {
-    const svg = resolveLayerSvgUrl(REGISTRY_URL, layer.svg);
+    const svg = floorDrawingUrl(REGISTRY_URL, layer.svg);
     const local = deps.gameId !== null && svg.startsWith(`/local-assets/${deps.gameId}/`);
     return local && deps.rev ? `${svg}?r=${deps.rev}` : svg;
 }
@@ -115,9 +116,7 @@ export function subjectsOf(deps: StepArtDeps, shows: Shows | undefined): string[
     const actorSrc = makeActorPictureSrc(deps.gameId, deps.localActors, deps.imageExt, deps.rev);
     return (shows ?? [])
         .map(s => {
-            /* an actor with no notes entry is still a picture: its id is the picture's (a person
-             * the notes file doesn't list) */
-            if ('actor' in s) return actorSrc(deps.actorNotes?.[s.actor]?.picture ?? s.actor);
+            if ('actor' in s) return actorSrc(shownActorPicture(s, deps.actorNotes));
             return 'item' in s ? deps.iconFor(s.item) : deps.iconSrc(s.icon);
         })
         .filter((src): src is string => src !== null);

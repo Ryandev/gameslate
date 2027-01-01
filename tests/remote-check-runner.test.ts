@@ -26,11 +26,11 @@ import {
     parseRunnerArgs,
     pruneOld,
     removeOrphans,
-    resultRecord,
     runnerLayout,
     waitForNoGame,
     watchForAbandon,
 } from '../tools/remote-check-runner.mjs';
+import { resultRecord } from '../tools/remote-check-resume.mjs';
 import {
     checkEnv,
     probeSandbox,

@@ -376,3 +376,11 @@ just the slot list (mabelguide-n64, 2026-12-07).
   Luigi's Mansion, Pikmin, 2026-12-31). A repository's licence file may be its page template's: read whose name is in it.
 - **Read the function that makes a thing before writing where to get it.** Near the top of a cave no purple or white flower grows once he has twenty,
   and creatures of some days are in files of their own: a disc test goes over every file in the folder (Pikmin 2, 2026-12-31).
+- **A field's name is no proof of what it counts: follow what writes it,** then the screen that shows it. Pikmin's "total Pikmin" of a
+  finished game is how many are alive at its end, and was labelled as how many were grown (2027-01-01).
+- **A game can number the same thing twice: read the code that turns one number into the other.** EarthBound's shields are 1 to 4 in an enemy's record
+  and 2, 1, 4, 3 in the tricks that raise them, so every shield's text was swapped with its neighbour's and read well. Test each meaning by its own
+  words, not that a text is there (2027-01-01).
+- **A check that says "nothing found" reads the whole script, not a window round the spot,** or it vouches for what it never read. Twelve orders either
+  side of a gift, text counted, missed the mark of five givers in EarthBound, and the test agreed that they have none. Follow every way through the
+  script, and compare when the game gives with when the pack says so for each way the marks can stand (2027-01-01).

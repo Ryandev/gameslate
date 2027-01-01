@@ -96,6 +96,9 @@ export interface GamePlugin {
      */
     readonly unsupportedExecutables?: ReadonlyArray<{ executable: string; reason: string }>;
     createSession(memory: GameMemory): PluginSession | null;
+    /** Set by the core for a plugin by game, never by a plugin: opens the game's own file, and says
+     * why it can't, or null (GAMECODE-12). A reader asks it before it opens the game's memory. */
+    open?(): string | null;
     /** Set by the core's sandbox, never by a plugin: see `SwitchedOff`. */
     switchedOff?(): SwitchedOff | null;
 }

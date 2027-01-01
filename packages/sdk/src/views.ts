@@ -61,7 +61,8 @@ export const TimelineEntrySchema = z
         needsText: boundedText().optional(),
         reward: TimelineRewardSchema.optional(),
         detail: boundedText().optional(),
-        status: z.enum(['done', 'partial', 'now', 'soon', 'later', 'missed']),
+        /** left out for a list of values only: drawn plain, never hidden (MISSIONS-77) */
+        status: z.enum(['done', 'partial', 'now', 'soon', 'later', 'missed']).optional(),
         ask: boundedText().optional(),
         /** who or what it is about, one or two pictures the pack has, drawn beside its time
          * (MISSIONS-51, sdk 0.45.0); only an entry with a time has one */

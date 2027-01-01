@@ -276,6 +276,41 @@ describe('the proof: the score', () => {
         expect(file.features[ID]?.state).toBe('yes');
     });
 
+    it('SUPPORT-34: a record with answers of the full list is marked like any other', () => {
+        const with31 = (entries: Record<string, unknown>) => {
+            const base = withFeatures(allIn('no'));
+            return applyProofs(
+                parseSupportFile(
+                    JSON.stringify({ ...base, features: { ...base.features, ...entries } }),
+                ),
+                checks(),
+            ).features;
+        };
+        const marked = with31({
+            'look.logo': { state: 'yes', seen: 'a run' },
+            'map.overworld': {
+                state: 'partial',
+                note: 'some',
+                count: { have: 1, of: 4, missing: ['A', 'B', 'C'], from: 'the credits' },
+                proof: goodLook,
+            },
+            /* the pack alone shows it */
+            'ref.waysOn': { state: 'partial', note: 'some', count: { have: 2 } },
+        });
+        expect(marked['look.logo']?.state).toBe('no');
+        expect(marked['map.overworld']?.state).toBe('partial');
+        expect(marked['ref.waysOn']?.state).toBe('partial');
+    });
+
+    it('SUPPORT-34: a "not in this game" whose proof does not hold reads no', () => {
+        const na = { state: 'na' as const };
+        expect(markWithProof('ref.peoplePictures', na, checks()).state).toBe('na');
+        const shown = { ...na, proof: goodLook };
+        expect(markWithProof('ref.peoplePictures', shown, checks()).state).toBe('na');
+        const later = { ...na, proof: { ...goodLook, date: '2027-01-02' } };
+        expect(markWithProof('ref.peoplePictures', later, checks()).state).toBe('no');
+    });
+
     it('SUPPORT-34: a proof that holds keeps its feature in the score', () => {
         const file = parse(ID, { state: 'yes', proof: goodTest });
         expect(applyProofs(file, checks()).features[ID]?.state).toBe('yes');

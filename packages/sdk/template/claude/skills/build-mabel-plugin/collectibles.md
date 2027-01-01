@@ -563,3 +563,13 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
 - **The game's own list can miss a fight it scripts.** Symphony of the Night's Enemy List has no mark of the Dracula who opens the game, so he stood
   unticked after he was beaten. Check each boss's row after his fight; where the list has no mark, take the win Missions
   reads too, by the enemy's number and not his name, for the last Dracula is another entry (2026-12-31).
+- **Before a thing goes to another list, read the panel that draws that list, then look at the page.** The app draws no main
+  missions when there is a walkthrough, so 25 ship parts moved there were gone from the screen with every test green; and a
+  collectible set opens only from its `counter`, shown in an Inventory layout: one without was released and never seen, and
+  Super Mario RPG's hidden chests passed every test and a review with none. A test asks that a layout draws the counter of every set. A
+  thing not got yet is "Not seen yet" there, `where` and all, unless its `revealWhen` holds (Pikmin and Pikmin 2, 2027-01-01).
+- **A list that "can be opened", and a note about one, are tried at the middle level with nothing found yet,** drawn in the app.
+  A row not found can't be tapped, so a list opened only from such rows is shut when it's needed. One total for several
+  places tells at the first of the later ones, and a count above nought is drawn whatever its `revealWhen` says: leave it out
+  of the state until all are told of, in a counters row with `hideMissing` and no `revealWhen`, which would draw a "?" that
+  reveals nothing (The Wind Waker's charts, Metroid Prime 2's temple keys, 2027-01-01).

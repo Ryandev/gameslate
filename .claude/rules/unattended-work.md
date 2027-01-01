@@ -103,7 +103,8 @@ maintainer had to stop them.
 
 Search the pack's and the core's specs too, for `the maintainer,`: many decisions are recorded only beside the
 criterion they made. Why: a brief asked for new floor names that OOT-58 had ruled out two days before; the agent
-found it (2026-12-28).
+found it (2026-12-28). Before a rule changes for every game, every plugin repo's specs and READMEs are searched for the
+thing it changes: one undid The Wind Waker's choice of plain marks for six creatures (TWW-32, 2026-12-31).
 
 ## Draw a line
 

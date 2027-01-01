@@ -7,10 +7,11 @@ import { PackDataSchema } from '../pack/pack.js';
 import { SourceFactsShape, type SandboxDescription } from '../sandbox-protocol.js';
 import { PinCategorySchema } from '../catalogue/pin-categories.js';
 import { describedProblem, factsProblem } from './described-problem.js';
-import { loadWasm } from './inspect.js';
+import { loadWasm } from './load-wasm.js';
 import { PluginSandbox, type PluginLimits } from './live-sandbox.js';
 import { pinnedFile, textOf, type ReadFile } from './pinned-file.js';
-import type { InspectOptions } from './inspect.js';
+import type { ProblemRecord } from '../problems.js';
+import type { SandboxCall } from './sandbox-problems.js';
 
 /*
  * Opens one game of a plugin by game (GAMECODE-10, 11): reads its file once, checks the bytes
@@ -26,12 +27,20 @@ export interface OpenedGame {
     dispose: () => void;
 }
 
-export type OpenGameOptions = Pick<InspectOptions, 'log' | 'now' | 'onProblem'> & {
+/** What one open game of a plugin may have: the 32 MB a plugin gets, shared by its two open games (GAMECODE-19) */
+export const OPEN_GAME_MEMORY_BYTES = 16 * 1024 * 1024;
+
+export interface OpenGameOptions {
+    log: (line: string) => void;
+    /** the clock the sandbox's budgets are kept by */
+    now?: () => number;
+    /** each failure of the game's code, as a record, with what the plugin said for the PC's own page alone */
+    onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
     /** what the plugin may spend, shared by every sandbox opened for it (GAMECODE-18) */
     limits?: PluginLimits;
     /** how the file's bytes are read: a test counts the reads (GAMECODE-10) */
     readFile?: ReadFile;
-};
+}
 
 /* The same value written with its keys in any order, so two descriptions compare by what they say */
 function canonical(value: unknown): string {
@@ -88,7 +97,7 @@ export function openGame(
     const { dir, manifest, gameId } = which;
     const { file, sha256 } = liveFileFor(manifest, gameId);
     const bytes = pinnedFile(dir, { file, sha256 }, opts.readFile);
-    if (typeof bytes === 'string') return bytes;
+    if (typeof bytes === 'string') return `${gameId}: ${bytes}`;
     const wasm = loadWasm(dir, manifest);
     if (typeof wasm === 'string') return wasm;
     const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
@@ -96,6 +105,8 @@ export function openGame(
     const sandbox = new PluginSandbox(quickJs, textOf(bytes), manifest.id, {
         log: opts.log,
         wasm,
+        game: gameId,
+        memoryBytes: OPEN_GAME_MEMORY_BYTES,
         ...(now ? { now } : {}),
         ...(limits ? { limits } : {}),
         ...(onProblem

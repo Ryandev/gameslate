@@ -1,6 +1,6 @@
 # A plugin's games, each in a file of its own (#1249, #1083)
 
-Design only: nothing here is built. Each criterion is in italics with "(not built)" after its id, as
+Built in part: a criterion in italics with "(not built)" after its id is design only, as
 [README.md](README.md) asks; building it makes it bold, with its test, in the same pull request. Ids
 are `GAMECODE-01` onward (take the next with `yarn spec:next-id GAMECODE`). The first bold one also
 puts `GAMECODE` into `SPEC_PREFIXES`.
@@ -59,8 +59,7 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   strict, and written by `mabel-plugin build`, never by hand. Held by: a table over the manifest's
   schema, one row for each mix, each refused with a reason that names the game
   (`manifest-live.test.ts`), and `live-file-games.test.ts` (a game with a `live` runs it). The key is
-  accepted from sdk NEXT; the loader opens such a plugin in the next change (#1249 step 6, second half), and
-  until then `inspectPlugin` refuses it whole, so no half of one runs.
+  accepted from sdk 0.63.0, and the loader opens such a plugin's games on demand (`by-game-load.test.ts`).
 - **GAMECODE-02** Wherever reviewed or pinned code is checked for a game, what is checked is
   the file that runs for that game, found by one function that takes the manifest and the game
   (`liveFileFor`: a game's own `live` file, else the plugin's `code`). The
@@ -106,11 +105,12 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 
 ## At start
 
-- _GAMECODE-07 (not built) Starting Mabel, and reloading its plugins, runs no live code of a plugin by
+- **GAMECODE-07** Starting Mabel, and reloading its plugins, runs no live code of a plugin by
   game. The core checks the manifest, checks the facts' builds against the builds the game lists
   (SETTINGS-47), and hashes each file. Held by: a plugin with one game whose file throws as it is run:
   it loads, its other games open, and the sandboxes made at the start are counted, and none was. The
-  games listed are the same with one game and with sixty._
+  games listed are the same with one game and with sixty (`by-game.test.ts`, `inspectPlugin`;
+  `by-game-load.test.ts`, `loadPlugins`).
 - _GAMECODE-08 (not built) A one-file plugin loads, is refused and runs just as it did. Held by: today's
   loader, sandbox and problem tests, unchanged (`packages/sdk/src/host/live-sandbox.test.ts`,
   `sandbox-bounds.test.ts`, `problem-records.test.ts`, `restart-budget.test.ts`,
@@ -122,7 +122,7 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   which `PackCatalog` asks and `packSourceOf` hands out for the loaded plugins; whether a game has a pack and
   which plugin gives it ask nothing, held by the test "whether a game has a pack, and which plugin gives it, open
   nothing" in `pack-source.test.ts`, and a reload keeps a running game's plugin, held by "a reload keeps the plugin
-  a game runs on" in `loader.test.ts`. There is no open to count until step 6) A game is opened when it is found running, or when its pack is asked for, and
+  a game runs on" in `loader.test.ts`. The open is built (step 6): a game is opened by its pack being asked for, or by a reader that found it, and the load runs none (GAMECODE-07); what is left is the test that names every caller and counts opens for the disc search and the map jobs) A game is opened when it is found running, or when its pack is asked for, and
   at no other time. The core decides when; the plugin can't. Held by: a test that names each caller that
   opens and counts the opens while the plugin list, permissions, disc search and map jobs are asked._
 - **GAMECODE-10** The bytes that are hashed at the open are the bytes that run: a file changed
@@ -133,22 +133,51 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   the reason in the log, and the plugin's other games go on. Held by: a table with each fact changed in
   turn, another game's pack, two packs, and none (`open-game.test.ts`). The log line and the other games
   going on are the caller's, in the next change.
-- _GAMECODE-12 (not built) A game's file is opened, and every fact compared, before the core opens the
+- **GAMECODE-12** A game's file is opened, and every fact compared, before the core opens the
   game's memory for that plugin (`openMemory`), in every reader: the launch wrapper, the direct attach,
-  the emulator and program readers on Windows, and RetroArch's network commands. The core's own look at
-  an emulator, to learn which game it runs, comes before and hands the plugin nothing. Held by: a test
-  for each reader that records the calls in order, with facts that differ: no memory is opened._
-- _GAMECODE-13 (not built) A plugin updated while a launch wrapper runs is a reload, not a failure. The
+  the emulator and program readers on Windows, and RetroArch's network commands; the gate is asked again
+  after the open. The core's own look at an emulator, to learn which game it runs, comes before and hands
+  the plugin nothing. Held by: `open-first.test.ts`: the helper every reader calls records the calls in
+  order, with a file that facts refuse (no memory is opened, the reason said once) and a switch turned off
+  during the open; and a check that each reader's call comes before its opening of memory. The readers'
+  own scans are not driven by a test of their own: they need a running game (see the pull request).
+- **GAMECODE-13** A plugin updated while a launch wrapper runs is a reload, not a failure. The
   wrapper holds the manifest it started with; when a file no longer matches and the plugin's folder holds
-  another version, the wrapper reads the folder again and goes on with it. No problem is recorded and no
-  restart is spent. With the same manifest and other bytes, GAMECODE-10 refuses it. Held by: both cases,
-  with a real wrapper and a swapped folder._
+  another version, the wrapper reads the folder again and goes on with it (at its next tick). No problem is
+  recorded and no restart is spent. With the same manifest and other bytes, GAMECODE-10 refuses it. Held by:
+  both cases, with real plugin folders swapped under a held load (`by-game-load.test.ts`, `reloadPlugin`
+  and the wrapper's `openedOrReloaded`); a whole wrapper process is not started by a test.
+- **GAMECODE-25** Any error from running or describing a game's file (no `__gs`, a `describe` that returns
+  no text, bad JSON, a description that fails the schema, a throw as it loads) is that game's refusal:
+  `open` answers it, never throws it out of a reader's tick or a page's request. Its cause is logged on
+  the PC and is in no answer, no page and no report. Held by: the four files, and one that throws, through
+  `OpenGames` (`open-games-refusals.test.ts`), through `PackCatalog.viewsMessage` (`by-game-load.test.ts`)
+  and through `WrappedGame.tick` (`launch-wrapper-refused.test.ts`).
+- **GAMECODE-26** A game that failed to open is remembered by game and file hash, and not run again
+  for 30 seconds (`OPEN_RETRY_MS`), whoever asks: a reader looks at every tick. A launch wrapper says the
+  refusal once, as `bridge:unsupported`, and takes it back when the game opens. Held by: ten asks, one run, and
+  a second after the wait on an injected clock (`open-games-refusals.test.ts`); a wrapper's ten ticks with each
+  bad file send one notice and open no memory (`launch-wrapper-refused.test.ts`).
+- _GAMECODE-29 (not built) The daemon's own readers (the direct attach, RetroArch's network commands and the
+  emulator and program readers) say a refusal on screen once, as the wrapper does. Today they log it once, and
+  the 30 second wait of GAMECODE-26 stops them running the file at every look._
+- **GAMECODE-27** A refusal that may pass is a kind of its own (`passing`), kept by neither the plugin's
+  pack answers nor the catalogue: two games of the plugin being read, and an open that ran over its time (or
+  met a plugin switched off). The same game asked for again, after both games stopped, opens. (The open that ran over its
+  time is still left alone for the 30 seconds of GAMECODE-26.) Held by: a third game asked for through a
+  `PackCatalog` while two are held, then again after both are let go (`by-game-load.test.ts`), and the marks
+  on each kind of refusal (`open-games-refusals.test.ts`).
+- **GAMECODE-28** A wrapper that takes an updated plugin makes the checks a load makes and reports as a
+  load does: a game another plugin provides, or a folder no plugin may read, refuses the update; a failure of
+  the new version's code reaches the problem log as before. An update that won't load is tried and said once,
+  until the folder holds another manifest. Held by: `by-game-load.test.ts`, the four cases (`reloadPlugin`, and
+  `wrapperReload` with the first load's `onProblem`).
 
 ## Asking for a pack
 
 - _GAMECODE-14 (not built: only the asking is built, a game asked of its source once while a catalogue lives, held
-  by "forty games asked for in turn, three times over, are forty asks" in `pack-source.test.ts`; the keeping
-  compressed and the open on a game that starts wait for step 6) A game's checked pack is kept, compressed, until the plugin is reloaded: at
+  by "forty games asked for in turn, three times over, are forty asks" in `pack-source.test.ts`; an ask opens the game once and keeps the answer, held by "forty games asked for in turn, three times over, are forty opens" in `by-game-load.test.ts`; the keeping
+  compressed waits) A game's checked pack is kept, compressed, until the plugin is reloaded: at
   most one open a game for each load to answer requests, whoever asks and in whatever order. A game
   that starts is opened to be read, and that open fills the kept pack too. A page can have the PC asked
   by a picture's address, from any website open on the PC, since a GET from the PC itself has no
@@ -161,7 +190,7 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   goes on, and it may still restart as often as before._
 - _GAMECODE-16 (not built: built for a game, in `PackCatalog` and `/api/packs/<id>`: an unreadable answer is
   remembered and logged once, and the page gets a 503 naming no reason, held by the tests under "a game whose pack could not be read says so, once" in
-  `pack-source.test.ts`; the file hash, the 30 seconds and the page's own words wait for step 6) A failed open is remembered by game and file hash, for as long as the plugin is
+  `pack-source.test.ts`; a plugin by game's failed open is remembered for the load, held by "a game that failed is remembered" in `by-game-load.test.ts`; the file hash, the 30 seconds and the page's own words wait) A failed open is remembered by game and file hash, for as long as the plugin is
   loaded, and is answered from memory. One that failed by time alone is tried once more, 30 seconds
   later or after. The page says the game's pack couldn't be read, and never waits without a word. Held by: each
   kind of failure asked for ten times, on an injected clock, and the page's test with each answer._
@@ -188,10 +217,13 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   starts no session, and one opened past the wait starts one and spends a restart; a breach in one
   of two open sandboxes switches the other off; the old session of a healthy sandbox whose runtime
   another's breach had it replace answers `switchedOff`, and polls and closes with no problem record.
-- _GAMECODE-19 (not built) A plugin's open games together get what one plugin gets today: at most two
+  The daemon's opener holds it too, through the games' files (`engine-opener-by-game.test.ts`: "a breach in one game switches the whole plugin off, the other game too").
+- **GAMECODE-19** A plugin's open games together get what one plugin gets today: at most two
   open, 16 MB of memory each (32 MB in all). The one used longest ago is closed for a third, never one
   being read; with two being read, a third isn't opened, and the log says why. Held by: the third open in
-  each case, and a guest that fills its memory at 16 MB._
+  each case, and a guest that fills its memory at 16 MB (`by-game.test.ts`, `OpenGames`), and through the daemon's opener
+  (`engine-opener-by-game.test.ts`: two working games read at once, a third closing the one used longest ago, a third
+  refused while two are read, with the log line).
 - _GAMECODE-20 (not built: only the cap's place is built, in `PluginLimits`, held by the test
   "the WebAssembly cap: a sandbox caps its WebAssembly memory at what the plugin limits say" in
   `packages/sdk/src/host/plugin-limits.test.ts`; the cap is still each module's own, and a sum over
@@ -199,9 +231,9 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   WebAssembly modules is capped for the plugin, not for each sandbox: two open games together get no
   more than one plugin gets today. Held by: two games whose modules together pass the cap, each under
   it alone._
-- _GAMECODE-21 (not built) A problem record names the game by its manifest id, in the field it has already,
+- **GAMECODE-21** A problem record names the game by its manifest id, in the field it has already,
   and a line of the code by game and line number, never by the plugin's file name. Held by: a fault in the second of two
-  games, and a report whose text holds no `live.file`._
+  games, and a report whose text holds no `live.file` (`by-game.test.ts`).
 
 ## Installing and checking
 
@@ -210,16 +242,46 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   `packages/sdk/src/host/game-check.ts` and `packages/daemon/src/plugins/install-check.ts`, held by the
   tests "the install check, game by game" in `packages/sdk/src/host/game-check.test.ts`,
   `packages/daemon/src/plugins/loader.test.ts` and `packages/daemon/src/install/install-settle.test.ts`.
-  Left: a game with a file of its own, which waits for step 6, and the lead's decision on the 60 seconds)_
+  A game with a file of its own is opened in turn too, held by "stops at the second game that is broken" in `by-game-load.test.ts`. Left: the lead's decision on the 60 seconds)_
   The install check opens every game, one at a time, and stops at the first it
   refuses, saying which. One time limit holds for the whole check (proposed: 60 seconds), not one for
   each game, and Mabel answers its pages between two games. Held by: on an injected clock, 100 games that
   each take the whole load budget: refused at the limit, with a page's request answered meanwhile; and
   a second game that is broken, after which no third is opened.
-- _GAMECODE-23 (not built) `mabel-plugin build` makes the files and facts from the plugin's games, by
+- _GAMECODE-23 (not built: the build makes the files and facts, GAMECODE-30 to 36, in
+  `packages/sdk/src/host/by-game-build.test.ts`; what is left is that `mabel-plugin validate`, the support table and
+  `yarn ui:demo` read every game as they do now, the comparison of one plugin built both ways, and the template's own tests)
+  `mabel-plugin build` makes the files and facts from the plugin's games, by
   running them, and `mabel-plugin validate`, the support table and `yarn ui:demo` read every game as they
   do now. A built plugin by game describes, game for game, the same packs as the same games in one file. Held by: one
   plugin built both ways and compared, and the template's own tests._
+- **GAMECODE-30** A plugin says it is by game with a `live/` folder beside its manifest, holding
+  `<gameId>.ts` for each game the manifest lists (each a default export like `live.ts`'s, with that one
+  game's pack and sources), and no `live.ts`. The build writes `live-<gameId>.js` for each and leaves
+  `code` out of the built manifest. A folder with both `live.ts` and `live/`, or a `live/` that lacks a listed
+  game's file or holds one for a game the manifest doesn't list, fails the build, naming the games, and so
+  does a plugin manifest with no `minSdk`, or one older than the sdk that opens the files (GAMECODE-04). (Chosen by
+  the build, since this spec named no entry: a folder of files is the smallest thing the template holds, and
+  the game's id is its file's name, so the two can't disagree.) Held by: `by-game-build.test.ts`.
+- **GAMECODE-31** A game's file bundles only what that game imports, and is complete by itself: code two
+  games share is in each of their files, and no file loads another (every game runs in a sandbox of its
+  own). Held by: a string in one game's own code appears in its file alone, and a module both import is in
+  both (`by-game-build.test.ts`).
+- **GAMECODE-32** A game's file holds the small guest, not zod. Held by: a made-up game's file is under
+  40,000 bytes and names no zod (`by-game-build.test.ts`).
+- **GAMECODE-33** A plugin with no `live/` folder builds as it did: the same `live.js` and a manifest with
+  `code`, no `live` on a game, and nothing else written for the games. Held by: `by-game-build.test.ts`
+  (the files, the manifest, and the `live.js` of the old build code, checked once by hand in the pull request).
+- **GAMECODE-34** Each game's `live` is written from its file run in a sandbox as the core opens it: the file
+  name, its sha256, and the sources and pin categories it describes. A file that describes another plugin,
+  another game or more than one pack fails the build, naming the game. Held by: each hash is that of the file's
+  bytes, the facts are those the file describes (two sources and two pin categories in one game, none in the
+  other), and a file that describes another game fails (`by-game-build.test.ts`).
+- **GAMECODE-35** Building an unchanged plugin again writes the same files and the same manifest. Held by:
+  two builds compared byte for byte (`by-game-build.test.ts`).
+- **GAMECODE-36** What the build writes loads: the manifest passes the schema, and the real `openGame` opens one
+  game from it, describing that game's pack and no other. Held by: `by-game-build.test.ts` (the real
+  `PluginSandbox`, through `openGame`).
 - _GAMECODE-24 (not built) A plugin's work and letters at a load are limited for one game, not for the sum
   of its games. Held by: the plugin template's load test, which fails on one game past the limit and not
   on many below it._

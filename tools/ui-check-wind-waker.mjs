@@ -61,7 +61,7 @@ export async function checkWindWaker(page, game, expect) {
         whereText.includes('Aryll'),
         `Inventory: the telescope's entry said "${whereText}"`,
     );
-    await withChat(page, game, expect, async () => {
+    await withChat(page, { game, expect }, async () => {
         const chat = await page.locator('body').innerText();
         expect(game, chat.includes('Stuck in'), 'Chat: no dungeon chip in Dragon Roost Cavern');
     });

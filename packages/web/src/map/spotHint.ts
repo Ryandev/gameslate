@@ -1,3 +1,5 @@
+import { hintForLevel } from '../prompt/hint-parts.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import type {
     CustomMapPin,
     FilteredHint,
@@ -41,6 +43,8 @@ export interface SpotContext {
     activeObjectives: ReadonlyArray<{ id: string; label: string }>;
     /** item locations randomised: curated hints don't hold */
     shuffled: boolean;
+    /** what the level lets a hint's text name (SPOILERS-15) */
+    spoilers: SpoilerScope;
 }
 
 /* The spot card's hints are capped at tier 2: tier 3 is only ever given in chat. */
@@ -120,7 +124,7 @@ export function buildSpotHint(ctx: SpotContext, lm: MapLandmark | null): SpotHin
                   shuffled: ctx.shuffled,
                   difficultyRanks: ctx.diffRanks,
                   objectives: ctx.objectives,
-              })
+              }).flatMap(h => hintForLevel(ctx.spoilers, h) ?? [])
             : [];
     if (!lm) {
         const title = ctx.locName ?? 'Sector Hint';

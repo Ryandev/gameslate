@@ -36,6 +36,7 @@ export function placeFromHash(hash: string): SettingsPlace {
     if (gamePlaceFromHash(hash) !== null || systemPlaceFromHash(hash) !== null) return 'games';
     if (permissionGameFromHash(hash) !== null) return 'permissions';
     if (shareStepFromHash(hash) !== null) return 'share';
+    if (helpQuestionFromHash(hash) !== null) return 'help';
     const id = hash.slice(PREFIX.length);
     return isPageId(id) ? id : null;
 }
@@ -105,16 +106,31 @@ export function shareStepFromHash(hash: string): ShareStep | null {
 export const hashOfShareStep = (step: ShareStep | null): string =>
     step === null ? `${PREFIX}share` : `${SHARE_PREFIX}${step}`;
 
+/** The questions of Help that something in the app leads to, each with an address that opens it
+ * (SETTINGS-901). */
+const HELP_QUESTIONS = ['set-up', 'no-show'] as const;
+export type HelpQuestionId = (typeof HELP_QUESTIONS)[number];
+const HELP_PREFIX = `${PREFIX}help/`;
+
+/** The question of Help a hash names (`#settings/help/set-up`), or null. */
+export function helpQuestionFromHash(hash: string): HelpQuestionId | null {
+    return HELP_QUESTIONS.find(id => hash === hashOfHelpQuestion(id)) ?? null;
+}
+
+/** The hash that opens Help at a question. */
+export const hashOfHelpQuestion = (id: HelpQuestionId): string => `${HELP_PREFIX}${id}`;
+
 /** Whether an address is already the one `place` is shown at, so it is not rewritten: a
- * plugin's page, a game's or a system's under Games, a game's under Permissions or a page under
- * Share is its own address under its list. */
+ * plugin's page, a game's or a system's under Games, a game's under Permissions, a page under
+ * Share or a question of Help is its own address under its list. */
 export const isCanonicalHash = (hash: string, place: SettingsPlace): boolean =>
     hash === hashOfPlace(place) ||
     (place === 'plugins' && pluginPlaceFromHash(hash) !== null) ||
     (place === 'games' &&
         (gamePlaceFromHash(hash) !== null || systemPlaceFromHash(hash) !== null)) ||
     (place === 'permissions' && permissionGameFromHash(hash) !== null) ||
-    (place === 'share' && shareStepFromHash(hash) !== null);
+    (place === 'share' && shareStepFromHash(hash) !== null) ||
+    (place === 'help' && helpQuestionFromHash(hash) !== null);
 
 /** The hash that opens `place`: `#settings` for the home list. */
 export const hashOfPlace = (place: SettingsPlace): string =>

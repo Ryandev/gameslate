@@ -63,6 +63,12 @@ person.** Don't play a game by screenshot → input → screenshot. Instead:
    the game's own pages; say in the report that it was filled in (Hollow Knight, 2026-12-29).
    Before writing a step that uses something, read in the game's files how it is used: a bell to be looked at was
    struck, and the try was lost. Measure the jump and the walking speed from the first run before planning a climb.
+   **A fight isn't something a blind run can prove:** a recipe that waits for an enemy to come close is struck first, and the player died twice
+   without landing a blow. Leave hits and kills to somebody playing, and say "not seen" until then.
+   **A talk that opens by itself ends when the player's own routine in memory says so,** not after so many presses: in Resident Evil 4's radio
+   call it is 5 until the call is over, so press A while it is 5, then B until he can turn, for A opens the file the call leaves behind.
+   **Log the game's frame counter with every sample:** it alone tells a frozen emulator from a paused game. Keep a frozen start's dumps
+   (Resident Evil 4, 2027-01-01).
    PS3 lessons (Demon's Souls, 2026-12-14): a shared save is often PFD-encrypted and from another
    region. Decrypt its data files with the game's secure file id (save editors list it), rename
    the folder to the pinned disc's title id with the `PARAM.SFO`'s directory name to match, and
@@ -617,6 +623,8 @@ Script the route per game as inputs plus checks, such as "Start until game state
   button settings, so take a picture after the first press in a menu and let the recipe try the other button; a scene wants a press at every
   text box; and a turn depends on the walls, so go the way he already looks. Wait for `in_stage` (`wait until`), not for seconds. The recipe's clock starts with
   its own program, so match pictures to reads by what changes in both (Suikoden, Final Fantasy VIII and IX, Spyro the Dragon, 2026-12-31).
+- **A press that calls helpers back undoes the work they are at.** In Pikmin 2 a whistle to gather the group also took the carriers
+  off their treasure: send the presses that gather before the work starts, then only wait (2027-01-01).
 - **Before the PC's turn, start the kit's own program there once with a harmless command,** remove an old "my turn is over" file, and have every wait give up on a frozen picture: four starts were refused
   in 28 seconds by a bundle nobody had loaded. In the run, stand in every screen a player can open: only that shows a menu no source names
   (EarthBound, Pikmin, Breath of Fire IV, 2026-12-31).
@@ -813,7 +821,13 @@ while the emulator starts (Final Fantasy VII), another place's name for six seco
 question has never been answered is looked at from that question on, for it is the first thing a player sees (2026-12-30).
 - **A mark in `support.json` is written with its proof in the same change:** a test that fails without the feature, or who looked, when and at
   what. Never a look nobody made. Try a gesture before marking it: a turned map had lost its top (Super Metroid, 2026-12-31).
-- **Look at Chat on a real save before adding questions:** at most four show, and the app's own come first.
+  "One was seen" names the one, and a test over the memory dumps checks that it has the flag the mark counts: a boss "seen right" was an
+  ordinary enemy in the pack's own list, and the mark stood at half (Super Mario Sunshine, 2027-01-01).
+- **Look at Chat on a real save before adding questions:** at most four show, the app's own about a goal or a pin first and "Next step here" last
+  (`buildContextualChatPrompts` in the core's `packages/web/src/ai/chat-chips.ts`, as read on 2027-01-01; look there again).
+  Three that always hold are enough, with one that waits for its moment put before them.
+- **Dots against a picture, with no camera read:** note how far across each enemy stands, and let a test look for one camera behind the player that
+  explains them all. It proves direction, not distance or height, so its name says so (Super Mario Sunshine, 2027-01-01).
 - **Moving the player by program carries the walked rooms of the old area along,** so the Map shows rooms nobody entered. Say so on the picture.
 
 ## 6. Record the result

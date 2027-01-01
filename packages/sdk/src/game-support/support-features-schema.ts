@@ -1,11 +1,19 @@
 import { z } from 'zod';
 import {
-    FEATURE_IDS,
     FEATURE_LIST,
     FEATURE_VALUES,
     type FeatureDef,
     type FeatureValue,
 } from './support-features.js';
+import {
+    findFullFeature,
+    FULL_FEATURE_IDS,
+    FULL_FEATURE_LIST,
+    isHeldToFullList,
+} from './full-list/full-list.js';
+import type { FullFeatureDef } from './full-list/feature-def.js';
+import { countProblem, FeatureCountSchema } from './support-count-schema.js';
+import { notInGameProblems, type Problem } from './support-na.js';
 import { ProofSchema } from './support-proof-schema.js';
 import { NAME_MAX_CHARS, playerText, REASON_MAX_CHARS } from './support-text.js';
 
@@ -35,6 +43,8 @@ export const FeatureEntrySchema = z
         seen: playerText(REASON_MAX_CHARS).optional(),
         /** a test or a look that shows the mark (SUPPORT-30); optional, so older records load */
         proof: ProofSchema.optional(),
+        /** how many, of how many, and which are missing (SUPPORT-49); optional, so older records load */
+        count: FeatureCountSchema.optional(),
     })
     .strict();
 export type FeatureEntryRecord = z.infer<typeof FeatureEntrySchema>;
@@ -50,12 +60,18 @@ export const APP_GIVEN: Features = Object.fromEntries(
 /** The record's features with what the app gives every game filled in where it left them out. */
 export const withAppGiven = (features: Features): Features => ({ ...APP_GIVEN, ...features });
 
-type Problem = [string[], string];
+/** Which list a record answers whole: absent, the 66 of `FEATURE_LIST`, with any of the full list's
+ * other ids beside them; 2, every id of the full list (SUPPORT-45). */
+export const FeatureListSchema = z.literal(2);
+export type FeatureListVersion = z.infer<typeof FeatureListSchema>;
+
+const OLD_LIST: ReadonlyMap<string, FeatureDef> = new Map(FEATURE_LIST.map(f => [f.id, f]));
 
 /** What is wrong with one id's entry (not its reason), each as [path, message]. */
-function entryProblems(def: FeatureDef, entry: Features[string]): Problem[] {
+function entryProblems(def: FullFeatureDef, entry: Features[string]): Problem[] {
     const at = ['features', def.id];
-    const given = 'appGives' in def;
+    const given = def.count.kind === 'app';
+    const readFromPack = OLD_LIST.get(def.id)?.readFromPack ?? false;
     const problems: Problem[] = [];
     if (given && entry.state !== 'yes') {
         problems.push([at, 'is the app\'s for every game: it is "yes"']);
@@ -63,7 +79,7 @@ function entryProblems(def: FeatureDef, entry: Features[string]): Problem[] {
     if (entry.state === 'partial' && entry.note === undefined) {
         problems.push([[...at, 'note'], 'a partial needs a note in words for players']);
     }
-    if (entry.state === 'yes' && !def.readFromPack && !given && entry.seen === undefined) {
+    if (entry.state === 'yes' && !readFromPack && !given && entry.seen === undefined) {
         problems.push([
             [...at, 'seen'],
             'a yes the pack cannot show needs a "seen" saying where it was looked at, in words for players',
@@ -76,21 +92,34 @@ function entryProblems(def: FeatureDef, entry: Features[string]): Problem[] {
 export function featureProblems(
     features: Features,
     reasons: Readonly<Record<string, string>>,
+    list?: FeatureListVersion,
 ): Problem[] {
-    const known = new Set<string>(FEATURE_IDS);
     const problems: Problem[] = Object.keys(features)
-        .filter(id => !known.has(id))
+        .filter(id => findFullFeature(id) === undefined)
         .map((id): Problem => [['features', id], 'is not a feature of the list']);
     const filled = withAppGiven(features);
-    for (const def of FEATURE_LIST) {
+    const asked = new Set<string>(list === 2 ? FULL_FEATURE_IDS : OLD_LIST.keys());
+    for (const def of FULL_FEATURE_LIST) {
         const entry = features[def.id];
         if (entry === undefined) {
-            if (!(def.id in filled)) problems.push([['features', def.id], 'is required']);
+            if (asked.has(def.id) && !(def.id in filled)) {
+                problems.push([['features', def.id], 'is required']);
+            }
             continue;
         }
-        /* spread-ok: at most three problems for one entry */
-        problems.push(...entryProblems(def, entry));
-        if (entry.state === 'na' && wordCount(reasons[def.id] ?? '') < MIN_REASON_WORDS) {
+        /* spread-ok: at most four problems for one entry */
+        problems.push(
+            ...entryProblems(def, entry),
+            ...notInGameProblems(def, { features, reasons, list }),
+        );
+        const isHeld = isHeldToFullList(def.id, list);
+        const miscounted = countProblem(def, entry, isHeld);
+        if (miscounted !== undefined) problems.push([['features', def.id, 'count'], miscounted]);
+        if (
+            entry.state === 'na' &&
+            !isHeld &&
+            wordCount(reasons[def.id] ?? '') < MIN_REASON_WORDS
+        ) {
             problems.push([
                 ['notInGameReasons', def.id],
                 `is na and needs a reason of at least ${MIN_REASON_WORDS} words`,

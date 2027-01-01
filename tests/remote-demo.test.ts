@@ -14,12 +14,10 @@ import {
     keepShots,
     remoteDemo,
     scanPlugins,
-    HIDDEN_TOO,
-    serveWebkit,
-    webkitNamespace,
     workingTree,
     type RemoteDemoDeps,
 } from '../tools/remote-demo.mjs';
+import { HIDDEN_TOO, serveWebkit, webkitNamespace } from '../tools/remote-demo-webkit.mjs';
 import { parsePlugins, type SentPlugin } from '../tools/remote-check-plugins.mjs';
 import { demoPlace, extractorGates, runAt } from '../tools/ui-demo.mjs';
 import { stepsFor } from '../tools/verify.mjs';
@@ -166,6 +164,8 @@ function demoLaptop(answers: Record<string, Answer> = {}) {
         repo: 'x',
         runId: RUN,
         token: TOKEN,
+        nextRun: () => ({ runId: 'fedcba9876543210', token: TOKEN }),
+        sleep: () => Promise.resolve(),
         guard: runId => {
             guards.push(`guard ${runId}`);
             return { done: () => void guards.push('done') };
@@ -340,7 +340,14 @@ describe('the demo stamp from a remote demo', () => {
 
     it.each([
         ['the demo there failed', { 'ssh run': { status: 1 } }],
-        ['the connection dropped', { 'ssh run': { status: SSH_FAILED } }],
+        [
+            'the connection dropped, and the PC has no record of the run',
+            {
+                'ssh run': { status: SSH_FAILED },
+                'ssh cancel': { status: 0, stdout: 'gone\n' },
+                'ssh result': { status: 1 },
+            },
+        ],
         ['the record says it failed', { 'ssh result': { status: 0, stdout: '{"status":1}' } }],
         ['the record is no JSON', { 'ssh result': { status: 0, stdout: 'garbled' } }],
         ["the tree's lock can't be read", { 'git cat-file blob ': { status: 128 } }],

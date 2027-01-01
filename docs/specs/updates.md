@@ -233,7 +233,7 @@ From then on, only builds that the root key's chain signs are installed.
 - **UPDATES-28** The release workflow rehearses itself: a pull request to `main`, or a push to
   `main`, that changes the release tooling (`release.yml`, `tools/package-*.mjs`,
   `tools/release-manifest.mjs`, the page's `tools/release-page.mjs`, `tools/release-notes.mjs`,
-  `tools/release-private.mjs`, `tools/release-draft.mjs`, `tools/secret-patterns.ere` and `release-notes/**`, `tools/remove-after-exit.mjs`, `tools/update-signing.mjs`, `tools/windows-exe.mjs`,
+  `tools/release-private.mjs`, `tools/release-draft.mjs`, `tools/gated-tests.mjs`, `tools/secret-patterns.ere` and `release-notes/**`, `tools/remove-after-exit.mjs`, `tools/update-signing.mjs`, `tools/windows-exe.mjs`,
   `deploy/windows/**` with the Node pin, `deploy/update-keys/**`, `plugins.lock.json`, which the
   manifest names, and every file of the repo's those scripts import), or a manual run, runs the build, installer and vouch jobs for real. So a release
   that would break is seen before anyone tags it. _(2026-12-19: v2.4.0 and v2.4.1 failed in
@@ -408,7 +408,7 @@ From then on, only builds that the root key's chain signs are installed.
   `Mabel-2.4.0 (1)` works. The `windows-launcher` job in `ci.yml` runs the launcher on
   Windows over these cases (`tools/check-windows-launcher.mjs`). _(spec review 2026-12-17,
   correctness 5, 6, 14)_
-- **UPDATES-17** In the tester's build, plugins added by URL are never re-read on a timer and
+- **UPDATES-17** _(goes when PLUGINS-102 is built: #1434)_ In the tester's build, plugins added by URL are never re-read on a timer and
   never install an update by themselves. The cog's own **Update** tap still installs the update
   the tester saw. _(#37 review, finding 5)_
 - **UPDATES-18** These are the routes:

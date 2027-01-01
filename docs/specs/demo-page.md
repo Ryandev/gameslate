@@ -279,6 +279,11 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   pack never loaded says "<name> tab was live but not clicked: the pack never loaded"; one live but never
   current says "<name> tab didn't open" with the same and "tab live". _(#562, held by
   `tests/ui-check-nav.test.ts`; under a 50x slowed CPU the app was ready after the old 30 s deadline)_
+- **DEMO-81** The UI checks read which tabs the bar has (`panelTabs`) only once it is live: until the game is,
+  after every load, it holds all five greyed (SHELL-24), Chat with no AI set up too. A check that sets up an AI
+  for a while (`withChat`) hands the page on only when its tabs are the game's own again. A bar that is never
+  live fails, naming its tabs. _(2027-01-01: Doom's part listed Chat off a greyed bar after the AI was taken
+  away, then waited 90 s for it; held by `tests/demo-ai.test.ts`)_
 - **DEMO-65** `tools/ui-checks-for-diff.mjs` names the standalone checks (DEMO-58) a diff touches: a check is named when a changed path is its own script or a file it loads, found by following the relative imports of the script (and `./packages/...` paths in the page it builds as text) through `.mjs`, `.ts` and `.tsx` files, however deep; a change to `tools/ui-check-standalone.mjs` or to the tool itself names every check; a change to none names none (#853). A stylesheet is not an import, so a change to `styles.css` alone names a check only where the script names that file; the full demo covers it.
 - **DEMO-66** A step of the CI job `checks`, which `build-and-test` waits on (no new required check), runs, on a pull request, exactly the checks DEMO-65 names for the diff against its base, each as `node tools/<check>` after the web build, and fails the job when one exits non-zero or runs past its limit (DEMO-60); when the diff touches none it runs none (#853). WebKit and the system packages it needs are fetched only when a named check opens it (`--list-webkit`), since the package mirror has stalled runs (#1005).
 - **DEMO-67** `ui-checks-for-diff.mjs` runs the checks through `runStandaloneChecks` (DEMO-60), the one runner `yarn ui:demo` uses, so a check is judged in CI by the rule it is judged by in the demo (#853).
@@ -288,7 +293,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   on the first game's demo. They share the build and the one WebKit (REMOTE-12); each has a demo
   daemon (its own, never another that answers on the port), a port taken as it starts and a
   Chromium, and the next starts when one ends. The run says how long each part took and how many
-  checks were made.
+  checks were made, those of the parts a resumed run kept (REMOTE-36) included, and how many it kept.
 - **DEMO-70** How many run at once is what the machine has room for: a part for every 4 threads and
   every 2.5 GB of free memory, 1 at least and 4 at most. `MABEL_DEMO_PARTS=<n>` decides instead
   (1: in turn, as before #914), and any other value is refused.

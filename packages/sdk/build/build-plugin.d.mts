@@ -10,6 +10,13 @@ export interface BuildPluginOptions {
     /** also write the release here: `<id>-<version>.zip`, its `.sha256`, and the published
      * `manifest.json` whose `bundle` names the zip and its sha256 */
     release?: string;
+    /** for a plugin by game (a `live/` folder, a file per game): runs each built game file and
+     * returns what it describes, by game id. The sdk's own host (`describeBuiltGames`) by default;
+     * a test in this monorepo passes the one from its sources. */
+    describeGames?: (
+        dir: string,
+        manifest: BuiltManifest,
+    ) => Promise<Record<string, { sources: unknown[]; pinCategories: unknown[] }>>;
 }
 
 /** The built manifest (id, version, code hashes, …). */

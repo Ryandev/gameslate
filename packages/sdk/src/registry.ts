@@ -89,6 +89,10 @@ export const LandmarkSchema = z.object({
     /** the place (a location id of the game) the pin's card opens as a visited place, with no route:
      * checked against the game's places when the manifest is read (MAP-490, MAP-491, #794) */
     opensPlace: z.string().min(1).optional(),
+    /** the floor (a floor id) a way out leads to, in the place of `opensPlace` or with none in its own
+     * place; checked when the manifest is read. A tap shows that floor and the route is unchanged
+     * (MAP-637, MAP-638, #1409) */
+    opensFloor: z.string().min(1).optional(),
     /** an exit that leads back the way the player came, for a place shared by several doors (a shop,
      * a fairy fountain, a grotto) whose way out the game only knows from where they came in: it
      * names no place, and a tap on it opens the place the player tapped in from; reached any other
@@ -356,7 +360,7 @@ export const HintNodeSchema = z
         /** the places it shows in; empty means anywhere, and only with `requires.when` (CHAT-33) */
         locationIds: z.array(z.string()),
         requires: z.object({
-            /** only `met` shows the hint (CHAT-32, sdk 0.62.0; an older core drops it) */
+            /** only `met` shows the hint (CHAT-32, sdk 0.63.0; an older core drops it) */
             when: ConditionSchema.optional(),
             minDifficulty: z.string().optional(),
             difficulties: z.array(z.string()).optional(),

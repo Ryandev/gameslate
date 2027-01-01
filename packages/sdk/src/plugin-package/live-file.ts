@@ -18,4 +18,9 @@ export function liveFileFor(
     return { file: manifest.code.file, sha256: manifest.code.sha256 };
 }
 
+/** Whether the plugin has a file for each game and none for the plugin (a plugin by game): such a
+ * plugin is opened a game at a time (GAMECODE-19). */
+export const isPluginByGame = (manifest: Pick<PluginManifest, 'code'>): boolean =>
+    manifest.code === undefined;
+
 type GameLive = { id: string; live?: { file: string; sha256: string } | undefined };

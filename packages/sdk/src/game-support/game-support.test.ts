@@ -105,6 +105,34 @@ const SAMPLE_PACK: GamePack = {
     },
 };
 
+describe('the collectibles panel against lists a player can open (ITEMS-104)', () => {
+    it('ITEMS-104: a record that says collectibles: true with only lists nobody can open is refused, naming how many can be opened', () => {
+        const pack: GamePack = {
+            ...SAMPLE_PACK,
+            catalogue: {
+                ...SAMPLE_PACK.catalogue,
+                collectibles: [
+                    {
+                        id: 'shards',
+                        title: 'Shards',
+                        noun: 'shard',
+                        entries: [{ id: 'a', name: 'A' }],
+                    },
+                ],
+            },
+        };
+        const { support } = parseGameSupportReadme(
+            SAMPLE_README.replace('    collectibles: false', '    collectibles: true'),
+        );
+        const problems = checkSupportAgainstCode(support, {
+            pack,
+            sources: [],
+            hasAssetExtractor: false,
+        }).filter(p => p.startsWith('panels.missions.collectibles'));
+        expect(problems).toEqual([expect.stringContaining('1 lists, 0 that a player can open')]);
+    });
+});
+
 describe("Ref's sections include the actor-notes section (QUEST-09)", () => {
     const withActors: GamePack = {
         ...SAMPLE_PACK,

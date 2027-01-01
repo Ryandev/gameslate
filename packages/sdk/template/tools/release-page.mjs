@@ -36,6 +36,7 @@ import {
     plainText,
 } from './release-notes.mjs';
 import { draftPrompt, gatheredText } from './release-draft.mjs';
+import { requireGatedTests } from './gated-tests.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
@@ -484,6 +485,7 @@ function main(argv) {
     if (command === 'check') {
         const { notes, release } = checkedRelease(options);
         requirePicture(repo, release, options.at);
+        requireGatedTests({ repo, at: options.at, notes, release });
         const since = release.previous ? `since v${release.previous}` : 'in a first release';
         console.log(`the notes for ${version} fit what changed ${since}`);
         for (const { names, why } of notes.leftOut)

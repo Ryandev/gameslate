@@ -176,15 +176,15 @@
         {
             "id": "gamecube",
             "repo": "mabelguide/mabelguide-gamecube",
-            "version": "0.15.0",
-            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.15.0/gamecube-0.15.0.zip",
-            "sha256": "2bff369f0e6ac3bb8be2dc589a0bf01bb1730e11e501444c1cea1914063f4d3a",
+            "version": "0.17.0",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.17.0/gamecube-0.17.0.zip",
+            "sha256": "6dd6de0aee4a1b1ace5ce2f8eb490ba7ab27a80842700419b299781cb6d9dede",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.15.0",
-                "minSdk": "0.46.0",
+                "version": "0.17.0",
+                "minSdk": "0.63.0",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -352,6 +352,7 @@
                     },
                     {
                         "id": "resident-evil-4",
+                        "mapsSince": "0.17.0",
                         "title": "Resident Evil 4",
                         "aliases": [
                             "re4"
@@ -389,7 +390,7 @@
                     },
                     {
                         "id": "super-mario-sunshine",
-                        "mapsSince": "0.9.1",
+                        "mapsSince": "0.17.0",
                         "title": "Super Mario Sunshine",
                         "aliases": [
                             "sms"
@@ -453,7 +454,7 @@
                     },
                     {
                         "id": "pikmin",
-                        "mapsSince": "0.13.0",
+                        "mapsSince": "0.16.0",
                         "title": "Pikmin",
                         "aliases": [],
                         "inputs": [
@@ -517,7 +518,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "1f6b05a2e6e3f94826013670cce3df435757e997e5e72d6cff700d89d46cbb92"
+                    "sha256": "7be274cda134f3108432bb6160fec2f45dba648e8a10b76b153f6cfbfc3dd9fc"
                 },
                 "wasm": [
                     {
@@ -531,7 +532,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "c7b0004178a815dd1866f8f61051db951070966dd894f25d67ed3125c5308fa6"
+                    "sha256": "aa9f674c15120b460e3d9e92868af8e781e8bea61217211b5a12e0247490f687"
                 }
             }
         },
@@ -1778,14 +1779,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.24.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.24.0/ps1-0.24.0.zip",
-            "sha256": "2bcc8cd2cd5943933782fdde4881d7b38306c4614787b60648a730aa1e81c8a8",
+            "version": "0.25.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.25.0/ps1-0.25.0.zip",
+            "sha256": "734615599e98175efbda7f9c75c7e3447ffb73d31277f683a210b83f87af1627",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.24.0",
+                "version": "0.25.0",
                 "sdkApi": 5,
                 "minSdk": "0.59.0",
                 "games": [
@@ -2327,7 +2328,7 @@
                         "aliases": [
                             "ff8"
                         ],
-                        "mapsSince": "0.23.0",
+                        "mapsSince": "0.25.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy VIII (US Discs 1 to 4, SLUS-00892 / 00908 / 00909 / 00910)",
@@ -2578,7 +2579,7 @@
                                 ]
                             }
                         ],
-                        "mapsSince": "0.24.0"
+                        "mapsSince": "0.25.0"
                     }
                 ],
                 "credits": [
@@ -2778,11 +2779,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "b70a12cf04a17cfa7741f8aa42302763320d6909162f72bbce563bf37537c61c"
+                    "sha256": "79b48b82fc651f5ec286765f372314f0f3a40649177f926cbde5b0a0034f3182"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "d244d0585c436ea0ea31b3244f9e96e4441ca339382a27ead4917c91b9ad61f8"
+                    "sha256": "7c885426e7a7c1e7c02eb93add4c05f88b395e986a5efa0f9e730bcc6346388a"
                 }
             }
         },
@@ -3198,16 +3199,16 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.6.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.6.0/snes-0.6.0.zip",
-            "sha256": "df2828fa75f72c466f5e1506b928f5af6b2e0edd7d58ab57237fba8629eb21ab",
+            "version": "0.9.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.9.0/snes-0.9.0.zip",
+            "sha256": "3782ea9e42a05a32de1ef5ad98d641edffcc1f225ccffa1892670bd38e0c89f3",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.6.0",
+                "version": "0.9.0",
                 "sdkApi": 5,
-                "minSdk": "0.61.0",
+                "minSdk": "0.63.0",
                 "credits": [
                     {
                         "name": "snesrev/zelda3 (MIT licence)",
@@ -3313,6 +3314,7 @@
                 "games": [
                     {
                         "id": "a-link-to-the-past",
+                        "mapsSince": "0.7.0",
                         "title": "The Legend of Zelda: A Link to the Past",
                         "aliases": [
                             "alttp",
@@ -3377,6 +3379,7 @@
                     },
                     {
                         "id": "final-fantasy-vi",
+                        "mapsSince": "0.8.0",
                         "title": "Final Fantasy VI",
                         "aliases": [
                             "ff6",
@@ -3410,6 +3413,7 @@
                     },
                     {
                         "id": "earthbound",
+                        "mapsSince": "0.8.0",
                         "title": "EarthBound",
                         "aliases": [
                             "eb",
@@ -3442,7 +3446,7 @@
                     },
                     {
                         "id": "super-mario-rpg",
-                        "mapsSince": "0.3.0",
+                        "mapsSince": "0.9.0",
                         "title": "Super Mario RPG",
                         "aliases": [
                             "smrpg"
@@ -3474,7 +3478,7 @@
                     },
                     {
                         "id": "secret-of-mana",
-                        "mapsSince": "0.3.0",
+                        "mapsSince": "0.9.0",
                         "title": "Secret of Mana",
                         "aliases": [
                             "som",
@@ -3511,11 +3515,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "f698ff2098f3169888d70f54b928866fea32dba9719b65bf71430b9f63241224"
+                    "sha256": "789646f5a39fad2bd098ffd7b76f013c029e9865305f82a646baa7261c61f372"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "32e572624b68e794f87a7305509bcfec40c17a2681971191792d8d7624f89a03"
+                    "sha256": "4213a6ef2327dc27f8dd77f45a4cddb4109b24b5f005973e05d904ec71aff800"
                 }
             }
         },

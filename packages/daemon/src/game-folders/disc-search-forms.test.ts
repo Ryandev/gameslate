@@ -254,8 +254,35 @@ describe('DISC-23: the forms Mabel reads are the game’s own', () => {
         });
         const { result, message } = look(gc);
         if (result.kind !== 'none') throw new Error('expected none');
-        expect(result.reads).toEqual(['.iso']);
         expect(message).toContain('Game.rvz: this is a .rvz. Mabel reads .iso files.');
         expect(message).not.toContain('.cue');
+    });
+
+    it('a GameCube-like and a PlayStation-like game loaded together: each file is told its own folder’s types', () => {
+        write('Games/GC/Game.rvz', 'x');
+        write('Games/PSX/Disc.chd', 'x');
+        const gc = game({
+            id: 'gc',
+            inputs: [{ label: 'gc', folders: ['~/Games/GC'], extensions: ['.iso'] }],
+        });
+        const { message } = look(game(), [gc]);
+        expect(message).toContain('Game.rvz: this is a .rvz. Mabel reads .iso files.');
+        expect(message).toContain('Disc.chd: this is a .chd. Mabel reads .cue and .bin files.');
+    });
+
+    it('two games that look in one folder merge their types for its files', () => {
+        write('Games/Both/Game.rvz', 'x');
+        const a = game({
+            id: 'g',
+            inputs: [{ label: 'a', folders: ['~/Games/Both'], extensions: ['.iso'] }],
+        });
+        const b = game({
+            id: 'b',
+            inputs: [{ label: 'b', folders: ['~/Games/Both'], extensions: ['.cue', '.bin'] }],
+        });
+        const { message } = look(a, [b]);
+        expect(message).toContain(
+            'Game.rvz: this is a .rvz. Mabel reads .cue, .bin and .iso files.',
+        );
     });
 });

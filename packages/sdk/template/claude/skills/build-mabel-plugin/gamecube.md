@@ -58,3 +58,5 @@ Read for a GameCube game.
 - **A surface code may say which ground the player slides off.** Look for it before guessing by steepness, then keep the pieces the game's own
   paths touch. Read what the game does with each value: one of Pikmin 2's two only carries down whoever stands still, and leaving it out took the way to a cave
   off the Map. A disc test asks that every pin has ground under it (2026-12-31).
+- **A model that draws white may have a second light channel read as full.** Read how many channels the material lights and what
+  each starts from, before blaming its texture (Pikmin's creatures, 2027-01-01).

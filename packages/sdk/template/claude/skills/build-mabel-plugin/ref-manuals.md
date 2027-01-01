@@ -39,6 +39,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
     releases share (the story, a boss's name and country) counts where a source on the pack's own
     release agrees; a tip, a button, a stage list or a first appearance doesn't (mabelguide-xbox360
     SU-22, 2026-12-21).
+  - **A story page from general knowledge is held against the game's own text on the disc before it counts.** Of Pikmin's, two
+    statements were wrong and two belonged to Pikmin 2 (2027-01-01).
   - **Fetch sources that serve plain pages, and never work around a bot wall.** GameFAQs,
     StrategyWiki, the Fandom and wiki.gg wikis, IGN, Neoseeker and SuperCheats answer a script
     with a challenge page (403); fetching their archived copies instead was refused as getting
@@ -230,6 +232,10 @@ Read when you write a walkthrough, a Ref manual or hint text.
     label holds a name not yet revealed is hidden until there is nothing left to ask. Test both halves
     over story saves, in every place: nothing given away, and each chip offered before its task is
     done. The Zeldas' first fix tested only the hiding, and hid all 14 dungeon chips (2026-12-26).
+  - **A question about "here" or "near" has the place in its `when`,** not only the story's step, and its test
+    stands the player in the place and out of it (Super Mario RPG, 2027-01-01).
+  - **"Save here" needs a save point there.** A test takes every line that says to save, and looks for a save
+    point's pin in the place it names, or in the step's own: several had none (Super Mario RPG, 2027-01-01).
   - **The sdk counts a chapter behind once its last tracked step is done.** A chapter the player
     takes in any order (five guardians, a castle's optional finds) ends on a closing step whose
     `done` is the `all` of the steps above it, or the next-step card moves on when the last
@@ -238,7 +244,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
     these" states.
   - **A time-attack or event flag's place comes from the code that sets it**, not the step it
     sounds like: SotN's "final save point" record is set on one cell of the Black Marble
-    Gallery, not in the last chamber, so a step on it would tick during the relic hunt.
+    Gallery, not in the last chamber, so a step on it would tick during the relic hunt. Nor does its name say
+    when: a ride's mark is set as the player gets in. Read the events on until they are free to walk, and take
+    the last mark (Super Mario RPG, 2027-01-01).
   - Draft the text with the `guide-writer` agent (`.claude/agents/guide-writer.md`, on
     Sonnet): it writes the master and the catalogue's titles, texts and summaries, passes the
     overlap check, and hands back the steps that need wiring and the facts to check. Then wire
@@ -470,6 +478,7 @@ Read when you write a walkthrough, a Ref manual or hint text.
     for what clears it, and see that the next step's is set first (EarthBound).
 - **With a walkthrough, Missions draws no `main` mission,** only the chapters: 25 of Pikmin's ship parts were in the pack and on no page, with every test green.
   What is left to find in each place goes in `ui.timelines`, which costs the plugin's description nothing (2026-12-31).
+  A line there that is only a value (a best result) leaves out its `status`, and its `minSdk` is 0.63.0 or later, for an older core refuses the whole view: sixteen results all said "done" (2027-01-01).
 - **An id in `inventory` that no layout shows is listed under Gear by its inner name** ("Person 1"): send it as a flag instead (EarthBound, 2026-12-31).
 - **An enemy's "Where" can't be held back line by line:** name only places the story has reached by the time the enemy is named. Hold each word on elements to the
   game's own table: a guide was wrong four times (Final Fantasy VIII, 2026-12-31).

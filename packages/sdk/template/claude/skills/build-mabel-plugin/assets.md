@@ -447,5 +447,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
 - **Look at every icon the build makes, on one sheet, beside its name.** Chrono Trigger's "star", "katana" and "item"
   icons were a "#", a ")" and a "x" of the menu's font: the cells were guessed, and the tests checked only that
   each had pixels (mabelguide-ps1, 2026-12-29).
+- **Before saying a game has no picture of its things, look at its figures in the world too,** not only at its menus. EarthBound's record of a thing
+  has no picture field and its menus are words, yet four things are drawn as figures that stand about, and "no picture of any" was nearly written
+  down as a fact (2027-01-01).
 - **Cut a thing's picture out of the game's screen:** its frame and plain background make a frame in a frame in the Inventory. Test that nearly all
   of the edge is clear for every picture: one of 96 had its frame a dot further in (Resident Evil 2, 2026-12-29).

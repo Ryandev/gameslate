@@ -769,11 +769,12 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
     });
 });
 
-describe('PLUGINLOAD-04: the emulator reader opens the plugin before the emulator’s memory', () => {
+describe('PLUGINLOAD-04: the emulator reader opens the plugin once the emulator holds the game, before the session', () => {
     /* the calls that matter to the order, in order; the plugin's own switch is the gate it asks */
     function ordered(opener: FakeOpener, off: () => boolean = () => false) {
         const calls: string[] = [];
-        const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
+        /* the game is found at each look: a second look finds it again */
+        const { platform } = platformFor(new Map([[40, [consoleMemory, consoleMemory]]]));
         const entries = [RETROARCH];
         const emulators = emulatorsOf(entries);
         let startTime = '1';
@@ -788,6 +789,11 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin before the emulato
         const base = pluginPolling([state('a'), state('b')]);
         const plugin: PinnedSource = {
             ...base,
+            /* a plugin by game's own file open (GAMECODE-12) */
+            open: () => {
+                calls.push('file');
+                return null;
+            },
             switchedOff: () => {
                 calls.push('gate');
                 return off() ? { retryInMs: 60_000 } : null;
@@ -813,24 +819,51 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin before the emulato
         };
     }
 
-    it('PLUGINLOAD-04: the calls come in the order gate, open, gate, openMemory, createSession', async () => {
+    it('PLUGINLOAD-04: the calls come in the order gate, openMemory (the game found), gate, open, gate, createSession', async () => {
         const opener = new FakeOpener();
         const rig = ordered(opener);
         const during = vi.spyOn(opener, 'open');
         during.mockImplementation(id => {
             rig.calls.push('open');
-            return Promise.resolve({ success: true, kind: 'opened', value: { pluginId: id } });
+            return Promise.resolve({
+                success: true,
+                kind: 'opened',
+                value: { pluginId: id, hold: () => () => undefined },
+            });
         });
         await rig.tick();
-        expect(rig.calls.slice(0, 5)).toEqual([
-            'gate',
-            'open',
-            'gate',
+        /* a plugin by game's file opens after the open step, into the reading (GAMECODE-12) */
+        expect(rig.calls.filter(c => c !== 'gate').slice(0, 4)).toEqual([
             'openMemory',
+            'open',
+            'file',
             'createSession',
         ]);
         expect(during).toHaveBeenCalledTimes(1);
-        expect(during).toHaveBeenCalledWith('p');
+        expect(during).toHaveBeenCalledWith('p', 'g');
+    });
+
+    it("GAMECODE-12: an emulator that holds another game, or a menu, never opens a plugin by game's file", async () => {
+        const opener = new FakeOpener();
+        const { platform } = platformFor(new Map());
+        const { access } = emulatorsOf([RETROARCH]);
+        const opens: string[] = [];
+        const rig = attachWithOpener({
+            platform,
+            emulators: access,
+            plugin: {
+                ...pluginPolling([state('a'), state('b')]),
+                open: () => {
+                    opens.push('file');
+                    return null;
+                },
+            },
+            disc: () => ({ path: DISC }),
+            opener,
+        });
+        await rig.tick();
+        await rig.tick();
+        expect(opens).toEqual([]);
     });
 
     it('REPORTS-28: what follows the open, the memory and the session, runs under the same name as the look', async () => {
@@ -848,44 +881,64 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin before the emulato
         } finally {
             run.mockRestore();
         }
-        expect(rig.calls.slice(0, 6)).toEqual([
+        expect(rig.calls.slice(0, 8)).toEqual([
+            'gate',
+            'openMemory',
             'gate',
             'gate',
             'in:emulator memory read',
-            'openMemory',
+            'file',
             'createSession',
             'out:emulator memory read',
         ]);
     });
 
-    it('PLUGINLOAD-04: a plugin switched off during the open leaves the emulator unopened', async () => {
+    it('PLUGINLOAD-04: a plugin switched off during the open gets no session on the emulator’s memory', async () => {
         let off = false;
         const opener = new FakeOpener(() => (off = true));
         const rig = ordered(opener, () => off);
         await rig.tick();
         expect(opener.asked).toEqual(['p']);
-        expect(rig.opened).toEqual([]);
         expect(rig.calls).not.toContain('createSession');
+        expect(rig.opened.map(e => e.closed)).toEqual([true]);
     });
 
-    it('PLUGINLOAD-04: an emulator started again during the open (another start time) is left unopened', async () => {
+    it('PLUGINLOAD-04: an emulator started again during the open (another start time) gets no session', async () => {
         let restart = () => {};
         const opener = new FakeOpener(() => restart());
         const rig = ordered(opener);
         restart = rig.restart;
         await rig.tick();
         expect(opener.asked).toEqual(['p']);
-        expect(rig.opened).toEqual([]);
+        expect(rig.calls).not.toContain('createSession');
+        expect(rig.opened.map(e => e.closed)).toEqual([true]);
     });
 
-    it('PLUGINLOAD-04: a launch wrapper that connects during the open leaves the emulator unopened', async () => {
+    it('PLUGINLOAD-04: a launch wrapper that connects during the open gets no session on the emulator', async () => {
         let connect = () => {};
         const opener = new FakeOpener(() => connect());
         const rig = ordered(opener);
         connect = () => (rig.daemon.bridge = true);
         await rig.tick();
-        expect(rig.opened).toEqual([]);
         expect(rig.calls).not.toContain('createSession');
+        expect(rig.opened.map(e => e.closed)).toEqual([true]);
+    });
+
+    it('PLUGINLOAD-01, 05: an emulator that holds another game, or only a menu, opens no plugin', async () => {
+        const opener = new FakeOpener();
+        const { platform } = platformFor(new Map());
+        const { access } = emulatorsOf([RETROARCH]);
+        const rig = attachWithOpener({
+            platform,
+            emulators: access,
+            plugin: pluginPolling([state('a'), state('b')]),
+            disc: () => ({ path: DISC }),
+            opener,
+        });
+        await rig.tick();
+        await rig.tick();
+        expect(opener.asked).toEqual([]);
+        expect(opener.held).toBe(0);
     });
 
     it('PLUGINLOAD-04, PLUGINLOAD-05: finding no emulator, or no disc, opens no plugin', async () => {
@@ -906,12 +959,12 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin before the emulato
         expect(opener.asked).toEqual([]);
     });
 
-    it('PLUGINLOAD-04: a plugin that cannot be opened leaves the emulator unopened, and the next look asks again', async () => {
+    it('PLUGINLOAD-04: a plugin that cannot be opened gets no session, and the next look asks again', async () => {
         const opener = new FakeOpener(undefined, true);
         const rig = ordered(opener);
         await rig.tick();
         await rig.tick();
         expect(opener.asked).toEqual(['p', 'p']);
-        expect(rig.opened).toEqual([]);
+        expect(rig.calls).not.toContain('createSession');
     });
 });

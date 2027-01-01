@@ -411,6 +411,9 @@ Anything with a place to move through, a track or a board still gets one.
   every built map holds that each exit worded so has it (2026-12-28).
 - **A door says the name of the map it opens.** Take its label from the maps' own list of names, never a second table: two drifted until "Haunted
   House" opened "Ghost Hut". Use the name on the game's title card, and list each door that says otherwise with why (2026-12-28).
+- **A way out names its place in `opensPlace`, never in `links`:** a link leads to a pin of the same floor and a tap on it opened nothing in two
+  games (2027-01-01). `mabel-plugin support --built --maps` refuses it. Then compare each way in with the floor it opens, not only the place: the
+  app opens the nth way in on the floor of the nth way back, and 26 of Chrono Trigger's 121 opened the house next door.
 - **A hub needs a pin for each way out,** on the level the player stands on there, and Next rings the one that
   leads to its step's world (Demon's Souls, 2026-12-27).
 - **On a phone, a numbered callout goes beside a thin thing, not on it,** or it hides what it numbers
@@ -476,13 +479,19 @@ Anything with a place to move through, a track or a board still gets one.
   and an `icon`, for a category without one draws as a chest (Final Fantasy VIII's save points did). Look at the glyph before you choose its name (Pikmin's bomb rocks were a pistol), and give a category to each thing a player looks for by itself (2026-12-31).
 - **A place named by a common word hides every sign with that word** until it is visited: one called "House" turned "To House 3" into "?". Give it a
   `reachedWhen` that always holds and gate its floors one by one. So does a name inside another ("Baron" in "Castle Baron") and one shared by several
-  places: give each a `reachedWhen` from the story's marks, and let no mission's title name a place (Final Fantasy IV, 2026-12-31). A way out within the same town carries no `area`, or its name waits too (EarthBound, 2026-12-31).
+  places: give each a `reachedWhen` (next line), and let no mission's title name a place (Final Fantasy IV, 2026-12-31). A way out within the same town carries no `area`, or its name waits too (EarthBound, 2026-12-31).
+- **A place counts as visited only by a mark the game sets inside it,** never because the way to the next step seems to lead through: the map of the
+  world let the player walk past one. Ask which rooms can run the event that sets the mark. A test compares the whole list of visited places,
+  at every step of the story, with a table written by hand (Super Mario RPG, 2027-01-01).
 - **Ask first what the app remembers of where the player was: places, nothing finer.** To hold back rooms not visited in a game that keeps no
   record of them, each room has to be a place. Settle that before drawing, or every id and pin is done twice (Final Fantasy VI, 2026-12-30).
 - **The reader finds a room by the same code the map's builder does,** then a test sweeps every place: each one's own tiles laid in made-up
   memory gave the same room, 544 of 544 (Final Fantasy VI, 2026-12-30).
 - **A way out that runs round the map's edge has no middle:** its pin landed in the centre of the castle. Put it on the edge itself.
 - **When a unit changes (dots to metres), look for every bare number in the old one:** a mark's height of 1 was left behind (2026-12-30).
+- **Prove a unit over every spot of the game before drawing with it:** one table of each spot's height beside the ground's own. Heights read at half
+  their size passed 52 tests (each test's spots stood at 0) and two rounds of "put the mark on the ground". A correction that needs exceptions
+  says the reading under it is wrong (Super Mario RPG, 2026-12-31).
 - **A boss's mark goes under the pin category `bosses`,** where its skull comes from: Twilight Princess's looked like a chest with every test
   green. A mark made for one step gets a `context` of its own (2026-12-30).
 - **`hiddenWhen` says a thing isn't there,** so "Show on map" finds no pin while it holds (MAP-381). To keep a pin off the drawing and still lead

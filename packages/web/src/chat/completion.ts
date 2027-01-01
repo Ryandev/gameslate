@@ -32,6 +32,7 @@ import type { CategoryShown } from '../map/pinVisibility.js';
 import { resolveTrailFromReplyOrQuery } from '../ai/reply-actions.js';
 import { streamLlmReply } from '../ai/llm-stream.js';
 import { replyCount, type OnReplyUsage } from '../ai/reply-count.js';
+import { hintForLevel } from '../prompt/hint-parts.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 export type HintTier = 1 | 2 | 3;
@@ -103,9 +104,10 @@ export function offlineHintText(
         diffRanks: Record<string, number> | undefined;
         catalogue: Catalogue | undefined;
         objectives: ReadonlyMap<string, ObjectiveMeta> | undefined;
+        spoilers: SpoilerScope;
     },
 ): string | null {
-    const matched =
+    const found =
         hintGraph && state && pack.objectives
             ? filterHintGraph(hintGraph, state, tier, {
                   shuffled: variantShuffling(state, pack.catalogue) !== 'plain',
@@ -113,6 +115,8 @@ export function offlineHintText(
                   objectives: pack.objectives,
               })
             : [];
+    /* the level decides as it does for the AI's prompt (SPOILERS-15, #1422) */
+    const matched = found.flatMap(h => hintForLevel(pack.spoilers, h) ?? []);
     if (matched.length === 0) return null;
     return matched
         .map(h => h.availableTiers[tier] ?? h.availableTiers[2] ?? h.availableTiers[1])
@@ -169,6 +173,7 @@ function noAiReply(ctx: CompletionContext, req: CompletionRequest, problem: stri
         diffRanks: ctx.diffRanks,
         catalogue: ctx.pack?.catalogue,
         objectives: ctx.objectives,
+        spoilers: ctx.spoilers,
     });
     const resolved = resolveReply(ctx, req, hint ?? '');
     const why = `${problem} Set one in Settings → Chat AI.`;

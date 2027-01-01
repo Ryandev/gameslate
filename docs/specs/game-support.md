@@ -184,7 +184,7 @@ mark means is written in the ticket's tables; this part is the code that counts 
   `items.gamePictures`, `items.details`, `items.whereToFind`, `items.showOnMap`, `missions.walkthrough`,
   `missions.showOnMap`, `ref.controllerPicture`, `ref.onScreen`, `ref.moveButtons`, `ref.enemyFilters`,
   `ref.storySoFar`, `ref.backstory`, `ref.people`, `ref.fillsInAsYouPlay`, `chat.knowsYourGame`) report a
-  record that claims more than the count as a note on the check's result (`notes`), never a problem. So
+  record that claims more than the count as a note on the check's result (`notes`), never a problem, but for a record on the full list (SUPPORT-51). So
   does a record that marks less where the count has a share to say so. A `na` is not compared.
   What the count reads, so that it cannot be raised with nothing new to see:
   a summary of at least 15 characters and a place of at least 8 (a thing with only a pin has a place);
@@ -203,9 +203,101 @@ mark means is written in the ticket's tables; this part is the code that counts 
 - _SUPPORT-40a (not built: #1284 step 3) A pin no built map holds counts as opened for `items.showOnMap`
   and `missions.showOnMap`._
 - _SUPPORT-40b (not built: #1284 step 4) A short list passes as the whole, as there is no total yet._
-- **SUPPORT-41** What the app gives is one list, `APP_GIVES_IDS` (the sdk's own `appGives` ids and
-  `map.rotate`), and `countedMarks` marks each `yes`: a builder cannot mark them otherwise unseen. A record's
+- **SUPPORT-41** What the app gives is one list, `APP_GIVES_IDS` (the sdk's own `appGives` ids; `map.rotate`
+  is not among them, a game's file says whether its map turns), and `countedMarks` marks each `yes`: a builder cannot mark them otherwise unseen. A record's
   `no` there is a note.
 - _SUPPORT-42 (not built: #1284 step 3) The 17 ids a built map settles are counted from a file of counts the build writes._
-- _SUPPORT-43 (not built: #1284 step 4) A game declares its own totals, with their source, so a short list cannot pass as the whole.
+- _SUPPORT-43 (not built: #1284 step 4) The marks of the 66 read the totals a record declares (SUPPORT-49 has the place for them).
   Until then `chat.hints` (its hints are a registry file, not the pack) and the ids that need a total are not counted._
+
+## The full list (#1346)
+
+The maintainer, 2026-12-31: "we document every little feature in the json spec and that when you go to
+look to flesh out a game support, its there in the spec". The list of 66 leaves out much of what the app
+shows (the game's logo, an overworld map, pictures of bosses and of characters). The lead, the same day,
+on the draft: "The look" is a part of its own and scored in the Manual's points; a feature that is part
+of another isn't charged for twice; a number with no known total never earns a yes. The five weights
+and the cut-offs stay the maintainer's.
+
+- **SUPPORT-44** The sdk holds the full list once (`full-list/`): 97 features, the 66 ids of SUPPORT-22
+  and 31 more. The Map has 44, Items 11, Missions 14, The look 3, the Manual 21 and Chat 4. Each has a
+  label, one plain sentence saying what a player gets, how it is counted (a share of what, and whether
+  the whole is the game's own number), and when "not in this game" is a fair answer, or that it never
+  is. The sentences pass SUPPORT-27's rules for words players read.
+- **SUPPORT-45** A record says which list it answers. With no `featureList` it is read as before: the 66
+  are required, and any of the 31 may be answered beside them, so a game can fill them in one by one and
+  a repo that hasn't is not refused. With `featureList: 2` all 97 are required, and one left out is
+  named. What the app gives every game is filled in either way. A game takes `featureList: 2` in the
+  next work done on it, so that what is missing is the list that work follows; never all games at once.
+  _(the maintainer's direction to be granular, 2027-01-01)_
+- **SUPPORT-46** The stars, the website and the README's block go on reading the 66 until the lead turns
+  the full list on: a record scores the same with the 31 answered or not. `fullListPercent` gives the
+  score on the full list, by the same five weights, for setting the two side by side: The look shares
+  the Manual's 15 points, what the app gives every game earns nothing, and an id with no answer is `no`.
+  When the website comes to show counts, it shows the numbers; the names of what is missing stay in the
+  record, and a boss's or a person's name is shown only behind its spoiler switch. _(the lead, 2026-12-31)_
+- **SUPPORT-47** "Not in this game" has a fixed list of reasons (`full-list/not-in-game.ts`), and each feature names
+  those that fit it, or none when every game could have it. In a record with `featureList: 2`, and for any
+  of the 31, a `na` gives one of them word for word; an older record's `na` on the 66 keeps its own words. A
+  reason is about the whole game, so every feature that takes it has to be `na` with it: pictures of the
+  enemies, the bosses or the people, and tips on them, are `na` only when they themselves are. "The game has no picture of any", and
+  any other reason by which things are there and only lack something, needs a `proof`.
+  "Every fight starts by
+  chance, and no enemy of the game walks about" is for the Map's four enemy features alone, all of them together and each with a
+  `proof`; the Manual's pages go on being asked for. It is about the whole game: where some enemies walk about, those
+  features are `partial` or `no`. It is refused where a built map marks an enemy; enemies only a live state shows are not seen
+  by the check, and the proof stands for them. What a side quest
+  gives you and how far along it is are `na` only when `missions.side` is, in every record. A game with no Map at all (a puzzle
+  game) marks every one of the Map's `na` (what the app gives stays `yes`). _(the maintainer's rule: reasons come from a fixed list, never free text)_
+- **SUPPORT-48** What a game can give the app is read from the contract's own schemas, words of closed
+  lists included (a kind of manual page, a kind of picture). Each field is named by a feature of the
+  full list or stands on the exempt list (`testing/exempt-fields.ts`) with a reason, never both. A
+  field nobody named fails the test by its path; so does a name whose field is gone, and a kind of
+  schema the test can't read. Each exempt field is written out. A whole level is left out only when it
+  is geometry or how a file is written, with its reason and the number of fields it has: one more
+  there fails the test. The features' own starred names (`testing/feature-levels.ts`) carry their number too.
+- **SUPPORT-49** An entry can carry its count: how many there are, of how many, where the game's own
+  total comes from, and the missing ones by name (each, or at least ten of a wide gap). The state can't
+  claim more than the count allows by SUPPORT-38's shares. While nobody knows the game's total the
+  count has none, reads "Mabel has 28, the game's total isn't known", and is a half at most. A `yes` or a
+  `partial` on a share always carries its count in a record with `featureList: 2`, and for any of the
+  31. One on the 66 in an older record is left as it is. Where the whole leaves some out (collectibles
+  that say no place), the count says how many in `leftOut`.
+- **SUPPORT-50** `countFullList` (sdk) counts what a pack and its built maps show, and names what is
+  missing. A picture counts when the app would find it: the Map, a card and the count ask one function
+  (`map/pin-picture.ts`). With no built maps, what needs them is not counted, never "none". A chapter or a step
+  counts as hidden unless its `revealWhen` holds on an empty save, as the app hides it; a quest only when its own, its section's or
+  its availability waits. A boss in the enemy list and in a Bosses section is one. Where the pack
+  declares no enemy list (`actorNotes.reference`), an enemy of the built file has a page only when the pack wrote an entry of
+  its name, and the picture is that entry's; the Map's pictures are counted as ever. A list is opened by a count only
+  when Items draws that count. Collectibles are counted over the rows
+  that say a place, and one opens the Map by a pin only when a built map holds that pin. The others are told by number in the count, and the check holds that number, so a place left off is never lost from sight.
+- **SUPPORT-51** The support check compares a record with what the code finds. Of the counts of SUPPORT-50,
+  for the 31, for an entry that carries a count and for every id of a record with `featureList: 2`, it refuses a wrong number, a total
+  below what Mabel itself lists, a mark above the count, and a `na` on something the code lists. Of the marks the pack
+  alone settles (SUPPORT-40), a record with `featureList: 2` is refused one that is too high. For an older record both are
+  notes on the 66, but for the six of SUPPORT-39. `support --maps <folder>` counts the built maps too, and then every mark
+  above SUPPORT-50's count is refused, whichever list the record answers; a folder that isn't there is refused. It says, by
+  name, which marks it could not check (they need the built maps) and which no code counts, and how many a count leaves out, of a `yes` too.
+- **SUPPORT-52** `mabel-plugin open-list` prints what a game doesn't have yet, feature by feature: how
+  many, the missing ones by name, what needs the game's total found, what an unanswered one can say,
+  any mark that is higher than SUPPORT-50's count, which it ends on 1 for, and how many a count leaves
+  out. With `--maps` it counts the built maps too. What a game
+  leaves out on purpose stays `no` or `partial`, and the note that says so is printed with it, so nobody adds it back
+  by mistake. The build and add-game skills start from it.
+- **SUPPORT-55** After the open ones, `open-list` prints what is marked `yes` and may still lack something, for a `yes` on a share
+  starts at 80% (SUPPORT-38), in two parts. "Yes, with something missing" holds each one known to lack something, with its count
+  and the missing ones by name. The count is the code's where there is one, else the record's. Where the total is the game's, the
+  record's names are added to the code's, each once, while both have the same number, for the code sees only what Mabel lists. What is missing and
+  not named is said as a number. "Yes, with no count or no total" has a line for each of the rest until it is known to have all,
+  with what would settle it: `--maps`, a count by hand when the maps were given, that Mabel lists none, or the game's own total.
+  The first line counts the open ones and both parts, and each part says in its own
+  lines what it means. Marks, stars and what the command ends on don't change. _(2027-01-01, #1435:
+  Metroid Prime's pictures of the enemies were a `yes`, and nothing named the four without one)_
+- **SUPPORT-54** `support --maps <folder>` also follows the built maps' links. It refuses a game where a pin's link leads to no pin of
+  its own floor, the only place the card looks, and says whether that is a place, a pin of another floor or nothing. A way
+  out to a place with no built map it says by name and doesn't refuse: a build of one disc of several has them, and a tap there opens
+  its card. The app never refuses a player's maps for either. _(2027-01-01, mabelguide-ps1#20: 458 ways out of two games
+  named their place in a link, and a tap opened nothing)_
+- _SUPPORT-53 (not built: #1372) A plugin's release runs `support --maps` on the games it releases, and a mark higher than
+  the code finds stops it._

@@ -261,7 +261,9 @@ Read before you write the plugin's tests.
 - **vitest's JSON reporter writes a `.vitest/` folder in the repo:** delete it before you commit (2026-12-27).
 - **Run `yarn support` with the tests, and `yarn support --write` after moving to a new sdk or editing a
   README:** 2,300 tests passed while the README named a page that had been removed, and a new sdk's
-  wording stopped a release at its last step (2026-12-26).
+  wording stopped a release at its last step (2026-12-26). `yarn build` comes first, and never `mabel-plugin support plugin --write`:
+  the check reads the built plugin, whose rows come in another order (2027-01-01).
+- **A support line that holds for all but one is half,** in every game: "every enemy has a picture" with one missing (2027-01-01).
 - **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the
   ring round Next passed every test there and was missing on three of six real saves (2026-12-26).
 - **A test that skips something lists what it skipped.** One left out every place ending in `_lair`, and with them a throne room whose label still named its
@@ -282,9 +284,13 @@ Read before you write the plugin's tests.
   the plain theme was unreadable on Castlevania's (2026-12-26).
 - **Measure again after the last edit, before a commit says "measured",** and read the diff after a `sed`:
   one that matches nothing says nothing, and the check then passes on the old code (2026-12-27).
-- **A count in `support.json` or a README is stale the day the work lands.** Say what is so without a number, and
-  hold the row's `state` in the test that counts. "46 of 59 steps marked" was counted before the commit that
-  marked ten more, and work was briefed on gaps that weren't there (2026-12-27).
+- **`support.json` says how many of how many, and names what is missing.** A game moves to the full list of 97
+  (`docs/specs/game-support.md` (in the core repo)) in the next work done on it, and its gaps are the work list.
+  `mabel-plugin open-list plugin --built dist/<id> --maps <folder> --all` gives the numbers and names, on freshly built
+  maps; add `featureList: 2` once every id is answered, then hold it with `mabel-plugin support` and the same folders. A
+  number typed by hand is stale the day work lands. **A "yes" starts at 80%: do its two "Yes" parts too;** a bare one
+  hid five of Metroid Prime's 72 enemies with no picture (2027-01-01). The new score is not published until the
+  maintainer has seen every game's before and after.
 - **A search or count that finds none is run once on something it must find.** Shared pin ids were counted per
   file; every place is in one file, so it said none, and 191 of Ocarina's 495 were shared (2026-12-27).
 - **A new link from one page to another is tapped on a real save, from several places.** A list that starts on
@@ -537,3 +543,28 @@ Read before you write the plugin's tests.
   turns. "Grow more blue Pikmin" passed every test, though what was short has no Onion to grow it (Pikmin 2, 2026-12-31).
 - **After a change to what every game does at load, measure processor time too,** the versions taking turns: the counted steps don't see time
   spent inside one built-in call (2026-12-31).
+- **A puzzle's hint is played by the puzzle's own scripts, from the state the game leaves it in.** Four chests that flip each other begin with two open;
+  guessed as all shut, a right hint looked wrong (Final Fantasy VIII, 2027-01-01).
+- **Two lists of ours that agree prove nothing.** One hand wrote the needs and their test: one need was missing and one wrong. Run the game's script for every value of the byte
+  it asks about, and compare each part of a row: one test held only the ids, and passed with a wrong place beside a right one (Final Fantasy VIII, 2027-01-01).
+- **A made-up state breaks one thing at a time.** One fight's end cleared the enemies and the party together, so no test saw enemies stay on the Map
+  (Breath of Fire IV, 2026-12-31).
+- **"Nobody you have met yet" is a promise:** hold it to the list of enemies the app shows, not to the disc's table. Five pages could never have kept it
+  (Final Fantasy VIII, 2027-01-01).
+- **A count is run over every pinned pack, and its odd results read, before it is trusted.** One passed its tests while it took "may be told
+  early" for "hidden", and stopped on 22 of 74 packs, whose conditions have names no made-up pack used (2027-01-01).
+- **Ask the game's own routine, not a table the test wrote.** Calling the cartridge's routine for a hit, for every enemy and class of harm, found two
+  wrong cards; its set-up routine in each room found two enemies under each other's names, pictures and all (A Link to the Past, 2027-01-01).
+- **Test every marked door against the game's file:** does it lead to the part of the room where its person stands? A room is often two houses. It
+  found an inn marked at the house beside it after every other test and two looks at pictures had passed (A Link to the Past, 2026-12-31).
+- **A break-it run shows three things: the edit landed, the test ran, and it failed.** vitest writes FAIL to stderr, so a script that
+  read only stdout said "not caught" eight times of tests that all bite; a gated test that was skipped looks like a pass (2027-01-01).
+- **A survey of many things has one in it that must fail.** Without it, "none found" and "never looked" read the same (2027-01-01).
+- **A hint's answer is tied to its words.** A test that read the right answers from the cartridge passed with the hint's sentence changed: build the
+  sentence from what was read, and ask for it in the hint (Final Fantasy VI, 2027-01-01).
+- **Commits picked onto another game's branch conflict on the generated support rows each time.** Use `git cherry-pick -X ours`, make the rows anew
+  (`yarn support --write`) in the release commit, and compare each game's folder with its own branch afterwards: `git diff <branch> -- plugin/<id>`
+  is empty but for `support.json`'s rows (the Super Nintendo's 0.8.0, 2027-01-01).
+- **A step that uses a thing up is played to the moment after:** the thing gone from the bag and the game's own mark made, Next must not ask for it
+  again. Read that mark in the script of the place itself. Saves from the end of a game prove only that a mark is ever set: one door's number off
+  was open there too (Resident Evil 4, 2027-01-01).

@@ -139,6 +139,13 @@ export interface ReadingSession extends PluginSession {
     gone(): boolean;
 }
 
+/** A plugin whose code the core opens for a reading and frees after (the daemon's opener): it is
+ * asked for a hold while a reading lives, and the returned call lets go. A plugin without it has
+ * nothing to keep open. */
+export interface HoldsWhileRead {
+    holdWhileRead?(): () => void;
+}
+
 /** How long after a new session failed to start the next try is, the plugin not switched off:
  * doubling at each failure in a row, up to the cap. */
 export const FIRST_REOPEN_GAP_MS = 1200;
@@ -151,11 +158,25 @@ export const MAX_REOPEN_GAP_MS = 60_000;
  * nothing. The reader sees one session throughout, so its game is never said to have stopped.
  */
 export function sessionOn(
-    plugin: GamePlugin,
+    plugin: GamePlugin & HoldsWhileRead,
     memory: GameMemory & Pick<ConsoleMemory, 'isGone'>,
     now: () => number = monotonicMs,
 ): ReadingSession | null {
-    let session = plugin.createSession(memory);
+    /* held from before the first try until the reading ends, so the retry gap below can outlast any
+     * close wait (PLUGINLOAD-12); let go once, whichever way the reading ends */
+    const hold = plugin.holdWhileRead?.();
+    let held = hold !== undefined;
+    const letGo = () => {
+        if (!held) return;
+        held = false;
+        hold?.();
+    };
+    let session: PluginSession | null = null;
+    try {
+        session = plugin.createSession(memory);
+    } finally {
+        if (!session) letGo();
+    }
     if (!session) return null;
     let closed = false;
     let nextTryAt = -Infinity;
@@ -190,7 +211,11 @@ export function sessionOn(
         gone: () => memory.isGone?.() ?? false,
         close: () => {
             closed = true;
-            session?.close();
+            try {
+                session?.close();
+            } finally {
+                letGo();
+            }
         },
     };
 }

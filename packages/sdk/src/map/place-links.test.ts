@@ -283,3 +283,78 @@ describe('MAP-503 to MAP-506: a pin that stands for more places', () => {
         expect(sdk.pinStandsOn).toBe(pinStandsOn);
     });
 });
+
+describe('MAP-637, MAP-638 (#1409): a way out may name the floor it leads to', () => {
+    const doorWith = (over: object) =>
+        layerOf('x', {
+            landmarks: [pinAt('door', { kind: 'exit', ...over }), pinAt('b'), pinAt('c')],
+        });
+    const said = (r: { error?: { issues: { message: string }[] } }) =>
+        r.error?.issues.map(i => i.message).join('|') ?? '';
+    const inHyrule = (over: object) =>
+        GameManifestSchema.safeParse(
+            manifestOf({
+                locations: {
+                    hyrule: placeOf([doorWith(over), layerOf('h2')]),
+                    temple: placeOf([layerOf('t1'), layerOf('t2')]),
+                },
+            }),
+        );
+
+    it('MAP-637: keeps an optional opensFloor; a pin without one reads as before', () => {
+        expect(LandmarkSchema.parse({ ...pin, opensFloor: 'f2' }).opensFloor).toBe('f2');
+        expect(LandmarkSchema.parse(pin)).not.toHaveProperty('opensFloor');
+        expect(LandmarkSchema.safeParse({ ...pin, opensFloor: '' }).success).toBe(false);
+    });
+
+    it('MAP-638: a floor of this place, or of the place opened, passes', () => {
+        expect(inHyrule({ opensFloor: 'h2' }).success).toBe(true);
+        expect(inHyrule({ opensPlace: 'temple', opensFloor: 't2' }).success).toBe(true);
+    });
+
+    it('MAP-638: a floor the place does not have fails, naming the pin, the floor and the place', () => {
+        const here = inHyrule({ opensFloor: 't2' });
+        expect(here.success).toBe(false);
+        expect(said(here)).toContain(
+            'pin "door" opens floor "t2", which place hyrule does not have',
+        );
+        const there = inHyrule({ opensPlace: 'temple', opensFloor: 'h2' });
+        expect(said(there)).toContain(
+            'pin "door" opens floor "h2", which place temple does not have',
+        );
+    });
+
+    it('MAP-638: a shared floor is one the place offers', () => {
+        const shared = (over: object) =>
+            GameManifestSchema.safeParse(
+                manifestOf({
+                    sharedLayers: [layerOf('sky')],
+                    locations: {
+                        hyrule: placeOf([doorWith(over)]),
+                        temple: placeOf([layerOf('t1')]),
+                    },
+                }),
+            );
+        expect(shared({ opensFloor: 'sky' }).success).toBe(true);
+        expect(shared({ opensFloor: 'moon' }).success).toBe(false);
+    });
+
+    it('MAP-638: on a shared floor with no opensPlace, every place that offers it needs the floor', () => {
+        const onShared = (floor: string) =>
+            GameManifestSchema.safeParse(
+                manifestOf({
+                    sharedLayers: [
+                        { ...doorWith({ opensFloor: floor }), places: ['hyrule', 'temple'] },
+                    ],
+                    locations: {
+                        hyrule: placeOf([layerOf('g1'), layerOf('g2')]),
+                        temple: placeOf([layerOf('g1')]),
+                    },
+                }),
+            );
+        expect(onShared('g1').success).toBe(true);
+        const r = onShared('g2');
+        expect(r.success).toBe(false);
+        expect(said(r)).toContain('opens floor "g2", which place temple does not have');
+    });
+});

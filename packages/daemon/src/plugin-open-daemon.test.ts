@@ -192,6 +192,28 @@ describe('a wrapped game opens its plugin once, at its first accepted state', ()
         expect(opener.asked).toEqual([]);
     });
 
+    it('PLUGINLOAD-11, PLUGINLOAD-22: the plugin is held while a wrapped game streams, and let go when it stops', async () => {
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        daemon.consent.refresh();
+        send(reading);
+        stream();
+        await vi.waitFor(() => expect(opener.held).toBe(1));
+        for (let i = 0; i < 5; i++) stream();
+        await handled();
+        expect(opener.held).toBe(1);
+        send({ type: 'bridge:stopped', gameId: 'g' });
+        await vi.waitFor(() => expect(opener.held).toBe(0));
+    });
+
+    it('GAMECODE-19: the first state of a wrapped game asks for its plugin with the game named', async () => {
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        daemon.consent.refresh();
+        send(reading);
+        stream();
+        await vi.waitFor(() => expect(opener.asked).toEqual(['demo']));
+        expect(opener.askedGames).toEqual(['g']);
+    });
+
     it('PLUGINLOAD-22: a game that stopped and started again opens its plugin again', async () => {
         writeAllow(tmp, 'g', [BUILD_ID]);
         daemon.consent.refresh();
@@ -203,5 +225,49 @@ describe('a wrapped game opens its plugin once, at its first accepted state', ()
         send(reading);
         stream();
         await vi.waitFor(() => expect(opener.asked).toEqual(['demo', 'demo']));
+    });
+
+    it('PLUGINLOAD-11, PLUGINLOAD-22: a game that stops and starts again before the first open ends leaves no hold behind', async () => {
+        const gates: Array<() => void> = [];
+        let held = 0;
+        daemon.setPluginOpener({
+            open: pluginId =>
+                new Promise(resolve => {
+                    gates.push(() => {
+                        let released = false;
+                        resolve({
+                            success: true,
+                            kind: 'opened',
+                            value: {
+                                pluginId,
+                                hold: () => {
+                                    held++;
+                                    return () => {
+                                        if (released) return;
+                                        released = true;
+                                        held--;
+                                    };
+                                },
+                            },
+                        });
+                    });
+                }),
+        });
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        daemon.consent.refresh();
+        send(reading);
+        stream();
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        send({ type: 'bridge:stopped', gameId: 'g' });
+        await handled();
+        send(reading);
+        stream();
+        await vi.waitFor(() => expect(gates).toHaveLength(2));
+        for (const open of gates) open();
+        await handled();
+        /* only the ask that is still wanted holds */
+        expect(held).toBe(1);
+        send({ type: 'bridge:stopped', gameId: 'g' });
+        await vi.waitFor(() => expect(held).toBe(0));
     });
 });

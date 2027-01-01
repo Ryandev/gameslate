@@ -17,6 +17,10 @@ export { zipEntries } from './zip.mjs';
  * Builds one plugin folder (manifest.json, live.ts, optionally assets.ts) into what the Mabel
  * core loads, with a manifest carrying each code file's hash:
  *   live.js      live.ts's default export behind `exposeToHost`, for the core's QuickJS sandbox
+ *   live-<id>.js a plugin by game (a `live/` folder holding `<id>.ts` for each game the manifest
+ *                lists, and no live.ts) gets one file per game instead, each bundling only what
+ *                its game imports, and each game's manifest entry a `live` with the file, its
+ *                hash and the facts it describes (docs/specs/plugin-games.md, GAMECODE-30 to 35)
  *   assets.js    assets.ts's default export behind `exposeAssetsToHost`, for extraction jobs
  *   *.wasm       the plugin's WebAssembly modules, copied from its `wasm/` folder (built there by
  *                the plugin repo's own toolchain) and listed in the manifest's `wasm` with their
@@ -45,6 +49,9 @@ export { zipEntries } from './zip.mjs';
  */
 
 const LIVE_FILE = 'live.js';
+/* a plugin by game: `live/<gameId>.ts` in, `live-<gameId>.js` out (GAMECODE-30) */
+const LIVE_GAMES_DIR = 'live';
+const liveFileOfGame = id => `live-${id}.js`;
 const ASSETS_FILE = 'assets.js';
 const LICENCES_FILE = 'THIRD_PARTY_LICENSES.txt';
 /* copied from the plugin's repository, beside its plugin folder, when it has them */
@@ -218,7 +225,14 @@ function copyWasm(srcDir, outDir, manifest) {
  * `alias`: esbuild aliases for the sandbox builds (a monorepo pointing at sources). Returns the
  * built manifest.
  */
-export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, release }) {
+export async function buildPlugin({
+    srcDir,
+    outDir,
+    testedWith,
+    alias = {},
+    release,
+    describeGames = defaultDescribeGames,
+}) {
     if (fs.existsSync(path.join(srcDir, 'extract.ts')))
         throw new Error(
             'extract.ts is no longer part of the plugin contract: no plugin code runs outside the ' +
@@ -227,15 +241,33 @@ export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, rele
     const manifest = JSON.parse(fs.readFileSync(path.join(srcDir, 'manifest.json'), 'utf8'));
     fs.rmSync(outDir, { recursive: true, force: true });
     fs.mkdirSync(outDir, { recursive: true });
-    const live = path.join(outDir, LIVE_FILE);
-    const bundled = await buildSandboxed({
-        srcDir,
-        entry: 'live.ts',
-        expose: 'exposeToHost',
-        outfile: live,
-        alias,
-    });
-    const built = { ...manifest, testedWith, code: { file: LIVE_FILE, sha256: hashOf(live) } };
+    /* a folder only: a plain file called live is not a plugin of games */
+    const gamesDir = path.join(srcDir, LIVE_GAMES_DIR);
+    const byGame = fs.existsSync(gamesDir) && fs.statSync(gamesDir).isDirectory();
+    if (byGame && fs.existsSync(path.join(srcDir, 'live.ts')))
+        throw new Error(
+            `a plugin has live.ts or a ${LIVE_GAMES_DIR}/ folder of games, not both (GAMECODE-01)`,
+        );
+    const bundled = [];
+    let built;
+    if (byGame) {
+        const games = await buildGames({ srcDir, outDir, manifest, alias });
+        bundled.push(...games.bundled);
+        built = { ...manifest, testedWith, games: games.games };
+        delete built.code;
+    } else {
+        const live = path.join(outDir, LIVE_FILE);
+        bundled.push(
+            ...(await buildSandboxed({
+                srcDir,
+                entry: 'live.ts',
+                expose: 'exposeToHost',
+                outfile: live,
+                alias,
+            })),
+        );
+        built = { ...manifest, testedWith, code: { file: LIVE_FILE, sha256: hashOf(live) } };
+    }
     const wasm = copyWasm(srcDir, outDir, manifest);
     if (wasm.length) built.wasm = wasm;
     else delete built.wasm;
@@ -253,6 +285,7 @@ export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, rele
         built.assets = { file: ASSETS_FILE, sha256: hashOf(out) };
     }
     await checkUnlistedGames({ srcDir, bundled, alias });
+    if (byGame) await writeFacts({ outDir, built, describeGames });
     fs.writeFileSync(
         path.join(outDir, LICENCES_FILE),
         renderLicences(`${manifest.id} ${manifest.version}: third-party licences`, bundled),
@@ -267,6 +300,67 @@ export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, rele
     fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(built, null, 4)}\n`);
     if (release) writeRelease(outDir, built, release);
     return built;
+}
+
+/* The games a plugin by game lists, each with a file of its own: one bundle per `live/<id>.ts`,
+ * nothing shared between the files, since every game runs in a sandbox of its own (GAMECODE-31).
+ * Each game's manifest entry gets its file and hash; the facts come once the files are there. */
+async function buildGames({ srcDir, outDir, manifest, alias }) {
+    const dir = path.join(srcDir, LIVE_GAMES_DIR);
+    const files = fs
+        .readdirSync(dir, { withFileTypes: true })
+        .filter(e => e.isFile() && e.name.endsWith('.ts'))
+        .map(e => e.name.slice(0, -'.ts'.length))
+        .sort();
+    const listed = (manifest.games ?? []).map(g => g.id);
+    const missing = listed.filter(id => !files.includes(id));
+    const stray = files.filter(id => !listed.includes(id));
+    if (missing.length || stray.length)
+        throw new Error(
+            `${LIVE_GAMES_DIR}/ holds a file for each game the manifest lists and no other ` +
+                `(GAMECODE-30): no ${LIVE_GAMES_DIR}/<id>.ts for ${missing.join(', ') || 'none'}; ` +
+                `no game in the manifest for ${stray.join(', ') || 'none'}`,
+        );
+    const bundled = [];
+    const games = [];
+    for (const game of manifest.games) {
+        const outfile = path.join(outDir, liveFileOfGame(game.id));
+        bundled.push(
+            ...(await buildSandboxed({
+                srcDir,
+                entry: `${LIVE_GAMES_DIR}/${game.id}.ts`,
+                expose: 'exposeToHost',
+                outfile,
+                alias,
+            })),
+        );
+        games.push({
+            ...game,
+            live: {
+                file: liveFileOfGame(game.id),
+                sha256: hashOf(outfile),
+                sources: [],
+                pinCategories: [],
+            },
+        });
+    }
+    return { bundled, games };
+}
+
+/* Runs each built game file and writes what it describes into its manifest entry (GAMECODE-34). */
+async function writeFacts({ outDir, built, describeGames }) {
+    const facts = await describeGames(outDir, built);
+    built.games = built.games.map(game => ({
+        ...game,
+        live: { ...game.live, ...facts[game.id] },
+    }));
+}
+
+/* The sdk's own host describes the files, and is loaded only for a plugin by game: a one-file
+ * build needs nothing but esbuild. */
+async function defaultDescribeGames(dir, manifest) {
+    const { describeBuiltGames } = await import('../lib/host/index.js');
+    return describeBuiltGames(dir, manifest);
 }
 
 /* The zip, its .sha256 and the published manifest naming both (see the top of this file). */

@@ -4,7 +4,8 @@ import { gameFolderRoots } from '../game-folders/game-folders.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import type { PluginControl } from '../plugins/control.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
-import { LoadedPluginOpener, type PluginOpener } from '../plugins/plugin-opener.js';
+import { EnginePluginOpener, type EngineOpenerDeps } from '../plugins/engine-opener.js';
+import type { SessionDoor } from '../plugins/plugin-opener.js';
 import type { MabelDaemon } from '../server.js';
 
 /* Sources only cover games their manifest lists (the loader refuses others), so a miss is a bug. */
@@ -23,9 +24,21 @@ export function newDirectAttach(
     daemon: MabelDaemon,
     control: () => PluginControl,
     hashes: ImageHashes,
-    log: (line: string) => void,
-): { direct: DirectAttach; opener: PluginOpener } {
-    const opener = new LoadedPluginOpener(() => control().loadedPlugins());
+    wiring: {
+        /** the route the loaded sources make their sessions through: bound to the opener here */
+        door: SessionDoor;
+        log: (line: string) => void;
+        onProblem: EngineOpenerDeps['onProblem'];
+    },
+): { direct: DirectAttach; opener: EnginePluginOpener } {
+    const { door, log, onProblem } = wiring;
+    const opener = new EnginePluginOpener({
+        loaded: () => control().loadedPlugins(),
+        log,
+        say: (notice, onlyIf) => daemon.reportUnsupported(notice, onlyIf),
+        ...(onProblem ? { onProblem } : {}),
+    });
+    door.bind(opener);
     daemon.setPluginOpener(opener);
     const direct = new DirectAttach(daemon, [], {
         opener,

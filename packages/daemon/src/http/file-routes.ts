@@ -39,7 +39,8 @@ export function contentSecurityPolicy(frameOrigins: readonly string[] = []): str
         "font-src 'self'",
         "img-src 'self' data: blob:",
         "media-src 'self' data: blob:",
-        /* https only to the four providers with a fixed address (SETTINGS-29). http: stays open, and
+        /* the four providers with a fixed address are named (SETTINGS-29); `http:` also matches https in a
+         * CSP, so the web app is what refuses an https address of the player's own. http: stays open, and
          * ws:/wss: with it, for a server of the player's own on the LAN (LiteLLM, Ollama, LM Studio,
          * any address: the PC never learns the device's settings), which is plain http there. Since
          * 2026-12-18 only the PC's own page (plain http on loopback) can reach one: the browser lets
