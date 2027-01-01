@@ -8,3 +8,5 @@ export {
     MAP_SUBGROUP_LABEL,
 } from '../../packages/sdk/src/game-support/support-features.js';
 export { supportGroups, supportStars } from '../../packages/sdk/src/game-support/support-stars.js';
+export { compareVersions } from '../../packages/sdk/src/plugin-package/permissions.js';
+export { PluginManifestSchema } from '../../packages/sdk/src/plugin-package/manifest.js';

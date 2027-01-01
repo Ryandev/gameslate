@@ -10,6 +10,13 @@ import { icon } from './icons.mjs';
 import { MAP_SUBGROUPS, MAP_SUBGROUP_LABEL } from './sdk.mjs';
 import { VIEWS } from './pictures.mjs';
 
+/** Said at a game that the Mabel on offer can't bring yet (SITE-53). */
+export const NEEDS_NEXT = `Needs the next ${NAME}`;
+const NEXT_LINE = {
+    all: `${NEEDS_NEXT}.`,
+    some: `Some of this needs the next ${NAME}.`,
+};
+
 export const gamePath = entry => `games/${entry.slug}/`;
 
 const GROUP_ICON = {
@@ -145,6 +152,7 @@ export function gameArticle(entry, pictures, up) {
     return `<article class="game" data-game="${esc(entry.slug)}">
 <h1 id="game-title" tabindex="-1">${esc(entry.title)}</h1>
 ${portOf(entry)}
+${entry.needsNext ? `<p class="next">${esc(NEXT_LINE[entry.needsNext])}</p>` : ''}
 ${chips(entry)}
 ${gallery(up, pictures)}
 <div class="cols">${entry.groups

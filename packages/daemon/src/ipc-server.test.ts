@@ -4,7 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProcStat } from './attach/launch-descent.js';
-import { STATE_LIMITS } from '@mabelguide/sdk';
+import {
+    EnemyActorSchema,
+    GameStateSchema,
+    NpcActorSchema,
+    OptionalStateFieldSchema,
+    STATE_LIMITS,
+} from '@mabelguide/sdk';
 import {
     LaunchWrapperIpc,
     MAX_IPC_LINE_CHARS,
@@ -81,6 +87,92 @@ describe('LaunchWrapperIpc', () => {
         );
         await settle();
         expect(messages.map(m => m.type)).toEqual(['bridge:state', 'bridge:unsupported']);
+    });
+
+    /* every way to leave some of these out */
+    const leavingOut = <T extends object>(whole: T, keys: readonly (keyof T)[]) =>
+        keys.reduce<object[]>(
+            (all, key) => [...all, ...all.map(o => ({ ...o, [key]: undefined }))],
+            [whole],
+        );
+
+    it('MAP-230: takes an actor with no place from a wrapper exactly where the sdk does', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { conn, messages } = await started();
+        const actor = { id: 'a', label: 'A', boss: true, x: 1, y: 2, z: 3 };
+        const actors = leavingOut(actor, ['x', 'y', 'z', 'boss']);
+        const states = [
+            ...actors.map(a => ({
+                taken: EnemyActorSchema.safeParse(a).success,
+                state: { ...state, enemies: [a] },
+            })),
+            ...actors.map(a => ({
+                taken: NpcActorSchema.safeParse(a).success,
+                state: { ...state, npcs: [a] },
+            })),
+        ].map((s, i) => ({ ...s, state: { ...s.state, locationId: `place-${i}` } }));
+        for (const s of states)
+            conn.write(
+                JSON.stringify({ type: 'bridge:state', gameId: 'g', state: s.state }) + '\n',
+            );
+        conn.write(JSON.stringify({ type: 'bridge:stopped', gameId: 'g' }) + '\n');
+        await vi.waitFor(() => expect(messages.at(-1)?.type).toBe('bridge:stopped'), 5000);
+        const arrived = messages.flatMap(m => (m.type === 'bridge:state' ? [m.state] : []));
+        const sent = states.filter(s => s.taken).map(s => s.state);
+        /* a boss and another with a place, a boss with none; a person with a place, either way */
+        expect(sent).toHaveLength(5);
+        expect(arrived).toEqual(JSON.parse(JSON.stringify(sent)));
+        vi.restoreAllMocks();
+    });
+
+    it('takes a state whatever the sdk lets a plugin leave out of it or of a boss', async () => {
+        const { conn, messages } = await started();
+        const boss = {
+            id: 'a',
+            label: 'A',
+            x: 1,
+            y: 2,
+            z: 3,
+            headingDeg: 90,
+            roomId: 4,
+            cell: 'r1',
+            health: { left: 1, full: 2 },
+            notes: 'a',
+            boss: true,
+        };
+        const whole = {
+            ...state,
+            provenance: { source: 'ram', asOf: 0, frame: 1 },
+            position: { x: 1, y: 2, z: 3, headingDeg: 0, roomId: 4 },
+            difficulty: 'hard',
+            variant: 'v',
+            enemies: [boss],
+            npcs: [{ id: 'n', label: 'N', x: 1, y: 2, z: 3 }],
+            partners: [{ player: 2 }],
+            counters: { hearts: 3 },
+            flagSets: { gs: [1] },
+            inventoryUnread: ['bow'],
+            equipped: null,
+            objectiveProgress: { o: { current: 1, target: 2 } },
+        };
+        GameStateSchema.parse(whole);
+        const less = [
+            whole,
+            ...OptionalStateFieldSchema.options.map(key => {
+                /* a field the sdk gains has to be in the whole state above */
+                expect(whole).toHaveProperty(key);
+                return { ...whole, [key]: undefined };
+            }),
+            ...Object.keys(boss).map(key => ({
+                ...whole,
+                enemies: [{ ...boss, [key]: undefined }],
+            })),
+            { ...whole, enemies: [{ id: 'a', label: 'A', boss: true }] },
+        ].filter(s => GameStateSchema.safeParse(s).success);
+        expect(less.length).toBeGreaterThan(OptionalStateFieldSchema.options.length + 5);
+        for (const s of less)
+            conn.write(JSON.stringify({ type: 'bridge:state', gameId: 'g', state: s }) + '\n');
+        await vi.waitFor(() => expect(messages).toHaveLength(less.length), 5000);
     });
 
     it('#326: a character cut across two chunks arrives whole, at every byte offset', async () => {

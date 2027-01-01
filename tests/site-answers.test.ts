@@ -539,12 +539,12 @@ describe('the Ship of Harkinian page', () => {
         }
     });
 
-    it('SITE-20: was read against the plugin the release carries, or a later one', () => {
+    it('SITE-20: was read against the plugin the Mabel release brings, or a later one', () => {
         const pinned = support.plugins.find(p => p.id === 'shipofharkinian')?.version ?? '';
         expect(pinned).toMatch(/^\d+\.\d+\.\d+$/);
         expect(
             READ_AGAINST.localeCompare(pinned, 'en', { numeric: true }),
-            `the release carries the plugin at ${pinned}, and the page's lists were read against ${READ_AGAINST}: see READ_AGAINST in tools/site/soh.mjs`,
+            `the release brings the plugin at ${pinned}, and the page's lists were read against ${READ_AGAINST}: see READ_AGAINST in tools/site/soh.mjs`,
         ).toBeGreaterThanOrEqual(0);
     });
 

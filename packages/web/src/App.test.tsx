@@ -1273,6 +1273,49 @@ describe('SHELL-70: no offer to move to the .local name inside the app', () => {
     });
 });
 
+describe('what is drawn for the page in front', () => {
+    const version = { game: 'A game', works: [], supportUrl: null, buildId: null };
+    const nothing = { page: null, unsupportedVersion: null, spoilerAnswerDue: false };
+    it.each([
+        [
+            'no page, a version not supported',
+            { unsupportedVersion: version },
+            'unsupported-version',
+        ],
+        ['no page', {}, 'no-game'],
+        ['no page, spoilers unanswered', { spoilerAnswerDue: true }, 'no-game'],
+        ['Settings', { page: 'settings' }, 'settings'],
+        ['Settings, spoilers unanswered', { page: 'settings', spoilerAnswerDue: true }, 'settings'],
+        ['a guide', { page: 'guide:g1' }, 'guide'],
+        ['a guide, spoilers unanswered', { page: 'guide:g1', spoilerAnswerDue: true }, 'guide'],
+        [
+            'Chat, spoilers unanswered',
+            { page: 'chat', spoilerAnswerDue: true },
+            'chat-before-spoiler-answer',
+        ],
+        [
+            'the Map, spoilers unanswered',
+            { page: 'map', spoilerAnswerDue: true },
+            'blank-before-spoiler-answer',
+        ],
+        ['the Map, a version not supported', { page: 'map', unsupportedVersion: version }, 'panel'],
+        ['Chat', { page: 'chat' }, 'panel'],
+    ] as const)('%s', (_name, now, kind) => {
+        expect(appModule.screenFor({ ...nothing, ...now }).kind).toBe(kind);
+    });
+
+    it('carries the version to say and the panel to draw', () => {
+        expect(appModule.screenFor({ ...nothing, unsupportedVersion: version })).toEqual({
+            kind: 'unsupported-version',
+            version,
+        });
+        expect(appModule.screenFor({ ...nothing, page: 'missions' })).toEqual({
+            kind: 'panel',
+            panel: 'missions',
+        });
+    });
+});
+
 describe('SETTINGS-790: the Connect card’s Add a device', () => {
     it('SETTINGS-790: opens Settings at Share with another device and makes the code there', () => {
         const calls: string[] = [];

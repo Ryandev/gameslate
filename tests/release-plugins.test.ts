@@ -87,7 +87,7 @@ function world(answer: (call: Call) => Partial<RunResult> | undefined = () => un
             calls.push(call);
             const given = answer(call);
             if (given) return { status: 0, stdout: '', stderr: '', ...given };
-            if (cmd === 'gh') {
+            if (cmd === 'gh' && args[0] === 'run') {
                 /* the run shows in progress on the first poll, completed on the second */
                 const slug = args[args.indexOf('--repo') + 1] ?? '';
                 const n = (polls.get(slug) ?? 0) + 1;
@@ -435,6 +435,8 @@ describe('release-plugins', () => {
         ];
         const gh = (id: string) =>
             `gameslate-${id}: gh run list --repo Owner/gameslate-${id} --workflow release.yml --limit 10 --json headBranch,status,conclusion`;
+        const site =
+            'mabelguide: gh workflow run pages.yml --repo mabelguide/mabelguide --ref main';
         const pinStatus =
             'mabelguide: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json';
         expect(w.calls.map(line)).toEqual([
@@ -455,6 +457,7 @@ describe('release-plugins', () => {
             ...release('ps1', '0.4.3', 'Tiers'),
             gh('ps1'),
             gh('ps1'),
+            site,
             pinStatus,
             'mabelguide: node tools/pin-plugin.mjs gamecube@0.8.19 ps1@0.4.3',
             'mabelguide: yarn build',
@@ -469,6 +472,32 @@ describe('release-plugins', () => {
         expect(w.files.get('/home/user/src/gameslate-ps1/plugin/manifest.json')).toBe(
             manifest('0.4.3'),
         );
+    });
+
+    describe('the website, once the releases are out', () => {
+        const asksSite = (c: Call) => c.cmd === 'gh' && c.args[0] === 'workflow';
+
+        it('RELPLUG-12: one it can’t start is said, and stops nothing', async () => {
+            const w = world(c => (asksSite(c) ? { status: 1, stderr: 'HTTP 403' } : undefined));
+            await releasePlugins(args, w.deps);
+            expect(w.logs.join('\n')).toMatch(/wasn't started \(exit 1\).*within the hour/);
+            expect(w.logs.at(-1)).toMatch(/^pinned and committed/);
+        });
+
+        it('RELPLUG-12: is made again for what came out before a failure, and for nothing when none did', async () => {
+            const failing = (tag: string) =>
+                world(c =>
+                    c.cmd === 'git' && c.args.includes('push') && c.args.includes(tag)
+                        ? { status: 1 }
+                        : undefined,
+                );
+            const second = failing('v0.4.3');
+            await expect(releasePlugins(args, second.deps)).rejects.toThrow(/ps1: git push/);
+            expect(second.calls.filter(asksSite)).toHaveLength(1);
+            const first = failing('v0.8.19');
+            await expect(releasePlugins(args, first.deps)).rejects.toThrow(/gamecube: git push/);
+            expect(first.calls.filter(asksSite)).toEqual([]);
+        });
     });
 
     /* one repo at a time moves from gameslate-<id> to mabelguide-<id>, its folder sometime later
@@ -658,6 +687,8 @@ describe('release-plugins', () => {
         expect(w.calls.filter(c => c.cwd === CORE && !isNotesCheck(c)).map(line)).toEqual([
             'mabelguide: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',
             syncReport,
+            /* RELPLUG-12: gamecube is out */
+            'mabelguide: gh workflow run pages.yml --repo mabelguide/mabelguide --ref main',
         ]);
         expect(w.logs).toContain(
             'released before the failure, not pinned: node tools/pin-plugin.mjs gamecube@0.8.19',

@@ -375,5 +375,9 @@ Read before you read the game's actor list, or put enemies or people on a map or
   the sewer's insects had the same fault (Resident Evil 4, 2027-01-01).
 - **An enemy's picture is measured:** how much of its frame it fills, across, up and in all. A long beast was a speck: show a share of its length,
   with the head in it (Resident Evil 4, 2027-01-01).
+- **An enemy with no picture stops the build, by name,** and is never passed over: fifteen pages of Metroid Prime and its sequel had none, and it was the
+  maintainer who found one, the Hive Mecha. What is scanned there has no shape of its own: draw the parts that stand for it (2027-01-01).
+- **A number that many unlike things share is a default, not a fact,** until something live has it: a health of 5 was only the editor's own
+  (Metroid Prime, 2027-01-01).
 - **A list of who fights at a touch is collected from the other side too:** everybody on the disc whose script starts a fight and isn't on it must
   equal a short written list, each with why. The marks that were there all passed while twelve enemies were missing (Super Mario RPG, 2027-01-01).
