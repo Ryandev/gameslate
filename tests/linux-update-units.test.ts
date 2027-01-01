@@ -72,6 +72,8 @@ describe('the units', () => {
                 'NODE_TLS_REJECT_UNAUTHORIZED',
                 'LD_PRELOAD',
                 'LD_LIBRARY_PATH',
+                'LD_AUDIT',
+                'OPENSSL_CONF',
                 'TMPDIR',
                 'TAR_OPTIONS',
                 'MABEL_SOCK',
@@ -85,10 +87,22 @@ describe('the units', () => {
         ]);
         expect(service).toMatch(/^# No Before= or After= mabel\.service/m);
         expect(service).not.toMatch(/^(Before|After|Requires|PartOf|BindsTo|Conflicts)=/m);
-        /* spaced, and stopped when a name that can't be taken away goes on asking */
-        expect(valuesOf(service, 'StartLimitIntervalSec')).toEqual(['600']);
-        expect(valuesOf(service, 'StartLimitBurst')).toEqual(['20']);
-        expect(valuesOf(service, 'ExecStopPost')).toEqual(["/bin/sh -c 'sleep 10'"]);
+    });
+
+    it('LINUXINSTALL-67: a request that can’t be taken away is answered 10 s apart, then no longer', () => {
+        /* ExecStopPost runs after every end, a failed one too, and the service isn't over before it is:
+         * only then does systemd look at the request again */
+        const [pause = ''] = valuesOf(service, 'ExecStopPost');
+        const spacedS = Number(/^\/bin\/sh -c 'sleep (\d+)'$/.exec(pause)?.[1]);
+        expect(spacedS).toBe(10);
+        expect(valuesOf(service, 'Restart')).toEqual([]);
+        const [intervalS = NaN] = valuesOf(service, 'StartLimitIntervalSec').map(Number);
+        const [runs = NaN] = valuesOf(service, 'StartLimitBurst').map(Number);
+        expect({ intervalS, runs }).toEqual({ intervalS: 600, runs: 20 });
+        /* so spaced, the limit is still reached, with 15 s to spare for each run itself */
+        expect((spacedS + 15) * runs).toBeLessThan(intervalS);
+        /* and the limit is the service's: in [Service] systemd would ignore it */
+        expect(service.indexOf('StartLimitBurst=')).toBeLessThan(service.indexOf('[Service]'));
     });
 
     it('LINUXINSTALL-68: at login the service runs only for what a stop left, and puts a swap right with the shell alone', async () => {
@@ -211,9 +225,14 @@ describe('the installer and the units', () => {
 
     it('LINUXINSTALL-70: the uninstall commands take both away', () => {
         const lines = LINUX_UNINSTALL_COMMANDS.split('\n');
-        expect(lines[0]).toBe(
-            'systemctl --user disable --now mabel-update.path mabel-update.service',
-        );
+        const stops = 'systemctl --user disable --now mabel-update.path mabel-update.service';
+        /* before Mabel, and once more after it: an update that was running may have started it again */
+        expect(lines.slice(0, 3)).toEqual([
+            stops,
+            'systemctl --user disable --now mabel.service',
+            stops,
+        ]);
+        expect(lines[3]).toMatch(/^rm -f /);
         for (const unit of UPDATE_UNITS)
             expect(lines.find(line => line.startsWith('rm -f '))).toContain(
                 `~/.config/systemd/user/${unit}`,

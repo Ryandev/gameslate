@@ -156,6 +156,7 @@ export class LinuxUpdater {
         const outcome = this.whatIsIn(attempt, 'interrupted');
         this.say(attempt.asked, outcome, this.installedVersion() ?? attempt.from);
         if (outcome.kind === 'half-installed') return true;
+        if (outcome.kind === 'put-back') this.countInterruption(attempt.version);
         this.folder.endAttempt();
         return false;
     }
@@ -170,6 +171,17 @@ export class LinuxUpdater {
         }
     }
 
+    /* A logout or a shutdown is no fault of the release, so the switch tries it again. One that is stopped
+     * twice may be what hangs the PC: then it is left alone */
+    private countInterruption(version: string): void {
+        try {
+            if (this.folder.interruptedAgain(version)) this.hold(version);
+        } catch (e) {
+            /* Recovered: the next stop of it counts as the first */
+            console.error(`[updates] the stop of ${version} can't be remembered:`, e);
+        }
+    }
+
     /* read from the disk, for a run whose installer didn't say how it ended */
     private whatIsIn(attempt: Attempt, why: 'failed' | 'interrupted'): LinuxOutcome {
         const { version, from } = attempt;
@@ -177,7 +189,6 @@ export class LinuxUpdater {
         const installed = this.installedVersion();
         if (installed !== null && compareVersions(installed, version) >= 0)
             return { kind: 'installed', version: installed, from };
-        this.hold(version);
         return { kind: 'put-back', version, why };
     }
 
@@ -196,9 +207,8 @@ export class LinuxUpdater {
         const newer = compareVersions(version, installed);
         if (newer === 0) return { kind: 'up-to-date' };
         if (newer < 0) throw new UpdateRefused('older-version');
-        /* read for a tap too: a record that can't be read stops here, with nothing installed */
-        const held = this.folder.isHeld(version);
-        if (asked === 'idle' && held) return { kind: 'held', version };
+        if (asked === 'now') this.folder.dropUnreadableHold();
+        if (asked === 'idle' && this.folder.isHeld(version)) return { kind: 'held', version };
         this.say(asked, { kind: 'working', step: 'downloading', version });
         const ready = await this.download(entry, work);
         if (asked === 'idle') {
@@ -242,6 +252,7 @@ export class LinuxUpdater {
                 this.hold(version);
                 return { kind: 'put-back', version, why: 'failed' };
             case INSTALLER_ENDS.half:
+                this.hold(version);
                 return { kind: 'half-installed', version };
             case INSTALLER_ENDS.busy:
                 return wentWrong('busy');
@@ -267,6 +278,8 @@ export class LinuxUpdater {
             if (code === INSTALLER_ENDS.silent) return this.oldIsSilent(attempt.version);
             /* any other end is read from the disk, below */
         }
-        return this.whatIsIn(attempt, 'failed');
+        const outcome = this.whatIsIn(attempt, 'failed');
+        if (outcome.kind !== 'installed') this.hold(attempt.version);
+        return outcome;
     }
 }

@@ -438,18 +438,21 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 
   | Code | `--update` | `--recover` |
   |---|---|---|
-  | 0 | the release is installed and answers | what was stopped half-way is put right, and a Mabel answers |
+  | 0 | the release is installed and answers, even if its mark couldn't be removed | what was stopped half-way is put right, and a Mabel answers |
   | 10 | nothing was changed | there was nothing to put right |
   | 11 | the old install is put back, and answers | never |
-  | 12 | the old install couldn't be fully put back (LINUXINSTALL-72) | the same |
+  | 12 | the old install couldn't be fully put back, now or by an earlier run (LINUXINSTALL-72) | the same |
   | 13 | another install is running | the same |
   | 14 | the files are right, the old install's or the same release's, and no Mabel answers | the same; a first install that was stopped is taken away, so none does |
 
-  Mabel is asked on the port its service is set to (`MABEL_PORT`, a player's own change of it included). Each
+  Mabel is asked on the port its service is set to (`MABEL_PORT` in an
+  `Environment=` line, a drop-in's too; one from an `EnvironmentFile=` isn't seen, and then 4310 is asked). Each
   question has a limit of 10 s, and the wait for an answer is 60 s on a clock that
   setting the time doesn't move. Without `--update` or `--recover`, a failed run ends with 1, as before.
 - **LINUXINSTALL-72** When the old install can't be fully put back, Mabel may not be there to say so. The
-  mark and what is left of the old install stay, so the next login tries again by itself; and
+  mark and what is left of the old install stay, so the next login tries again by itself; when its program,
+  Node and service are all back it is started, and only a smaller file is missing. A file that is in its
+  place already isn't written again. And
   `~/.local/share/mabel/HOW-TO-REPAIR-MABEL.txt` says so in plain words, with the install line to run if that
   doesn't help. The install line, or an update, goes in over such a half, and the mark goes on naming the
   first old install: when that release fails too, the first one is still what is put back, or what the next
@@ -482,9 +485,10 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 - **LINUXINSTALL-62** It keeps its own record of the newest key statement (UPDATES-13) in
   that folder, never Mabel's. A record there that can't be read stops every update and is said,
   never reset.
-- **LINUXINSTALL-63** A version that was put back is remembered there. The switch doesn't
-  try it, or an older one, again; a tap does, and a newer version installs as usual. A record that can't be
-  read stops both before anything is installed.
+- **LINUXINSTALL-63** A version that was put back because it failed is remembered there. The switch doesn't
+  try it, or an older one, again; a tap does, and a newer version installs as usual. One that was stopped (a
+  logout, a shutdown, a hang) is tried again, and remembered the same way when it is stopped a second time. A record that can't be
+  read stops the switch alone: a tap goes on and takes it away, and the next put-back writes a new one.
 - **LINUXINSTALL-64** The switch never updates under a game: after the download and the
   checks, just before the installer runs, the updater asks the running Mabel whether a game is being
   read, on the port its service is set to; an answer that redirects, or is over 4 KiB, is none. If one is, or
@@ -506,7 +510,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | `up-to-date` | | the newest release is the installed one |
   | `installed` | `version`, `from` | the update is in and answered |
   | `game-running` | `version` | the switch's update waits: a game is being read |
-  | `held` | `version` | put back before, so the switch leaves it; a tap tries it |
+  | `held` | `version` | it failed before, or was stopped twice, so the switch leaves it; a tap tries it |
   | `put-back` | `version`, `why`: `failed` or `interrupted` | it didn't go in or didn't answer, or the PC stopped half-way; the old install is back |
   | `half-installed` | `version` | the old install couldn't be fully put back: the next login tries again, and LINUXINSTALL-72's file says what to run |
   | `refused` | `reason`: UPDATES-19's list | a check failed; nothing was installed |
@@ -518,8 +522,9 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 ### The units (`deploy/linux/mabel-update.service`, `mabel-update.path`)
 
 - **LINUXINSTALL-66** A request is an empty file in Mabel's runtime folder (`%t/mabel/`,
-  which goes when Mabel stops): `update-now` or `update-when-idle`, and no other. The updater removes
-  both before anything else, without opening or following one, and with both there it is a tap. A folder there with something in it is left alone: nothing is installed, and
+  which goes when Mabel stops): `update-now` or `update-when-idle`, and no other. The updater first
+  gives back the room of a stopped run's downloads and says how that run ended, then removes both, without opening or
+  following one, and only then does what was asked; with both there it is a tap. A folder there with something in it is left alone: nothing is installed, and
   the result says `failed`, `internal`.
 - **LINUXINSTALL-67** `mabel-update.service` runs only what is installed, as the player, with
   `NoNewPrivileges=yes`, `UMask=0077` and the variables that could change what runs, whose files it

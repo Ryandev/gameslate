@@ -9,6 +9,7 @@ import {
     server,
     sha256,
     tmp,
+    UPDATE_UNITS,
     write,
     type Built,
     type Pc,
@@ -64,13 +65,14 @@ const updateLine = (built: Built, node: string, more = ''): string =>
 const LOGIN = `[ ! -f "$HOME/${DATA}/.swap/mark" ] || sh "$HOME/${DATA}/.swap/install-release.sh" --recover\n`;
 
 /* 1.2.3 in place, and a 1.3.0 that changes every kind of thing an install changes: the program, Node, the
- * command, the unit, a launcher, their record and the plugin choice with the daemon's record of it */
+ * command, the units, a launcher, their record and the plugin choice with the daemon's record of it */
 async function readyToUpdate(): Promise<{ pc: Pc; next: Built; update: string }> {
     server.publish(build('1.2.3', { launchers: { 'n64-mabel': '#!/bin/sh\n# 1.2.3\n' } }));
     const pc = newPc(server);
     const first = await pc.run();
     expect(first.code, first.err).toBe(0);
-    for (const rel of ['.local/bin/mabel', '.config/systemd/user/mabel.service'])
+    const units = ['mabel.service', ...UPDATE_UNITS].map(unit => `.config/systemd/user/${unit}`);
+    for (const rel of ['.local/bin/mabel', ...units])
         fs.appendFileSync(path.join(pc.home, rel), '# an edit\n');
     write(recordOf(pc), '{"old":"record"}');
     const next = build('1.3.0', {
@@ -317,6 +319,48 @@ describe('a run that a signal or a full disk ends', () => {
     });
 });
 
+describe('a small file that stays behind', () => {
+    it('LINUXINSTALL-72: Mabel runs when only its command could not be put back, and nothing is asked of what is back already', async () => {
+        const { pc } = await readyToUpdate();
+        const old = liveFiles(pc);
+        const bin = path.join(pc.home, '.local/bin');
+        const command = read(bin, 'mabel');
+        const next = build('1.4.0', { daemon: 'process.exit(1)\n' });
+        const run = await pc.run(
+            { MABEL_WAIT_SECONDS: '1', FAKE_FAIL_CP: 'bin/.mabel.back' },
+            [],
+            updateLine(next, unpackedNode(next)),
+        );
+        expect(run.code, run.err).toBe(12);
+        expect(run.err).not.toContain('Mabel is STOPPED');
+        expect(installed(pc)).toBe('1.2.3');
+        expect(fs.existsSync(path.join(pc.state, 'active'))).toBe(true);
+        expect(fs.existsSync(markOf(pc))).toBe(true);
+
+        /* put back by hand, in a folder that can't be written to: the login has nothing to copy there */
+        fs.writeFileSync(path.join(bin, 'mabel'), command);
+        fs.chmodSync(bin, 0o555);
+        try {
+            const login = await pc.run({}, [], LOGIN);
+            expect(login.code, login.err).toBe(0);
+        } finally {
+            fs.chmodSync(bin, 0o755);
+        }
+        expect(liveFiles(pc)).toEqual(old);
+        expect(fs.existsSync(markOf(pc))).toBe(false);
+    });
+
+    it('LINUXINSTALL-57: a mark that stays after a good update ends with code 0: the release is in and answers', async () => {
+        const { pc, update } = await readyToUpdate();
+        write(path.join(pc.state, 'on-sync'), '[ "$version" != 1.3.0 ] || exit 1');
+        const run = await pc.run({}, [], update);
+        expect(run.code, run.err).toBe(0);
+        expect(run.err).toContain('Mabel 1.3.0 is installed and running, but');
+        expect(installed(pc)).toBe('1.3.0');
+        expect(fs.existsSync(path.join(pc.state, 'active'))).toBe(true);
+    });
+});
+
 describe('which Mabel answers in the end', () => {
     it('LINUXINSTALL-57: a release that takes the question and never answers it is put back in time', async () => {
         const { pc } = await readyToUpdate();
@@ -509,6 +553,16 @@ describe('a second failure after one that could not be put back', () => {
         expect(login.code, login.err).toBe(0);
         expect(liveFiles(pc)).toEqual(old);
         expect(fs.existsSync(note(pc))).toBe(false);
+    });
+
+    it('LINUXINSTALL-57, 72: a run over a half that changes nothing says the half is still there', async () => {
+        const { pc, update } = await readyToUpdate();
+        expect((await pc.run(STUCK, [], update)).code).toBe(12);
+        const full = { FAKE_FAIL_MV: '.old-*web /*mabel/web', FAKE_FAIL_CP: '/web ' };
+        const again = await pc.run(full, [], update);
+        expect(again.code, again.err).toBe(12);
+        expect(again.err).toContain('Nothing was changed');
+        expect(fs.existsSync(note(pc))).toBe(true);
     });
 
     it(

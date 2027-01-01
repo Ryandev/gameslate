@@ -311,6 +311,8 @@ put_back_moved() {
 }
 put_back_copied() {
   if [ "$was" = none ]; then rm -rf "$place"; return; fi
+  # in its place already: nothing to write, so a folder that can't be written to is no failure
+  if plain_file "$OLD/$saved" && plain_file "$place" && same_file "$OLD/$saved" "$place"; then return 0; fi
   # the copy made beside the place has a hidden name only this installer uses (LINUXINSTALL-48): a
   # player's own <name>.back-<number> is never taken for it. The daemon's folder gets only the whole file
   back_dir="${place%/*}"
@@ -320,9 +322,11 @@ put_back_copied() {
   if [ -L "$place" ] || [ -d "$place" ]; then rm -rf "$place"; fi
   { cp -RPp "$OLD/$saved" "$back_tmp" && put_in "$back_tmp" "$place"; } || { rm -f "$back_tmp"; return 1; }
 }
-# put the old of everything the mark names back; fails when something stayed in $OLD. With no mark
-# nothing was moved yet
+# put the old of everything the mark names back; fails when something stayed in $OLD. CAN_START: what
+# stayed there is none of what Mabel runs on. With no mark nothing was moved yet
+CAN_START=''
 put_back() {
+  CAN_START=yes
   [ -f "$MARK" ] || return 0
   put_rc=0
   while read -r how was saved place; do
@@ -330,7 +334,10 @@ put_back() {
       moved) put_back_moved ;;
       copied) put_back_copied ;;
       *) continue ;;
-    esac || { echo "Mabel install: couldn't put back $place: it is in $OLD/$saved." >&2; put_rc=1; }
+    esac || { echo "Mabel install: couldn't put back $place: it is in $OLD/$saved." >&2
+      put_rc=1
+      case "$how $saved" in moved* | "copied unit") CAN_START='' ;; esac
+    }
   done < "$MARK"
   return "$put_rc"
 }
@@ -377,7 +384,13 @@ back_out() {
   # the recovery before a run over a half has stopped Mabel too
   [ -z "$HALF" ] || STOPPED=yes
   # a new Mabel that started but never answered may still run: no file of it goes before it has stopped
+  CAN_START=''
   if [ ! -d "$OLD" ] || { [ -n "$STOPPED" ] && ! stop_mabel; } || ! put_back; then
+    # the old program, its Node and its unit are all back: Mabel runs while a smaller file is missing
+    if [ -n "$STOPPED" ] && [ -n "$CAN_START" ]; then
+      user_systemctl daemon-reload || true
+      user_systemctl restart "$SERVICE" || true
+    fi
     left_half
     return 1
   fi
@@ -513,6 +526,8 @@ fi
 take_lock
 if [ -f "$MARK" ]; then
   HALF=yes
+  # a run that now ends with nothing changed still leaves that half
+  FAIL_CODE="$ENDS_HALF"
   if read_mark; then OLD="$DATA/$mark_old"; fi
   [ -d "$OLD" ] || LOST=yes
 fi
@@ -587,7 +602,7 @@ remove_stale() {
 }
 # a stale .old-* is not among them: it can be all that is left of the old install, and goes only once
 # this run's new install has answered
-remove_stale "$DATA"/.new-* "$DATA"/.*.back-* "$DATA"/installed/.*.back-* "$BIN"/.mabel.new-* "$BIN"/.launcher-*.new-* "$BIN"/.mabel.back-* "$BIN"/.*-mabel.back-* "$BIN"/.*-mabel.new.back-* "$UNIT_DIR"/.mabel.service.new-* "$UNIT_DIR"/.mabel.service.desktop-* "$UNIT_DIR"/.mabel.service.back-* "$UNIT_DIR"/.mabel-update.*.new-* "$UNIT_DIR"/.mabel-update.*.back-*
+remove_stale "$DATA"/.new-* "$DATA"/.*.back-* "$BIN"/.mabel.new-* "$BIN"/.launcher-*.new-* "$BIN"/.mabel.back-* "$BIN"/.*-mabel.back-* "$BIN"/.*-mabel.new.back-* "$UNIT_DIR"/.mabel.service.new-* "$UNIT_DIR"/.mabel.service.desktop-* "$UNIT_DIR"/.mabel.service.back-* "$UNIT_DIR"/.mabel-update.*.new-* "$UNIT_DIR"/.mabel-update.*.back-*
 
 # --- the plugin choice (PLUGINS-05, 27, 86 to 88): made ready here, moved in with the swap ------------
 # The daemon reads it once, when it starts. A list or none is written when given; the default (all of
@@ -920,7 +935,7 @@ leave_new_in() {
 post_fail() {
   if [ -n "$STOPPED" ]; then back_to_old "$1"; fi
   leave_new_in
-  ! mabel_answers || FAIL_CODE="$ENDS_UNCHANGED"
+  if [ -z "$HALF" ] && mabel_answers; then FAIL_CODE="$ENDS_UNCHANGED"; fi
   die "$1. $2$kept"
 }
 user_systemctl daemon-reload || post_fail "systemd's user manager refused 'daemon-reload'" "The files are in place: run this again once it answers, and Mabel is restarted then."
@@ -987,7 +1002,8 @@ wait_for_requests || echo "Note: systemd didn't take mabel-update.path, so Mabel
 trap '' INT TERM HUP PIPE QUIT
 if ! close_swap; then
   KEEP_OLD=yes
-  FAIL_CODE="$ENDS_HALF"
+  # the updater is told what is true now: this release is in and answers
+  if [ -n "$UPDATE" ]; then FAIL_CODE=0; else FAIL_CODE="$ENDS_HALF"; fi
   die "Mabel $VERSION is installed and running, but $SWAP couldn't be removed (is the disk full, or read-only?): remove that folder, or the old install is put back at the next login"
 fi
 clear_stage

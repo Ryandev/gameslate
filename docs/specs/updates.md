@@ -306,7 +306,8 @@ From then on, only builds that the root key's chain signs are installed.
     for the manifest's version;
   - on Linux (LINUXINSTALL-60), `linux-manifest.json` and its signature in the manifest's place, the
     entry's `mabel-<version>.tar.gz`, and a new Node from `https://nodejs.org/dist/`, which may not
-    redirect and must match the sha256 in the signed tarball.
+    redirect and must match the sha256 in the signed tarball. `linux-manifest.json` may be 64 KiB: it
+    carries the release's notes.
 
   The first request is always to one of those two addresses. It follows at most 5 redirects,
   each over https, and each only to `github.com` under `/mabelguide/mabelguide/releases/` or under

@@ -73,13 +73,15 @@ on the same network.
    ```
    systemctl --user disable --now mabel-update.path mabel-update.service
    systemctl --user disable --now mabel.service
+   systemctl --user disable --now mabel-update.path mabel-update.service
    rm -f ~/.config/systemd/user/mabel.service ~/.config/systemd/user/mabel-update.service ~/.config/systemd/user/mabel-update.path ~/.local/bin/mabel
    sh -c 'cd ~/.local/bin && { [ -f ~/.local/share/mabel/launchers.sha256 ] && while read -r h n; do [ ! -L "$n" ] && [ -f "$n" ] && echo "$h  $n" | sha256sum -c --status && rm -f "$n"; done < ~/.local/share/mabel/launchers.sha256; for f in *-mabel *-mabel.new; do if [ -e "$f" ] || [ -L "$f" ]; then echo "left ~/.local/bin/$f"; fi; done; }'
    systemctl --user daemon-reload
    ~/.local/share/mabel/gs-steam-entry shortcut remove && rm -rf ~/.local/share/mabel
    ```
-   The first stops the service and takes it out of your login; the second removes the unit and the
-   `mabel` command; the third removes the console launchers (`n64-mabel` and the like) the
+   The first three stop Mabel and what updates it, and take both out of your login (the same line twice,
+   in case an update was running); the next removes the units and the
+   `mabel` command; the one after removes the console launchers (`n64-mabel` and the like) the
    one-line install put in `~/.local/bin`, each only if it is still the file the install recorded
    (one you changed, copied there by hand, or that is now a link stays, and so does a `<name>.new`
    you changed; the line prints the name of everything of that kind still there, so with a hand

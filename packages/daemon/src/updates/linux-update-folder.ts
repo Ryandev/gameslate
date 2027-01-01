@@ -15,6 +15,8 @@ const WORK_FOLDER = 'work';
 
 /* the newest version that was put back: the switch leaves it, and any older one, alone */
 const HeldSchema = z.object({ format: z.literal(1), version: PluginVersionSchema }).strict();
+/* the version whose install was last stopped half-way, by a shutdown or a hang */
+const InterruptedSchema = HeldSchema;
 /* the install that is being tried: there only while its outcome isn't known */
 const AttemptSchema = z
     .object({
@@ -115,7 +117,34 @@ export class LinuxUpdateFolder {
         return held !== null && compareVersions(version, held.version) <= 0;
     }
 
+    /** One that can't be read is taken away: it only says what the switch leaves alone, and a tap chose. */
+    dropUnreadableHold(): void {
+        try {
+            /* only whether it can be read: what it says is isHeld's to ask */
+            void readRecord(this.file('held.json'), HeldSchema);
+        } catch (e) {
+            if (!(e instanceof UpdateRecordUnreadable)) throw e;
+            /* Recovered: with no record, nothing is held */
+            console.error("[updates] what was put back can't be read, so it is forgotten:", e);
+            fs.rmSync(this.file('held.json'), { recursive: true, force: true });
+        }
+    }
+
+    /** Writes down that the install of `version` was stopped; true when it was the time before too. */
+    interruptedAgain(version: string): boolean {
+        const file = this.file('interrupted.json');
+        try {
+            if (readRecord(file, InterruptedSchema)?.version === version) return true;
+        } catch (e) {
+            /* Recovered: this stop counts as the first, and a readable record replaces it */
+            console.error('[updates] which install was stopped before is unreadable:', e);
+        }
+        writeRecord(file, { format: 1, version });
+        return false;
+    }
+
     hold(version: string): void {
+        this.dropUnreadableHold();
         if (!this.isHeld(version)) writeRecord(this.file('held.json'), { format: 1, version });
     }
 }

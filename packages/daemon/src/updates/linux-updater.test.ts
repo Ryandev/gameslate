@@ -109,6 +109,7 @@ function setup(change: Partial<LinuxUpdaterOptions> = {}) {
     return { dataDir, options, routes, net, keys, pc, ran, steps, result, release, publish, run };
 }
 const installers = (ran: string[][]): string[][] => ran.filter(call => call[0] === 'sh');
+const putBack = (why: string) => ({ kind: 'put-back', version: '2.7.0', why });
 const inUpdate = (dataDir: string, name: string) => path.join(dataDir, 'update', name);
 
 describe('an update that was asked for', () => {
@@ -456,7 +457,6 @@ describe('how the installer ended', () => {
     };
     const closeSwap = (s: ReturnType<typeof setup>) =>
         fs.rmSync(path.join(s.dataDir, '.swap'), { recursive: true });
-    const putBack = (why: string) => ({ kind: 'put-back', version: '2.7.0', why });
     const half = { kind: 'half-installed', version: '2.7.0' };
 
     it.each([
@@ -545,6 +545,7 @@ describe('how the installer ended', () => {
         expect(s.result()).toMatchObject({ asked: 'idle', installed: '2.7.0' });
         leave('2.6.0');
         expect(await s.run()).toEqual(putBack('interrupted'));
+        expect(fs.existsSync(inUpdate(s.dataDir, 'held.json'))).toBe(false);
         /* stopped before there was anything to install */
         leave('2.6.0');
         fs.rmSync(at);
@@ -553,6 +554,43 @@ describe('how the installer ended', () => {
         expect(fs.existsSync(inUpdate(s.dataDir, 'work'))).toBe(false);
         expect(s.net.requests).toEqual([]);
         expect(s.ran).toEqual([]);
+    });
+});
+
+describe('an update that a logout, a shutdown or a hang stops', () => {
+    /* what it leaves, and the next run, which says how it ended */
+    const stopped = async (s: ReturnType<typeof setup>, version: string) => {
+        fs.mkdirSync(inUpdate(s.dataDir, ''), { recursive: true });
+        fs.writeFileSync(
+            inUpdate(s.dataDir, 'attempt.json'),
+            JSON.stringify({ format: 1, asked: 'idle', version, from: '2.6.0' }),
+        );
+        return s.run();
+    };
+
+    it('LINUXINSTALL-63: the switch tries it again after the first time, and leaves it after the second', async () => {
+        const s = setup();
+        s.pc.install = () => 10;
+        s.publish(s.release('2.7.0'));
+        expect(await stopped(s, '2.7.0')).toEqual(putBack('interrupted'));
+        expect(await s.run('update-when-idle')).toEqual({ kind: 'failed', reason: 'internal' });
+        expect(installers(s.ran)).toHaveLength(1);
+        expect(await stopped(s, '2.7.0')).toEqual(putBack('interrupted'));
+        expect(await s.run('update-when-idle')).toEqual({ kind: 'held', version: '2.7.0' });
+        expect(installers(s.ran)).toHaveLength(1);
+    });
+
+    it('LINUXINSTALL-63: each version has a count of its own, and an unreadable count starts again', async () => {
+        const s = setup();
+        const held = inUpdate(s.dataDir, 'held.json');
+        await stopped(s, '2.7.0');
+        await stopped(s, '2.7.1');
+        expect(fs.existsSync(held)).toBe(false);
+        fs.writeFileSync(inUpdate(s.dataDir, 'interrupted.json'), 'x');
+        expect(await stopped(s, '2.7.1')).toMatchObject({ kind: 'put-back', version: '2.7.1' });
+        expect(fs.existsSync(held)).toBe(false);
+        await stopped(s, '2.7.1');
+        expect(fs.existsSync(held)).toBe(true);
     });
 });
 
@@ -600,13 +638,16 @@ describe('a disk or a record that fails', () => {
         expect(installers(s.ran)).toEqual([]);
     });
 
-    it('LINUXINSTALL-63: an unreadable record of what was put back stops a tap too, before anything is installed', async () => {
+    it('LINUXINSTALL-63: an unreadable record of what was put back stops the switch, and a tap goes on and mends it', async () => {
         const s = setup();
         s.publish(s.release('2.7.0'));
         fs.mkdirSync(inUpdate(s.dataDir, ''), { recursive: true });
         fs.writeFileSync(inUpdate(s.dataDir, 'held.json'), 'x');
-        expect(await s.run('update-now')).toEqual({ kind: 'off', reason: 'record-unreadable' });
-        expect(installers(s.ran)).toEqual([]);
+        const off = { kind: 'off', reason: 'record-unreadable' };
+        expect(await s.run('update-when-idle')).toEqual(off);
+        s.pc.install = () => 11;
+        expect(await s.run('update-now')).toMatchObject({ kind: 'put-back', version: '2.7.0' });
+        expect(await s.run('update-when-idle')).toEqual({ kind: 'held', version: '2.7.0' });
     });
 
     it('LINUXINSTALL-63, 65: one that becomes unreadable meanwhile changes nothing in how the update ended', async () => {
@@ -621,6 +662,7 @@ describe('a disk or a record that fails', () => {
             version: '2.7.0',
             why: 'failed',
         });
+        expect(await s.run('update-when-idle')).toEqual({ kind: 'held', version: '2.7.0' });
         /* and after a stop: said once, and the next run goes on */
         fs.writeFileSync(
             inUpdate(s.dataDir, 'attempt.json'),
@@ -669,7 +711,6 @@ describe('a disk or a record that fails', () => {
         expect(await s.run()).toEqual({ kind: 'failed', reason: 'internal' });
         expect(s.net.requests).toEqual([]);
         expect(fs.existsSync(inUpdate(s.dataDir, 'attempt.json'))).toBe(false);
-        expect(fs.existsSync(inUpdate(s.dataDir, 'held.json'))).toBe(true);
     });
 
     it('UPDATES-10: a statement over 4 KiB is refused', async () => {
