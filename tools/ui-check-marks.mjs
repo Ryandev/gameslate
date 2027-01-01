@@ -7,6 +7,7 @@
 import { contrast } from './css-colour.mjs';
 import { checkFactLines } from './ui-check-facts.mjs';
 import { openPanel, setSpoilerLevel } from './ui-check-nav.mjs';
+import { pressFor } from './ui-check-still.mjs';
 
 /** The done tick, the to-do ring and checklist pictures, as drawn. */
 export async function checkMarks(page, { game, at, expect }) {
@@ -87,9 +88,8 @@ async function checkOutlines(page, { game, at, expect }) {
 
 /* ITEMS-32: an opened row's facts, measured; its first row opened */
 async function checkRowFacts(page, { game, list, expect }) {
-    await page.locator('.collect-row-head').first().click();
-    await page.waitForTimeout(150);
     const scope = '.collect-row.is-open';
+    await pressFor(page, page.locator('.collect-row-head').first(), scope);
     return checkFactLines(page, { game, at: `Inventory (${list}):`, scope, expect });
 }
 
@@ -100,7 +100,7 @@ async function checkEachChecklist(page, { game, expect }) {
     let facts = 0;
     for (let i = 0; i < count; i++) {
         const list = await buttons.nth(i).getAttribute('aria-label');
-        await buttons.nth(i).click();
+        await pressFor(page, buttons.nth(i), '.collect-row');
         const all = page.locator('.collect-sheet .d-pill', { hasText: /^All$/ });
         if (await all.count()) await all.click();
         await page.waitForTimeout(200);

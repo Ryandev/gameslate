@@ -17,6 +17,7 @@ export const linuxDesktop: OsDesktop = {
         throw new Error('Linux has no installer to find: uninstallsFromPage is false');
     },
     findInstall: () => ({ install: { kind: 'unsupported' }, uninstaller: null }),
+    recordInstalledVersion: () => Promise.resolve('unsupported'),
     pathSeparator: '/',
     hasScreen(env) {
         /* an SSH session wins over any DISPLAY: under `ssh -X` an opener would show the page on

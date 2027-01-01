@@ -1,0 +1,1 @@
+- **NEXT** (PLUGINLOAD-26): the time limit of a load holds whatever the code does, and asset code is asked its games within its load's 10 seconds. An engine stopped this way takes no other plugin: `engineStopped` says so, and the next plugin needs another from `loadQuickJs`

@@ -36,10 +36,11 @@ Before writing code, decide how it will be tested. If a function is hard to test
 - **Bug fixes**: a regression test that fails without the fix. Prove it: break the code, watch the
   test fail, restore it. Put no `timeout` round a script that does this: killed midway, it leaves the
   code broken (2026-12-27).
-  Read the run's "Tests N failed" line before calling a proof done: in zsh an unquoted `$var`
-  holding several paths stays one word, so `yarn vitest run $files` ran "No test files found" and
-  looked like a pass (2026-12-08; the same split gave `check-and-commit` one bogus path). Pass
-  paths literally or through `xargs -a <file>`.
+  Read the run's "Tests" and "Errors" lines: a run with every test green failed on one error, which its first run
+  had shown too (2027-01-01). In zsh an unquoted `$var` of several paths stays one word, so `yarn vitest run $files` ran
+  "No test files found" and looked like a pass (2026-12-08): pass paths literally or through `xargs -a <file>`.
+  Look that the break was really made (`git diff`), and that no other fix covers the same case: a `sed` on macOS
+  changed nothing, and two tests of a drag passed without its fix (2027-01-01).
 
 ## Acceptance criteria
 

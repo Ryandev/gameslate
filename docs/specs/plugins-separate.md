@@ -693,9 +693,16 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   manifest link, made from the index) is shown from the index with no request and installs the index plugin at
   its pin, never what the link serves; it is refused while the id is installed from another address, and any
   other link for an installed id names the old and the new address (`fetches.replacesUrl`, SETTINGS-94).
-- _PLUGINS-105 (not built: #1434) `mabel-plugin` draws the code from the repository's address, for the README and
+- **PLUGINS-105** `mabel-plugin qr <dir>` draws the code from the repository's address, for the README and
   for each release's page; ours get one too. A phone's own camera opens the plugin's page, whose README says
-  how to add it._
+  how to add it. The code's content is exactly `https://github.com/<owner>/<repo>`, read from the `repository`
+  field of the plugin's `package.json`; any other form (a `.git`, a slash, a query, another host, a `git+` prefix,
+  none) is refused with one fixed sentence. It is an SVG (`docs/qr.svg`), made with no network and no
+  dependency, and the same address always gives the same bytes. The template's README shows it, its check fails
+  when the file is not the code the address gives (`qr --check`), and its release workflow ends each
+  release's page with it. (Built for plugin repos in the sdk template; the core's known plugins get theirs
+  from their own repos, not from the core.) The release step stops, naming both, unless package.json's `repository` is the repository the release is of, so
+  a third party's page never shows a code for ours; `init` takes `--repository` and says when it used ours.
 - _PLUGINS-106 (not built: #1434) What a check sends: a GET of each installed plugin's manifest and, for a newer
   one, its zip: no query, cookie, referrer or body, Node's default headers; to GitHub for ours, to the host
   in the link for a plugin added by link. `PRINCIPLES.md` 4 lists it in the change that builds it. What comes in

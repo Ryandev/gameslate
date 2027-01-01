@@ -311,7 +311,9 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   the Doom plugin here, for the extractor's check (DEMO-57). _(two runs lost to it, 2026-12-28)_
 - **DEMO-74** A ui-check never goes on in silence past a click or an opened page that failed; a wait
   may, where the next line judges what it waited for. _(#914: a renamed button cost every run two
-  minutes and hid that the check no longer ran)_
+  minutes and hid that the check no longer ran)_ What a press brings is waited for by what shows it has
+  come (a tab that says it is the one shown, an opened entry), never by a fixed time alone, which a loaded
+  machine outlasts. _(2027-01-01: the focus ring check measured a question that wasn't open)_
 - **DEMO-75** When a recording is refused for this machine's state in `/api/plugins`, the error says
   what the field held: for `refused`, each plugin's id and the core's reason, one line each with
   whitespace collapsed, each reason cut to 80 characters and the whole list to 300, so a failed run

@@ -2,7 +2,8 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import type { PluginManifest } from '../plugin-package/manifest.js';
 import { openGame, type OpenedGame, type OpenGameOptions } from './open-game.js';
 import { liveFileFor } from '../plugin-package/live-file.js';
-import { monotonicMs, PluginFault, SwitchedOffError } from './quickjs-guest-core.js';
+import { logLine } from './log-line.js';
+import { errorText, monotonicMs, PluginFault, SwitchedOffError } from './quickjs-guest-core.js';
 import { PluginLimits } from './plugin-limits.js';
 
 /*
@@ -93,7 +94,7 @@ export class OpenGames {
             return typeof opened === 'string' ? { reason: opened, passing: false } : opened;
         } catch (e) {
             /* Reported: the refusal is the answer, and its cause is in the PC's log. */
-            const cause = e instanceof Error ? e.message : String(e);
+            const cause = logLine(errorText(e));
             this.opts.log(
                 `[plugins] ${this.which.manifest.id}: ${gameId} failed to open: ${cause}`,
             );

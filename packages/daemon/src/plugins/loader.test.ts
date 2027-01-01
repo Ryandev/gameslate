@@ -976,6 +976,9 @@ describe('a route for the sessions', () => {
                 calls.push(`hold ${pluginId} ${gameId}`);
                 return () => undefined;
             },
+            withPack: () => {
+                throw new Error('no views are asked for here');
+            },
         };
         const lines: string[] = [];
         const loaded = await loadPlugins([root], {

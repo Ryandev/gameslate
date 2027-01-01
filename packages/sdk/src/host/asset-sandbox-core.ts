@@ -24,6 +24,7 @@ export const ASSET_LIMITS = {
     memoryBytes: 1024 * 1024 * 1024,
     stackBytes: 1024 * 1024,
     loadMs: 10_000,
+    loadWallMs: 15_000,
     /**
      * One asset. Extraction runs in a worker thread, away from the daemon, so this is a guard
      * against a plugin that never returns, not a speed target: a Zelda map layer with an HD
@@ -45,6 +46,10 @@ export const ASSET_LIMITS = {
     /** each WebAssembly module's memory, beside the interpreter's */
     wasmMemoryBytes: 1024 * 1024 * 1024,
 } as const;
+
+/** What asset code may use while it is only asked its games, as its plugin loads: no file is read and
+ * nothing is built, and no module runs. The released plugins' most is 24 MB (2027-01-01). */
+export const ASSET_GAMES_MEMORY_BYTES = 64 * 1024 * 1024;
 
 /** What asset code's WebAssembly may import from `mabel`: an input range read into its
  * memory, `input_read(handle: i32, offset: i64, length: i32, ptr: i32)`. */
@@ -198,9 +203,12 @@ export class AssetSandbox {
             now?: () => number;
             /** the most output bytes one asset may emit; a test lowers it (default `ASSET_LIMITS.maxOutputBytes`) */
             maxOutputBytes?: number;
+            /** only asked its games: it has `ASSET_GAMES_MEMORY_BYTES`, not a build's memory */
+            forGames?: boolean;
         },
     ) {
         const { name, code, log, wasm = [] } = opts;
+        const memoryBytes = opts.forGames ? ASSET_GAMES_MEMORY_BYTES : ASSET_LIMITS.memoryBytes;
         this.name = name;
         this.maxOutputBytes = opts.maxOutputBytes ?? ASSET_LIMITS.maxOutputBytes;
         this.inputs = opts.inputs;
@@ -208,7 +216,7 @@ export class AssetSandbox {
             name,
             code,
             file: 'assets.js',
-            limits: ASSET_LIMITS,
+            limits: { ...ASSET_LIMITS, memoryBytes },
             apiGlobal: '__gsAssets',
             host: { __gsAssetsHost: this.capabilities() },
             wasm: {
@@ -228,7 +236,8 @@ export class AssetSandbox {
     }
 
     games(): string[] {
-        const games = this.guest.call('games', []);
+        /* asked as the plugin loads, on the daemon's thread: the load's time, not a build's */
+        const games = this.guest.call('games', [], 'load');
         guard(
             Array.isArray(games) && games.every(g => typeof g === 'string'),
             `${this.name}: games() returned no list of ids`,
