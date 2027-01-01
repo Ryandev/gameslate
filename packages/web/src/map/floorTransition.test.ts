@@ -119,6 +119,10 @@ describe('recentreIfOffFloor', () => {
         expect(recentreIfOffFloor(to, VB, { u: 200, v: 200 })).toBeNull();
     });
 
+    it('MAP-337: a floor with no pins has no extent to go to', () => {
+        expect(recentreIfOffFloor(floor('b', FRAME, []), VB, { u: 900, v: 700 })).toBeNull();
+    });
+
     it('MAP-337: a place well outside it moves to the middle of the floor', () => {
         const moved = recentreIfOffFloor(to, VB, { u: 900, v: 700 });
         expect(moved).not.toBeNull();

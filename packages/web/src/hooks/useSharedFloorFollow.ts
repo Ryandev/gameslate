@@ -13,6 +13,7 @@ export function useSharedFloorFollow(
     camera: {
         camRef: { current: { follow: boolean } };
         toggleFollow: () => void;
+        resumeFollow: () => void;
         zoomOutUnlessFollowing: () => void;
     },
 ) {
@@ -24,11 +25,12 @@ export function useSharedFloorFollow(
         const cam = camera.camRef.current;
         if (onShared) {
             rememberedFollow.current = cam.follow;
-            if (cam.follow) camera.toggleFollow();
+            /* not the player's press: Follow is only put aside */
+            cam.follow = false;
             camera.zoomOutUnlessFollowing();
         } else if (rememberedFollow.current) {
             rememberedFollow.current = false;
-            if (!cam.follow) camera.toggleFollow();
+            if (!cam.follow) camera.resumeFollow();
         }
     }, [onShared, camera]);
 }

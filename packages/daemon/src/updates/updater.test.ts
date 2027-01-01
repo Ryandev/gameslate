@@ -63,6 +63,12 @@ function setup(
             isGameRead: () => game.read,
             restart: () => restarts.push(clock.now),
         });
+    /* the switch turned off by the tester: what Check now does then (UPDATES-09) */
+    const makeOff = (floor: { serial: number; sha256: string } | null = opts.floor ?? null) => {
+        const updater = make(floor);
+        updater.setOn(false);
+        return updater;
+    };
     const publish = (
         r: TesterRelease,
         o: { statement?: Buffer; statementKey?: TestKey; manifestKey?: TestKey } = {},
@@ -87,6 +93,7 @@ function setup(
         zipFetches,
         onZip,
         make,
+        makeOff,
         publish,
         staged,
     };
@@ -108,9 +115,27 @@ async function checkAfterStart(s: World, updater: Updater) {
 }
 
 describe('Updater: the switch and when it checks', () => {
-    it('UPDATES-08: off by default, so nothing is fetched by itself', async () => {
+    it('UPDATES-08: on by default: a first start checks by itself, a minute after it starts', async () => {
         const s = setup();
         s.publish(testerRelease('2.4.0'));
+        const updater = s.make();
+        expect(updater.view()).toEqual({
+            updater: true,
+            installed: '2.3.0',
+            on: true,
+            lastCheckAt: null,
+            status: { kind: 'not-checked' },
+            staged: null,
+        });
+        await checkAfterStart(s, updater);
+        expect(s.net.requests.length).toBeGreaterThan(0);
+        expect(updater.view().status.kind).toBe('ready');
+    });
+
+    it('UPDATES-08: a saved off stays off, so nothing is fetched by itself', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'));
+        s.makeOff();
         const updater = s.make();
         expect(updater.view()).toEqual({
             updater: true,
@@ -124,7 +149,6 @@ describe('Updater: the switch and when it checks', () => {
         await updater.tick();
         expect(s.net.requests).toEqual([]);
     });
-
     it('UPDATES-07: a build with no root key refuses every check before fetching, and says why', async () => {
         const s = setup({ rootKey: 'none' });
         s.publish(testerRelease('2.4.0'));
@@ -159,7 +183,7 @@ describe('Updater: the switch and when it checks', () => {
     it('UPDATES-09: Check now with the switch off says what is available and downloads or stages nothing', async () => {
         const s = setup();
         s.publish(testerRelease('2.4.0'));
-        const updater = s.make();
+        const updater = s.makeOff();
         await updater.checkNow();
         expect(updater.view().status).toEqual({
             kind: 'available',
@@ -578,7 +602,7 @@ describe('Updater: versions and statements', () => {
             s.publish(testerRelease('2.4.0'), {
                 statement: statementFile(2, world.release.publicKey, '2099-12-30'),
             });
-            const refused = s.make();
+            const refused = s.makeOff();
             await refused.checkNow();
             expect(refused.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
 
@@ -595,7 +619,7 @@ describe('Updater: versions and statements', () => {
             const pinned = statementFile(2, world.release.publicKey);
             const s = setup({ floor: { serial: 2, sha256: sha256Hex(pinned) } });
             s.publish(testerRelease('2.4.0'), { statement: statementFile(3, s.release.publicKey) });
-            const updater = s.make();
+            const updater = s.makeOff();
             await updater.checkNow();
             expect(updater.view().status.kind).toBe('available');
             /* the very statement the floor names, offered after serial 3 was seen: older */
@@ -608,9 +632,9 @@ describe('Updater: versions and statements', () => {
             const s = setup();
             const other = statementFile(2, s.release.publicKey, '2099-12-30');
             s.publish(testerRelease('2.4.0'), { statement: other });
-            await s.make().checkNow();
+            await s.makeOff().checkNow();
             const pinned = statementFile(2, s.release.publicKey);
-            const updater = s.make({ serial: 2, sha256: sha256Hex(pinned) });
+            const updater = s.makeOff({ serial: 2, sha256: sha256Hex(pinned) });
             s.publish(testerRelease('2.4.0'), { statement: pinned });
             await updater.checkNow();
             expect(updater.view().status.kind).toBe('available');
@@ -623,7 +647,7 @@ describe('Updater: versions and statements', () => {
     it('UPDATES-13: a lower serial, or another statement at the same serial, is refused', async () => {
         const s = setup();
         s.publish(testerRelease('2.4.0'), { statement: statementFile(2, s.release.publicKey) });
-        const updater = s.make();
+        const updater = s.makeOff();
         await updater.checkNow();
         expect(updater.view().status.kind).toBe('available');
         s.publish(testerRelease('2.4.0'), { statement: statementFile(1, s.release.publicKey) });
@@ -650,7 +674,7 @@ describe('Updater: versions and statements', () => {
     it('UPDATES-13: a statement naming no key refuses before the manifest; a higher serial with a new key works', async () => {
         const s = setup();
         s.publish(testerRelease('2.4.0'), { statement: statementFile(2, null) });
-        const updater = s.make();
+        const updater = s.makeOff();
         await updater.checkNow();
         expect(updater.view().status).toEqual({ kind: 'refused', reason: 'no-release-key' });
         expect(s.net.requests).not.toContain(MANIFEST);
@@ -968,7 +992,7 @@ describe('Updater: going back, and checks that overlap', () => {
 describe('Updater: its saved state', () => {
     it('UPDATES-20: a state file that can’t be read refuses everything and says so; none is the first start', async () => {
         const s = setup();
-        expect(s.make().view().on).toBe(false);
+        expect(s.make().view().on).toBe(true);
         fs.writeFileSync(path.join(s.updateDir, 'state.json'), '{"format":1,');
         const updater = s.make();
         expect(updater.view().status).toEqual({ kind: 'state-unreadable' });
