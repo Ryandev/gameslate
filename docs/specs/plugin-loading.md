@@ -412,6 +412,14 @@ much". Only one game is played at a time.
 - **PLUGINLOAD-40** **An update that gives each game a file of its own, or takes it back, keeps a wrapped game's
   views**: the plugin is held for the game, whatever its files are. Held by: `engine-opener-by-game.test.ts`.
   _(the security review, 2027-01-01)_
+- **PLUGINLOAD-41** **A Node too old to open a plugin is said in one line, before anything else can fail**: "Mabel
+  needs Node 22.19 or newer; this is 22.14.0." Opening one needs `process.threadCpuUsage`, which Node has since
+  22.19 and, in the 23 line, 23.9 (for that line the sentence names 23.9). `engines` in `package.json` says the same.
+  - The daemon and `extract-assets` stop there. **A player's game always starts**: `run` says the line and runs the
+    game unread. The commands that load no plugin go on and say nothing.
+  - It ends with the code the service isn't restarted after, 98 (LINUXINSTALL-38).
+  - Mabel's own downloads bring a Node that will do: this is for a Node someone put there by hand.
+  - Held by: `tests/node-floor.test.ts`, `unread-run.test.ts`. _(#1513; the lead, 2027-01-01)_
 
 ## Limits (7)
 

@@ -1,3 +1,5 @@
+/* first, before anything that an old Node could fail on */
+import './stop-on-old-node.js';
 import { isMainThread, workerData } from 'node:worker_threads';
 import { isAssetBuilderWorker, runAssetBuilderWorker } from '../assets/builder-worker.js';
 import { isAssetJobWorker, runAssetJobWorker } from '../assets/job-worker.js';

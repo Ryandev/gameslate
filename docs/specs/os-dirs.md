@@ -93,7 +93,7 @@ OSDIR-01 to 06 are built (#28 item 1): `Os.dirs` (`os/linux/linux-dirs.ts`,
   there is an endpoint and names no OS to decide.
 - **OSDIR-06** A socket path past the OS's limit (108 bytes, the NUL
   included, on Linux) stops the start naming the path, the limit and `MABEL_SOCK`, as
-  `socketPathProblem` does now (#41). The 104-byte macOS branch is deleted with macOS. A pipe's
+  `socketPathProblem` does now (#41). `mabel run` says it and starts the game unread. The 104-byte macOS branch is deleted with macOS. A pipe's
   name has no folder, so no length question but Windows' 256-character name limit.
 - _OSDIR-07 (not built: waits on the question) The Windows pipe is named for the user it
   serves, `\\.\pipe\mabel-<user SID>`, and carries a descriptor that grants access to that

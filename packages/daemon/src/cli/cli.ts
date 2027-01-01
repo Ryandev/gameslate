@@ -14,6 +14,7 @@ import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
 import { heldWithMabel } from '../install/held-with-mabel.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
+import { gameOf, runUnread } from './unread-run.js';
 import { runWithoutPlugins } from './without-plugins.js';
 import { packCatalogOf, resolveGame } from './loaded-packs.js';
 import { pluginLogFor } from './plugin-log.js';
@@ -275,8 +276,6 @@ async function runWrapped(
     plugins: LoadedPlugins,
     { problems, door }: { problems: ReturnType<typeof problemsFor>; door: SessionDoor },
 ): Promise<number> {
-    const sep = args.indexOf('--');
-    const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
     /* no desk: the daemon asks, the wrapper answers nothing */
     const control = pluginControl(paths, plugins, undefined, QUIET_HOOKS);
     const providers = packProvidersOf(plugins.plugins);
@@ -288,7 +287,7 @@ async function runWrapped(
     door.bind(opener.engines);
     /* the engines the load looked at the plugins in */
     opener.engines.engineDropped();
-    return runLaunchWrapper(cmdArgs, paths.ipcEndpoint, {
+    return runLaunchWrapper(gameOf(args), paths.ipcEndpoint, {
         /* every source whose plugin reads live: the gate judges each against the blocks as the
          * wrapper goes (SETTINGS-74) */
         plugins: control.gate().switchedOn(),
@@ -345,6 +344,8 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         console.error(sub.message);
         process.exit(sub.exit);
     }
+    const unread = sub === 'run' ? await runUnread(args, paths) : null;
+    if (unread !== null) process.exit(unread);
     const asked = await runWithoutPlugins(sub, args.slice(1), {
         bundle: import.meta.url,
         configDir: paths.configDir,
