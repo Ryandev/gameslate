@@ -2,7 +2,7 @@
     "id": "snes",
     "name": "Super Nintendo",
     "author": "Ryandev",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "sdkApi": 5,
     "minSdk": "0.63.0",
     "credits": [
@@ -242,7 +242,7 @@
         },
         {
             "id": "super-mario-rpg",
-            "mapsSince": "0.3.0",
+            "mapsSince": "0.9.0",
             "title": "Super Mario RPG",
             "aliases": [
                 "smrpg"
@@ -274,7 +274,7 @@
         },
         {
             "id": "secret-of-mana",
-            "mapsSince": "0.3.0",
+            "mapsSince": "0.9.0",
             "title": "Secret of Mana",
             "aliases": [
                 "som",
@@ -311,10 +311,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "f5c437edd083482b150d9ccb675c4e4526264d5da7e75de49b4ae6ad23040df4"
+        "sha256": "789646f5a39fad2bd098ffd7b76f013c029e9865305f82a646baa7261c61f372"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "87b6124489cda19e326d32d09917eb9b3e6c9a8b3818fadb178313724d2e8b06"
+        "sha256": "4213a6ef2327dc27f8dd77f45a4cddb4109b24b5f005973e05d904ec71aff800"
     }
 }
