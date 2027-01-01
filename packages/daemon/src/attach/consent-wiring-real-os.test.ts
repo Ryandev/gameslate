@@ -4,7 +4,7 @@ import path from 'node:path';
 import type * as Sources from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
-import { manifestOf } from '../testing/consent.js';
+import { manifestOf, UNDER_A_WRAPPER } from '../testing/consent.js';
 import { daemonConsent } from './consent-wiring.js';
 import { ReadingNow } from './reading-now.js';
 
@@ -58,6 +58,7 @@ function ask(check: (desk: ReturnType<typeof daemonConsent>) => void): void {
                 reading: new ReadingNow(() => 0),
                 unread: () => {},
                 changed: () => {},
+                ...UNDER_A_WRAPPER,
             }),
         );
     } finally {

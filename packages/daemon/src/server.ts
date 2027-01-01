@@ -272,6 +272,7 @@ export class MabelDaemon {
                 for (const told of this.unreadListeners) told(gameId);
             },
             changed: () => this.answersListeners.forEach(told => told()),
+            wrappers: () => this.ipc.wrappers(),
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
