@@ -253,7 +253,7 @@ async function pluginInstaller(
         paths,
         tester: TESTER,
         fetch: publicFetch,
-        switchOn: pluginSwitchOn(paths.configDir, () => daemon.updates.updaterOn()),
+        switchOn: pluginSwitchOn(paths, () => daemon.updates.updaterOn()),
     });
     return { installer, routes, record };
 }
