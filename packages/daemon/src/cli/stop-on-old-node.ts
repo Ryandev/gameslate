@@ -9,7 +9,12 @@ import { NO_RESTART_EXIT, oldNodeLine } from './node-floor.js';
 const args = process.argv.slice(2);
 const line = oldNodeLine(process.versions.node, args);
 if (line !== null) {
-    /* how many bytes went out: one short line, whole or not at all */
-    void fs.writeSync(process.stderr.fd, `${line}\n`);
+    try {
+        /* how many bytes went out: one short line, whole or not at all */
+        void fs.writeSync(process.stderr.fd, `${line}\n`);
+    } catch {
+        /* Recovered: a full disk under the launcher's log, or nobody reading it. There is nowhere else to say
+         * it, and neither the game's start nor the exit code may hang on a line */
+    }
     if (args[0] !== 'run') process.exit(NO_RESTART_EXIT);
 }

@@ -682,8 +682,7 @@ describe('isMabelProcess', () => {
 
     it.each([
         ...['-r', '--require', '--import', '--loader', '--experimental-loader', '--env-file'],
-        ...['--env-file-if-exists', '-C', '--conditions', '--disable-warning', '--title'],
-        '--inspect-port',
+        ...['--env-file-if-exists', '-C', '--conditions', '--disable-warning', '--inspect-port'],
     ])('SETTINGS-104: knows a wrapper past %s and its value, beside the memory flag', option => {
         for (const options of [
             [option, 'value'],

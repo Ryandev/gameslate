@@ -413,13 +413,24 @@ much". Only one game is played at a time.
   views**: the plugin is held for the game, whatever its files are. Held by: `engine-opener-by-game.test.ts`.
   _(the security review, 2027-01-01)_
 - **PLUGINLOAD-41** **A Node too old to open a plugin is said in one line, before anything else can fail**: "Mabel
-  needs Node 22.19 or newer; this is 22.14.0." Opening one needs `process.threadCpuUsage`, which Node has since
-  22.19 and, in the 23 line, 23.9 (for that line the sentence names 23.9). `engines` in `package.json` says the same.
-  - The daemon and `extract-assets` stop there. **A player's game always starts**: `run` says the line and runs the
-    game unread. The commands that load no plugin go on and say nothing.
-  - It ends with the code the service isn't restarted after, 98 (LINUXINSTALL-38).
+  needs Node 22.19 or newer; this is 22.14.0. Install Mabel again to get it." Opening one needs
+  `process.threadCpuUsage`, which Node has since 22.19 and, in the 23 line, 23.9 (for that line the sentence names
+  23.9). `engines` in `package.json` says the same.
+  - The daemon and `extract-assets` stop there; `run` says the line and runs the game unread (PLUGINLOAD-42). The
+    commands that load no plugin go on and say nothing.
+  - It ends with the code the service isn't restarted after, 98 (LINUXINSTALL-38), also when the line can't be written.
   - Mabel's own downloads bring a Node that will do: this is for a Node someone put there by hand.
   - Held by: `tests/node-floor.test.ts`, `unread-run.test.ts`. _(#1513; the lead, 2027-01-01)_
+- **PLUGINLOAD-42** **A player's game always starts under `mabel run`**, read or not.
+  - Whatever of Mabel fails before the game has started (a plugins folder that can't be read, say) is said in one
+    line, and the game starts unread. Once it has started it is never started again: a later failure is said in
+    one line, and the command still ends with the game, with its exit code.
+  - A line that can't be written (a full disk, a log nobody reads) stops nothing.
+  - The `mabel` command starts the game itself when Mabel's Node can't be started or its program is gone, for good
+    or while an update swaps them.
+  - On Linux: Windows has no launch wrapper, and `run` there says so (OSDIR-05).
+  - Held by: `run-cli.test.ts`, `unread-run.test.ts`, `tests/node-floor.test.ts`, `tests/linux-install-command.test.ts`.
+    _(#1513; the lead, 2027-01-01)_
 
 ## Limits (7)
 

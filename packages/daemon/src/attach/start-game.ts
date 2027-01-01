@@ -30,6 +30,10 @@ export function startFailure(
     return { text: `Couldn't start ${command}: ${err.message}`, exit: 126 };
 }
 
+let running: Promise<number> | null = null;
+/** The exit code to come of the game this process has started; null before it has. */
+export const runningGame = (): Promise<number> | null => running;
+
 /** Starts the game on the wrapper's own terminal and passes SIGTERM and SIGINT on to it. `ended` is its exit
  * code; one that couldn't start says why, once, and ends as the exit would. */
 export function startGame(
@@ -60,5 +64,6 @@ export function startGame(
         });
         child.on('exit', code => resolve(code ?? 0));
     });
+    running = ended;
     return { pid: child.pid, ended };
 }

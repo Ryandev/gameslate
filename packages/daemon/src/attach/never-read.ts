@@ -84,7 +84,8 @@ export function neverReadRefusal(
 const OWN_NODE_FLAG = /^--max-semi-space-size=\d+$/;
 
 /* Node's options that take the next word as their value (each tried on Node 24), so that the value isn't taken
- * for the script. An option that isn't here is not looked past. */
+ * for the script. An option that isn't here is not looked past. `--title` can't be: Node writes the title over
+ * its own command line, so on Linux neither the option nor the script is there to read. */
 const NODE_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set([
     '-r',
     '--require',
@@ -96,7 +97,6 @@ const NODE_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set([
     '-C',
     '--conditions',
     '--disable-warning',
-    '--title',
     '--inspect-port',
 ]);
 

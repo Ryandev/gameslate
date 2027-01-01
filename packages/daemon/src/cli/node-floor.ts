@@ -45,5 +45,5 @@ export function oldNodeLine(version: string, args: readonly string[]): string | 
     const floor = major === 23 ? NODE_FLOORS[23] : NODE_FLOORS[22];
     const [floorMajor, floorMinor] = numbersOf(floor);
     if (major > floorMajor || (major === floorMajor && minor >= floorMinor)) return null;
-    return `Mabel needs Node ${floor} or newer; this is ${version}.`;
+    return `Mabel needs Node ${floor} or newer; this is ${version}. Install Mabel again to get it.`;
 }

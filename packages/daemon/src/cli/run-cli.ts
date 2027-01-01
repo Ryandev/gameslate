@@ -10,6 +10,18 @@ import { isTrayWorker, runTrayWorker } from '../tray/worker.js';
 import type { Os } from '@mabelguide/sources';
 import { main } from './cli.js';
 import type { DevWindows } from './dev-windows.js';
+import { runAfterFailure } from './unread-run.js';
+
+/* a player's game always starts, whatever of Mabel failed (PLUGINLOAD-42); any other command ends with it */
+async function endAfter(err: unknown): Promise<void> {
+    const game = await runAfterFailure(process.argv.slice(2), err);
+    if (game === null) {
+        if (daemonProblems.log)
+            recordCrash(daemonProblems.log, err, 'uncaught-exception', DAEMON_BUNDLE);
+        console.error('Fatal Mabel error:', err);
+    }
+    process.exit(game ?? 1);
+}
 
 /* the entry's file runs extraction jobs and their builder threads too; `os` is the demo's own (OSPROC-14) */
 export function runCli(os?: Os, dev?: DevWindows): void {
@@ -23,11 +35,6 @@ export function runCli(os?: Os, dev?: DevWindows): void {
     } else if (isTrayWorker(job)) {
         runTrayWorker(job);
     } else {
-        main(os, dev).catch(err => {
-            if (daemonProblems.log)
-                recordCrash(daemonProblems.log, err, 'uncaught-exception', DAEMON_BUNDLE);
-            console.error('Fatal Mabel error:', err);
-            process.exit(1);
-        });
+        main(os, dev).catch(endAfter);
     }
 }

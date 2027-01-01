@@ -1,4 +1,4 @@
-import { startGame } from '../attach/start-game.js';
+import { runningGame, startGame } from '../attach/start-game.js';
 import type { DaemonPaths } from '../config/daemon-paths.js';
 import { oldNodeLine } from './node-floor.js';
 
@@ -25,5 +25,30 @@ export async function runUnread(
     /* no game to start: the wrapper says how it is used */
     if (command === undefined) return null;
     if (paths.ipcPathProblem !== null) console.error(paths.ipcPathProblem);
+    return startGame(command, rest).ended;
+}
+
+let isSaid = false;
+function sayOnce(what: string, e: unknown): void {
+    if (isSaid) return;
+    isSaid = true;
+    const [why] = (e instanceof Error ? e.message : String(e)).split('\n');
+    console.error(`mabel run: ${what}: ${why}`);
+}
+
+/**
+ * After Mabel itself failed under `mabel run`: one line says why, and the game starts unread, or, when it had
+ * started, is waited for and never started again. Its exit code; null for another command, or with no game named.
+ */
+export async function runAfterFailure(args: readonly string[], e: unknown): Promise<number | null> {
+    if (args[0] !== 'run') return null;
+    const running = runningGame();
+    if (running !== null) {
+        sayOnce('Mabel stopped reading this game', e);
+        return running;
+    }
+    const [command, ...rest] = gameOf(args);
+    if (command === undefined) return null;
+    sayOnce("Mabel can't read this game, so it runs unread", e);
     return startGame(command, rest).ended;
 }
