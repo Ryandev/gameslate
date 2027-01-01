@@ -8,6 +8,7 @@ import {
     minSdkProblem,
     PluginIdSchema,
     PluginManifestSchema,
+    PluginVersionSchema,
     pluginFileGrants,
     pluginPermissions,
     Sha256Schema,
@@ -58,8 +59,41 @@ export const namesItsOwnRelease = (k: z.infer<typeof KnownEntryFieldsSchema>): b
     k.url === releaseZipUrl(k.repo, k.id, k.version);
 export const OWN_RELEASE_MESSAGE = 'a known plugin names its own id, version and release zip';
 
-const KnownEntrySchema = KnownEntryFieldsSchema.refine(namesItsOwnRelease, OWN_RELEASE_MESSAGE);
+/* What the core takes back (PLUGINS-99): versions and zip hashes of this plugin that are not
+ * loaded and never offered. Read strictly: one more key is refused. */
+export const WithdrawnSchema = z
+    .object({ versions: z.array(PluginVersionSchema), sha256: z.array(Sha256Schema) })
+    .strict();
+
+export const KnownEntrySchema = KnownEntryFieldsSchema.extend({
+    withdrawn: WithdrawnSchema.optional(),
+})
+    .refine(namesItsOwnRelease, OWN_RELEASE_MESSAGE)
+    .refine(
+        k => !isWithdrawn(k, { version: k.version, sha256: k.sha256 }),
+        'a known plugin does not withdraw its own pin',
+    );
 export type KnownEntry = z.infer<typeof KnownEntrySchema>;
+
+/* 1.0.0, 01.0.0 and 1.0.00 are one version to the sdk's comparison, so to this one too */
+const DIGITS = /^\d+\.\d+\.\d+$/;
+const numbers = (v: string) => v.split('.').map(Number).join('.');
+const sameVersion = (a: string, b: string): boolean =>
+    a === b || (DIGITS.test(a) && DIGITS.test(b) && numbers(a) === numbers(b));
+
+/** Whether the index takes this version or this zip back (PLUGINS-99). A hash is judged only when
+ * one is given: a manifest read from a link has the zip's hash, an install record too. */
+export function isWithdrawn(
+    entry: { withdrawn?: z.infer<typeof WithdrawnSchema> | undefined } | undefined,
+    what: { version: string; sha256?: string },
+): boolean {
+    const lists = entry?.withdrawn;
+    if (!lists) return false;
+    return (
+        lists.versions.some(v => sameVersion(v, what.version)) ||
+        (what.sha256 !== undefined && lists.sha256.includes(what.sha256))
+    );
+}
 
 export const KNOWN_PLUGINS: readonly KnownEntry[] = z
     .object({ plugins: z.array(KnownEntrySchema) })

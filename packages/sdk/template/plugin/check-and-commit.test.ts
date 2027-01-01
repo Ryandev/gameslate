@@ -561,9 +561,22 @@ describe('parseArgs', () => {
         [['a.ts'], 'a commit message is required: -m "<message>"'],
         [['-m'], 'usage: check-and-commit -m "<message>" <path>...'],
         [['-m', 'msg'], 'name the paths to commit: never the whole tree in a shared repo'],
+        [
+            ['--on', 'abc1234', '-m', 'msg', 'a.ts'],
+            { message: 'msg', paths: ['a.ts'], remote: false, on: 'abc1234' },
+        ],
     ])('%j', (argv, expected) => {
         expect(parseArgs(argv)).toEqual(expected);
     });
+
+    it.each([['main'], ['HEAD'], ['abc12'], ['-m']])(
+        'COMMIT-05: --on refuses %j, which is no commit id',
+        on => {
+            expect(parseArgs(['--on', on, '-m', 'msg', 'a.ts'])).toBe(
+                '--on takes a commit id, at least 7 characters',
+            );
+        },
+    );
 
     it.each([['a\nb'], ['a.ts\r\nb.ts'], ['\na.ts']])(
         'COMMIT-01: refuses the path %j, which holds a newline, and says to use xargs -a',
@@ -671,6 +684,31 @@ describe('a path that names no file', () => {
             expect(run.stderr).toContain('typo.txt');
             expect(fs.existsSync(marker)).toBe(false);
             expect(git('rev-parse', 'HEAD').stdout).toBe(head);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }, 20_000);
+
+    it('COMMIT-05: --on refuses at once on any other HEAD, and goes on when HEAD is that commit', () => {
+        const { dir, repo, marker, git, tryCommit } = setup();
+        try {
+            const first = git('rev-parse', 'HEAD').stdout.trim();
+            git('commit', '-q', '--allow-empty', '-m', 'the tip');
+            const tip = git('rev-parse', 'HEAD').stdout.trim();
+            fs.writeFileSync(path.join(repo, 'a.txt'), 'changed');
+
+            const wrong = tryCommit('--on', first, 'a.txt');
+            expect(wrong.status).toBe(1);
+            expect(wrong.stderr).toContain(`HEAD is ${tip.slice(0, 12)}, not ${first}`);
+            expect(fs.existsSync(marker)).toBe(false);
+            expect(git('rev-parse', 'HEAD').stdout.trim()).toBe(tip);
+
+            for (const id of [tip, tip.slice(0, 9)]) {
+                fs.rmSync(marker, { force: true });
+                /* as far as the check, which the stub fails */
+                expect(tryCommit('--on', id, 'a.txt').stderr).toContain('yarn run check exited 1');
+                expect(fs.existsSync(marker)).toBe(true);
+            }
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
