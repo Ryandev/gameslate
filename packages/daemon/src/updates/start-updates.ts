@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { PluginVersionSchema } from '@mabelguide/sdk';
 import { monotonicMs, wallClockMs } from '@mabelguide/sources';
 import type { DaemonPaths } from '../config/daemon-paths.js';
-import { updatesStartOn } from '../config/updates-start.js';
+import { readStartOff, updatesStartOn } from '../config/updates-start.js';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import type { MabelDaemon } from '../server.js';
 import type { KeptNotes } from './kept-notes.js';
@@ -83,6 +83,8 @@ function startLinuxUpdates(
     const routes = new UpdateRoutes(updates);
     routes.plugins = daemon.updates.plugins;
     daemon.updates = routes;
+    const turnPluginsOff = () => routes.plugins?.setOn(false);
+    updates.obeyStartOff(readStartOff(paths.updatesStartOffFile), turnPluginsOff);
     const report = (e: unknown) => console.error('[updates]', e);
     const timer = setInterval(() => {
         /* dropped: how a look ended is in its record, and anything else is said in the journal */

@@ -229,6 +229,104 @@ describe('startUpdates', () => {
         });
     });
 
+    describe('LINUXINSTALL-73: an install run again with --no-updates', () => {
+        const LOOKS = {
+            format: 1,
+            on: true,
+            startOffObeyed: null,
+            lastCheckAt: 5,
+            outcome: { kind: 'up-to-date' },
+        };
+        /* both were turned on in Settings, and an uninstall left the settings folder */
+        const withSavedYes = () => {
+            const s = setup();
+            const config = path.join(s.paths.configDir, 'config.json');
+            const looks = path.join(s.paths.configDir, 'updates.json');
+            fs.mkdirSync(s.paths.configDir);
+            fs.writeFileSync(config, '{"lanAccess":true,"checkForPluginUpdates":true}');
+            fs.writeFileSync(looks, JSON.stringify(LOOKS));
+            const read = (file: string): unknown => JSON.parse(fs.readFileSync(file, 'utf8'));
+            const startPc = () => {
+                s.daemon.updates.plugins = pluginUpdatesPart({
+                    from: s.paths,
+                    updaterOn: () => s.daemon.updates.updaterOn(),
+                    checkNow: () => Promise.resolve(),
+                    record: {
+                        read: () => ({ lastCheckAt: null, lastSuccessAt: null, lastFailure: null }),
+                    },
+                });
+                for (const timer of s.start()) clearInterval(timer);
+                const view = s.daemon.updates.view();
+                return { mabel: view.updater && view.on, plugins: view.plugins.on };
+            };
+            /* as the installer leaves one: new, with the time it was made */
+            const leaveFile = (at: Date) => {
+                fs.writeFileSync(s.paths.updatesStartOffFile, '');
+                fs.utimesSync(s.paths.updatesStartOffFile, at, at);
+            };
+            return { ...s, config, looks, read, startPc, leaveFile };
+        };
+        const BOTH_ON = { mabel: true, plugins: true };
+        const BOTH_OFF = { mabel: false, plugins: false };
+
+        it('goes before an older saved yes, once, and keeps what else is saved', () => {
+            const s = withSavedYes();
+            expect(s.startPc()).toEqual(BOTH_ON);
+            const made = new Date('2027-01-05T12:00:00Z');
+            s.leaveFile(made);
+            expect(s.startPc()).toEqual(BOTH_OFF);
+            expect(s.read(s.looks)).toEqual({
+                ...LOOKS,
+                on: false,
+                startOffObeyed: made.getTime(),
+            });
+            expect(s.read(s.config)).toEqual({ lanAccess: true, checkForPluginUpdates: false });
+            /* saved, so it holds after the file went with an uninstall */
+            fs.rmSync(s.paths.updatesStartOffFile);
+            expect(s.startPc()).toEqual(BOTH_OFF);
+        });
+
+        it('a press in Settings after it wins, at every later start, until it is given again', async () => {
+            const s = withSavedYes();
+            s.leaveFile(new Date('2027-01-05T12:00:00Z'));
+            expect(s.startPc()).toEqual(BOTH_OFF);
+            await press(s.daemon, '/api/updates/switch', '{"on":true}');
+            expect(s.startPc()).toEqual(BOTH_ON);
+            expect(s.startPc()).toEqual(BOTH_ON);
+            /* a clock that was set back in between: only another time counts, not a later one */
+            s.leaveFile(new Date('2026-06-01T12:00:00Z'));
+            expect(s.startPc()).toEqual(BOTH_OFF);
+        });
+
+        it('one that can’t be saved holds for this run, and a press after it is kept', async () => {
+            const s = withSavedYes();
+            s.leaveFile(new Date('2027-01-05T12:00:00Z'));
+            /* nothing can be written over a folder */
+            const temp = `${s.looks}.new`;
+            fs.mkdirSync(temp);
+            expect(s.startPc()).toEqual(BOTH_OFF);
+            expect(s.read(s.looks)).toEqual(LOOKS);
+            fs.rmdirSync(temp);
+            await press(s.daemon, '/api/updates/switch', '{"on":true}');
+            expect(s.startPc()).toEqual(BOTH_ON);
+        });
+
+        it('a file that can’t be looked at is said, and turns nothing on', () => {
+            const s = withSavedYes();
+            /* a file under a name too long for the disk: looking at it is an error, not "none there" */
+            s.paths.updatesStartOffFile = path.join(dir, 'x'.repeat(300));
+            expect(s.startPc()).toEqual(BOTH_ON);
+            expect(s.read(s.looks)).toEqual(LOOKS);
+            fs.rmSync(s.looks);
+            fs.rmSync(s.config);
+            expect(s.startPc()).toEqual(BOTH_OFF);
+            expect(console.error).toHaveBeenCalledWith(
+                expect.stringContaining("updates-start-off can't be looked at"),
+                expect.any(Error),
+            );
+        });
+    });
+
     it('LINUXINSTALL-73, 74: its switch starts off when the install was told so', () => {
         const s = setup();
         fs.writeFileSync(s.paths.updatesStartOffFile, '');

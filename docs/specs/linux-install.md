@@ -577,11 +577,17 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 - **LINUXINSTALL-73** Automatic updates are on from the first start, for Mabel and its plugins, and the
   install asks nothing about them. `--no-updates` on the install line makes them start off: it leaves an empty
   file, `updates-start-off`, beside `plugins-wanted.json`, before Mabel is started. While the file is there, an
-  updates switch that nobody has saved is off. A saved switch, on or off, always wins, so a later run with or
-  without the option changes none, and no run takes the file away. (A yes saved for the plugins alone is an older
-  install's: UPDATES-08 says when the file goes before it.) Mabel reads only whether it is there. It is part of the swap like the
-  plugin choice (an install that is put back leaves none). Only the manual install page tells of it.
-  (the maintainer, 2027-01-01: "have on by default, users can turn off"; #1316)
+  updates switch that nobody has saved is off. It is part of the swap like the plugin choice. Only the manual
+  install page tells of it. (the maintainer, 2027-01-01: "have on by default, users can turn off"; #1316)
+  - Each run with the option is a no said now, so it goes before an older yes saved in Settings: the run leaves a new
+    file, and Mabel obeys each file once, as it starts. It saves off for itself and its plugins, and keeps in
+    `updates.json` which file that was, by the time the file was made (compared for being the same, never with a
+    clock). A press in Settings after that wins, at every later start. (the lead, 2027-01-01)
+  - A run without the option, and an update, leave the file as it is and change no switch. No run takes it away, and
+    an install that is put back has the old one again, its time too, or none.
+  - Mabel reads nothing in it. One that can't be looked at is said in the log and turns no updates on.
+  - An install with no updater of its own keeps a saved switch: there the file only says what an unsaved one is.
+    UPDATES-08 has the order on Windows.
   - Built for the plugins' switch and, on Linux, Mabel's own (LINUXINSTALL-74).
 
 ## Testing

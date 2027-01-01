@@ -6,6 +6,7 @@ import {
     type UpdateStatus,
     type UpdaterView,
 } from '@mabelguide/sdk';
+import type { StartOff } from '../config/updates-start.js';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import { isDiskError } from './disk-error.js';
 import type { KeptNotes } from './kept-notes.js';
@@ -98,6 +99,22 @@ export class LinuxUpdates implements SettingsUpdater {
         const { outcome } = this.looks;
         if (outcome.kind === 'available' && compareVersions(outcome.version, opts.installed) <= 0)
             this.looks = { ...this.looks, outcome: { kind: 'up-to-date' } };
+    }
+
+    /** Obeys an install that was told `--no-updates`, once: off is then the saved answer, for the plugins too
+     * (LINUXINSTALL-73). */
+    obeyStartOff(startOff: StartOff, turnPluginsOff: () => void): void {
+        if (this.unreadable || startOff.kind !== 'there') return;
+        if (startOff.mark === this.looks.startOffObeyed) return;
+        /* this run is off whether or not it can be written, and a later save of anything writes it too */
+        this.looks = { ...this.looks, on: false, startOffObeyed: startOff.mark };
+        try {
+            turnPluginsOff();
+            this.save(this.looks);
+        } catch (e) {
+            /* Reported: not written down as obeyed, so the next start does it again */
+            console.error("[updates] the install's --no-updates couldn't be saved:", e);
+        }
     }
 
     private isOn(): boolean {

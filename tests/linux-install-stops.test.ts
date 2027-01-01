@@ -13,6 +13,7 @@ import {
     write,
     type Built,
     type Pc,
+    STUB,
 } from './linux-install-rig.js';
 
 /* The installer stopped half-way (a power cut), two at once, and the updater's own call
@@ -418,6 +419,20 @@ describe('which Mabel answers in the end', () => {
         );
         const run = await pc.run({ MABEL_WAIT_SECONDS: '1' }, [], line);
         expect(run.code, run.err).toBe(0);
+    });
+
+    it('LINUXINSTALL-73: a put back brings the old updates-start-off back, its time too, so Mabel obeys nothing again', async () => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run({}, [], STUB, ['--no-updates'])).code).toBe(0);
+        const file = path.join(pc.home, DATA, 'updates-start-off');
+        const old = new Date('2026-06-01T12:00:00Z');
+        fs.utimesSync(file, old, old);
+        const silent = build('1.4.0', { daemon: 'process.exit(1)\n' });
+        const line = updateLine(silent, unpackedNode(silent), '--no-updates');
+        const run = await pc.run({ MABEL_WAIT_SECONDS: '1' }, [], line);
+        expect(run.code, run.err).toBe(11);
+        expect(fs.lstatSync(file).mtimeMs).toBe(old.getTime());
     });
 
     it('LINUXINSTALL-57: the same version, in and not answering, ends with code 14', async () => {

@@ -17,6 +17,8 @@ const LinuxLooksSchema = z
         format: z.literal(1),
         /** the Updates switch; null until someone has saved it (LINUXINSTALL-73) */
         on: z.boolean().nullable(),
+        /** the `updates-start-off` last obeyed (LINUXINSTALL-73), by its mark; null for none */
+        startOffObeyed: z.number().int().nullable(),
         /** ms since the epoch */
         lastCheckAt: z.number().int().nonnegative().nullable(),
         /** what the last look found */
@@ -28,6 +30,7 @@ export type LinuxLooks = z.infer<typeof LinuxLooksSchema>;
 export const FIRST_LOOKS: LinuxLooks = {
     format: 1,
     on: null,
+    startOffObeyed: null,
     lastCheckAt: null,
     outcome: { kind: 'not-checked' },
 };
