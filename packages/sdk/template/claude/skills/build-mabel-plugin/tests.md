@@ -277,7 +277,8 @@ Read before you write the plugin's tests.
   `mabel-plugin open-list plugin --built dist/<id> --maps <folder> --all` gives the numbers and names, on freshly built
   maps; add `featureList: 2` once every id is answered, then hold it with `mabel-plugin support` and the same folders, on
   built maps before each commit of a mark the tool counts: with no `--maps` it says only "not checked", and a half the maps refuse passed (EarthBound, 2027-01-01). A
-  number typed by hand is stale the day work lands. **A "yes" starts at 80%: do its two "Yes" parts too;** a bare one
+  number typed by hand is stale the day work lands. A yes that comes from a changed counting rule is listed beside the
+  yeses that moved, and a score never justifies a screen that tells the player less (2027-01-01). **A "yes" starts at 80%: do its two "Yes" parts too;** a bare one
   hid five of Metroid Prime's 72 enemies with no picture (2027-01-01). The new score is not published until the
   maintainer has seen every game's before and after.
 - **A claim about the Map in `support.json` is given as a `count`, never a bare "yes" held by a test of the card.**
