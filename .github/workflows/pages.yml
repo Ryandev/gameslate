@@ -15,6 +15,8 @@ on:
     # text no page is made from: the build and check jobs below remove these files first, so a page
     # that starts to read one fails here. Any other .md runs it (two are served with the page)
     paths-ignore: ['docs/**', '.claude/**', AGENTS.md, CLAUDE.md, PRINCIPLES.md, README.md]
+  # by hand, and on main when a plugin's release is out that the site hasn't got (SITE-54): started by
+  # site-follow.yml, which looks every hour, and by `yarn release-plugins`
   workflow_dispatch:
   # a release that comes out changes what the site offers (SITE-52) with no push to main, so the page is
   # made again when the Release workflow ends. That workflow's rehearsals end here too, and are skipped
@@ -32,7 +34,8 @@ permissions:
 # another branch has its own group: it must never cancel the deploy main is waiting on. A newer push
 # to a pull request stops the older push's run, which nobody waits for any more. A Release run that is
 # no release has a group of its own too: in main's, it would take the place of a waiting deploy and
-# then do nothing.
+# then do nothing. A run started on main for a plugin is main's newest commit, so a waiting deploy it
+# replaces loses nothing.
 concurrency:
   group: ${{ !(github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) && format('pages-none-{0}', github.run_id) || github.ref == 'refs/heads/main' && 'pages' || format('pages-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -169,10 +172,11 @@ jobs:
       - name: Take the tabs' and the games' pictures
         run: node tools/site/fetch-tab-pictures.mjs "$RUNNER_TEMP/site-pictures"
 
-      # what main publishes offers the newest release GitHub has out, not the version main carries,
-      # and with no answer nothing is published (SITE-52). The token only reads, and is here because
-      # GitHub answers few questions without one
-      - name: Ask which release is out
+      # what main publishes offers the newest release GitHub has out, not the version main carries, and
+      # lists the games of each plugin's own newest release. With no answer, or a plugin that doesn't fit,
+      # nothing is published (SITE-52). The token only reads public releases, and is here because GitHub
+      # answers few questions without one
+      - name: Ask what is out
         id: released
         if: github.ref == 'refs/heads/main'
         run: node tools/site/released.mjs "$RUNNER_TEMP/site-release"

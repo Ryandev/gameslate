@@ -1,6 +1,7 @@
 /*
- * Writes tools/site/support.json: the support data of the plugins a Mabel release carries, for
- * the site's games, stars and "Verified" tables (docs/specs/site.md, SITE-10, SITE-12). Each plugin
+ * Writes tools/site/support.json: the support data of the plugins a Mabel release carries
+ * (docs/specs/site.md, SITE-12): what a player of it can get (SITE-53), and the games of a site built to
+ * look at. The published site lists each plugin's own newest release, read the same way (released.mjs). Each plugin
  * repository's game folders hold the game's support record in a `support.json`, or, in a repository
  * that has not moved yet, in the YAML at the top of its `README.md`. For a release tag this reads
  * `plugins.lock.json` as the tag has it; for `main`, as `origin/main` has it now, whatever this
@@ -11,7 +12,7 @@
  *
  * The version package.json names, before its tag is made, is read from the checkout too: the release
  * commit carries its own data. `main` is for building the site ahead of a release: what is
- * published must be a release's (tools/site/ready.mjs). Needs the network and `gh`. The site's build
+ * published must name a release (tools/site/ready.mjs). Needs the network and `gh`. The site's build
  * and its tests read the file, never the network.
  */
 import { execFileSync } from 'node:child_process';
@@ -124,7 +125,7 @@ export function collectPlugins(pins, gh) {
         )) {
             const text = gh([
                 'api',
-                `repos/${pin.repo}/contents/${file}?ref=${ref}`,
+                `repos/${pin.repo}/contents/${file.split('/').map(encodeURIComponent).join('/')}?ref=${ref}`,
                 '-H',
                 'Accept: application/vnd.github.raw',
             ]);

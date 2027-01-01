@@ -15,7 +15,7 @@ import { siteGames } from './site/games.mjs';
 import { renderSitePage } from './site/page.mjs';
 import { picturesFolder, readPictures } from './site/pictures.mjs';
 import { missingTabPictures } from './site/tab-pictures.mjs';
-import { FAQ_PATH, SOH_PATH, WARNING_PATH } from './site/shell.mjs';
+import { FAQ_PATH, MADE_FROM, SOH_PATH, WARNING_PATH } from './site/shell.mjs';
 import { renderSohPage } from './site/soh.mjs';
 import { readSupport } from './site/support.mjs';
 import { renderWarningPage } from './site/warning.mjs';
@@ -41,7 +41,7 @@ const write = (rel, text) => {
 const support = readSupport();
 console.log(
     process.env.MABEL_SITE_PUBLISH
-        ? `the site offers ${support.release}, the newest release that is out`
+        ? `the site offers ${support.release}, the newest release that is out, and lists each plugin's newest`
         : `the site offers ${support.release}, by the support data kept here: GitHub wasn't asked what is out. Not fit to publish.`,
 );
 const app = { readsEmulators: await readsEmulatorsOnWindows() };
@@ -69,4 +69,7 @@ for (const entry of siteGames(support, app).entries) {
 write(`${FAQ_PATH}index.html`, renderFaqPage(support, app));
 write(`${SOH_PATH}index.html`, renderSohPage(support));
 write(WARNING_PATH, renderWarningPage());
+/* read by the hourly look for a plugin's newer release (tools/site-follow.mjs, SITE-54) */
+const versions = Object.fromEntries(support.plugins.map(p => [p.id, p.version]));
+write(MADE_FROM, `${JSON.stringify({ mabel: support.release, plugins: versions }, null, 2)}\n`);
 console.log(`site -> ${OUT}/index.html`);

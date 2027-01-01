@@ -33,7 +33,7 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
   television and tablet: the demo page with all but the game's screen and the app hidden. Nothing
   of its 31 MB is fetched before the press. A phone or a small window gets a link to the demo instead.
 - **What is worked out, and what is kept by hand.** The games, stars, feature lists and "Verified"
-  tables come from the plugins' records (`tools/site/support.json`) through the sdk's own rules. By
+  tables come from the plugins' records, each plugin's at its own newest release (SITE-10), through the sdk's own rules. By
   hand (`games.mjs`): which system a plugin's games are for, what they run in and where to get it,
   as no record says so yet.
 - **A record in the old form** (a README's table, which names fewer features) says nothing of the
@@ -54,14 +54,19 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
   what Windows reads in `docs/install-windows.md`. The AI statement and its figures
   are in `docs/how-ai-is-used.md`, which the short answer doesn't link. Opening one question leaves
   the others as they are, so answers can be compared.
-- **The release is the one the page speaks of.** `main` runs ahead of what a player downloads, so what
-  is published is made from the support data of the release that is out (SITE-12, SITE-52).
+- **Mabel is the release that is out; the games are the plugins'.** `main` runs ahead of what a player
+  downloads, so what the page says of Mabel itself is the newest release's (SITE-52). The games, their stars
+  and the versions come from each plugin's own newest release, with no new Mabel _(the maintainer, 2027-01-01:
+  "changes to plugins should be reflected in the gh-pages without a new core version"; until then the games
+  were those the newest Mabel was built with)_. What that Mabel can't bring yet says so (SITE-53).
 - **The Ship of Harkinian page is read against its plugin** at the version `READ_AGAINST` names
   (`soh.mjs`). Its lists are written from the plugin's own record (both games' README and
-  `support.json`), and a person or an agent reads that record again at each release that carries a
-  newer plugin (SITE-20). Why: on 2026-12-28 the page still described 0.8.10, 38 patch versions back.
+  `support.json`), and a person or an agent reads that record again at each Mabel release that brings a
+  newer plugin; between them the page says which version its lists are from (SITE-20). Why: on 2026-12-28 the page still described 0.8.10, 38 patch versions back.
 - **What the support data's check does not cover.** A wrong label or verification in
-  `support.json` is caught only by `support-refresh.mjs`, which needs the network.
+  `support.json` is caught only by `support-refresh.mjs`, which needs the network. The games published are
+  read from the plugins' releases by the same code, so that file is what a build to look at shows, and what
+  the release it names brings (SITE-53).
 
 ### The approved words that changed
 
@@ -74,7 +79,7 @@ Each was true when written, or nearly. The page has the second column.
 | Tap **Games**, then your game, then **Build**. | Tap **Supported games**, then your game, then **Build** or **Review files**. | The row’s name in the app, and its button before the files are agreed to |
 | PlayStation games so far (Windows) | PlayStation games, 2 Ship 2 Harkinian and Ship of Harkinian so far | Both ports are read there since plugin 0.8.50 |
 | mabel-plugin init | mabel-plugin init mabelguide-mygame --id mygame --name "My Game" | The command needs all three |
-| 39 games supported | Counted from the records: every game the release carries, once each, tested or not (51 in 2.5.0) | SITE-10 |
+| 39 games supported | Counted from the records: every game of the plugins' newest releases, once each, tested or not (74 on 2027-01-01) | SITE-10 |
 | Every game is a plugin, and you can add one at any time without waiting for a new version of Mabel. | Any game can be added. Each one is a plugin, so there’s no waiting for a new version of Mabel. | The maintainer, 2026-12-30 |
 | … your phone, your tablet or a spare monitor can show it. | … your phone, tablet or spare monitor can show it, or all of them at once. | The maintainer, 2026-12-30 |
 | Know where to go and what you’ve missed, without spoilers. Live on your phone, tablet or any second screen, while you play on your PC. | Your missing game guide. See where to go and what you’ve missed, without spoilers, as you play along. | The maintainer, 2026-12-30: say what it is |
@@ -96,6 +101,16 @@ A merge to `main` publishes the site and shows the README, so these come before 
 ## Fields that leave the browser
 
 None. No page has a form, stores anything or loads anything from another address.
+
+## What the site's build asks, and of whom
+
+| What goes out | Who controls it | Who receives it |
+|---|---|---|
+| The newest release, its `manifest.json` and its games' records, of each repository in `plugins.lock.json`, and of Mabel's: the addresses | the core | GitHub |
+| The run's own read-only token, to GitHub's API and no other address | GitHub | GitHub |
+| `made-from.json`: the version of Mabel and of each plugin, all public | the core | whoever reads the site |
+
+What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE-56), never run.
 
 ## Criteria
 
@@ -138,12 +153,13 @@ None. No page has a form, stores anything or loads anything from another address
   2026-12-29 the Map tab's picture was the demo's, tilted; #95)_
 - **SITE-09** What a picture taken from the demo must show is on it before it is taken: Missions' "Reach
   the exit" and "On Map"; words only a screen reader gets don't count. _(#95)_
-- **SITE-10** The games' list holds every game in `tools/site/support.json`, which is every game the release
-  carries, and no other, under the system it runs on,
+- **SITE-10** The games' list holds every game of our plugins, each plugin as its own newest published release has it
+  (SITE-52), and no other, under the system it runs on,
   most stars first; a port that also reads the cartridge or the disc is under both. The heading counts each game
-  once. The stars are the sdk's `supportStars`. How a game was tested is on its own page (SITE-24). _(Until
+  once, those that need the next Mabel too (SITE-53). The stars are the sdk's `supportStars`. _(The plugins' newest
+  releases, not the newest Mabel's: the maintainer, 2027-01-01.)_ How a game was tested is on its own page (SITE-24). _(Until
   2026-12-30 a game no run of which was checked against its screen was left out, which hid 8 games 2.5.0
-  carries; the maintainer asked for the list to be brought up to date.)_
+  brought; the maintainer asked for the list to be brought up to date.)_
 - **SITE-11** What the site says Windows reads is what the app reads there: PlayStation games while the
   app's consent desk takes the first-time question from the emulator reader (`fromEmulator`) and not while it
   doesn't, and the PC games whose records have a
@@ -152,7 +168,8 @@ None. No page has a form, stores anything or loads anything from another address
   PlayStation game was tried; `docs/install-windows.md` says the rest (health bars, mods, what wasn't watched).
 - **SITE-12** `tools/site/support.json` is the support data of the release it names: `v` and
   `package.json`'s version, or `main` between releases. Where a release's tag is in the checkout, its
-  plugin ids and versions are the tag's `plugins.lock.json`'s. `tools/site/support-refresh.mjs` writes it
+  plugin ids and versions are the tag's `plugins.lock.json`'s. It says what that release brings (SITE-53), and is what a
+  pull request's or a local build lists; the published list is the plugins' newest (SITE-52; the maintainer, 2027-01-01). `tools/site/support-refresh.mjs` writes it
   from the plugins' records at their pinned tags, for `main` those `origin/main` pins now; the build and the tests read the file and never the
   network.
 - **SITE-13** `faq/`, "How do I install it?", gives each system's shortest path: the Windows Setup program's steps, and on
@@ -192,8 +209,10 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-19** `tools/site/support-refresh.mjs` stops, naming the plugin, and writes nothing when a
   pinned plugin yields no game's support record; `tools/site/support.json` holds no plugin without
   a game. _(2026-12-28: it had written none for four plugins whose records had moved)_
-- **SITE-20** The Ship of Harkinian page names the plugin version its lists were read against
-  (`READ_AGAINST`), and a test fails when the release's support data carries a later one.
+- **SITE-20** The Ship of Harkinian page's lists were read against one version of the plugin (`READ_AGAINST`), and a
+  test fails when the support data of a Mabel release has a later one. When a later one has come out by itself, the
+  page says which version its lists are from, and that the later one is out. _(the maintainer, 2027-01-01: the site
+  follows the plugins, and no release of one waits for this page)_
 - **SITE-21** `faq/`, "Why does it ask to build maps?", says what the app does: Mabel asks, listing
   the files (FIRSTRUN-10), the maps are built while the player plays, the place they are in first
   (MAP-51, MAP-86), and how to build them after a "Not now".
@@ -229,8 +248,8 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-27** `warning.html` says what to press on Android, iPhone and iPad, and what comes next, by the
   words of the app's own page for a new device (`packages/daemon/src/tls/landing-page.ts`), why the
   warning comes, when to stop, and how to undo it.
-- **SITE-28** The site is published only when its support data is the release's that is out (SITE-52),
-  the app reads PlayStation games on Windows, as the approved words say, and the build has the tabs'
+- **SITE-28** The site is published only when it was told the Mabel release that is out and each plugin's newest
+  (SITE-52; the maintainer, 2027-01-01), the app reads PlayStation games on Windows, as the approved words say, and the build has the tabs'
   pictures (SITE-07) (`tools/site/ready.mjs`, run on `main` before the build).
 - **SITE-29** Quick answers has the page's one button to `faq/`, beside its heading, and
   three tabs, "Fix a problem", "Good to know" and "Does it work with…?", all of one height (but on a phone, SITE-41), moved by a press or the arrow keys, and opened by `#fix`, `#know` and `#works`. The
@@ -317,15 +336,37 @@ None. No page has a form, stores anything or loads anything from another address
   the history. The copy button says "Copied"; where the browser won't copy, it says "Selected" and the line is marked,
   to be copied by hand.
 - **SITE-52** The published site offers the newest release that is out, not the version `main` carries: the popup, its
-  "What's new", the Linux line in `faq/`, every download and the games listed. Before the build, `pages.yml` asks GitHub for
+  "What's new", the Linux line in `faq/` and every download. Before the build, `pages.yml` asks GitHub for
   the latest release (`tools/site/released.mjs`): it must be neither a draft nor a prerelease, hold its own
-  `Mabel-<version>-Setup.exe`, and have its notes here. The games are `support.json`'s when it names that release, else those
-  its tag holds. With no answer, or anything missing, nothing is published, the reason is in the run, and the old site
-  stays. What GitHub answers is neither used nor shown before it is known to be a version. A build for publishing that
-  wasn't handed the release fails; any other, a pull request's or a local one, takes `support.json`'s and says so. When a
+  `Mabel-<version>-Setup.exe`, and have its notes here. **The games are not that release's:** for each plugin of
+  `plugins.lock.json` it asks for that repository's own latest release, in the same way: neither a draft nor a prerelease,
+  with its zip and its `manifest.json`, which must fit the sdk's schema and name that plugin and version. Its games are the
+  records at that tag, one for each game of the manifest and for no other. With no answer, or anything missing or not
+  fitting, in any of them, nothing is published, the reason is in the run with the plugin's name, and the old site
+  stays. _(the plugins' own releases: the maintainer, 2027-01-01)_ What GitHub answers is neither used nor shown before it is known to be a version. A build for publishing that
+  wasn't handed the release fails; any other, a pull request's or a local one, takes `support.json`'s games and says so. When a
   release's own run has passed, the site is published again by itself, from `main`'s code; the Release workflow's
   rehearsals and failures publish nothing and never take a waiting deploy's place. _(2026-12-31: for 2 h 40 min the
   site would have offered 2.6.0 while its download was a 404)_
+- **SITE-53** Nobody is told they can have what the Mabel on offer can't bring. A game that only a plugin's newer
+  release has says "Needs the next Mabel" in the list and on its page. Where the game is there but that release
+  adds a feature or a version of it, its page says "Some of this needs the next Mabel.", and the list nothing. The rule: a player has
+  a plugin's newest release when the newest Mabel was built with it (or a later one), or when that Mabel was built with
+  that plugin, updates its plugins by itself and has the sdk the release asks for (`minSdk`). Both halves end by
+  themselves, when the next Mabel comes out. Which Mabel is the first to update its plugins is
+  one line (`UPDATES_PLUGINS_SINCE`, none yet, #1434), and a test that asks the app itself fails on the day it
+  does and the line isn't set. The same rule holds the PC games named as read on Windows, and the versions on the Ship of Harkinian
+  page. _(the maintainer, 2027-01-01)_
+- **SITE-54** The site follows the plugins by itself. It states what it was made from in `made-from.json`: the version of
+  Mabel and of each plugin. Once an hour `.github/workflows/site-follow.yml` compares that with each plugin's newest
+  release, and only where they differ starts the site's own workflow, on `main`. It starts none while one of `main`'s runs waits or is going, so it
+  takes no deploy's place, and it looks again the next hour. It uses the run's own token: reading, but for one job that may start a workflow and runs none
+  of our code. `yarn release-plugins` starts it at once (RELPLUG-12). _(the maintainer, 2027-01-01)_
+- **SITE-55** When that look fails, or the site is behind and its last build on `main` failed, one issue says so and
+  names the run. The next hour tries again and updates it, and it closes once the site has caught up. _(the maintainer,
+  2027-01-01)_
+- **SITE-56** What a plugin's release holds is data. It is read by the sdk's schemas and escaped on every page as the site's own
+  words are, nothing in it is run, and in a run's log it is one short line. _(the maintainer, 2027-01-01)_
 
 SITE-41 to 46 and 48 to 51 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`,
 SITE-50 and 51 at 820 and 1440 px too; the

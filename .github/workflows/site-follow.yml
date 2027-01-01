@@ -1,0 +1,120 @@
+name: Site follows the plugins
+
+# A plugin comes out without a new Mabel, and nothing in its repository may start a run here. So this looks
+# once an hour (docs/specs/site.md, SITE-54): each plugin's newest release against what the published site says
+# it was made from. Only when they differ is the Demo page workflow started, on main, which builds and
+# deploys as after a push. The look itself takes no install and about 15 requests.
+# Three jobs, so that no job both runs the repo's code and may write: "look" runs it with a read-only token;
+# "start" may start a workflow and "tell" may write an issue, and neither checks anything out.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-follow
+  cancel-in-progress: false
+
+jobs:
+  look:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      behind: ${{ steps.look.outputs.behind }}
+    steps:
+      - name: Checkout mabel
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      # the token only reads, and is here because GitHub answers few questions without one
+      - name: Look for a newer release of a plugin
+        id: look
+        run: node tools/site-follow.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # A run of main that waits or is going may have asked already, or is about to: it is left alone, so its
+  # place is never taken, and the next hour looks again. `last` is how main's last build of the site ended.
+  start:
+    needs: look
+    if: needs.look.outputs.behind == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    outputs:
+      last: ${{ steps.start.outputs.last }}
+    steps:
+      - name: Have the site made again, unless it is being made
+        id: start
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          runs() { gh run list --workflow pages.yml --branch main --limit 50 --json status,conclusion --jq "$1"; }
+          last="$(runs '[.[] | select(.status == "completed") | .conclusion | select(. != "skipped" and . != "cancelled")][0] // empty')"
+          echo "last=$last" >> "$GITHUB_OUTPUT"
+          going="$(runs '[.[] | select(.status != "completed")] | length')"
+          if [ "$going" != 0 ]; then
+            echo "the site is being made already ($going): the next look sees whether it caught up"
+            exit 0
+          fi
+          gh workflow run pages.yml --ref main
+
+  # one issue while the site can't follow, closed once it has (as the nightly mutation run's)
+  tell:
+    needs: [look, start]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          LOOK: ${{ needs.look.result }}
+          BEHIND: ${{ needs.look.outputs.behind }}
+          START: ${{ needs.start.result }}
+          LAST: ${{ needs.start.outputs.last }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PAGES_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/pages.yml?query=branch%3Amain
+        run: |
+          title="site: it can't follow the plugins' releases"
+          # only the Actions bot's own issue is ever edited or closed
+          number="$(gh issue list --state open --app github-actions --limit 200 --json number,title --jq "[.[] | select(.title == \"$title\") | .number][0] // empty")"
+          if [ "$LOOK" = success ] && [ "$BEHIND" = false ]; then
+            [ -n "$number" ] || { echo "the site is up to date, and no issue is open"; exit 0; }
+            gh issue close "$number" --comment "The site has every plugin's newest release again: $RUN_URL"
+            exit 0
+          fi
+          if [ "$LOOK" = success ] && [ "$START" = success ] && { [ "$LAST" = success ] || [ -z "$LAST" ]; }; then
+            echo "the site is being made again: nothing to tell yet"
+            exit 0
+          fi
+          body="$(printf '%s\n' \
+            "The site doesn't show the plugins' newest releases, and the old one stays up: $RUN_URL" \
+            '' \
+            "- Looking for newer releases: $LOOK" \
+            "- Starting the build of the site: $START" \
+            "- How main's last build of the site ended: ${LAST:-not asked}" \
+            '' \
+            "The failed step says why: the run above, or the newest red one of $PAGES_URL (\"Ask what is out\" names the plugin whose release doesn't fit)." \
+            '' \
+            'It is tried again every hour, and this issue closes itself once the site has caught up.')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

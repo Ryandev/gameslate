@@ -5,14 +5,17 @@
  * Missions & Reference", "Limitations") and support.json, read at READ_AGAINST. The versions of
  * the ports come from the support data, so they cannot say more than it does.
  */
+import { NEEDS_NEXT } from './game-page.mjs';
+import { needsNext } from './reach.mjs';
+import { compareVersions } from './sdk.mjs';
 import { SEEN_HOW } from './support.mjs';
 import { DEMO_PATH, NAME, REPO_URL, SOH_REPO_URL, esc, textPage } from './shell.mjs';
 
 /** The game ids of the plugin's two games. */
 export const SOH_GAMES = ['ship-of-harkinian', '2ship2harkinian'];
 
-/** The plugin version whose record SHOWS and NOT_TRACKED were last read against. A test fails once
- * the release carries a newer one (SITE-20): read what changed in both games' README.md and
+/** The plugin version whose record SHOWS and NOT_TRACKED were last read against. Once a newer one is out
+ * the page says so, and a test fails when a Mabel release carries it (SITE-20): read what changed in both games' README.md and
  * support.json since this version, correct the lists, then name the new one here. */
 export const READ_AGAINST = '0.8.54';
 
@@ -62,7 +65,13 @@ export const REPORT_STEPS = [
 
 const list = items => `<ul class="plain">${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`;
 
-/** The page. `support` is tools/site/support.json. */
+/* a plugin comes out without anybody reading these lists again */
+const readAgainst = version =>
+    compareVersions(version, READ_AGAINST) > 0
+        ? `<p class="soft" data-read-against>The lists below are from version ${READ_AGAINST} of the plugin. Version ${esc(version)} has come out since.</p>`
+        : '';
+
+/** The page. `support` is the plugins' support data. */
 export function renderSohPage(support) {
     const soh = support.plugins.find(p => p.id === 'shipofharkinian');
     if (!soh) throw new Error('the support data has no shipofharkinian plugin');
@@ -73,7 +82,7 @@ export function renderSohPage(support) {
             .filter(b => b.verification in SEEN_HOW)
             .map(
                 b =>
-                    `<li data-build="${esc(b.id)}">${esc(b.label)}: ${esc(SEEN_HOW[b.verification])}</li>`,
+                    `<li data-build="${esc(b.id)}">${esc(b.label)}: ${esc(SEEN_HOW[b.verification])}${needsNext(support, { plugin: soh, game: g, builds: [b] }) === 'all' ? `. ${esc(NEEDS_NEXT)}` : ''}</li>`,
             )
             .join('');
         return `<li class="card" data-game="${esc(id)}"><h3>${esc(g.title)}</h3><ul>${builds}</ul></li>`;
@@ -93,6 +102,7 @@ export function renderSohPage(support) {
 </section>
 <section id="shows" aria-labelledby="shows-title">
 <h2 id="shows-title">What it shows</h2>
+${readAgainst(soh.version)}
 <ul class="cards two">${shows}</ul>
 </section>
 <section id="not-tracked" aria-labelledby="not-tracked-title">

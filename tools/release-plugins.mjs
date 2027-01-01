@@ -10,7 +10,8 @@
  * pushes, and waits for the tag's `release.yml` run to succeed. Then it pins every release with `pin-plugin.mjs`, builds the core and runs
  * `yarn ui:demo` on the pins (the hook refuses pins the demo hasn't passed on, demo-stamp.mjs),
  * and commits the pins through `check-and-commit`. It stops at the first step that fails,
- * saying what was released and how to pin it. It doesn't push the core, verify or deploy: `yarn verify && yarn deploy:chimeraos` stay separate, the deploy with its own guard.
+ * saying what was released and how to pin it. Once the releases are out it has the website made again
+ * (docs/specs/site.md, SITE-54). It doesn't push the core, verify or deploy: `yarn verify && yarn deploy:chimeraos` stay separate, the deploy with its own guard.
  *
  * Why: on 2026-12-16 the chain was typed by hand about eight times, and a pin loop over
  * "id version" pairs under zsh passed a pair as one word (testing.md).
@@ -31,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { lockEntry } from './pin-plugin.mjs';
 import { NEVER_RELEASED, notesFile } from './release-page.mjs';
 import { PUSH_AUTH, checkFirst, checkNotes, releaseSubject } from './release-plugins-notes.mjs';
+import { remakeSite } from './release-plugins-site.mjs';
 import { folderNamesOf, sameRepoName } from './plugin-repo-names.mjs';
 import {
     checkMapsAgainstManifest,
@@ -241,23 +243,7 @@ export async function releasePlugins(
         const { version } = JSON.parse(readFile(path.join(repo.dir, VERSIONED_FILES[0])));
         checkFirst({ ...repo, version: nextPatch(version), maps }, { must, coreDir, log });
     }
-    const released = [];
-    try {
-        for (const repo of repos) {
-            released.push(
-                await releaseOne(repo, {
-                    ...deps,
-                    must,
-                    trailers,
-                    maps: maps.filter(m => m.id === repo.id),
-                }),
-            );
-        }
-    } catch (err) {
-        const done = released.map(p => `${p.id}@${p.version}`).join(' ');
-        if (done) log(`released before the failure, not pinned: node tools/pin-plugin.mjs ${done}`);
-        throw err;
-    }
+    const released = await releaseEach(repos, { ...deps, must, trailers, maps });
     const pins = released.map(p => `${p.id}@${p.version}`);
     try {
         refuseOtherPins();
@@ -288,6 +274,26 @@ export async function releasePlugins(
     }
     must('the pin commit', 'yarn', commit, coreDir);
     log(`pinned and committed ${pins.join(' ')}; push the core when ready`);
+    return released;
+}
+
+/* every release in turn. What came out before a failure is on GitHub all the same, so the website is
+ * made again for it too */
+async function releaseEach(repos, deps) {
+    const released = [];
+    try {
+        for (const repo of repos) {
+            const maps = deps.maps.filter(m => m.id === repo.id);
+            released.push(await releaseOne(repo, { ...deps, maps }));
+        }
+    } catch (err) {
+        const done = released.map(p => `${p.id}@${p.version}`).join(' ');
+        if (done)
+            deps.log(`released before the failure, not pinned: node tools/pin-plugin.mjs ${done}`);
+        throw err;
+    } finally {
+        if (released.length > 0) remakeSite(deps);
+    }
     return released;
 }
 

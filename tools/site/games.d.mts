@@ -26,6 +26,8 @@ export interface GameEntry {
     rows: GameRow[];
     windows: 'In testing' | 'Missing';
     proton: boolean;
+    /** What of it the Mabel on offer can't bring yet (SITE-53). */
+    needsNext: 'all' | 'some' | '';
 }
 export const SYSTEMS: readonly string[];
 export const CHECKED_ON_SCREEN: readonly string[];
