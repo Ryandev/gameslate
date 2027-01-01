@@ -3,14 +3,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { newestRelease } from '../tools/site/released.mjs';
+import { Misfit } from '../tools/site/github.mjs';
+import { newestRelease, runGh } from '../tools/site/released.mjs';
 import { isVersion, readSupport } from '../tools/site/support.mjs';
 
-/* Which release the published site offers (docs/specs/site.md, SITE-52): the one that is out. */
+/* What the published site offers of Mabel (docs/specs/site.md, SITE-52): the release that is out. The plugins
+ * beside it are site-plugins-out.test.ts's. */
 const ROOT = path.resolve(import.meta.dirname, '..');
 const LATEST = 'https://api.github.com/repos/mabelguide/mabelguide/releases/latest';
 const gamesAt = (tag: string) =>
     `https://api.github.com/repos/mabelguide/mabelguide/contents/tools/site/support.json?ref=refs/tags/${tag}`;
+
+const sdkAt = (tag: string) =>
+    `https://api.github.com/repos/mabelguide/mabelguide/contents/packages/sdk/package.json?ref=refs/tags/${tag}`;
+const SDK = { [sdkAt('v2.6.0')]: { version: '0.60.0' }, [sdkAt('v2.5.0')]: { version: '0.50.0' } };
 
 const out = (version: string, changes: object = {}) => ({
     tag_name: `v${version}`,
@@ -35,7 +41,7 @@ const keep = (release: string) =>
     fs.writeFileSync(kept, JSON.stringify({ release, plugins: ['kept here'] }));
 
 /* GitHub with these answers; any other address is one the tool has no business asking */
-function newest(answers: Record<string, unknown>) {
+function github(answers: Record<string, unknown>) {
     const asked: string[] = [];
     const fetch = (url: string) => {
         asked.push(url);
@@ -45,6 +51,10 @@ function newest(answers: Record<string, unknown>) {
         if (answer === undefined) return Promise.reject(new Error(`asked for ${url}`));
         return Promise.resolve(Response.json(answer));
     };
+    return { asked, fetch };
+}
+function newest(answers: Record<string, unknown>) {
+    const { asked, fetch } = github({ ...SDK, ...answers });
     return { asked, release: newestRelease({ fetch, root, kept }) };
 }
 
@@ -53,9 +63,10 @@ describe('the release the site offers', () => {
         const { release, asked } = newest({ [LATEST]: out('2.6.0') });
         expect(await release).toEqual({
             version: '2.6.0',
+            sdk: '0.60.0',
             support: { release: 'v2.6.0', plugins: ['kept here'] },
         });
-        expect(asked).toEqual([LATEST]);
+        expect(asked).toEqual([LATEST, sdkAt('v2.6.0')]);
     });
 
     it.each([
@@ -65,7 +76,7 @@ describe('the release the site offers', () => {
         keep(here);
         const old = { release: 'v2.5.0', plugins: ['at its tag'] };
         const { release } = newest({ [LATEST]: out('2.5.0'), [gamesAt('v2.5.0')]: old });
-        expect(await release).toEqual({ version: '2.5.0', support: old });
+        expect(await release).toEqual({ version: '2.5.0', sdk: '0.50.0', support: old });
     });
 
     it.each<[string, unknown, RegExp]>([
@@ -101,6 +112,13 @@ describe('the release the site offers', () => {
         await expect(at({ release: 'v2.4.0' })).rejects.toThrow(/another release's/);
     });
 
+    it('SITE-53: the sdk of the release must come, and be a version', async () => {
+        for (const sdk of [{}, { version: 'latest' }, null])
+            await expect(
+                newest({ [LATEST]: out('2.6.0'), [sdkAt('v2.6.0')]: sdk }).release,
+            ).rejects.toThrow(/the sdk of 2\.6\.0 has no version/);
+    });
+
     it.each([
         '2.6.0',
         'v2.6',
@@ -131,6 +149,26 @@ describe('the release the site offers', () => {
     });
 });
 
+describe('GitHub’s own program', () => {
+    const failing = (error: object) =>
+        runGh(['api', 'repos/x'], () => {
+            throw Object.assign(new Error('failed'), error);
+        });
+    it('SITE-52: a file that isn’t there, or a huge one, is the release’s fault, and anything else is no answer', () => {
+        for (const error of [{ stderr: 'gh: Not Found (HTTP 404)' }, { code: 'ENOBUFS' }])
+            expect(() => failing(error)).toThrow(Misfit);
+        for (const error of [
+            { stderr: 'gh: API rate limit exceeded (HTTP 403)' },
+            { stderr: 'gh: Server Error (HTTP 502)' },
+            { code: 'ETIMEDOUT' },
+            { code: 'ENOENT' },
+        ]) {
+            expect(() => failing(error)).toThrow(/gave no answer for repos\/x/);
+            expect(() => failing(error)).not.toThrow(Misfit);
+        }
+    });
+});
+
 describe('the build', () => {
     it('SITE-52: for publishing, fails without the release or with another’s games', () => {
         const publish = { MABEL_SITE_PUBLISH: '1', MABEL_SITE_SUPPORT: kept };
@@ -141,7 +179,11 @@ describe('the build', () => {
         expect(() => readSupport({ ...publish, MABEL_SITE_RELEASE: '2.5.0' })).toThrow(
             /v2\.6\.0's, and 2\.5\.0 is what is out/,
         );
-        expect(readSupport({ ...publish, MABEL_SITE_RELEASE: '2.6.0' }).release).toBe('v2.6.0');
+        /* one release's own games aren't the plugins' newest */
+        const ready = { ...publish, MABEL_SITE_RELEASE: '2.6.0' };
+        expect(() => readSupport(ready)).toThrow(/lists each plugin's newest release/);
+        fs.writeFileSync(kept, JSON.stringify({ release: 'v2.6.0', plugins: [], brings: [] }));
+        expect(readSupport(ready).release).toBe('v2.6.0');
     });
 
     it('SITE-52: otherwise takes the version kept here and needs no network', () => {

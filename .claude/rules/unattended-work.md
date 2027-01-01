@@ -78,6 +78,7 @@ spent its run finding the bug was CLI-only and in the core.
 - **Before a ticket says what a player sees, follow the code from the screen to the fault.** A function
   run alone isn't proof: read its callers. Why: #627 said another temple's fairies read as found; the
   Map already passes the viewed place, and the MacBook built a fix nobody needed (2026-12-25).
+- **Try a ticket's own example with the tool first:** the enemy that #1435 said the list left out was in it, once the list was given the maps (2027-01-01).
 - **Before saying a game isn't supported, search every plugin repo** (README and `support.json`), not one
   repo's folder names: the N64 Zeldas live in mabelguide-shipofharkinian, and the maintainer was quoted days
   of work for games already done (2026-12-26).
@@ -282,7 +283,8 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   have been lost.
 - **After a scripted edit, read `git diff --stat` before anything else**, and match both ends of a cut
   by text that occurs once. Why: a cut in a stylesheet whose end mark was found too late took out
-  3,100 lines, and only the numbers showed it (2026-12-29).
+  3,100 lines, and only the numbers showed it (2026-12-29). Then see the new test's name in the run: an edit stopped on an error, the command
+  went on, and two sets of tests were missing with everything green (2027-01-01).
 - **A worktree is one agent's:** before using one that is there, check that no job runs in it (its owner's note, `git worktree list`, a
   build log being written), or make your own. Why: on 2026-12-31 a lessons branch was checked out in a folder where a page test
   was waiting to build, which would have passed on code without the change.
