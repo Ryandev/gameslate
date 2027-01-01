@@ -17,7 +17,7 @@ import {
 } from '@mabelguide/sdk';
 import { readPluginManifest } from '@mabelguide/sdk/host';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
-import { changedBuilds } from './changed-builds.js';
+import { keptBuilds } from './kept-builds.js';
 import { currentWants } from './pending-wants.js';
 import {
     downloadBundle,
@@ -210,12 +210,6 @@ export class PluginInstaller {
                 m => this.fileWantsOf(m, manifest),
             ),
         };
-    }
-
-    /** A plugin of the core's index is installed: what lets the signed list be asked for
-     * (PLUGINS-21). A plugin added by address doesn't count. */
-    indexInstalled(): boolean {
-        return !this.damaged && Object.values(this.state.plugins).some(p => p.kind === 'index');
     }
 
     /** The index's plugins with no loaded copy and no install record (SETTINGS-89). */
@@ -709,11 +703,13 @@ export class PluginInstaller {
          * yes fails to save after the swap below: its builds then wait for a Review (FILES-22) */
         if (how === 'added' || how === 'first-start') this.opts.fileGrants.forget(manifest.id);
         const { id, version } = manifest;
-        /* another version of a plugin in use: an Allow holds no kind, so the ones for builds it no
-         * longer lists, or lists as another kind, are forgotten first (SETTINGS-906) */
-        const before = this.manifestInUse(id);
-        const changed = before ? changedBuilds(before, manifest) : [];
-        if (changed.length > 0) this.opts.forgetBuildAllows?.(id, changed);
+        /* another version of a plugin in use: an Allow holds no kind, so only those for builds both
+         * versions list as the same kind are kept, none while the version in use can't be read, and
+         * the same is asked again once the new one has loaded, for an Allow pressed meanwhile
+         * (SETTINGS-906). A plugin not installed yet has none to keep or forget here (SETTINGS-125) */
+        const inUse = this.find(id) !== undefined || this.installedManifest(id) !== undefined;
+        const kept = keptBuilds(this.manifestInUse(id), manifest);
+        if (inUse) this.opts.keepBuildAllows?.(id, kept);
         const staged = unpackToStaging(this.opts.root, files, id);
         const installed: InstalledPlugin = {
             ...source,
@@ -746,6 +742,7 @@ export class PluginInstaller {
         } finally {
             staged.cleanup();
         }
+        if (inUse) this.opts.keepBuildAllows?.(id, kept);
         this.retryAfterCheck.delete(id);
         /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
          * asked for nothing new */

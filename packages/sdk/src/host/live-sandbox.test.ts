@@ -779,13 +779,22 @@ describe("the time budget of a plugin's describe (REPORTS-57)", () => {
         expect(lines.join('\n')).toMatch(/off until restart: .*interrupted/i);
     });
 
+    it('PLUGINLOAD-34: a step of a load that takes a slow PC 7 s of work still loads the plugin', () => {
+        const clock = heldClock();
+        const { sandbox, lines, problems } = load(guest(stateWith('"ok"')), clock.now);
+        clock.take(7000);
+        expect(sandbox.describe().sources).toHaveLength(1);
+        expect(lines).toEqual([]);
+        expect(problems).toEqual([]);
+    });
+
     it('REPORTS-57: a describe that returns after twice the load budget switches the plugin off', () => {
         const clock = heldClock();
         const { sandbox, lines } = load(guest(stateWith('"ok"')), clock.now);
         clock.take(2 * SANDBOX_LIMITS.loadMs + 1);
         sandbox.describe();
         expect(lines.join('\n')).toMatch(
-            /off until restart: describe took \d+ ms \(budget 3000 ms\)/,
+            /off until restart: describe took \d+ ms \(budget 8000 ms\)/,
         );
     });
 

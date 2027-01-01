@@ -21,8 +21,6 @@ const SIGNED_KINDS = {
     manifest: 'mabel-update-manifest-v1',
     /* the Linux tarball's entry (linux-entry.ts) */
     linuxManifest: 'mabel-linux-manifest-v1',
-    /* the signed plugin list (PLUGINS-14): its own label, so it never verifies as another kind */
-    pluginList: 'mabel-plugin-list-v1',
 } as const;
 export type SignedKind = keyof typeof SIGNED_KINDS;
 

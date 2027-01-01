@@ -174,7 +174,7 @@ describe('ReadingConsents', () => {
         expect(c.forgetAllows('demo')).toBe('had-none');
     });
 
-    it('SETTINGS-906: the builds named leave the Allows of that plugin and game only, an empty Allow goes, a Never and the file keys stay', () => {
+    it('SETTINGS-906: an Allow keeps only the builds named for its game, one left with none goes, another plugin, a Never and the file keys stay', () => {
         /* a file as an earlier Mabel wrote it: these keys, and no others, are read */
         const written = {
             entries: [
@@ -200,14 +200,18 @@ describe('ReadingConsents', () => {
         fs.writeFileSync(file(), JSON.stringify(written));
         const c = consents();
         expect(c.now().kind).toBe('ok');
-        expect(c.forgetBuildAllows('demo', [{ gameId: 'g', buildId: 'x' }])).toBe('forgot');
+        expect(
+            c.keepBuildAllows('demo', [
+                { gameId: 'g', buildId: 'a' },
+                { gameId: 'g', buildId: 'c' },
+            ]),
+        ).toBe('forgot');
         const kept = z
             .object({ entries: z.array(z.record(z.unknown())) })
             .parse(JSON.parse(fs.readFileSync(file(), 'utf8')));
         expect(kept.entries).toEqual([
             { pluginId: 'demo', gameId: 'g', builds: ['a'], listed: ['a', 'c'], answer: 'allow' },
             written.entries[1],
-            written.entries[2],
             written.entries[3],
             written.entries[4],
         ]);
@@ -219,12 +223,25 @@ describe('ReadingConsents', () => {
                 'listed',
                 'pluginId',
             ]);
-        expect(c.forgetBuildAllows('demo', [{ gameId: 'g', buildId: 'x' }])).toBe('had-none');
+        const same = [
+            { gameId: 'g', buildId: 'a' },
+            { gameId: 'g', buildId: 'c' },
+        ];
+        expect(c.keepBuildAllows('demo', same)).toBe('had-none');
+        /* nothing kept forgets every Allow of the plugin, in every game, and no other */
+        expect(c.keepBuildAllows('demo', [])).toBe('forgot');
+        const now = c.now();
+        expect(now.kind).toBe('ok');
+        expect(now.entries.map(e => [e.pluginId, e.answer])).toEqual([
+            ['demo', 'never'],
+            ['demo-2', 'allow'],
+            ['demo', 'never'],
+        ]);
     });
 
     it('SETTINGS-906: while the file is damaged it throws and changes nothing', () => {
         fs.writeFileSync(file(), '{ not json');
-        expect(() => consents().forgetBuildAllows('demo', [{ gameId: 'g', buildId: 'x' }])).toThrow(
+        expect(() => consents().keepBuildAllows('demo', [{ gameId: 'g', buildId: 'x' }])).toThrow(
             CONSENTS_DAMAGED,
         );
         expect(fs.readFileSync(file(), 'utf8')).toBe('{ not json');
