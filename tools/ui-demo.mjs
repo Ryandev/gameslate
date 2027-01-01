@@ -8,6 +8,7 @@
  * screenshots (MABEL_APPROVE_BASELINES): they're written into this checkout.
  */
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { notBuiltHere, writeRemoteDemoStamp } from './demo-stamp.mjs';
@@ -18,6 +19,7 @@ import { REMOTE_ENV } from './remote-check.mjs';
 import { remoteDemoFromEnv } from './remote-demo.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PLUGINS = path.join(ROOT, 'dist/plugins');
 export const REMOTE_FLAG = '--remote';
 /* here whatever MABEL_CHECK_REMOTE says: yarn verify's, over unreleased builds */
 export const HERE_FLAG = '--here';
@@ -46,6 +48,24 @@ export function demoPlace(argv, env, localEnv = name => findLocalEnv(name, env, 
 export function extractorGates({ where, localPlugins }) {
     if (where === 'here' || localPlugins.length === 0) return true;
     return localPlugins.some(dir => readBuild(dir).id === EXTRACTOR_PLUGIN);
+}
+
+/**
+ * Why a run over the games `asked` names (MABEL_DEMO_GAMES) can't start: a name no built plugin
+ * lists, with the ids there are. Undefined when every one is listed, or none was asked for (DEMO-82).
+ */
+export function unknownGames(asked, pluginsDir) {
+    if (asked === undefined) return undefined;
+    const known = fs
+        .readdirSync(pluginsDir)
+        .map(id => path.join(pluginsDir, id, 'manifest.json'))
+        .filter(manifest => fs.existsSync(manifest))
+        .flatMap(manifest => JSON.parse(fs.readFileSync(manifest, 'utf8')).games)
+        .map(game => game.id);
+    const unknown = asked.split(',').filter(game => !known.includes(game));
+    if (unknown.length === 0) return undefined;
+    const names = unknown.map(game => JSON.stringify(game)).join(', ');
+    return `MABEL_DEMO_GAMES names ${names}, which no built plugin lists. The games there are: ${known.sort().join(', ')}`;
 }
 
 async function gate() {
@@ -105,8 +125,10 @@ async function main(argv) {
         notBuilt: (dirs, only) =>
             notInstalled(
                 only === undefined ? dirs : dirs.filter(dir => readBuild(dir).id === only),
-                path.join(ROOT, 'dist/plugins'),
-            ) ?? notBuiltHere(ROOT, only),
+                PLUGINS,
+            ) ??
+            notBuiltHere(ROOT, only) ??
+            unknownGames(process.env.MABEL_DEMO_GAMES, PLUGINS),
         gate,
         here: demoHere,
         remote: fallback =>
