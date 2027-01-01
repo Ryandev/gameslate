@@ -19,6 +19,16 @@ import {
     type PcGameFolders,
 } from './game-folders.js';
 import { cueProblem, cueTracks, plainRelative } from './cue-sheet.js';
+import {
+    DISC_EXTENSIONS,
+    firstTrackOf,
+    formPatterns,
+    isDiscFile,
+    MAX_CUE_BYTES,
+    mergeReads,
+    readsByFolder,
+    unreadForm,
+} from './disc-reads.js';
 import { folderFiles, folderInputs, InputLimitError } from './input-folders.js';
 
 /*
@@ -27,39 +37,6 @@ import { folderFiles, folderInputs, InputLimitError } from './input-folders.js';
  * games, judged by the folder rule first, and identifies each disc image by its header only. The
  * whole image is hashed later, for the one disc kept (process-match.ts's pin check).
  */
-
-/** The disc image types searched: never an `.m3u`, whose entries could name any path. */
-export const DISC_EXTENSIONS: readonly string[] = ['.cue', '.bin', '.iso', '.img'];
-
-const isDiscFile = (name: string): boolean =>
-    DISC_EXTENSIONS.includes(path.extname(name).toLowerCase());
-
-/** Forms of a disc Mabel can't read, named for what they are when found (DISC-23). Never opened:
- * the core's own list, matched on the last extension alone. */
-export const UNREAD_DISC_FORMS: readonly string[] = [
-    '.chd',
-    '.pbp',
-    '.ecm',
-    '.mdf',
-    '.nrg',
-    '.cso',
-    '.gcz',
-    '.rvz',
-    '.wia',
-];
-
-const unreadForm = (name: string): string | undefined =>
-    UNREAD_DISC_FORMS.find(f => f === path.extname(name).toLowerCase());
-
-/* where the declared discs go, with each unread form's type in place of theirs (DISC-28) */
-const formPatterns = (patterns: readonly string[]): string[] => [
-    ...new Set(
-        patterns.flatMap(p => {
-            const folder = p.slice(0, p.lastIndexOf('/') + 1);
-            return UNREAD_DISC_FORMS.map(f => `${folder}*${f}`);
-        }),
-    ),
-];
 
 /** The declared patterns a disc can be among (FILES-16): those ending in a disc's type, a bare
  * `*` taken as each disc type in its folder, and any other name ending in `*` as written, whose
@@ -72,21 +49,11 @@ export function discPatterns(patterns: readonly string[]): string[] {
     });
 }
 
-/* the disc file types the patterns declare, in the order of DISC_EXTENSIONS (DISC-23) */
-function readsOf(patterns: readonly string[]): string[] {
-    const named = new Set(
-        patterns.flatMap(p => (isDiscFile(p) ? [path.extname(p).toLowerCase()] : DISC_EXTENSIONS)),
-    );
-    return DISC_EXTENSIONS.filter(e => named.has(e));
-}
-
 /** Whether the search looks for this game's disc at all: some folder it declares holds a disc's
  * file type (a game read from a cartridge's ROM has none). */
 export const hasDiscToFind = (game: Pick<Game, 'inputs'>): boolean =>
     game.inputs.some(input => discPatterns(declaredFiles(input)).length > 0);
 
-/* a .cue is a few lines; the PS1 parser reads no more (psx-process.ts) */
-const MAX_CUE_BYTES = 65536;
 /* the most folders named where a disc goes */
 const SUGGESTED_FOLDERS = 3;
 /* the most files named as not read; the rest are counted (DISC-27) */
@@ -109,16 +76,16 @@ export interface FoundDisc {
 /** A file or folder the search couldn't use, and why, by name only (DISC-05). */
 export type NotRead =
     | { name: string; why: 'unreadable' | 'other-version' }
-    /* a form Mabel can't read: its type, ".chd" (DISC-23) */
-    | { name: string; why: 'other-form'; form: string }
+    /* a form Mabel can't read: its type, ".chd", and the disc file types of the games that look
+     * in its folder (DISC-23) */
+    | { name: string; why: 'other-form'; form: string; reads: string[] }
     /* a plugin-listed serial of another region, and the region the game's plugin reads (DISC-24) */
     | { name: string; why: 'other-region'; region: DiscRegion; reads: DiscRegion };
 
 /** What one search found. */
 export type DiscLook =
     | { kind: 'found'; disc: FoundDisc }
-    /* `reads`: the disc file types the searched games' inputs declare (DISC-23) */
-    | { kind: 'none'; folders: string[]; notRead: NotRead[]; reads: string[] }
+    | { kind: 'none'; folders: string[]; notRead: NotRead[] }
     | { kind: 'several'; files: string[] }
     /* no search: where the player's own files are isn't known yet (FILES-19) */
     | { kind: 'cant-tell'; reason: string };
@@ -162,7 +129,6 @@ interface SearchInto {
     notRead: Map<string, NotRead>;
     /* each folder searched, for the forms looked for once no disc was found (DISC-28) */
     searched: Map<string, { dir: string; patterns: readonly string[] }>;
-    reads: Set<string>;
     suggested: Array<{ folder: string; there: boolean }>;
     lines: Set<string>;
 }
@@ -230,7 +196,6 @@ export class DiscSearch {
             found: new Map(),
             notRead: new Map(),
             searched: new Map(),
-            reads: new Set(),
             suggested: [],
             lines,
         };
@@ -245,7 +210,6 @@ export class DiscSearch {
             kind: 'none',
             folders: suggestedFolders(into.suggested, pc),
             notRead: [...into.notRead.values()],
-            reads: DISC_EXTENSIONS.filter(e => into.reads.has(e)),
         };
     }
 
@@ -272,7 +236,10 @@ export class DiscSearch {
     /* the unread forms in the folders searched, by name alone (DISC-23, DISC-28): after the search,
      * and only when no readable disc was found, so they can't keep one from being found */
     private nameOtherForms(pc: PcGameFolders, into: SearchInto): void {
+        /* each folder's file types, from every game that looks in it (DISC-23) */
+        const folderReads = readsByFolder(into.searched.values());
         for (const { dir, patterns } of into.searched.values()) {
+            const reads = folderReads.get(dir) ?? [];
             let names: string[];
             try {
                 names = folderFiles(dir, formPatterns(patterns), d => subfolderIsGame(d, pc));
@@ -290,8 +257,15 @@ export class DiscSearch {
                 const form = unreadForm(file);
                 if (form === undefined) continue;
                 const key = pc.host.ruleForm(file);
-                if (!into.notRead.has(key))
-                    into.notRead.set(key, { name: path.basename(file), why: 'other-form', form });
+                const kept = into.notRead.get(key);
+                const entry = {
+                    name: path.basename(file),
+                    why: 'other-form' as const,
+                    form,
+                    reads,
+                };
+                if (kept === undefined) into.notRead.set(key, entry);
+                else if (kept.why === 'other-form') kept.reads = mergeReads(kept.reads, reads);
             }
         }
     }
@@ -318,7 +292,6 @@ export class DiscSearch {
             into.lines.add(files.unreadable);
             return;
         }
-        for (const e of readsOf(at.patterns)) into.reads.add(e);
         into.searched.set(`${judged.dir}\0${at.patterns.join('\0')}`, {
             dir: judged.dir,
             patterns: at.patterns,
@@ -365,7 +338,7 @@ export class DiscSearch {
         const id = this.identify(file, pc);
         if ('unreadable' in id)
             return {
-                key: pc.host.ruleForm(file),
+                key: pc.host.ruleForm(firstTrackOf(file)),
                 notRead: { why: 'unreadable' },
                 line: `Looking for a disc: ${file}: ${id.unreadable}`,
             };
@@ -481,12 +454,11 @@ export function discStatusOf(look: DiscLook, pc: Pick<PcGameFolders, 'homePath'>
             return {
                 kind: 'none',
                 folders: look.folders,
-                reads: look.reads,
                 notNamed: look.notRead.length - named.length,
                 unreadable: named.filter(n => n.why === 'unreadable').map(n => n.name),
                 otherVersions: named.filter(n => n.why === 'other-version').map(n => n.name),
                 otherForms: named.flatMap(n =>
-                    n.why === 'other-form' ? [{ file: n.name, form: n.form }] : [],
+                    n.why === 'other-form' ? [{ file: n.name, form: n.form, reads: n.reads }] : [],
                 ),
                 otherRegions: named.flatMap(n =>
                     n.why === 'other-region'
