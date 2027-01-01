@@ -6,7 +6,12 @@ import { openPlaceOf } from './openPlace.js';
 function model(here: string) {
     const setViewedArea = vi.fn();
     const showSpotlight = vi.fn();
-    const memo = { now: { current: false }, resume: { current: false }, layer: { current: 'x' } };
+    const memo = {
+        now: { current: false },
+        press: { current: null },
+        resume: { current: false },
+        layer: { current: 'x' },
+    };
     const m = {
         gameId: 'g',
         gameState: { locationId: here },

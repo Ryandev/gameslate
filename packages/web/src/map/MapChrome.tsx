@@ -130,8 +130,7 @@ function ViewModeButtons(props: CameraToolsProps) {
 /**
  * Tilt / North, Render, Outline or Hybrid, follow the player, and back to the whole map once zoomed or
  * dragged off its middle.
- * No + and − buttons: the map zooms by pinch, double-tap or double-click, the wheel, and + and −
- * with the keyboard on it (MAP-43); without them the row stays one row on a phone (MAP-44).
+ * The zoom button stands apart (MapZoomButton): with it, a phone's row would be two (MAP-44).
  */
 export function CameraTools(props: CameraToolsProps) {
     const zoomText = `${Math.round(props.zoomPct / 10) / 10}×`;

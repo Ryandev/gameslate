@@ -246,6 +246,7 @@ function modelFor(link: Link): AppModel {
             setViewedArea: vi.fn(),
             followMemo: {
                 now: { current: false },
+                press: { current: null },
                 resume: { current: false },
                 layer: { current: null },
             },

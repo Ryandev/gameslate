@@ -895,6 +895,73 @@ select {
     margin-left: auto;
 }
 
+/* what the bar says stands beside the zoom button, never over it or under */
+.map-bar-notes {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+/* MAP-43: in the corner across from the tools, where it takes no room from the map */
+.map-zoom {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--elev-shadow);
+    color: var(--ink);
+    cursor: pointer;
+}
+.map-zoom:hover {
+    border-color: var(--border-strong);
+}
+/* one dot a step, lit up to the one the Map is at */
+.map-zoom-steps {
+    display: flex;
+    gap: 3px;
+}
+.map-zoom-steps > i {
+    width: 5px;
+    height: 5px;
+    box-sizing: border-box;
+    border: 1px solid var(--ink);
+    border-radius: 50%;
+}
+.map-zoom-steps > i.is-lit {
+    background: var(--ink);
+}
+/* a phone held upright has no such corner, the tools fill the row (MAP-44): above them, at the
+ * right edge. The bar's own width decides, so the demo page's frame does the same. */
+.map-bar-bottom {
+    container: map-foot / inline-size;
+}
+@container map-foot (max-width: 520px) {
+    .map-zoom {
+        order: 1;
+    }
+    .map-bar-bottom > .panel-tools {
+        order: 2;
+        flex-basis: 100%;
+        justify-content: flex-end;
+        pointer-events: none;
+    }
+    .map-bar-bottom > .panel-tools > * {
+        pointer-events: auto;
+    }
+}
+/* on a phone a place's card, or the map's options, lie where the zoom button is */
+@media (max-width: 520px) {
+    .map-stage:has(.spot-popover, .panel-config-pop) .map-zoom {
+        visibility: hidden;
+    }
+}
+
 .map-bar-bottom > * {
     pointer-events: auto;
 }

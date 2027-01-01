@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { withModePicked } from './map-mode.js';
 import { followOwn } from './followOwn.js';
 import { CameraTools, RouteBanner } from './MapChrome.js';
+import { MapZoomButton } from './MapZoomButton.js';
 import { useNoMapYet } from './MapFloorUnvisited.js';
 import type { MapPartProps } from './MapPanelParts.js';
 
@@ -29,7 +30,7 @@ function MapBarNotes(props: {
 }) {
     const { mapsBuild, navProblem } = props;
     return (
-        <div>
+        <div className="map-bar-notes">
             {mapsBuild && (
                 <div className="map-nav-problem" role="status">
                     {mapsBuild}
@@ -41,6 +42,12 @@ function MapBarNotes(props: {
         </div>
     );
 }
+
+/* Follow on another place's map goes back to the player: their press, made where no Follow is */
+const pressedOnVisit = (camera: MapPartProps['v']['camera'], onFollow: () => void) => () => {
+    camera.followPress.current = 'on';
+    onFollow();
+};
 
 /** The route banner (wayfinding compass and distance) and the camera tools. */
 export function MapBottomBar({
@@ -69,6 +76,13 @@ export function MapBottomBar({
     const noMap = useNoMapYet(p, activeLayer, v);
     return (
         <div className="map-bar-bottom">
+            {!noMap && hudState.steps > 1 && (
+                <MapZoomButton
+                    step={hudState.step}
+                    steps={hudState.steps}
+                    onTap={camera.cycleZoom}
+                />
+            )}
             <MapBarNotes
                 /* MAP-17: once, not per floor */
                 mapsBuild={p.mapsBuild}
@@ -103,7 +117,7 @@ export function MapBottomBar({
                     follow={hudState.follow}
                     onToggleFollow={
                         p.viewing
-                            ? p.viewing.onFollow
+                            ? pressedOnVisit(camera, p.viewing.onFollow)
                             : followOwn(
                                   camera,
                                   hudState.follow,

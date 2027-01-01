@@ -11,7 +11,6 @@ import {
 } from './stageTargets.js';
 import { onMouseDown, onMouseMove, onMouseUp } from './mapMouseGestures.js';
 import {
-    MAX_ZOOM,
     MIN_ZOOM,
     isWholeMap,
     onDoubleClick,
@@ -51,6 +50,8 @@ export interface GestureEnv {
     applyCameraDom: () => void;
     syncHudState: () => void;
     clampPan: (zoom: number, panX: number, panY: number) => { panX: number; panY: number };
+    /** the closest the floor shown zooms (MAP-634) */
+    maxZoom: () => number;
     gesturesEnabledRef: MutableRefObject<boolean>;
     hasMeshRef: MutableRefObject<boolean>;
     recomputeStageGeometryRef: MutableRefObject<() => void>;
@@ -210,7 +211,7 @@ function pinchZoom(ctx: GestureCtx, { midX, midY, scaleFactor }: PinchSample): v
     const env = ctx.env();
     const c = env.camRef.current;
     env.recomputeStageGeometryRef.current();
-    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, c.zoom * scaleFactor));
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(env.maxZoom(), c.zoom * scaleFactor));
     const rect = ctx.stage.getBoundingClientRect();
     const fx = midX - rect.left;
     const fy = midY - rect.top;

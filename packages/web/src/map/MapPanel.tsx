@@ -12,6 +12,7 @@ import { useMapPopovers, type MapPopovers } from '../hooks/useMapPopovers.js';
 import { useMapRouting, type MapElements } from '../hooks/useMapRouting.js';
 import { useFocusOnArrival, useMapView } from '../hooks/useMapView.js';
 import { useMapCellFocus } from '../hooks/useCellFocus.js';
+import { useCloseStart } from '../hooks/useCloseStart.js';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
 import { useBaseMap } from './useBaseMap.js';
 import { MapBottomBar } from './MapBottomBar.js';
@@ -94,6 +95,7 @@ function useStageGestures(v: ReturnType<typeof useMapView>, pop: MapPopovers, el
         applyCameraDom: camera.applyCameraDom,
         syncHudState: camera.syncHudState,
         clampPan: camera.clampPan,
+        maxZoom: camera.maxZoom,
         angles3dRef: v.angles3dRef,
         setAngles3d: v.setAngles3d,
         gesturesEnabledRef: v.gesturesEnabledRef,
@@ -137,6 +139,22 @@ function useShapedProps(p: MapPanelProps, floor: { viewBox?: readonly [number, n
     return own ? { ...p, mapConfig, placeViewBox: p.mapConfig.viewBox } : p;
 }
 
+/* Where the Map goes by itself, in this order: what another screen asked for, then the player's own
+ * floor where nothing was (MAP-633). */
+function useArrivals(
+    p: MapPanelProps,
+    layer: ReturnType<typeof useMapLayer>,
+    v: ReturnType<typeof useMapView>,
+    routing: ReturnType<typeof useMapRouting>,
+) {
+    const { activeLayer } = layer;
+    /* the player's press of Follow outlasts the panel */
+    if (p.followMemo) v.camera.followPress = p.followMemo.press;
+    useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: p.mapConfig.layers });
+    useMapCellFocus(p, layer, v);
+    useCloseStart(p, layer, v);
+}
+
 export function MapPanel(props: MapPanelProps) {
     const layer = useMapLayer(props);
     const { activeLayer, playerLayer } = layer;
@@ -147,6 +165,7 @@ export function MapPanel(props: MapPanelProps) {
     const v = useMapView({
         ...p,
         activeLayer,
+        playerHere: activeLayer.id === playerLayer.id && p.viewing === undefined,
         setManualLayerId: layer.setManualLayerId,
         localAssetsRev,
         stageElRef: el.stage,
@@ -169,8 +188,7 @@ export function MapPanel(props: MapPanelProps) {
     });
     useMirrorFollow(p, v.hudState.follow, camera);
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
-    useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: p.mapConfig.layers });
-    useMapCellFocus(p, layer, v);
+    useArrivals(p, layer, v, routing);
     const pins = useVisiblePins(p, activeLayer, v);
     const pinName = usePinNamer(p);
     const pop = useMapPopovers({

@@ -195,6 +195,16 @@ export function IconChevronDown({ size = 14 }: { size?: number }) {
     );
 }
 
+/** A magnifier with a plus in it, or a minus. */
+export function IconZoom({ out = false, size = 18 }: { out?: boolean; size?: number }) {
+    return (
+        <StrokeIcon size={size} strokeWidth="2">
+            <circle cx="10.5" cy="10.5" r="7" />
+            <path d={`M15.6 15.6 21 21M7.5 10.5h6${out ? '' : 'M10.5 7.5v6'}`} />
+        </StrokeIcon>
+    );
+}
+
 export function IconClose({ size = 13 }: { size?: number }) {
     return (
         <StrokeIcon size={size} strokeWidth="2">

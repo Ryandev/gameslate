@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
-import { DOUBLE_TAP_ZOOM, KEY_ZOOM_STEP, wheelZoomFactor } from './mapZoomGestures.js';
+import { DOUBLE_TAP_ZOOM, KEY_ZOOM_STEP, MAX_ZOOM, wheelZoomFactor } from './mapZoomGestures.js';
 import { useMapGestures, type GestureEnv } from './useMapGestures.js';
 
-/* MAP-43: the map zooms without + and − buttons. Driven through useMapGestures, so a handler
+/* MAP-43: the map zooms beside its button. Driven through useMapGestures, so a handler
  * that isn't registered on the stage fails here too. */
 
-function setup(zoom: number) {
+function setup(zoom: number, closest = MAX_ZOOM) {
     const stage = document.createElement('div');
     stage.tabIndex = 0;
     stage.innerHTML =
@@ -23,6 +23,7 @@ function setup(zoom: number) {
         applyCameraDom: () => undefined,
         syncHudState: () => undefined,
         clampPan: (_zoom, panX, panY) => ({ panX, panY }),
+        maxZoom: () => closest,
         gesturesEnabledRef: { current: false },
         hasMeshRef: { current: false },
         recomputeStageGeometryRef: { current: () => undefined },
@@ -133,6 +134,20 @@ describe('MAP-43: + and − on the keyboard', () => {
 });
 
 describe('MAP-43: the wheel and a trackpad', () => {
+    it('MAP-634: the wheel goes past six times on a floor that goes closer, and stops there', () => {
+        const turn = (zoom: number, closest: number) => {
+            const { zoomTo, hook, get } = setup(zoom, closest);
+            get('bare').dispatchEvent(
+                new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 }),
+            );
+            hook.unmount();
+            return zoomTo.mock.calls[0]?.[0];
+        };
+        expect(turn(MAX_ZOOM, 12)).toBeCloseTo(MAX_ZOOM * 1.18);
+        expect(turn(11.5, 12)).toBe(12);
+        expect(turn(MAX_ZOOM, MAX_ZOOM)).toBeUndefined();
+    });
+
     const w = (deltaY: number, deltaMode = 0, ctrlKey = false) =>
         wheelZoomFactor({ deltaY, deltaMode, ctrlKey });
 

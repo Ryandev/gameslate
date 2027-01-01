@@ -149,7 +149,7 @@ export function settleOut(geom: StageGeometry, zooms: { from: number; to: number
 /* the buttons and the place name; not those of the rows that come and go under them */
 const HEAD_CONTROLS =
     '.map-floors-and-place button, .map-floors-and-place select, .panel-tools button, .map-place-caption';
-const FOOT_CONTROLS = '.panel-tools button';
+const FOOT_CONTROLS = '.panel-tools button, .map-zoom';
 /* measuring copies nobody sees, and the tools a zoomed or turned map brings: a map that changed size
  * as one of those came would jump under the finger */
 const NOT_COUNTED = '.floor-measure, .is-ghost, .map-tool-passing';

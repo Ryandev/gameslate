@@ -23,11 +23,11 @@ export function useMirrorFollow(
 /** On coming back to the player's place: Follow on again, if it was on, once. */
 export function restoreFollow(
     memo: Memo | undefined,
-    camera: { camRef: { current: { follow: boolean } }; toggleFollow: () => void },
+    camera: { camRef: { current: { follow: boolean } }; resumeFollow: () => void },
 ) {
     if (!memo?.resume.current) return;
     memo.resume.current = false;
-    if (!camera.camRef.current.follow) camera.toggleFollow();
+    if (!camera.camRef.current.follow) camera.resumeFollow();
 }
 
 /** The floor of the player's own place picked on the way back from another's, once. */

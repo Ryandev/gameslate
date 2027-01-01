@@ -1,9 +1,21 @@
 import { useEffect, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { MAX_ZOOM, MIN_ZOOM, isWholeMap } from './mapZoomGestures.js';
+import { MIN_ZOOM, isWholeMap } from './mapZoomGestures.js';
 import type { Camera } from './useMapGestures.js';
+import {
+    FOLLOW_ZOOM,
+    closestZoom,
+    nextPreset,
+    openingZoom,
+    stepAt,
+    zoomPresets,
+    type MapPoint,
+    type PageRoom,
+} from '../map/zoomPresets.js';
+import { sameHud, type HudState } from './hudState.js';
 import { GroundStandIn, groundDrawn } from './groundStandIn.js';
 import {
+    EDGE_PX,
     clampPanTo,
     fitMap,
     measureBars,
@@ -20,19 +32,14 @@ import {
  * into state for the toolbar.
  */
 
-export interface HudState {
-    zoomPct: number;
-    follow: boolean;
-    /** moved from the middle of its room: Reset view is offered at the opening zoom too */
-    offMiddle: boolean;
-}
-
 /* a map dragged back to the middle by hand lands within a few px of it */
 const OFF_MIDDLE_PX = 4;
 
-/* Follow zooms in to at least this, so the player isn't a dot on the whole map. */
-const FOLLOW_ZOOM = 2.15;
-const FOLLOW_MIN_ZOOM = 1.8;
+/* Follow zooms in to what the floor opens at, or FOLLOW_ZOOM on one that opens whole, so the player
+ * isn't a dot on it. A map already nearly as close stays as it is. */
+const FOLLOW_NEARLY = 0.84;
+/* two zooms this near are the same one */
+const SAME_ZOOM = 0.001;
 const RESIZE_SETTLE_MS = 120;
 
 /* until the stage is measured */
@@ -59,6 +66,23 @@ export class MapCamera {
     vbW = 1;
     vbH = 1;
     onResetAngles: () => void = () => undefined;
+    /** the ordinary room of the floor shown (MAP-633); null until its drawing is read, or it names none */
+    ordinaryRoom: number | null = null;
+    /** where the player is on the floor shown, or null: not on it, or not known */
+    playerPoint: () => MapPoint | null = () => null;
+    /** whether that drawing's fetch has ended: until then the floor's own sizes aren't known */
+    drawingRead = false;
+    /** the view the Map last set by itself, which it may change while the view still is that;
+     * null once the player has asked for another */
+    private opened: (Camera & { byFloor: boolean }) | null = {
+        ...this.camRef.current,
+        byFloor: false,
+    };
+
+    /** the player's own last press of Follow. 'off': it doesn't come on by itself, but for a zoom in
+     * from the whole map; 'on': it stays on into the next floor and place; null: the Follow that is on
+     * is the Map's. The panel lends one that outlasts it (`followMemo`) */
+    followPress: { current: 'on' | 'off' | null } = { current: null };
 
     constructor(
         private readonly stageElRef: MutableRefObject<HTMLDivElement | null>,
@@ -107,16 +131,174 @@ export class MapCamera {
         };
     };
 
+    private isOffMiddle(): boolean {
+        const c = this.camRef.current;
+        const middle = middleAt(this.geomRef.current, c.zoom);
+        return Math.hypot(c.panX - middle.panX, c.panY - middle.panY) > OFF_MIDDLE_PX;
+    }
+
     syncHudState = (): void => {
         const c = this.camRef.current;
-        const zoomPct = Math.round(c.zoom * 100);
-        const middle = middleAt(this.geomRef.current, c.zoom);
-        const offMiddle = Math.hypot(c.panX - middle.panX, c.panY - middle.panY) > OFF_MIDDLE_PX;
-        this.setHud(prev =>
-            prev.zoomPct === zoomPct && prev.follow === c.follow && prev.offMiddle === offMiddle
-                ? prev
-                : { zoomPct, follow: c.follow, offMiddle },
-        );
+        const presets = this.presets();
+        const now: HudState = {
+            zoomPct: Math.round(c.zoom * 100),
+            follow: c.follow,
+            offMiddle: this.isOffMiddle(),
+            steps: presets.length,
+            step: stepAt(presets, c.zoom),
+        };
+        this.setHud(prev => (sameHud(prev, now) ? prev : now));
+    };
+
+    private pageRoom(): PageRoom {
+        const { stW, stH, vpW, vpH, roomTop, roomFoot } = this.geomRef.current;
+        return {
+            shortPx: Math.min(stW - 2 * EDGE_PX, stH - roomTop - roomFoot),
+            pxPerUnit: vpW / this.vbW,
+            drawnPx: Math.max(vpW, vpH),
+        };
+    }
+
+    private presets = (): readonly number[] => zoomPresets(this.ordinaryRoom, this.pageRoom());
+
+    /** The closest the floor shown zooms by hand (MAP-634). */
+    maxZoom = (): number => closestZoom(this.presets());
+
+    private zoomWithin = (zoom: number): number =>
+        Math.max(MIN_ZOOM, Math.min(this.maxZoom(), zoom));
+
+    private closeStart(): { zoom: number; at: MapPoint } | null {
+        const at = this.playerPoint();
+        const zoom = openingZoom(this.ordinaryRoom, this.pageRoom());
+        return at && zoom !== null ? { zoom, at } : null;
+    }
+
+    /**
+     * A tap on the zoom button (MAP-43): the next step closer, about the player while they are
+     * followed, else about the middle of the page; after the closest, the whole floor. From the whole
+     * floor, whose middle is nowhere the player asked for, it goes to them where they are on it, with
+     * Follow on. How the map is turned or tilted stays.
+     */
+    cycleZoom = (): void => {
+        this.recomputeStageGeometry();
+        const c = this.camRef.current;
+        const zoom = nextPreset(this.presets(), c.zoom);
+        const toPlayer = c.follow || isWholeMap(c.zoom);
+        const at = toPlayer && !isWholeMap(zoom) ? this.playerPoint() : null;
+        this.opened = null;
+        if (!at) {
+            this.zoomAroundPoint(zoom);
+            return;
+        }
+        this.showPlayer(at, zoom, true);
+        this.syncHudState();
+    };
+
+    /** Every way the Map goes to the player by itself: opening close, and the zoom button. Whether
+     * Follow is then on is decided by its two callers, and nowhere else. */
+    private showPlayer(at: MapPoint, zoom: number, follow: boolean): void {
+        /* Follow the Map puts on is not the player's press; one they pressed stays theirs */
+        const kept = this.followsAsAsked();
+        this.centerAt(at.u, at.v, zoom);
+        this.camRef.current.follow = follow;
+        if (follow && !kept) this.followPress.current = null;
+    }
+
+    /** Whether Follow is on because the player pressed it. */
+    private followsAsAsked(): boolean {
+        return this.camRef.current.follow && this.followPress.current === 'on';
+    }
+
+    /** The view as it is now is the Map's own. `byFloor`: opened for the floor shown. */
+    private noteOpened(byFloor: boolean): void {
+        const { zoom, panX, panY, follow } = this.camRef.current;
+        this.opened = { zoom, panX, panY, follow, byFloor };
+    }
+
+    /** Whether the view is still the one the Map set: nobody has zoomed, dragged or centred it. */
+    private isAsOpened(): boolean {
+        const c = this.camRef.current;
+        const was = this.opened;
+        if (!was || c.follow !== was.follow || Math.abs(c.zoom - was.zoom) >= SAME_ZOOM)
+            return false;
+        return c.follow || Math.hypot(c.panX - was.panX, c.panY - was.panY) <= OFF_MIDDLE_PX;
+    }
+
+    /** What Follow zooms to on the floor shown: where it opens, or FOLLOW_ZOOM on one that opens whole. */
+    private followZoom(): number {
+        return this.closeStart()?.zoom ?? FOLLOW_ZOOM;
+    }
+
+    /** A new place, before its drawing is read: whole, or followed at Follow's own zoom where the player
+     * pressed Follow. Nothing of the last place's zoom is kept: it was the size of that one. */
+    openPlace = (): void => {
+        this.recomputeStageGeometry();
+        const c = this.camRef.current;
+        if (this.followsAsAsked()) {
+            this.setPan(this.followZoom(), c.panX, c.panY);
+        } else {
+            c.follow = false;
+            this.showWhole();
+        }
+        this.noteOpened(false);
+        this.redraw();
+    };
+
+    /**
+     * MAP-633: the player's floor, once its drawing and their spot are known: on them, close enough to
+     * read the room they are in, with Follow on so they stay in sight (unless they turned it off); or
+     * whole, but followed where the player pressed Follow. A view the player has changed is theirs and
+     * stays.
+     */
+    openFloor = (): void => {
+        this.recomputeStageGeometry();
+        const c = this.camRef.current;
+        if (!this.isAsOpened()) return;
+        /* on already, and not by a floor that opened close: put back after another place's map */
+        const putBack = c.follow && this.opened?.byFloor === false;
+        const close = this.closeStart();
+        if (close) {
+            this.showPlayer(close.at, close.zoom, this.followPress.current !== 'off');
+        } else if (this.followsAsAsked() || putBack) {
+            this.setPan(FOLLOW_ZOOM, c.panX, c.panY);
+        } else {
+            c.follow = false;
+            this.showWhole();
+        }
+        /* one put back stays so, however often this floor opens, until the next place */
+        this.noteOpened(close !== null || !putBack);
+        this.redraw();
+    };
+
+    /** The page changed size, or a bar on it: a floor still as it opened opens again on a page of
+     * another shape, and any other view keeps within what the floor zooms to (MAP-634). */
+    resize = (): void => {
+        const { stW, stH } = this.geomRef.current;
+        const reopens = this.isAsOpened() && this.opened?.byFloor === true;
+        this.recomputeStageGeometry();
+        const now = this.geomRef.current;
+        const turned = now.stW !== stW || now.stH !== stH;
+        if (reopens && turned && this.playerPoint()) this.openFloor();
+        else this.keepWithinFloor();
+    };
+
+    /** Another floor is shown, or its drawing has come. A followed view closer than this floor goes was the
+     * last one's size: it is the Map's to set again, as the floor opens. */
+    meetFloor = (): void => {
+        const { zoom, follow } = this.camRef.current;
+        const fromElsewhere = this.drawingRead && follow && zoom > this.maxZoom();
+        this.keepWithinFloor();
+        if (fromElsewhere) this.noteOpened(true);
+    };
+
+    /** A zoom past what the floor shown goes to comes back to it, once its drawing is read. */
+    keepWithinFloor = (): void => {
+        const asOpened = this.isAsOpened();
+        const byFloor = this.opened?.byFloor === true;
+        if (this.drawingRead && this.camRef.current.zoom > this.maxZoom())
+            this.zoomAroundPoint(this.maxZoom());
+        if (asOpened) this.noteOpened(byFloor);
+        this.syncHudState();
     };
 
     /** the pan the map may have at `zoom`; one lower than now takes it back toward the middle */
@@ -141,6 +323,11 @@ export class MapCamera {
         for (const listener of this.frameListeners) listener();
     };
 
+    private redraw(): void {
+        this.applyCameraDom();
+        this.syncHudState();
+    }
+
     private showWhole(): void {
         const { panX, panY } = middleAt(this.geomRef.current, MIN_ZOOM);
         this.setPan(MIN_ZOOM, panX, panY);
@@ -161,6 +348,7 @@ export class MapCamera {
         const stW = stage.clientWidth || 360;
         const stH = stage.clientHeight || Math.round((stW * vbH) / vbW);
         const before = this.geomRef.current;
+        const asOpened = this.isAsOpened();
         const room = { stW, stH, ...measureBars(stage, { stW, stH }) };
         const now = { ...room, ...fitMap(room, vbW / vbH) };
         this.geomRef.current = now;
@@ -173,6 +361,7 @@ export class MapCamera {
             is.panX + (c.panX - was.panX) * (now.vpW / before.vpW),
             is.panY + (c.panY - was.panY) * (now.vpH / before.vpH),
         );
+        if (asOpened) this.noteOpened(this.opened?.byFloor === true);
         this.applyCameraDom();
     };
 
@@ -180,7 +369,7 @@ export class MapCamera {
     zoomAroundPoint = (nextZoomRaw: number, clientX?: number, clientY?: number): void => {
         const stage = this.stageElRef.current;
         const c = this.camRef.current;
-        const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoomRaw));
+        const nextZoom = this.zoomWithin(nextZoomRaw);
         if (!stage) {
             c.zoom = nextZoom;
         } else {
@@ -193,27 +382,43 @@ export class MapCamera {
             this.setPan(nextZoom, focalX - mapX * nextZoom, focalY - mapY * nextZoom);
             if (isWholeMap(nextZoom)) c.follow = false;
         }
-        this.applyCameraDom();
-        this.syncHudState();
+        this.redraw();
     };
 
+    /** The player's press. */
     toggleFollow = (): void => {
         const c = this.camRef.current;
-        c.follow = !c.follow;
-        if (c.follow && c.zoom < FOLLOW_MIN_ZOOM) c.zoom = FOLLOW_ZOOM;
-        this.setPan(c.zoom, c.panX, c.panY);
-        this.applyCameraDom();
-        this.syncHudState();
+        this.followPress.current = c.follow ? 'off' : 'on';
+        if (!c.follow) return this.resumeFollow();
+        c.follow = false;
+        this.opened = null;
+        this.redraw();
+    };
+
+    /** Follow on, close enough to see the player: by their press, or put back by the Map itself after
+     * another place's map or a shared floor, which is no press of theirs (MAP-311, MAP-509). */
+    resumeFollow = (): void => {
+        const c = this.camRef.current;
+        c.follow = true;
+        const zoom = this.followZoom();
+        const closer = c.zoom < zoom * FOLLOW_NEARLY;
+        this.setPan(closer ? zoom : c.zoom, c.panX, c.panY);
+        /* its own zoom is the Map's to better once the floor's drawing is read */
+        if (closer) this.noteOpened(false);
+        else this.opened = null;
+        this.redraw();
     };
 
     /** Centre on a viewBox point, zooming in to at least minZoom; ends follow mode. */
     centerOnMapPoint = (u: number, v: number, minZoom: number): void => {
+        this.opened = null;
         this.centerAt(u, v, Math.max(this.camRef.current.zoom, minZoom));
     };
 
     /** Centre on a map point at exactly this zoom (within what the map zooms), lower or higher. */
     centerOnMapPointAtZoom = (u: number, v: number, zoom: number): void => {
-        this.centerAt(u, v, Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)));
+        this.opened = null;
+        this.centerAt(u, v, this.zoomWithin(zoom));
     };
 
     /* the whole map has every point on the screen: it is shown in the middle, not pushed aside */
@@ -228,8 +433,7 @@ export class MapCamera {
             const pxY = (v / this.vbH) * vpH;
             this.setPan(zoom, stW * 0.5 - pxX * zoom, stH * 0.5 - pxY * zoom);
         }
-        this.applyCameraDom();
-        this.syncHudState();
+        this.redraw();
     }
 
     /** Whether a viewBox point is on the screen, at least `margin` px in from every edge. */
@@ -257,16 +461,15 @@ export class MapCamera {
     zoomOutUnlessFollowing = (): void => {
         if (this.camRef.current.follow) return;
         this.showWhole();
-        this.applyCameraDom();
-        this.syncHudState();
+        this.redraw();
     };
 
     resetView = (): void => {
+        this.opened = null;
         this.camRef.current.follow = false;
         this.showWhole();
         this.onResetAngles();
-        this.applyCameraDom();
-        this.syncHudState();
+        this.redraw();
     };
 }
 
@@ -283,6 +486,8 @@ export function useMapCamera(opts: {
         zoomPct: 100,
         follow: false,
         offMiddle: false,
+        steps: 1,
+        step: 0,
     });
     const [camera] = useState(() => new MapCamera(stageElRef, viewportElRef, setHudState));
     camera.vbW = vbW;
@@ -297,15 +502,17 @@ export function useMapCamera(opts: {
 
     /* Re-measure on resize/rotation (again once the layout settles) and when the stage resizes. */
     useEffect(() => {
-        camera.recomputeStageGeometry();
+        /* the zoom button's steps are sized by the page too (MAP-43) */
+        const measure = camera.resize;
+        measure();
         const stage = stageElRef.current;
         const onWinResize = () => {
-            camera.recomputeStageGeometry();
-            window.setTimeout(camera.recomputeStageGeometry, RESIZE_SETTLE_MS);
+            measure();
+            window.setTimeout(measure, RESIZE_SETTLE_MS);
         };
         window.addEventListener('resize', onWinResize);
         window.addEventListener('orientationchange', onWinResize);
-        const unwatch = stage ? watchBars(stage, camera.recomputeStageGeometry) : null;
+        const unwatch = stage ? watchBars(stage, measure) : null;
         return () => {
             window.removeEventListener('resize', onWinResize);
             window.removeEventListener('orientationchange', onWinResize);

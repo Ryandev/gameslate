@@ -59,7 +59,12 @@ describe('MapPanel viewing another place', () => {
         const r = render(
             <MapPanel
                 {...props({
-                    followMemo: { now, resume: { current: false }, layer: { current: null } },
+                    followMemo: {
+                        now,
+                        press: { current: null },
+                        resume: { current: false },
+                        layer: { current: null },
+                    },
                 })}
             />,
         );
@@ -72,7 +77,12 @@ describe('MapPanel viewing another place', () => {
         const r = render(
             <MapPanel
                 {...props({
-                    followMemo: { now: { current: false }, resume, layer: { current: null } },
+                    followMemo: {
+                        now: { current: false },
+                        press: { current: null },
+                        resume,
+                        layer: { current: null },
+                    },
                 })}
             />,
         );
@@ -86,6 +96,7 @@ describe('MapPanel viewing another place', () => {
                 {...props({
                     followMemo: {
                         now: { current: false },
+                        press: { current: null },
                         resume: { current: false },
                         layer: { current: null },
                     },

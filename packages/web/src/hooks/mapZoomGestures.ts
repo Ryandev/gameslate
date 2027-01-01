@@ -2,19 +2,21 @@ import type { GestureCtx, GestureEnv } from './useMapGestures.js';
 import { CONTROL_SELECTOR, MARKER_SELECTOR, closestFromEvent } from './stageTargets.js';
 
 /*
- * The map's zoom without buttons (MAP-43): the wheel or a trackpad (its pinch is a wheel event
+ * The map's zoom beside its button (MAP-43): the wheel or a trackpad (its pinch is a wheel event
  * with ctrlKey), a double-click (a double-tap's twin, for one pointer), and + and − while the map
  * has the keyboard focus. Pinch on a touch screen is useMapGestures' own.
  */
 
 export const MIN_ZOOM = 1;
+/** As close as a floor zooms, but one of many rooms on a small screen (`closestZoom`,
+ * MAP-634). */
 export const MAX_ZOOM = 6;
 /** Whether the whole map is shown: Follow, which pulls the map to the player, ends there. */
 export const isWholeMap = (zoom: number): boolean => zoom <= MIN_ZOOM + 0.001;
 /** A double-tap or double-click zooms in to this; on a map zoomed past TOGGLE_OUT_ABOVE, back to 1. */
 export const DOUBLE_TAP_ZOOM = 2.35;
 const TOGGLE_OUT_ABOVE = 1.3;
-/** One press of + or −: the step the toolbar's buttons took. */
+/** One press of the + or − key. */
 export const KEY_ZOOM_STEP = 1.35;
 /* One wheel event zooms by e^(-deltaY px / its scale), at most WHEEL_MAX_STEP either way. A
  * mouse's notch (about 100 px, or 3 lines) is the whole step, so a trackpad's two-finger scroll,
@@ -46,7 +48,7 @@ export function onWheel(ctx: GestureCtx, e: WheelEvent): void {
     const env = ctx.env();
     if (closestFromEvent(e, OVERLAY_SELECTOR)) return;
     const from = env.camRef.current.zoom;
-    const to = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, from * wheelZoomFactor(e)));
+    const to = Math.max(MIN_ZOOM, Math.min(env.maxZoom(), from * wheelZoomFactor(e)));
     /* at a limit the wheel scrolls the page (the demo page's), rather than being held by the map */
     if (Math.abs(to - from) < 1e-6) return;
     e.preventDefault();

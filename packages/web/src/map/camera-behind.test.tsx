@@ -267,6 +267,8 @@ describe('MAP-549: centring on a place behind the camera', () => {
                 mapConfig: place,
                 placeViewBox: [400, 300],
                 mapOptions: props().mapOptions,
+                playerHere: true,
+                positionRef: { current: null },
                 gameId: null,
                 registryBaseUrl: '',
                 activeLayer: layer,

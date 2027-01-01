@@ -1,9 +1,10 @@
 /*
- * The Map opens whole, clear of the buttons, and moves under a drag at that zoom (docs/specs/map.md,
+ * The whole Map is clear of the buttons, and moves under a drag at that zoom (docs/specs/map.md,
  * MAP-583, MAP-584), in Chromium and WebKit on an iPad and on a phone both ways up, for each demo game
- * with a map. What counts as the map is its drawing's box; what counts as a bar is each button and
- * the place name, but for the part of a bar deeper than a quarter of the Map (MAX_BAR_SHARE in
- * packages/web/src/hooks/mapRoom.ts), which the map may lie under until it is dragged clear.
+ * with a map (one that opens closer, MAP-633, is taken back to the whole first). What counts as the
+ * map is its drawing's box; what counts as a bar is each button and the place name, but for the part
+ * of a bar deeper than a quarter of the Map (MAX_BAR_SHARE in packages/web/src/hooks/mapRoom.ts),
+ * which the map may lie under until it is dragged clear.
  * The judging is pure: tests/ui-check-map-room.test.ts runs it on made-up boxes.
  */
 import { MODE_BUTTON, MODE_BUTTON_MS, pageWithEverything } from './ui-check-map-tools.mjs';
@@ -66,9 +67,18 @@ const boxes = page =>
             controls: [
                 ...of('.map-bar-top button, .map-bar-top select, .map-place-caption', true),
                 ...of('.map-bar-bottom .panel-tools button', false),
+                /* held upright, a phone has it over the map's corner (MAP-43) */
+                ...(window.innerWidth > 520 ? of('.map-zoom', false) : []),
             ],
         };
     });
+
+/** One press takes a Map that opened closer back to the whole of it (MAP-633). */
+async function showWhole(page) {
+    if ((await page.locator(RESET).count()) === 0) return;
+    await page.click(RESET);
+    await page.waitForTimeout(300);
+}
 
 const mapAt = page =>
     page.$eval('.map-viewport', el => [parseFloat(el.style.left), parseFloat(el.style.top)]);
@@ -164,6 +174,7 @@ async function checkResetKeepsSize({ browser, engine, game, url, expect }) {
         await page.locator('.map-bar-bottom button[title^="Tilt 3D"]').waitFor({ timeout: 15000 });
         await page.locator(MODE_BUTTON).waitFor({ timeout: MODE_BUTTON_MS });
         await page.waitForTimeout(500);
+        await showWhole(page);
         const widthNow = () =>
             page.$eval('.map-viewport', el => el.getBoundingClientRect().width.toFixed(1));
         const from = await spotOn(page, false);
@@ -202,6 +213,13 @@ export async function checkMapRoom({ browser, engine, game, url, ready, expect }
             await page.waitForSelector('.map-landmark', { state: 'attached', timeout: 15000 });
             await page.waitForTimeout(500);
             const at = `${engine}, ${size}`;
+            /* MAP-633: a demo floor's drawing names no rooms too small to read, so none opens closer */
+            expect(
+                game,
+                (await page.locator(RESET).count()) === 0,
+                `MAP-633: ${at}: the floor did not open whole`,
+            );
+            await showWhole(page);
             const problems = roomProblems(await boxes(page));
             /* MAP-583 */
             expect(game, problems.length === 0, `MAP-583: ${at}: ${problems.join('; ')}`);

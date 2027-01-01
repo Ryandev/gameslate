@@ -99,7 +99,7 @@ describe('the Render / Outline / Hybrid switch (MAP-211)', () => {
         expect(ui.button('Follow')).toBeDefined();
     });
 
-    it('MAP-43: the tools hold no + and − zoom buttons', () => {
+    it('MAP-43: the zoom button is not in the tools’ row, which a phone has no room for', () => {
         const names = [...tools('render').container.querySelectorAll('button')].map(
             b => b.getAttribute('aria-label') ?? b.textContent,
         );

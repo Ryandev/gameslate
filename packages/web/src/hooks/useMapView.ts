@@ -8,13 +8,15 @@ import {
     type FocusPoint,
 } from '../map/map-focus.js';
 import { planKind, type PlanKind } from '../map/plan-lines.js';
+import { playerPointOn } from '../map/playerPoint.js';
 import { modePicked, modeShown, modesFor } from '../map/map-mode.js';
+import { ordinaryRoom } from '../map/zoomPresets.js';
 import type { NavMap } from '../nav/navMap.js';
-import type { Camera3DAngles } from '../map/map-projection.js';
+import type { Camera3DAngles, MapView3D } from '../map/map-projection.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { useLatest } from './useLatest.js';
-import { useMapCamera } from './useMapCamera.js';
+import { useMapCamera, type MapCamera } from './useMapCamera.js';
 import { useCentreOnWorld } from './useCentreOnWorld.js';
 import { useVectorFloorplan, type VectorFloorplanResult } from './useVectorFloorplan.js';
 
@@ -36,8 +38,11 @@ export type MapViewOptions = Pick<
     | 'localMeshes'
     | 'mapOptions'
     | 'placeViewBox'
+    | 'positionRef'
 > & {
     activeLayer: MapLayer;
+    /** the floor shown is the one the player is on, not another floor or another place's */
+    playerHere: boolean;
     setManualLayerId: (id: string | null) => void;
     localAssetsRev: string;
     localImageExt: 'webp' | 'png';
@@ -99,6 +104,22 @@ function anglesOnArrival(
     return yawDeg !== now.yawDeg || flatter ? { yawDeg, pitchDeg } : undefined;
 }
 
+/** Tells the camera how large the floor's rooms are and where the player is on it: what the Map
+ * opens and steps by (MAP-633, MAP-43). */
+function useCameraRooms(
+    o: Pick<MapViewOptions, 'activeLayer' | 'positionRef' | 'playerHere'>,
+    camera: MapCamera,
+    { fetched, view3d }: { fetched: VectorFloorplanResult; view3d: MapView3D },
+): void {
+    const { plan, settled } = fetched;
+    const ordinary = useMemo(() => ordinaryRoom(plan, o.activeLayer), [plan, o.activeLayer]);
+    camera.ordinaryRoom = ordinary;
+    camera.drawingRead = settled;
+    camera.playerPoint = () => (o.playerHere ? playerPointOn(view3d, o.positionRef.current) : null);
+    /* the zoom button's steps, and how close the map goes, are the floor's */
+    useEffect(() => camera.meetFloor(), [camera, ordinary, settled, o.activeLayer.id]);
+}
+
 /** The height the 3D view turns around: the mesh's centre once loaded, else the floor's middle. */
 const pivotYFor = (meshCenterY: number | null, layer: MapLayer): number =>
     meshCenterY ?? (layer.yRange ? 0.5 * (layer.yRange[0] + layer.yRange[1]) : 0);
@@ -144,8 +165,7 @@ export function useMapView(o: MapViewOptions) {
 
     const isTiltedOrRotated = isTurnedOrTilted(angles3d);
     const pivotY = pivotYFor(meshCenterY, activeLayer);
-    const pivotYRef = useRef(pivotY);
-    pivotYRef.current = pivotY;
+    const pivotYRef = useLatest(pivotY);
     const fetched = useVectorFloorplan(urls.rawSvgUrl);
     const { plan: vectorFloorplan, roomPolygons, settled: floorplanSettled } = fetched;
 
@@ -156,6 +176,8 @@ export function useMapView(o: MapViewOptions) {
         () => ({ layer: activeLayer, vbW, vbH, angles: angles3d, pivotY }),
         [activeLayer, vbW, vbH, angles3d, pivotY],
     );
+
+    useCameraRooms(o, camera, { fetched, view3d });
 
     const centerCameraOnWorld = useCentreOnWorld({
         activeLayer,
@@ -173,7 +195,7 @@ export function useMapView(o: MapViewOptions) {
         setMeshCenterY(null);
         setAngles3d(TOP_DOWN);
         if (visiting) camera.camRef.current.follow = false;
-        camera.zoomOutUnlessFollowing();
+        camera.openPlace();
     };
 
     return {
