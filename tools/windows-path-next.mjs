@@ -219,8 +219,10 @@ async function brokenIsPutBack(places, github, used) {
         },
         10 * MINUTE_MS,
     );
-    if (!fs.existsSync(path.join(places.app, 'update', 'failed')))
-        throw new Error('the version that did not start was not set aside');
+    /* the launcher's own words: what it set aside is removed once Mabel has recorded it (UPDATES-25) */
+    const log = fs.readFileSync(path.join(places.app, 'Mabel.log'), 'utf8');
+    for (const line of [throwaway.BROKEN_SAYS, "The update didn't start", 'was put back'])
+        if (!log.includes(line)) throw new Error(`Mabel's log doesn't say "${line}"`);
     const tries = zipsAsked(github, BROKEN);
     if (tries !== 1) throw new Error(`${BROKEN} was fetched ${tries} times before it was put back`);
     await steps.restart(places);

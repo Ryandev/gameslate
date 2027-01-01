@@ -22,6 +22,7 @@ import {
 export const TEST_MAJOR = 999;
 export const TEST_NOTES =
     'TEST BUILD, NOT A RELEASE. Made by a check on a machine that is thrown away.';
+export const BROKEN_SAYS = 'a test build made not to start';
 const STATEMENT_SERIAL = 1;
 const STATEMENT_DAYS = 2;
 const BUILD_MS = 900_000;
@@ -126,10 +127,7 @@ export function packageSetup(checkout, version) {
 /** A version whose first start ends at once: the built daemon is replaced, all else is as built. */
 export function breakBuild(checkout, keys, version) {
     stampCheckout(checkout, keys, version);
-    fs.writeFileSync(
-        path.join(checkout, 'dist/mabel.mjs'),
-        "throw new Error('a test build made not to start');\n",
-    );
+    fs.writeFileSync(path.join(checkout, 'dist/mabel.mjs'), `throw new Error('${BROKEN_SAYS}');\n`);
     packageZip(checkout);
 }
 
