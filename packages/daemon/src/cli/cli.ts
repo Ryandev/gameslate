@@ -62,7 +62,7 @@ import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { StatementRecord } from '../updates/statement-record.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
-import { wirePluginUpdates } from '../install/update-switch.js';
+import { pluginSwitchOn, wirePluginUpdates } from '../install/update-switch.js';
 import { SessionDoor } from '../plugins/plugin-opener.js';
 import { WrapperOpener } from '../plugins/wrapper-opener.js';
 import { gameTitle, newDirectAttach } from './direct-attach-wiring.js';
