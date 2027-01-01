@@ -3,6 +3,7 @@ import { PluginVersionSchema, guard } from '@mabelguide/sdk';
 import { wallClockMs } from '@mabelguide/sources';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import type { MabelDaemon } from '../server.js';
+import type { KeptNotes } from './kept-notes.js';
 import { askHealth, confirmStart } from './put-back.js';
 import { rootKeyOf, type SeenStatement } from './signed-files.js';
 import { BUILT_IN_STATEMENT_FLOOR } from './statement-floor.js';
@@ -18,7 +19,7 @@ export const UPDATE_ROOT_KEY = rootKeyOf(
 );
 /** The exit code that asks Mabel.cmd to swap in the staged build and start again. */
 export const RESTART_TO_UPDATE = 75;
-const UPDATE_TICK_MS = 60 * 1000;
+export const UPDATE_TICK_MS = 60 * 1000;
 /* the route that asked for the restart answers first */
 const RESTART_DELAY_MS = 500;
 /** the signed files are kilobytes; the zip tens of megabytes, which a slow link takes minutes for */
@@ -37,6 +38,7 @@ export function testerUpdater(opts: {
     floor: SeenStatement | null;
     /** the statement record the signed plugin list shares (PLUGINS-21): never left out */
     record: StatementRecord;
+    notes?: KeptNotes;
 }): { updater: Updater; timer: NodeJS.Timeout } {
     const { appDir, daemon } = opts;
     const updater = new Updater({
@@ -45,6 +47,7 @@ export function testerUpdater(opts: {
         rootKey: opts.rootKey,
         floor: opts.floor,
         record: opts.record,
+        notes: opts.notes,
         fetch: opts.fetch(SMALL_FETCH_TIMEOUT_MS),
         fetchZip: opts.fetch(ZIP_FETCH_TIMEOUT_MS),
         now: wallClockMs,
@@ -68,12 +71,19 @@ export function startTesterUpdates(
         rootKey?: string | null;
         floor?: SeenStatement | null;
         record: StatementRecord;
+        notes?: KeptNotes;
     },
     daemon: MabelDaemon,
     fetch: (timeoutMs: number) => FetchFn,
     shutdown: (code: number) => Promise<void>,
 ): NodeJS.Timeout[] {
-    const { appDir, record, rootKey = UPDATE_ROOT_KEY, floor = BUILT_IN_STATEMENT_FLOOR } = build;
+    const {
+        appDir,
+        record,
+        notes,
+        rootKey = UPDATE_ROOT_KEY,
+        floor = BUILT_IN_STATEMENT_FLOOR,
+    } = build;
     if (appDir === undefined) return [];
     guard(
         path.isAbsolute(appDir),
@@ -91,6 +101,7 @@ export function startTesterUpdates(
         rootKey,
         floor,
         record,
+        notes,
     };
     const { timer } = testerUpdater(opts);
     /* the daemon listens by now: its answer confirms an update's first start (UPDATES-24) */

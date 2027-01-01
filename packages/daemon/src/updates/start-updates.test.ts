@@ -1,0 +1,111 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { packReproducibleTarGz } from '../../../../tools/reproducible-tar.mjs';
+import type { MabelDaemon } from '../server.js';
+import { linuxRelease, publishLinuxRelease } from '../testing/linux-release.js';
+import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
+import { newKey } from '../testing/tester-release.js';
+import { KeptNotes } from './kept-notes.js';
+import { startUpdates } from './start-updates.js';
+import { updateStatementRecord } from './statement-record.js';
+import { FIRST_CHECK_AFTER_MS } from './updater.js';
+import { UpdateRoutes } from './update-routes.js';
+
+let dir = '';
+beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-start-updates-'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
+});
+
+/* an install of 2.6.0 in `dir`, with what shows that it updates itself unless `without` says */
+function setup(without: 'versionFile' | 'unitFile' | 'requestDir' | null = null) {
+    const ownUpdater = {
+        versionFile: path.join(dir, '.mabel-version'),
+        unitFile: path.join(dir, 'mabel-update.path'),
+        updateDir: path.join(dir, 'update'),
+        requestDir: without === 'requestDir' ? null : path.join(dir, 'run'),
+    };
+    fs.mkdirSync(path.join(dir, 'run'));
+    if (without !== 'versionFile') fs.writeFileSync(ownUpdater.versionFile, '2.6.0\n');
+    if (without !== 'unitFile') fs.writeFileSync(ownUpdater.unitFile, '');
+    const updatesStartOffFile = path.join(dir, 'updates-start-off');
+    const paths = { configDir: path.join(dir, 'config'), ownUpdater, updatesStartOffFile };
+    const routes = new Map<string, FakeRoute>();
+    const net = fakeFetch(routes);
+    const game: { id: string | null } = { id: null };
+    /* a test double: only these members are read */
+    const daemon = {
+        updates: new UpdateRoutes(null),
+        activeGame: () => game.id,
+    } as unknown as MabelDaemon;
+    const root = newKey();
+    const start = (installed = '2.6.0') =>
+        startUpdates(
+            {
+                build: {
+                    appDir: undefined,
+                    installed,
+                    rootKey: root.publicKey,
+                    floor: null,
+                    record: updateStatementRecord(dir),
+                    notes: new KeptNotes(dir),
+                },
+                paths,
+            },
+            daemon,
+            () => net.fetch,
+            () => Promise.resolve(),
+        );
+    return { daemon, game, net, paths, root, routes, start };
+}
+
+describe('startUpdates', () => {
+    it('LINUXINSTALL-74: an install with the version record and the unit updates itself: looked at each minute', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+        const s = setup();
+        const release = linuxRelease({ dir, pack: packReproducibleTarGz }, '2.7.0', { file: 'x' });
+        publishLinuxRelease(s.routes, release, { root: s.root, release: newKey() });
+        s.game.id = 'a-game';
+        const timers = s.start();
+        expect(timers).toHaveLength(1);
+        const view = () => s.daemon.updates.view();
+        expect(view()).toMatchObject({ updater: true, installed: '2.6.0', on: true });
+        vi.advanceTimersByTime(FIRST_CHECK_AFTER_MS);
+        await vi.waitFor(() =>
+            expect(view()).toMatchObject({
+                status: { kind: 'available', version: '2.7.0' },
+                linux: { request: { kind: 'after-game', version: '2.7.0' } },
+            }),
+        );
+        for (const timer of timers) clearInterval(timer);
+    });
+
+    it('LINUXINSTALL-73, 74: its switch starts off when the install was told so', () => {
+        const s = setup();
+        fs.writeFileSync(s.paths.updatesStartOffFile, '');
+        for (const timer of s.start()) clearInterval(timer);
+        expect(s.daemon.updates.view()).toMatchObject({ updater: true, on: false });
+    });
+
+    it.each(['versionFile', 'unitFile', 'requestDir'] as const)(
+        'LINUXINSTALL-74: without its %s there is no updater',
+        without => {
+            const s = setup(without);
+            expect(s.start()).toEqual([]);
+            expect(s.daemon.updates.view()).toMatchObject({ updater: false });
+        },
+    );
+
+    it("LINUXINSTALL-74: nor in a build that is no release's", () => {
+        const s = setup();
+        expect(s.start('dev')).toEqual([]);
+        expect(s.daemon.updates.view()).toMatchObject({ updater: false });
+    });
+});

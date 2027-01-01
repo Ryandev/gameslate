@@ -75,6 +75,8 @@ export function publishLinuxRelease(
         /** the entry's signer, when it isn't the release key */
         entrySigner?: TestKey;
         statement?: Buffer;
+        /** Windows' manifest of the same release, which carries the notes */
+        windowsManifest?: Buffer;
     },
 ): void {
     const statement = keys.statement ?? statementFile(1, keys.release.publicKey);
@@ -86,6 +88,11 @@ export function publishLinuxRelease(
         'linux-manifest.json.sig': signed('linuxManifest', entry, keys.entrySigner ?? keys.release),
         [`mabel-${release.version}.tar.gz`]: release.tarball,
     };
+    if (keys.windowsManifest) {
+        const signature = signed('manifest', keys.windowsManifest, keys.release);
+        assets['update-manifest.json'] = keys.windowsManifest;
+        assets['update-manifest.json.sig'] = signature;
+    }
     for (const [name, data] of Object.entries(assets)) {
         const tagged = `/mabelguide/mabelguide/releases/download/v${release.version}/${name}`;
         const host = `${ASSETS}/v${release.version}/${name}?sig=x`;

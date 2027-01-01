@@ -583,6 +583,12 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
   - the updater and the plugin list are given the same floor;
   - the floor is raised by hand, in the change that makes a new statement, and is exactly the statement in `deploy/update-keys/release-key.json`, its serial and its sha256 (a test fails when either differs: a floor above it, or a mistyped sha256, would make every install of the build refuse its updates).
   _(the lead's audit of 2026-12-31)_
+- **UPDATES-37** The version that runs can say what is new in it: `GET /api/updates` has
+  `installedNotes`, the notes of its own signed manifest, kept from the look that found it (and, for an
+  install by hand, from its first look). Only the last release's notes are kept, in `release-notes.json`
+  beside the key statement's record, never in `state.json`: a Mabel put back after a failed update would
+  refuse a field it doesn't know. With none known the field is left out, and a file that can't be read or
+  written is said in the log and stops no update. _(the maintainer, 2027-01-01)_
 
 ### Not built yet
 

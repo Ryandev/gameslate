@@ -9,7 +9,7 @@ import {
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
-import type { Updater } from './updater.js';
+import type { SettingsUpdater } from './settings-updater.js';
 
 /*
  * Settings → Updates (docs/specs/updates.md, UPDATES-18), from Mabel's own page only (the
@@ -27,11 +27,11 @@ const MAX_BODY_CHARS = 200;
 
 type Action<T> = {
     schema: z.ZodType<T, z.ZodTypeDef, unknown>;
-    run: (u: Updater, body: T) => void | Promise<void>;
+    run: (u: SettingsUpdater, body: T) => void | Promise<void>;
 };
 
 export class UpdateRoutes {
-    constructor(private readonly updater: Updater | null) {}
+    constructor(private readonly updater: SettingsUpdater | null) {}
 
     /** What GET /api/updates answers. */
     view(): UpdatesResponse {
