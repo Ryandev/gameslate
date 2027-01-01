@@ -1,5 +1,5 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { guardNotNull, type PluginManifest } from '@mabelguide/sdk';
+import { guardNotNull, liveFileFor, type PluginManifest } from '@mabelguide/sdk';
 import type { GameMemory, PluginModule, PluginSession, SwitchedOff } from '@mabelguide/sdk/plugin';
 import {
     LIVE_ENGINE_MAX_BYTES,
@@ -38,7 +38,8 @@ export const RETRY_FAILED_OPEN_AFTER_MS = 30_000;
 export const FAILURES_BEFORE_NOTICE = 3;
 
 /* a plugin's id and file: what limits and failures are kept by */
-const keyOf = (manifest: PluginManifest) => `${manifest.id}@${manifest.code?.sha256 ?? 'by-game'}`;
+const keyOf = (manifest: PluginManifest) =>
+    `${manifest.id}@${[...new Set(manifest.games.map(g => liveFileFor(manifest, g.id).sha256))].sort().join('+')}`;
 
 export type PluginState = 'described' | 'open' | 'closing';
 
