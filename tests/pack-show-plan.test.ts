@@ -1,8 +1,11 @@
 import path from 'node:path';
 import { SPOILER_LEVELS } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
+import { openDaemonEnv } from '../tools/demo-open-daemon.mjs';
 import {
+    absoluteOptions,
     dataFolderProblem,
+    folderProblems,
     notEmptyProblem,
     parseArgs,
     parseStatesFile,
@@ -232,6 +235,24 @@ describe('pack-show: the states file', () => {
     });
 });
 
+describe('pack-show: a game id is a plain name', () => {
+    const idProblems = (gameId: string) =>
+        problemsOf(parseStatesFile(JSON.stringify({ gameId, states: [{ label: 'a', state }] })));
+
+    it.each(['../x', 'a/b', 'a\\b', '..', '.hidden', '/abs', 'a b'])(
+        'PACKSHOW-04: refuses the game id %s, which names no plain folder',
+        gameId => {
+            expect(idProblems(gameId)).toEqual([`gameId "${gameId}" is not a plain name`]);
+        },
+    );
+
+    it('PACKSHOW-04: takes ids with dots, dashes and underscores inside', () => {
+        expect(
+            parseStatesFile(JSON.stringify({ gameId: 'a.b-c_3', states: [{ label: 'a', state }] })),
+        ).toMatchObject({ kind: 'ok', gameId: 'a.b-c_3' });
+    });
+});
+
 describe('pack-show: never the player’s', () => {
     const home = '/home/user';
     const folders = playerFolders(home, {});
@@ -289,6 +310,171 @@ describe('pack-show: never the player’s', () => {
         expect(notEmptyProblem('/tmp/x', ['a.txt', 'b'])).toBe(
             '/tmp/x is not empty (2 things in it): the command writes only into a new or empty folder',
         );
+    });
+
+    it('PACKSHOW-07: the folder MABEL_APP_DIR names is the player’s too', () => {
+        expect(playerFolders(home, { MABEL_APP_DIR: '/opt/mabel' })).toEqual([
+            ...folders,
+            '/opt/mabel',
+        ]);
+    });
+
+    it('PACKSHOW-07: on Windows the folders are Windows paths under the user’s folder', () => {
+        const windows = playerFolders('C:\\Users\\Me', {}, 'win32');
+        expect(windows).toEqual([
+            'C:\\Users\\Me\\.local\\share\\mabel',
+            'C:\\Users\\Me\\.config\\mabel',
+            'C:\\Users\\Me\\.cache\\mabel',
+        ]);
+        expect(
+            dataFolderProblem('c:\\users\\me\\.CONFIG\\Mabel\\x', windows, { platform: 'win32' }),
+        ).toBe(
+            'c:\\users\\me\\.CONFIG\\Mabel\\x is inside the player’s folder C:\\Users\\Me\\.config\\mabel',
+        );
+    });
+
+    /* a fake disk: these paths exist, and a link reads as its target */
+    const disk = (links: Record<string, string>) => (place: string) => {
+        if (place in links) return links[place];
+        return ['/', '/tmp'].includes(place) ? place : undefined;
+    };
+
+    it('PACKSHOW-07: a symbolic link into the player’s folder is refused as the folder it is', () => {
+        const realpath = disk({ '/tmp/mine': '/home/user/.local/share/mabel' });
+        expect(dataFolderProblem('/tmp/mine', folders, { realpath })).toBe(
+            '/tmp/mine (really /home/user/.local/share/mabel) is the player’s own folder',
+        );
+    });
+
+    it('PACKSHOW-07: a link above a folder that is not made yet is followed too', () => {
+        const realpath = disk({ '/tmp/mine': '/home/user/.config/mabel' });
+        expect(dataFolderProblem('/tmp/mine/new/deeper', folders, { realpath })).toBe(
+            '/tmp/mine/new/deeper (really /home/user/.config/mabel/new/deeper) is inside the player’s folder /home/user/.config/mabel',
+        );
+    });
+
+    it('PACKSHOW-07: a link that is the player’s own folder is followed from their side too', () => {
+        const realpath = disk({ '/home/user/.cache/mabel': '/srv/cache' });
+        expect(dataFolderProblem('/srv/cache/x', folders, { realpath })).toBe(
+            '/srv/cache/x is inside the player’s folder /home/user/.cache/mabel (really /srv/cache)',
+        );
+    });
+
+    it('PACKSHOW-07: capitals tell folders apart on Linux only', () => {
+        const shouted = '/Home/User/.Local/Share/Mabel';
+        expect(dataFolderProblem(shouted, folders, { platform: 'linux' })).toBeUndefined();
+        for (const platform of ['darwin', 'win32'])
+            expect(dataFolderProblem(shouted, folders, { platform }), platform).toMatch(
+                /is the player’s own folder$/,
+            );
+    });
+
+    it('PACKSHOW-07: relative options are made absolute from the working folder, --data and --out included', () => {
+        const options = {
+            plugin: 'dist/x',
+            states: 's.json',
+            maps: 'maps',
+            tabs: ['map'],
+            level: 'all',
+            out: 'sheets',
+            data: '.',
+            engine: 'webkit' as const,
+        };
+        expect(absoluteOptions(options, '/work')).toMatchObject({
+            plugin: '/work/dist/x',
+            states: '/work/s.json',
+            maps: '/work/maps',
+            out: '/work/sheets',
+            data: '/work',
+        });
+        expect(absoluteOptions({ ...options, data: undefined }, '/work').data).toBeUndefined();
+    });
+
+    const asked = (out: string, data?: string) => ({ out, data });
+    const around = {
+        home,
+        env: {},
+        realpath: disk({}),
+        platform: 'linux',
+        entriesOf: () => undefined,
+    };
+
+    it('PACKSHOW-07: --out in, over or holding the player’s folders is refused, and a fresh one is not', () => {
+        expect(
+            folderProblems({ ...around, options: asked('/home/user/.config/mabel/sheets') }),
+        ).toEqual([
+            '--out: /home/user/.config/mabel/sheets is inside the player’s folder /home/user/.config/mabel',
+        ]);
+        expect(folderProblems({ ...around, options: asked('/home/user') })).toEqual([
+            '--out: /home/user holds the player’s folder /home/user/.local/share/mabel',
+        ]);
+        expect(folderProblems({ ...around, options: asked('/tmp/sheets') })).toEqual([]);
+    });
+
+    it('PACKSHOW-07, 08: --data is refused by place and when it holds anything', () => {
+        expect(
+            folderProblems({
+                ...around,
+                options: asked('/tmp/sheets', '/home/user/.cache/mabel'),
+                entriesOf: () => ['a'],
+            }),
+        ).toEqual([
+            '--data: /home/user/.cache/mabel is the player’s own folder',
+            '--data: /home/user/.cache/mabel is not empty (1 thing in it): the command writes only into a new or empty folder',
+        ]);
+    });
+});
+
+describe('pack-show: the daemon’s environment', () => {
+    const player = {
+        PATH: '/usr/bin',
+        HOME: '/home/user',
+        XDG_RUNTIME_DIR: '/run/user/1000',
+        XDG_DATA_HOME: '/home/user/d',
+        MABEL_INSTALLED_DIR: '/home/user/installed',
+        MABEL_APP_DIR: '/opt/mabel',
+        MABEL_ALLOWED_HOSTS: 'evil.example',
+        MABEL_NETWORK_ACCESS: '1',
+        MABEL_REQUIRE_TOKEN: 'off-for-the-player',
+        MABEL_DISC: '/home/user/disc.iso',
+        MABEL_NETCMD_PORT: '55355',
+        MABEL_LOCAL_ASSETS_DIR: '/home/user/assets',
+    };
+    const asking = {
+        callers: player,
+        home: '/tmp/ps-home',
+        port: 4999,
+        socket: '/tmp/ps-home/mabel.sock',
+        plugins: '/tmp/ps-home/plugins',
+        webDir: '/repo/packages/web/dist',
+    };
+    const made = openDaemonEnv({ ...asking, localAssetsDir: undefined });
+
+    it('PACKSHOW-15: none of the player’s MABEL_ or XDG_ values reach the daemon, and every folder is under its home', () => {
+        const values = Object.values(made);
+        const theirs = Object.entries(player).filter(([key]) => key !== 'PATH');
+        for (const [key, value] of theirs) expect(values, key).not.toContain(value);
+        for (const key of [
+            'HOME',
+            'XDG_CONFIG_HOME',
+            'XDG_DATA_HOME',
+            'XDG_CACHE_HOME',
+            'MABEL_INSTALLED_DIR',
+            'MABEL_LOCAL_ASSETS_DIR',
+            'MABEL_PLUGINS_DIR',
+            'MABEL_SOCK',
+        ])
+            expect(made[key], key).toMatch(/^\/tmp\/ps-home(\/|$)/);
+        expect(made.MABEL_APP_DIR).toBeUndefined();
+        expect(made.XDG_RUNTIME_DIR).toBeUndefined();
+        expect(made.MABEL_ALLOWED_HOSTS).toBeUndefined();
+        expect(made.MABEL_PORT).toBe('4999');
+        expect(made.PATH).toBe('/usr/bin');
+    });
+
+    it('PACKSHOW-15: a folder of maps the caller names is used, inside the home', () => {
+        const own = openDaemonEnv({ ...asking, localAssetsDir: '/tmp/ps-home/local-assets' });
+        expect(own.MABEL_LOCAL_ASSETS_DIR).toBe('/tmp/ps-home/local-assets');
     });
 });
 

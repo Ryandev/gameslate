@@ -29,7 +29,9 @@ are `tools/demo-open-daemon.mjs`'s, the spoiler seed is `tools/demo-spoilers.mjs
 
 - **PACKSHOW-04** The file is JSON: `{ "gameId": "<id>", "states": [ { "label": "<words>", "state": { … } } ] }`.
   What is wrong with it is listed by place (`states[2].label`), all at once: not JSON, no `gameId`, no
-  states, a label missing or empty, a state that isn't an object.
+  states, a label missing or empty, a state that isn't an object, a `gameId` that is not a plain name (letters,
+  digits, dots, dashes and underscores, not starting with a dot: it names a folder and a file, so no separator
+  and no `..`).
 - **PACKSHOW-05** A state carries its `phase` and its `provenance`, as the game's wrapper streams them; one
   without is refused by place. The tool fills in nothing the state lacks.
 - **PACKSHOW-06** Labels are unique, and so are their file-name forms (lower case, letters and digits joined
@@ -37,12 +39,22 @@ are `tools/demo-open-daemon.mjs`'s, the spoiler seed is `tools/demo-spoilers.mjs
 
 ## Never the player's
 
-- **PACKSHOW-07** A data folder given with `--data` is refused when it is, holds or lies inside one of the
-  player's folders: the data, config and cache folders under their home, and any folder the
-  environment moves them to (`MABEL_INSTALLED_DIR`, `MABEL_LOCAL_ASSETS_DIR`, `MABEL_PLUGINS_DIR`). The
-  refusal names the folder it collides with.
+- **PACKSHOW-07** A data folder given with `--data`, and the folder given with `--out`, are refused when they
+  are, hold or lie inside one of the player's folders: the data, config and cache folders under their home
+  (the same layout on Linux and Windows), and any folder the environment moves them to (`MABEL_INSTALLED_DIR`,
+  `MABEL_LOCAL_ASSETS_DIR`, `MABEL_PLUGINS_DIR`, `MABEL_APP_DIR`). A folder is compared as what it really
+  is: a relative path is made absolute first, a symbolic link (of the folder or of one above it, existing or
+  not yet) is followed, and on macOS and Windows capitals don't tell two folders apart. The refusal names the
+  folder it collides with.
 - **PACKSHOW-08** A data folder given is new or empty: the tool writes into it, and never over something
-  already there. With none given it makes a new folder in the system's temporary folder and removes it at the end.
+  already there.
+- _PACKSHOW-17 (not built: a run by hand holds it) With no `--data` the command makes a new folder in the
+  system's temporary folder and removes it at the end._
+- **PACKSHOW-15** The daemon of its own is started with none of the caller's `MABEL_*` or `XDG_*` settings,
+  and with every folder it reads or writes (home, config, data, cache, installed plugins, local assets, plugins)
+  under its own home, whatever the player's environment holds; only what the tool itself names is added. The
+  environment is never printed. `tools/demo-open-daemon.mjs` takes it from the same function, so the demo's
+  daemons are as apart from the player's.
 
 ## The sheets
 

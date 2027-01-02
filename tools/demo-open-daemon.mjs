@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { allowEveryGame, builtManifests } from './demo-consents.mjs';
+import { measuredEnv } from './measure-daemon-lib.mjs';
 
 /*
  * A demo daemon that plays one game after another (DEMO-83), each as one just begun: what a released plugin
@@ -152,6 +153,19 @@ export async function problemsAt(url) {
     });
 }
 
+/** The environment of an open daemon (PACKSHOW-15): nothing of the caller's `MABEL_*` or `XDG_*`, every folder it
+ * uses under `home` (`measuredEnv`, shared with the measuring tool), then the folders and port this tool names. */
+export function openDaemonEnv({ callers, home, port, socket, plugins, localAssetsDir, webDir }) {
+    return measuredEnv(callers, home, {
+        MABEL_PORT: String(port),
+        MABEL_SOCK: socket,
+        MABEL_PLUGINS_DIR: plugins,
+        ...(localAssetsDir === undefined ? {} : { MABEL_LOCAL_ASSETS_DIR: localAssetsDir }),
+        MABEL_DIRECT_ATTACH: '0',
+        MABEL_WEB_DIR: webDir,
+    });
+}
+
 /** The daemon over one of `root`'s built plugins (all of them take it 20 s longer to start), on `port`:
  * `{ url, play(gameId, frame?), problems(), stop() }`. `pluginDir` is a built plugin's folder elsewhere than
  * `root`'s `dist/plugins/<plugin>`, `localAssetsDir` the folder of the games' maps it reads, and `homeDir` a
@@ -169,16 +183,15 @@ export async function startOpenDaemon({ root, plugin, port, pluginDir, localAsse
     const socket = path.join(home, 'mabel.sock');
     const url = `http://localhost:${port}/`;
     const daemon = spawn(process.execPath, [path.join(root, 'dist/mabel-demo.mjs'), 'daemon'], {
-        env: {
-            ...process.env,
-            HOME: home,
-            MABEL_PORT: String(port),
-            MABEL_SOCK: socket,
-            MABEL_PLUGINS_DIR: plugins,
-            ...(localAssetsDir === undefined ? {} : { MABEL_LOCAL_ASSETS_DIR: localAssetsDir }),
-            MABEL_DIRECT_ATTACH: '0',
-            MABEL_WEB_DIR: path.join(root, 'packages/web/dist'),
-        },
+        env: openDaemonEnv({
+            callers: process.env,
+            home,
+            port,
+            socket,
+            plugins,
+            localAssetsDir,
+            webDir: path.join(root, 'packages/web/dist'),
+        }),
         stdio: ['ignore', 'pipe', 'pipe'],
     });
     let said = '';

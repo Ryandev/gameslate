@@ -111,6 +111,9 @@ export const slugOf = label =>
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
 
+/* a game id names a folder and a file: no separator, no `..`, no leading dot */
+const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** What is wrong with state `at`, by place; it is the state the game's wrapper would stream (PACKSHOW-05). */
@@ -148,6 +151,8 @@ export function parseStatesFile(text) {
     const problems = [];
     if (typeof file.gameId !== 'string' || file.gameId === '')
         problems.push('gameId is missing or not text');
+    else if (!PLAIN_NAME.test(file.gameId))
+        problems.push(`gameId "${file.gameId}" is not a plain name`);
     if (!Array.isArray(file.states)) problems.push('states is not a list');
     else if (file.states.length === 0) problems.push('states has none');
     const entries = Array.isArray(file.states) ? file.states : [];
@@ -182,30 +187,100 @@ export function parseStatesFile(text) {
     return { kind: 'ok', gameId: file.gameId, states };
 }
 
-/** The player's own folders: data, config and cache under `home`, and where `env` moves them (PACKSHOW-07). */
-export function playerFolders(home, env) {
-    const moved = ['MABEL_INSTALLED_DIR', 'MABEL_LOCAL_ASSETS_DIR', 'MABEL_PLUGINS_DIR']
-        .map(name => env[name])
-        .filter(value => value !== undefined && value !== '');
+const pathFor = platform => (platform === 'win32' ? path.win32 : path.posix);
+/* macOS and Windows keep the capitals of a name but don't tell two names apart by them */
+const foldsCase = platform => platform === 'darwin' || platform === 'win32';
+const MOVED_BY = [
+    'MABEL_INSTALLED_DIR',
+    'MABEL_LOCAL_ASSETS_DIR',
+    'MABEL_PLUGINS_DIR',
+    'MABEL_APP_DIR',
+];
+
+/** The player's own folders: data, config and cache under `home` (the same layout on Linux and Windows,
+ * `packages/sources/src/os/home-dirs.ts`), and where `env` moves them (PACKSHOW-07). */
+export function playerFolders(home, env, platform = process.platform) {
+    const api = pathFor(platform);
+    const moved = MOVED_BY.map(name => env[name]).filter(
+        value => value !== undefined && value !== '',
+    );
     return [
-        path.join(home, '.local', 'share', 'mabel'),
-        path.join(home, '.config', 'mabel'),
-        path.join(home, '.cache', 'mabel'),
-        ...moved.map(folder => path.resolve(folder)),
+        api.join(home, '.local', 'share', 'mabel'),
+        api.join(home, '.config', 'mabel'),
+        api.join(home, '.cache', 'mabel'),
+        ...moved.map(folder => api.resolve(folder)),
     ];
 }
 
-/** Why `dir` can't be the daemon's data folder: it is, holds or lies inside one of the player's; undefined when none. */
-export function dataFolderProblem(dir, folders) {
-    const here = path.resolve(dir);
+/* `dir` with every link in it followed, as far as it exists: what is not made yet is kept as it was written */
+function realPathOf(dir, realpath, api) {
+    const rest = [];
+    let at = dir;
+    for (;;) {
+        const real = realpath(at);
+        if (real !== undefined) return api.join(real, ...rest);
+        const parent = api.dirname(at);
+        if (parent === at) return dir;
+        rest.unshift(api.basename(at));
+        at = parent;
+    }
+}
+
+/**
+ * Why `dir` can't be the daemon's data or out folder: it is, holds or lies inside one of the player's;
+ * undefined when none (PACKSHOW-07). `realpath(place)` is the place with its links followed, or undefined
+ * when there is no such place (`fs.realpathSync` in the command); `platform` says whether capitals count.
+ */
+export function dataFolderProblem(dir, folders, options = {}) {
+    const { realpath = place => place, platform = process.platform } = options;
+    const api = pathFor(platform);
+    const key = place => (foldsCase(platform) ? place.toLowerCase() : place);
+    const given = api.resolve(dir);
+    const here = realPathOf(given, realpath, api);
+    const ours = given === here ? given : `${given} (really ${here})`;
     for (const folder of folders) {
-        if (here === folder) return `${here} is the player’s own folder`;
-        if (here.startsWith(folder + path.sep))
-            return `${here} is inside the player’s folder ${folder}`;
-        if (folder.startsWith(here + path.sep))
-            return `${here} holds the player’s folder ${folder}`;
+        const real = realPathOf(api.resolve(folder), realpath, api);
+        const theirs = real === folder ? folder : `${folder} (really ${real})`;
+        if (key(here) === key(real)) return `${ours} is the player’s own folder`;
+        if (key(here).startsWith(key(real) + api.sep))
+            return `${ours} is inside the player’s folder ${theirs}`;
+        if (key(real).startsWith(key(here) + api.sep))
+            return `${ours} holds the player’s folder ${theirs}`;
     }
     return undefined;
+}
+
+/** The options with every path made absolute from `cwd`: the data folder is a home and a socket's folder, so a
+ * relative one would mean something else to the daemon (PACKSHOW-07). */
+export function absoluteOptions(options, cwd) {
+    const absolute = place => (place === undefined ? undefined : path.resolve(cwd, place));
+    return {
+        ...options,
+        plugin: absolute(options.plugin),
+        states: absolute(options.states),
+        maps: absolute(options.maps),
+        out: absolute(options.out),
+        data: absolute(options.data),
+    };
+}
+
+/** Everything wrong with where the command would write, by flag: `--data` and `--out` against the player's
+ * folders, and `--data` against being empty (PACKSHOW-07, 08). `entriesOf(dir)` is what a folder holds, or undefined. */
+export function folderProblems({ options, home, env, platform, realpath, entriesOf }) {
+    const folders = playerFolders(home, env, platform);
+    const problems = [];
+    if (options.data !== undefined)
+        problems.push(
+            ...[
+                dataFolderProblem(options.data, folders, { realpath, platform }),
+                notEmptyProblem(options.data, entriesOf(options.data)),
+            ]
+                .filter(problem => problem !== undefined)
+                .map(problem => `--data: ${problem}`),
+        );
+    const outProblem = dataFolderProblem(options.out, folders, { realpath, platform });
+    if (outProblem !== undefined) problems.push(`--out: ${outProblem}`);
+    return problems;
 }
 
 /** Why `dir` can't be written into: `entries` is what it holds, or undefined when there is no such folder (PACKSHOW-08). */

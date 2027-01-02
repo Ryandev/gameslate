@@ -32,8 +32,25 @@ export function parseStatesFile(
     text: string,
 ): { kind: 'ok'; gameId: string; states: ShownState[] } | Bad;
 
-export function playerFolders(home: string, env: Record<string, string | undefined>): string[];
-export function dataFolderProblem(dir: string, folders: readonly string[]): string | undefined;
+export function playerFolders(
+    home: string,
+    env: Record<string, string | undefined>,
+    platform?: string,
+): string[];
+export function dataFolderProblem(
+    dir: string,
+    folders: readonly string[],
+    options?: { realpath?: (place: string) => string | undefined; platform?: string },
+): string | undefined;
+export function absoluteOptions(options: ShowOptions, cwd: string): ShowOptions;
+export function folderProblems(input: {
+    options: { out: string; data: string | undefined };
+    home: string;
+    env: Record<string, string | undefined>;
+    platform: string;
+    realpath: (place: string) => string | undefined;
+    entriesOf: (dir: string) => readonly string[] | undefined;
+}): string[];
 export function notEmptyProblem(
     dir: string,
     entries: readonly string[] | undefined,

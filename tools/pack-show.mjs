@@ -9,11 +9,10 @@ import { startOpenDaemon } from './demo-open-daemon.mjs';
 import { launchWebkit } from './demo-webkit.mjs';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import {
-    dataFolderProblem,
-    notEmptyProblem,
+    absoluteOptions,
+    folderProblems,
     parseArgs,
     parseStatesFile,
-    playerFolders,
     sheetHtml,
     sheetPlan,
     SCREENS,
@@ -39,6 +38,17 @@ const USAGE =
 /* as long as the app takes to draw a tab's pack once its state is here: a developer's tool waits, it doesn't poll for it */
 const SETTLE_MS = 1500;
 const PAGE_MS = 90_000;
+
+/* a place with its links followed, or undefined when there is no such place (PACKSHOW-07) */
+function realpathOrUndefined(place) {
+    try {
+        return fs.realpathSync(place);
+    } catch (err) {
+        if (err.code === 'ENOENT')
+            return undefined; /* Recovered: not made yet, so its nearest folder that is decides. */
+        throw err;
+    }
+}
 
 const fail = problems => {
     for (const problem of problems) console.error(`pack-show: ${problem}`);
@@ -124,7 +134,7 @@ async function writeSheets(browser, { sheets, pictures, out }) {
 const launchEngine = engine => (engine === 'chromium' ? chromium.launch() : launchWebkit(webkit));
 
 async function show({ options, gameId, states, home }) {
-    const [port] = await Promise.all([portPicker()()]);
+    const port = await portPicker()();
     const assets = path.join(home, 'local-assets');
     fs.cpSync(options.maps, path.join(assets, gameId), { recursive: true });
     const manifest = JSON.parse(
@@ -184,7 +194,7 @@ async function main() {
         fail([...asked.problems, USAGE]);
         return;
     }
-    const { options } = asked;
+    const options = absoluteOptions(asked.options, process.cwd());
     const listed = parseStatesFile(fs.readFileSync(options.states, 'utf8'));
     if (listed.kind === 'bad') {
         fail(listed.problems.map(problem => `${options.states}: ${problem}`));
@@ -192,16 +202,16 @@ async function main() {
     }
     const { gameId, states } = listed;
     const problems = readyProblems({ options, gameId });
-    if (options.data !== undefined) {
-        const folders = playerFolders(os.homedir(), process.env);
-        const entries = fs.existsSync(options.data) ? fs.readdirSync(options.data) : undefined;
-        problems.push(
-            ...[
-                dataFolderProblem(options.data, folders),
-                notEmptyProblem(options.data, entries),
-            ].filter(problem => problem !== undefined),
-        );
-    }
+    problems.push(
+        ...folderProblems({
+            options,
+            home: os.homedir(),
+            env: process.env,
+            platform: process.platform,
+            realpath: realpathOrUndefined,
+            entriesOf: dir => (fs.existsSync(dir) ? fs.readdirSync(dir) : undefined),
+        }),
+    );
     if (problems.length > 0) {
         fail(problems);
         return;
