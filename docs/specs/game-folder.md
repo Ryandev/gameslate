@@ -273,6 +273,53 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   ends, when the game stops, and when the Allow is taken away (Forget, Never, a block). An
   agreement already made stays, as for any folder.
 
+### The path `mabel run` tells (#1602)
+
+Not built: the security lens reads this section first, and it lands after 2.7.0. An installed Linux
+service is refused the path and the environment of every program outside its sandbox (`exe` and
+`environ` both `EACCES`, in the journal of a fresh Arch install with a Freedoom AppImage running,
+2027-01-02), so GAMEDIR-01's first three sources never propose anything there, and the question of
+SETTINGS-110 has no File line. The launch wrapper runs outside that sandbox, as the player, and can
+read both. It tells the daemon two paths; the daemon judges them as it judges its own.
+
+- _GAMEDIR-55 (not built: #1602) With `bridge:reading` the launch wrapper sends two optional fields,
+  and no other new one: `programPath`, the program's file as the process table gives it, and
+  `appImagePath`, the value of `APPIMAGE`, sent only when the program's own file lies inside the
+  `APPDIR` the same environment names (GAMEDIR-01's rule, by the same function). Never sent: any
+  other environment value or name, the arguments, the working directory, and the value of the
+  plugin's declared variable (`dataFolderEnv`), which may be any text the process holds
+  (GAMEDIR-19). A path the wrapper can't read, a file replaced while it ran, and a value that is no
+  plain absolute path (GAMEDIR-01) are left out, never sent as a guess._
+- _GAMEDIR-56 (not built: #1602) The daemon checks both fields once, at the boundary: a string of at
+  most 4096 characters, absolute, no control character. One that fails is dropped with a log line
+  that holds none of it, and the rest of the message counts as before, so a path never stops a game
+  being read. A wrapper that sends neither field, and a daemon that knows neither, work as today._
+- _GAMEDIR-57 (not built: #1602) A told path counts only for a process proved to be that wrapper's
+  own: its id descends (SETTINGS-545's proof) from the wrapper that introduced itself on the same
+  connection, not merely from some wrapper the daemon knows. The first path told for a process is
+  the one kept, with its start time, and a later one for it is ignored; it is dropped when
+  that process is another one, when the game stops and when the run proposes
+  nothing (GAMEDIR-18). It is never written to a file._
+- _GAMEDIR-58 (not built: #1602) What the daemon can read itself wins: a told path is used only where
+  the OS refuses the daemon its own look (`EACCES`, `EPERM`). It never replaces, adds to or is
+  compared with a path the daemon read, and a process that has gone (`ENOENT`, `ESRCH`) has none._
+- _GAMEDIR-59 (not built: #1602) A told path is a candidate like the one it stands for: the folder
+  holding the AppImage, else the folder holding the program. It is judged by GAMEDIR-03 to 06,
+  offered by GAMEDIR-07 and 08, judged again by GAMEDIR-09, and covers what GAMEDIR-45 says. Being
+  told loosens no rule, and nothing in the folder is read before the player's yes._
+- _GAMEDIR-60 (not built: #1602) The question of SETTINGS-110 shows the told file in its File line, as
+  `shown` names it, with the folder warnings of SETTINGS-111 judged on it, in place of the sentence
+  of SETTINGS-368. For an AppImage it is the AppImage's file, since the program's own lies in a
+  mount that goes with the run. With no path told, the sentence stays._
+- _GAMEDIR-61 (not built: #1602) A told path may only add a warning or a refusal to what the PC
+  decides without it: one in a never-readable place (SETTINGS-104, 105) refuses the read as the
+  daemon's own look would, and none answers the question, allows a read, chooses the plugin or the
+  build, or makes the daemon open the program's file._
+- _GAMEDIR-62 (not built: #1602) The log says a path was told and not seen ("[folders] <game id>: the
+  launch wrapper says where the program's file is"). A told path reaches a screen only as `shown`
+  names it, a device that isn't paired is told nothing of it (GAMEDIR-16), and no report, link or AI
+  prompt holds it._
+
 ## Tests
 
 - **GAMEDIR-30:** `running-folders.test.ts`: the name isn't the unsalted hash, is steady within a
@@ -334,6 +381,7 @@ Nothing leaves the PC. What moves, who controls it, and where it goes:
 | The program's file path | the process table of the PC (the player's own program) | the folder rule, then the log in full; the screen as `shown` names it (home-relative, else the last part) |
 | The checked program's path (a PC game on Windows) | the daemon's own check of the running program (WINGAME-05), never the process's `exePath`, a plugin or a request | the folder rule, after the Allow only; shown as `shown` names it; the full path to the log only |
 | The `APPIMAGE` value and the declared variable's value | the program's own environment (whoever started it: the player) | only judged by the folder rule as a candidate; never shown unless it passes |
+| `programPath` and `appImagePath` in `bridge:reading` (not built, GAMEDIR-55) | the launch wrapper, so any program running as the player that can open the daemon's socket; `APPIMAGE` and `APPDIR` are the game's own environment | the daemon only, over its private socket; then the folder rule, the log, and the screen as `shown` names it |
 | The declared variable's name (`dataFolderEnv`) | the plugin (hostile): `[A-Z][A-Z0-9_]{0,63}`, never `HOME`, `PATH`, `XDG_*`, `TMP*` or a name saying it is a secret (GAMEDIR-14) | the PC's own lookup in the process's environment; the name is said on the plugin's page (GAMEDIR-54) |
 | A candidate's verdict and reason | the core's fixed words | the player's screen (the cog, any device that can open Settings) |
 | The offer's id | the core (random, per found folder) | every device that can open Settings, with the folder as `shown`; the answer carries it back |
@@ -363,3 +411,31 @@ Nothing leaves the PC. What moves, who controls it, and where it goes:
   plugin reads only the files it declared. A hard link in the folder is a plain
   file (SETTINGS-52). A game keeping `oot.o2r` in a hidden folder (`~/.local/share`, `~/.var`) isn't
   offered (GAMEDIR-04); this is chosen over listing hidden folders by name.
+
+### What a hostile launcher could make the daemon do (GAMEDIR-55 to 62, not built)
+
+The sender is any program running as the player that can open the socket (its folder is the player's
+alone, 0700). It can already read the player's files and start games; what it must not gain is the
+daemon's or the player's yes.
+
+- **Look at a folder of its choosing.** The daemon resolves the path and lists file names there
+  against the plugin's declared patterns, in a place GAMEDIR-04 and 05 allow. It opens no file. The
+  sender learns nothing from the daemon's answer that it couldn't list itself. A sender
+  can't send paths in turn for one process: the first is kept (GAMEDIR-57).
+- **Have a wrong folder offered.** "Found a folder for Doom: ~/Projects" can appear when the folder
+  holds files the plugin declares. The player sees the folder before the yes, and after it the
+  plugin's asset code gets only the declared files, in its sandbox.
+- **Put a reassuring name in the File line.** Today the question says Mabel can't see the file; a
+  false path would show a game folder with no warning. This is the one thing the change makes
+  easier. It gains no reading: the sender can read that game's memory without Mabel, and the Allow
+  is for the plugin, the game and the build (SETTINGS-108), not for the path.
+- **Stall the daemon** with a path on a hung network share: the residual risk already listed, now
+  reachable by a message.
+- **Speak for another program.** The wrapper's own id in `bridge:hello` is taken as told, so a sender
+  can introduce itself as another process of the player's and name that process's child. A sandboxed
+  program (a container, a Flatpak) can do this only if the socket was shared with it.
+
+**For the security review to decide:** whether the File line should say the path was told ("as its
+launcher says") and keep a warning beside it; whether the socket's peer id must be checked before a
+told path counts (Node gives none, so it needs another way); and whether the log should hold a told
+path in full, as it does one the daemon read.
