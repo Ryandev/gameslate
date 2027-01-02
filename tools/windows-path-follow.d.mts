@@ -6,6 +6,8 @@ export interface PluginNow {
     /** the keys of the files the version in use lists */
     reads: string[];
     waiting: { version: string; automatic: boolean } | null;
+    /** it is updated with Mabel alone, so GitHub isn't asked about it (PLUGINS-102) */
+    withMabel?: boolean;
 }
 export function fileAskKey(grant: {
     folder: string;
@@ -44,9 +46,17 @@ export function behindTheList(
     plugins: Pick<PluginNow, 'id' | 'version'>[],
     pins: Pick<ManifestPart, 'id' | 'version'>[],
 ): string[];
-export function dueAfterADay(
-    plugins: Pick<PluginNow, 'id' | 'waiting'>[],
-): { id: string; version: string }[];
+export function namedNewest(
+    requests: { pathname: string }[],
+    repos: { id: string; repo: string }[],
+): Record<string, string>;
+type PluginOnADay = Pick<PluginNow, 'id' | 'version' | 'waiting' | 'withMabel'>;
+export function aDayOn(seen: {
+    before: PluginOnADay[];
+    after: PluginOnADay[];
+    named: Record<string, string>;
+    withdrawn?: Record<string, string[]>;
+}): { came: string[]; startedAgain: string[]; wrong: string[] };
 export function asIfOff<Installed extends { plugins: object }, Checks extends object>(
     saved: { installed: Installed; checks: Checks },
     byMs: number,

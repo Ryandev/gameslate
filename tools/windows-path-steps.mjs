@@ -195,7 +195,7 @@ export async function updatesByItself(from, expected) {
     say(`updated by itself in ${Math.round((performance.now() - since) / 1000)} s`);
 }
 
-async function updateFoldersSettle(places) {
+export async function updateFoldersSettle(places) {
     const at = name => fs.existsSync(path.join(places.app, 'update', name));
     await mabel.waitFor("the new version's trial to end", () => !at('trial'), MINUTE_MS);
     if (!at('previous')) throw new Error('the version before was not kept');

@@ -2,9 +2,9 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.25.0",
+    "version": "0.26.0",
     "sdkApi": 5,
-    "minSdk": "0.59.0",
+    "minSdk": "0.67.0",
     "games": [
         {
             "id": "chrono-cross",
@@ -183,7 +183,7 @@
             "aliases": [
                 "ct"
             ],
-            "mapsSince": "0.12.0",
+            "mapsSince": "0.26.0",
             "inputs": [
                 {
                     "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -216,7 +216,7 @@
             "aliases": [
                 "xg"
             ],
-            "mapsSince": "0.9.1",
+            "mapsSince": "0.26.0",
             "inputs": [
                 {
                     "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -255,7 +255,7 @@
             "aliases": [
                 "ff7"
             ],
-            "mapsSince": "0.24.0",
+            "mapsSince": "0.26.0",
             "inputs": [
                 {
                     "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
@@ -381,7 +381,7 @@
             "aliases": [
                 "ff9"
             ],
-            "mapsSince": "0.13.2",
+            "mapsSince": "0.26.0",
             "inputs": [
                 {
                     "label": "Final Fantasy IX (US Discs 1 to 4, SLUS-01251 / 01295 / 01296 / 01297)",
@@ -544,7 +544,7 @@
             "aliases": [
                 "ff8"
             ],
-            "mapsSince": "0.25.0",
+            "mapsSince": "0.26.0",
             "inputs": [
                 {
                     "label": "Final Fantasy VIII (US Discs 1 to 4, SLUS-00892 / 00908 / 00909 / 00910)",
@@ -995,10 +995,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "79b48b82fc651f5ec286765f372314f0f3a40649177f926cbde5b0a0034f3182"
+        "sha256": "47a1278e4274cacc6616438d7e53ed43c5a55355b962be5fdd325c83ab9f1bc6"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "7c885426e7a7c1e7c02eb93add4c05f88b395e986a5efa0f9e730bcc6346388a"
+        "sha256": "97e05935203c35883db4d03b653e21f7c97f1af4e55b5e1f3f30a57eb4c7544b"
     }
 }

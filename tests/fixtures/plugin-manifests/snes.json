@@ -2,7 +2,7 @@
     "id": "snes",
     "name": "Super Nintendo",
     "author": "Ryandev",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "sdkApi": 5,
     "minSdk": "0.65.0",
     "credits": [
@@ -209,7 +209,7 @@
         },
         {
             "id": "earthbound",
-            "mapsSince": "0.10.0",
+            "mapsSince": "0.12.0",
             "title": "EarthBound",
             "aliases": [
                 "eb",
@@ -311,10 +311,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "8722f27ddc906ea075c65da40d06af87ad616e9baeb5b11b4da5b2f63d28563e"
+        "sha256": "a36e8c5207b5f7ee516a6900a99d38e4ae510c0cedc0463f7b0a36cc5eeaf53c"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "bc6c2da71d55f209fa6bdf2d97a79ec6cb5e712a2c21e1920752d95e40351d50"
+        "sha256": "30663923796baa07b085104cf0375fd15654a26a1cc2532bb8a932be881abc12"
     }
 }

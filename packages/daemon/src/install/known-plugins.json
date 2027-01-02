@@ -1780,16 +1780,16 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.25.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.25.0/ps1-0.25.0.zip",
-            "sha256": "734615599e98175efbda7f9c75c7e3447ffb73d31277f683a210b83f87af1627",
+            "version": "0.26.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.26.0/ps1-0.26.0.zip",
+            "sha256": "884b675a7ddac863d590a4f6338ebb864d68778b6c1de51e3148a10b901207b3",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.25.0",
+                "version": "0.26.0",
                 "sdkApi": 5,
-                "minSdk": "0.59.0",
+                "minSdk": "0.67.0",
                 "games": [
                     {
                         "id": "chrono-cross",
@@ -1968,7 +1968,7 @@
                         "aliases": [
                             "ct"
                         ],
-                        "mapsSince": "0.12.0",
+                        "mapsSince": "0.26.0",
                         "inputs": [
                             {
                                 "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -2001,7 +2001,7 @@
                         "aliases": [
                             "xg"
                         ],
-                        "mapsSince": "0.9.1",
+                        "mapsSince": "0.26.0",
                         "inputs": [
                             {
                                 "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -2040,7 +2040,7 @@
                         "aliases": [
                             "ff7"
                         ],
-                        "mapsSince": "0.24.0",
+                        "mapsSince": "0.26.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
@@ -2166,7 +2166,7 @@
                         "aliases": [
                             "ff9"
                         ],
-                        "mapsSince": "0.13.2",
+                        "mapsSince": "0.26.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy IX (US Discs 1 to 4, SLUS-01251 / 01295 / 01296 / 01297)",
@@ -2329,7 +2329,7 @@
                         "aliases": [
                             "ff8"
                         ],
-                        "mapsSince": "0.25.0",
+                        "mapsSince": "0.26.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy VIII (US Discs 1 to 4, SLUS-00892 / 00908 / 00909 / 00910)",
@@ -2780,11 +2780,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "79b48b82fc651f5ec286765f372314f0f3a40649177f926cbde5b0a0034f3182"
+                    "sha256": "47a1278e4274cacc6616438d7e53ed43c5a55355b962be5fdd325c83ab9f1bc6"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "7c885426e7a7c1e7c02eb93add4c05f88b395e986a5efa0f9e730bcc6346388a"
+                    "sha256": "97e05935203c35883db4d03b653e21f7c97f1af4e55b5e1f3f30a57eb4c7544b"
                 }
             }
         },
@@ -3200,14 +3200,14 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.11.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.11.0/snes-0.11.0.zip",
-            "sha256": "749a9a785ea99f12127a9a67f312a24368af2533c719caee849aff9c8b5f0000",
+            "version": "0.12.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.12.0/snes-0.12.0.zip",
+            "sha256": "779b927ee7ef4d73799b6bf875873d467d1741eb9ffc63b0e232aadc07bec271",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.11.0",
+                "version": "0.12.0",
                 "sdkApi": 5,
                 "minSdk": "0.65.0",
                 "credits": [
@@ -3414,7 +3414,7 @@
                     },
                     {
                         "id": "earthbound",
-                        "mapsSince": "0.10.0",
+                        "mapsSince": "0.12.0",
                         "title": "EarthBound",
                         "aliases": [
                             "eb",
@@ -3516,11 +3516,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "8722f27ddc906ea075c65da40d06af87ad616e9baeb5b11b4da5b2f63d28563e"
+                    "sha256": "a36e8c5207b5f7ee516a6900a99d38e4ae510c0cedc0463f7b0a36cc5eeaf53c"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "bc6c2da71d55f209fa6bdf2d97a79ec6cb5e712a2c21e1920752d95e40351d50"
+                    "sha256": "30663923796baa07b085104cf0375fd15654a26a1cc2532bb8a932be881abc12"
                 }
             }
         },
