@@ -32,7 +32,7 @@ export function startFailure(
     return { text: `Couldn't start ${command}: ${err.message}`, exit: 126 };
 }
 
-interface StartedGame {
+export interface StartedGame {
     pid: number | undefined;
     /** its exit code, to come */
     ended: Promise<number>;

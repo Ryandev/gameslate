@@ -27,6 +27,7 @@ import { nextTryOf, ToldTry, type NextTry } from './next-try.js';
 import { waitsToRestart } from './restart-wait.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
+import type { EarlyLaunch } from './early-launch.js';
 
 /** What the wrapper asks before it opens a game and while it reads one (SETTINGS-74): the block
  * file is read at each ask, so a block made after launch stops the reading within a poll. */
@@ -172,14 +173,14 @@ export function sendState(
  * The wrapper's connection to the daemon. It introduces itself on every connection (the daemon
  * reads only its descendants), and reconnects on the next tick after a daemon restart.
  */
-class DaemonLink {
+export class DaemonLink {
     private sock: net.Socket | null = null;
     private connecting = false;
+    /** what is done on each connection, once the wrapper has something to say on it: a link made
+     * before the plugins load (PLUGINLOAD-56) has nothing yet */
+    whenConnected: () => void = () => undefined;
 
-    constructor(
-        private readonly socketPath: string,
-        private readonly onConnect: () => void = () => undefined,
-    ) {
+    constructor(private readonly socketPath: string) {
         this.connect();
     }
 
@@ -213,7 +214,7 @@ class DaemonLink {
             this.connecting = false;
             this.sock = sock;
             this.send({ type: 'bridge:hello', pid: process.pid });
-            this.onConnect();
+            this.whenConnected();
         });
         sock.on('error', () => {
             sock.destroy();
@@ -465,6 +466,7 @@ export async function runLaunchWrapper(
     cmdArgs: string[],
     endpoint: IpcEndpoint,
     reading: WrapperReading,
+    early: EarlyLaunch | null = null,
 ): Promise<number> {
     const { problems } = reading;
     if (endpoint.kind === 'none') {
@@ -477,14 +479,16 @@ export async function runLaunchWrapper(
         console.error(RUN_USAGE);
         return 2;
     }
-    const { pid, ended } = startGame(command, rest);
+    /* begun before the plugins loaded, when the command could: the same game, and the same link */
+    const { pid, ended } = early?.game ?? startGame(command, rest);
 
     let game: WrappedGame | null = null;
-    const link = new DaemonLink(socketPath, () => {
+    const link = early?.link ?? new DaemonLink(socketPath);
+    link.whenConnected = () => {
         /* what it reads goes first: the daemon takes a stopped reading of a game it may read */
         game?.reannounce();
         problems.relinked();
-    });
+    };
     problems.attach(message => link.send(message));
     problems.askNextTryOf(record => nextTryOf(reading.plugins, record));
     game = new WrappedGame(reading, link);

@@ -1,4 +1,5 @@
 import os from 'node:os';
+import type { EarlyLaunch } from '../attach/early-launch.js';
 import type { DaemonPaths } from '../config/daemon-paths.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { hiddenAtStart } from '../install/install-start.js';
@@ -65,11 +66,20 @@ export interface StartLoad {
     problems: ReturnType<typeof problemsFor>;
     dev: DevWindows | undefined;
     version: string;
+    /** a `run` begun before the load: the load stops once its game has ended (PLUGINLOAD-54) */
+    early?: EarlyLaunch | null;
+}
+
+/** What `mabel run` goes on with once the plugins are loaded. */
+export interface RunStart {
+    problems: ReturnType<typeof problemsFor>;
+    door: SessionDoor;
+    early: EarlyLaunch | null;
 }
 
 /** The plugins as the command starts, with their failures going where the command keeps them. */
 export async function loadAtStart(start: StartLoad): Promise<LoadedPlugins> {
-    const { sub, paths, door, problems, dev } = start;
+    const { sub, paths, door, problems, dev, early } = start;
     return loadPlugins(paths.pluginDirs, {
         ...routeOf(sub, door),
         coreVersion: start.version,
@@ -78,6 +88,7 @@ export async function loadAtStart(start: StartLoad): Promise<LoadedPlugins> {
         isHidden: await hiddenAtStart(sub, paths, savedHidden(paths)),
         isWithdrawn: withdrawnAtStart(paths),
         gameFolders: await startingFolders(sub),
+        ...(early ? { stopped: () => early.hasEnded() } : {}),
         ...devLoad(dev),
     });
 }

@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { SDK_API } from '@mabelguide/sdk';
 import * as esbuild from 'esbuild';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -67,15 +69,21 @@ interface Ended {
     err: string;
 }
 /* `fault` is a script that runs in the same process before Mabel does */
-function mabel(args: string[], fault = ''): Promise<Ended> {
+function mabel(
+    args: string[],
+    fault = '',
+    env: Record<string, string> = {},
+    spawned: (pid: number) => void = () => undefined,
+): Promise<Ended> {
     const first = `data:text/javascript,${encodeURIComponent(fault)}`;
     const child = spawn(process.execPath, ['--import', first, bundle, ...args], {
         stdio: ['ignore', 'ignore', 'pipe'],
-        env: { PATH: process.env.PATH, HOME: dir, XDG_RUNTIME_DIR: dir },
+        env: { PATH: process.env.PATH, HOME: dir, XDG_RUNTIME_DIR: dir, ...env },
         /* one that never ends fails the test, and isn't left running */
         timeout: 30_000,
         killSignal: 'SIGKILL',
     });
+    spawned(child.pid ?? 0);
     let err = '';
     child.stderr.on('data', chunk => (err += String(chunk)));
     return new Promise(resolve => {
@@ -83,7 +91,8 @@ function mabel(args: string[], fault = ''): Promise<Ended> {
         child.on('exit', code => resolve({ code, err }));
     });
 }
-const play = (fault?: string) => mabel(['run', '--', process.execPath, '-e', GAME, log()], fault);
+const play = (fault?: string, env?: Record<string, string>) =>
+    mabel(['run', '--', process.execPath, '-e', GAME, log()], fault, env);
 
 describe('mabel run when Mabel itself fails', { timeout: 60_000 }, () => {
     it('PLUGINLOAD-42: a plugins folder that is a file: one line, and the game runs once', async () => {
@@ -146,5 +155,126 @@ process.on = function (name, ...rest) {
         const { code, err } = await mabel(['extract-assets', 'x']);
         expect(code).toBe(1);
         expect(err).toContain('Fatal Mabel error:');
+    });
+});
+
+/* a load of the plugins that takes its time, and then fails (or goes on): the folder is read, a line says so
+ * in the game's own log, the process waits `ms` (nothing else runs in it, as in a plugin's load) and a line
+ * says it is done. The folder is where Mabel looks for plugins. */
+const slowLoad = (ms: number, then = '') => `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const read = fs.readdirSync;
+fs.readdirSync = function (target, ...rest) {
+    if (String(target).endsWith('/mabel/plugins')) {
+        fs.appendFileSync(${JSON.stringify(log())}, 'load ');
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${ms});
+        fs.appendFileSync(${JSON.stringify(log())}, 'loaded ');
+        ${then}
+    }
+    return read.call(this, target, ...rest);
+};
+syncBuiltinESMExports();`;
+
+describe(
+    'mabel run starts the game before the plugins load (PLUGINLOAD-53)',
+    { timeout: 60_000 },
+    () => {
+        beforeEach(() => fs.mkdirSync(path.join(dir, '.local/share/mabel/plugins')));
+
+        it('PLUGINLOAD-53: the game is started while the plugins load, and a load that fails starts nothing twice', async () => {
+            const { code, err } = await play(slowLoad(600, "throw new Error('the load failed');"));
+            expect(code).toBe(7);
+            /* the game's first line comes before the load is done, and it runs once */
+            expect(played()).toBe('load started loaded ended ');
+            expect(err).toBe(
+                'mabel run: something in Mabel failed, so it may not read this game: the load failed\n',
+            );
+        });
+
+        it('PLUGINLOAD-53: what decides that a game goes unread is still asked first: the game starts once, before anything loads', async () => {
+            /* a path too long to reach the daemon by: the game runs unread, and no plugin is loaded at all */
+            const long = path.join(dir, 'x'.repeat(200));
+            const { code } = await play(slowLoad(600), {
+                XDG_RUNTIME_DIR: long,
+                MABEL_SOCK: path.join(long, 's'),
+            });
+            expect(code).toBe(7);
+            expect(played()).toBe('started ended ');
+        });
+    },
+);
+
+/* a stand-in game that waits for the stop: its line, and 0 */
+const STAYS = `
+const say = what => require('fs').appendFileSync(process.argv[1], what);
+say('started ');
+process.on('SIGTERM', () => { say('stopped '); process.exit(0); });
+setTimeout(() => process.exit(9), 30000);`;
+
+/* plugins, each a live file the fault below names in the log when it is read */
+function writePlugins(count: number): void {
+    const root = path.join(dir, '.local/share/mabel/plugins');
+    fs.mkdirSync(root, { recursive: true });
+    for (let index = 0; index < count; index++) {
+        const id = `tiny${index}`;
+        const folder = path.join(root, id);
+        fs.mkdirSync(folder);
+        const description = { id, packs: [], sources: [] };
+        const code = `globalThis.__gs = { describe: () => ${JSON.stringify(JSON.stringify(description))} };\n`;
+        fs.writeFileSync(path.join(folder, 'live.js'), code);
+        const game = { id: `game${index}`, title: id, builds: [] };
+        fs.writeFileSync(
+            path.join(folder, 'manifest.json'),
+            JSON.stringify({
+                id,
+                name: id,
+                version: '1.0.0',
+                sdkApi: SDK_API,
+                testedWith: ['0'],
+                code: { file: 'live.js', sha256: createHash('sha256').update(code).digest('hex') },
+                games: [game],
+            }),
+        );
+    }
+}
+const namesLiveFiles = () => `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const read = fs.readFileSync;
+fs.readFileSync = function (target, ...rest) {
+    if (String(target).endsWith('/live.js')) fs.appendFileSync(${JSON.stringify(log())}, 'live ');
+    return read.call(this, target, ...rest);
+};
+syncBuiltinESMExports();`;
+
+describe('mabel run while the plugins load (PLUGINLOAD-54, 55)', { timeout: 60_000 }, () => {
+    it('PLUGINLOAD-54: a game that has ended stops the load: the plugins after it are not loaded', async () => {
+        writePlugins(8);
+        const { code } = await mabel(['run', '--', process.execPath, '-e', ''], namesLiveFiles());
+        expect(code).toBe(0);
+        const loaded = played().split('live ').length - 1;
+        expect(loaded).toBeGreaterThan(0);
+        /* the one being loaded when the game ended is the last */
+        expect(loaded).toBeLessThanOrEqual(2);
+    });
+
+    it('PLUGINLOAD-55: a stop sent to the command while the plugins load reaches the game, and the command ends with it', async () => {
+        fs.mkdirSync(path.join(dir, '.local/share/mabel/plugins'), { recursive: true });
+        let stoppedAt = 0;
+        const { code } = await mabel(
+            ['run', '--', process.execPath, '-e', STAYS, log()],
+            slowLoad(1200),
+            {},
+            pid =>
+                void setTimeout(() => {
+                    stoppedAt = Date.now();
+                    process.kill(pid, 'SIGTERM');
+                }, 400),
+        );
+        expect(code).toBe(0);
+        expect(played()).toBe('load started loaded stopped ');
+        /* it waits for the plugin being loaded, not for all of them */
+        expect(Date.now() - stoppedAt).toBeLessThan(5_000);
     });
 });

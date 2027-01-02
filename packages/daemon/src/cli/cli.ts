@@ -19,8 +19,9 @@ import { gameOf, runUnread } from './unread-run.js';
 import { runWithoutPlugins } from './without-plugins.js';
 import { packCatalogOf, resolveGame } from './loaded-packs.js';
 import { pluginLogFor } from './plugin-log.js';
-import { loadAtStart } from './start-load.js';
+import { loadAtStart, type RunStart } from './start-load.js';
 import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
+import { beginLaunch } from '../attach/early-launch.js';
 import { runLaunchWrapper } from '../attach/launch-wrapper.js';
 import { runTicks } from '../attach/tick-pace.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
@@ -276,7 +277,7 @@ async function runWrapped(
     args: string[],
     paths: Paths,
     plugins: LoadedPlugins,
-    { problems, door }: { problems: ReturnType<typeof problemsFor>; door: SessionDoor },
+    { problems, door, early }: RunStart,
 ): Promise<number> {
     /* no desk: the daemon asks, the wrapper answers nothing */
     const control = pluginControl(paths, plugins, undefined, QUIET_HOOKS);
@@ -289,7 +290,7 @@ async function runWrapped(
     door.bind(opener.engines);
     /* the engines the load looked at the plugins in */
     opener.engines.engineDropped();
-    return runLaunchWrapper(gameOf(args), paths.ipcEndpoint, {
+    const reading = {
         /* every source whose plugin reads live: the gate judges each against the blocks as the
          * wrapper goes (SETTINGS-74) */
         plugins: control.gate().switchedOn(),
@@ -299,7 +300,8 @@ async function runWrapped(
         providers,
         hashes: imageHashes(paths),
         problems: problems.wrapper,
-    });
+    };
+    return runLaunchWrapper(gameOf(args), paths.ipcEndpoint, reading, early);
 }
 
 /* MABEL_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
@@ -346,6 +348,8 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     }
     const unread = sub === 'run' ? await runUnread(args, paths) : null;
     if (unread !== null) process.exit(unread);
+    /* the game first, then the wrapper's hello, then the plugins: a player waits for the game (PLUGINLOAD-53) */
+    const early = sub === 'run' ? beginLaunch(gameOf(args), paths.ipcEndpoint) : null;
     const asked = await runWithoutPlugins(sub, args.slice(1), {
         bundle: import.meta.url,
         configDir: paths.configDir,
@@ -360,10 +364,11 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
      * other commands keep none (docs/specs/reports.md) */
     const problems = problemsFor(sub, paths, CORE_VERSION);
     const door = new SessionDoor();
-    const plugins = await loadAtStart({ sub, paths, problems, door, dev, version: CORE_VERSION });
+    const start = { sub, paths, problems, door, dev, version: CORE_VERSION, early };
+    const plugins = await loadAtStart(start);
 
     stopForSocketPath(paths);
-    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, { problems, door }));
+    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, start));
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 

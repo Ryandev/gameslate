@@ -434,6 +434,30 @@ much". Only one game is played at a time.
   - Held by: `run-cli.test.ts`, `unread-run.test.ts`, `tests/node-floor.test.ts`, `tests/linux-install-command.test.ts`.
     _(#1513; the lead, 2027-01-01)_
 
+## A game that starts without waiting for the plugins (5)
+- **PLUGINLOAD-53** **`mabel run` starts the game first, then loads the plugins** (#1676: with 14 plugins the game
+  waited 6.4 s on a gaming PC and 54 to 64 s on a slow VM, and a player pressed Play again). What decides that a game
+  goes unread (an old Node, a socket path too long) is asked before the game starts, as before.
+  - The game is the wrapper's direct child, and has `MABEL_WRAPPED` as it had. Nothing reads it before its plugin is open
+    (PLUGINLOAD-04): the scan that matches and opens a game runs after the load, and a game that started earlier is found
+    by its first scan.
+  - It is never started twice: a fault in the load, or anywhere after the start, is said in one line and the game runs on
+    (PLUGINLOAD-42).
+  - Held by: `run-cli.test.ts`, `early-launch.test.ts`.
+- **PLUGINLOAD-54** **A game that has ended stops the load**: the plugins that were not loaded yet are left, and the
+  command ends with the game's exit code. The plugin being loaded when the game ends is the last (a plugin's own code runs
+  to its end, PLUGINLOAD-26). Held by: `run-cli.test.ts`.
+- **PLUGINLOAD-55** **A stop sent to `mabel run` while the plugins load reaches the game**: Steam's Stop (SIGTERM, SIGINT)
+  is passed on at the next turn of the command, which waits for the plugin loading now, never for all of them (the longest
+  of the 14 is 1.4 s on the development Thinkpad). The command ends with the game. Held by: `run-cli.test.ts`.
+- **PLUGINLOAD-56** **The wrapper says hello to the daemon before the plugins load**, on the one link it keeps for the
+  game's life, so the daemon knows the game's parent is a launch wrapper while the plugins load. Nothing is added to the
+  hello: it has no version, and an older daemon or wrapper takes it as before (it is the same message, sent earlier).
+  Held by: `early-launch.test.ts`.
+- **PLUGINLOAD-57** **A wrapper that is connected and has read nothing silences the "Launch it through Mabel" notice only
+  for what runs under it** (the parent links in /proc, never a name): a different game started without Mabel at the same
+  time is still named. Held by: `direct-attach-scan.test.ts`.
+
 ## Limits (7)
 
 - _PLUGINLOAD-17 (not built, **the maintainer chooses the figure**) The memory of the bundle is held

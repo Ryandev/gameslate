@@ -228,6 +228,27 @@ describe('a game running outside a launch wrapper', () => {
         ]);
     });
 
+    it('PLUGINLOAD-57: a wrapper that is connected and has read nothing leaves out the notice only for the game under it', () => {
+        /* 40 runs under the wrapper (pid 20), 50 was started without Mabel: both are the game */
+        const { direct, notices } = setup({
+            bridge: true,
+            wrappers: [wrapper],
+            pids: ['40', '50'],
+        });
+        lookTwice(direct);
+        expect(opened).toEqual([]);
+        expect(notices).toEqual([
+            'Launch Ocarina of Time through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command%',
+        ]);
+    });
+
+    it('PLUGINLOAD-57: the same wrapper with only its own game running says nothing', () => {
+        const { direct, notices } = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
+        lookTwice(direct);
+        lookTwice(direct);
+        expect(notices.filter(notice => notice !== null)).toEqual([]);
+    });
+
     it('SETTINGS-75: a blocked game is never opened, and the player is told it is blocked, not how to launch it', () => {
         matchOf = (_pid, plugins) => (plugins.includes(plugin) ? { plugin } : {});
         const { direct, notices } = setup({
