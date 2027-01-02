@@ -10,11 +10,9 @@ import {
     type MapLandmark,
     type MapTrail,
     type Position3D,
-    type PinRule,
 } from '@mabelguide/sdk';
 import {
     ASK_TAG_GLOBAL_RE,
-    isLandmarkHidden,
     makePinKey,
     nextTier,
     shortenChipText,
@@ -25,8 +23,8 @@ import {
 } from './llm.js';
 import { playerWorld } from '../map/room-units.js';
 import { chipFor, sentLabel, sentStops, waypointWords } from '../map/route-words.js';
-import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
-import { isSpent, namedItemsLacking, pinShownForReply, replyNamesKept } from './reply-filters.js';
+import type { CategoryShown } from '../map/pinVisibility.js';
+import { isSpent, namedItemsLacking, offeredPin, replyNamesKept } from './reply-filters.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
@@ -100,19 +98,18 @@ const NUDGE_KIND_SCORE: Record<string, number> = {
 const NUDGE_DEFAULT_KIND_SCORE = 26;
 
 function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameState, into: Targets) {
-    const pinRules: readonly PinRule[] = ctx.pack?.catalogue.pinRules ?? [];
-    const pinShown = pinShownForReply(ctx, state);
+    const offered = offeredPin(ctx, state);
     const spent = isSpent(ctx, state);
     for (const layer of map.layers) {
         for (const lm of layer.landmarks) {
             const kind = effectiveLandmarkKind(lm);
             if (kind === 'calibration') continue;
             if (ctx.offMapTarget && kind !== 'exit' && kind !== 'entry') continue;
-            if (isLandmarkHidden(lm, state, pinRules)) continue;
-            const tapped = lm.id === ctx.focusedLandmark?.id;
-            /* SPOILERS-25: a pin the map keeps back is never a button, whatever the model guessed */
-            const named = pinShown(lm, layer);
-            if (!tapped && !(inShownCategory(lm, ctx.categoryShown) && named)) continue;
+            const pin = offered(lm, layer);
+            if (!pin) continue;
+            /* ITEMS-105: of several pins of one id the first the Map names, as a step takes it */
+            const earlier = into.get(lm.id);
+            if (earlier && (earlier.shown || !pin.named)) continue;
             into.set(lm.id, {
                 id: lm.id,
                 label: lm.label,
@@ -122,7 +119,7 @@ function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameStat
                 objectiveId: lm.requiresObjective,
                 done: spent(lm),
                 onMap: true,
-                shown: named,
+                shown: pin.named,
             });
         }
     }

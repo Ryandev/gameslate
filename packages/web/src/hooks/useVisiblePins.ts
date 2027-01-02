@@ -7,7 +7,7 @@ import {
     type MapLandmark,
     type MapLayer,
 } from '@mabelguide/sdk';
-import { getLandmarkDoneState } from '../ai/llm.js';
+import { getLandmarkDoneState, isLandmarkHidden } from '../ai/llm.js';
 import { foughtBossPins } from '../map/bossPins.js';
 import { destinationLandmark, isSpotlit, noteLayer } from '../map/map-focus.js';
 import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
@@ -208,7 +208,11 @@ export function useVisiblePins(
     const trail = p.activeTrail?.trail ?? null;
     const spotTarget = p.spotlight?.target ?? null;
     const isSpotlighted = (lm: MapLandmark) =>
-        isSpotlit(lm, activeLayer.id, { target: spotTarget, trail });
+        isSpotlit(lm, activeLayer.id, {
+            target: spotTarget,
+            trail,
+            isHidden: pin => isLandmarkHidden(pin, gameState, pinRules),
+        });
     const actors = useLiveActors(gameState, mapOptions, activeLayer, p.mapConfig.layers);
     /* a shared floor takes no partner, and is not one of the place's own floors (MAP-509) */
     const ownCount = ownFloors(p.mapConfig.layers).length;

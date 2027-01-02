@@ -1,10 +1,11 @@
 import type { MapTrail } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { showAreaPin } from '../hooks/useViewedArea.js';
-import { oneLayerMap, pin, state } from '../testing/fixtures.js';
+import { oneLayerMap, pin, pos, state } from '../testing/fixtures.js';
 import { mapPanelProps } from '../testing/mapPanelProps.js';
 import type { TrailState } from '../session/sentTrails.js';
 import { render } from '../testing/render.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { MapPanel } from './MapPanel.js';
 import type { MapPanelProps } from './map-types.js';
 import { wayfinding } from './wayfinding.js';
@@ -25,15 +26,19 @@ const castle = (() => {
 const now = state({ locationId: 'castle', flags: { large: true }, position: null });
 
 function mapWith(over: Partial<MapPanelProps>) {
+    const gameState = over.gameState ?? now;
     const page = render(
-        <MapPanel
-            {...mapPanelProps({
-                locationId: 'castle',
-                mapConfig: castle,
-                gameState: now,
-                ...over,
-            })}
-        />,
+        underSpoilers(
+            <MapPanel
+                {...mapPanelProps({
+                    locationId: 'castle',
+                    mapConfig: castle,
+                    gameState: now,
+                    ...over,
+                })}
+            />,
+            scopeAt('found', { state: gameState }),
+        ),
     );
     const names = (selector: string) =>
         [...page.container.querySelectorAll(selector)].map(el => el.textContent?.trim());
@@ -64,12 +69,12 @@ function shownFrom(lm: typeof large, layerId: string): Partial<MapPanelProps> {
 }
 
 /** The route the app makes to a pin of the player's own place. */
-function routeTo(lm: typeof large): MapTrail | null {
+function routeTo(lm: typeof large, tappedOn?: string, map = castle): MapTrail | null {
     let made: MapTrail | null = null;
     wayfinding({
         gameState: now,
         positionRef: { current: null },
-        locMap: castle,
+        locMap: map,
         customPinsForLocation: [],
         pinName: () => undefined,
         landmarkName: shown => shown.label,
@@ -83,7 +88,7 @@ function routeTo(lm: typeof large): MapTrail | null {
         connectedClients: 1,
         flashToast: () => undefined,
         closeNudgeCard: () => undefined,
-    }).plotRouteToLandmark(lm);
+    }).plotRouteToLandmark(lm, undefined, tappedOn);
     return made;
 }
 
@@ -124,6 +129,84 @@ describe('ITEMS-105: a pin that shares its id with one on another floor', () => 
         expect(pinsOn({ activeTrail, mapConfig: second }).lit).toEqual([
             expect.stringContaining('Large hall'),
         ]);
+    });
+
+    /* one floor of a dungeon drawn as two sheets, its pins on both, each at its own place there; only
+     * the sheet the player is in is listed */
+    const sheets = (chest: Partial<typeof large>) => {
+        const made = [20, 70].map((x, nth) =>
+            oneLayerMap(
+                [pin('chest', { label: 'Chest', world: [x, 0, 50], ...chest })],
+                `sheet_${nth + 1}`,
+            ),
+        );
+        return {
+            ...oneLayerMap([]),
+            layers: made.flatMap((sheet, nth) =>
+                sheet.layers.map(floor => ({
+                    ...floor,
+                    yRange:
+                        nth === 0 ? ([0, 9] as [number, number]) : ([10, 99] as [number, number]),
+                    revealWhen: { flag: `in_sheet_${nth + 1}` },
+                })),
+            ),
+        };
+    };
+    it.each([
+        ['drawn by name', {}, 'Chest'],
+        ['drawn as a "?" for the route alone', { revealWhen: { flag: 'found' } }, '?'],
+    ])(
+        'ITEMS-105: a route to a chest on one sheet still marks it on the next: %s',
+        (_, chest, says) => {
+            const mapConfig = sheets(chest);
+            const aimedAt = mapConfig.layers[0]?.landmarks.find(lm => lm.id === 'chest');
+            if (!aimedAt) throw new Error('no chest');
+            const at = pos(0, 50, 0);
+            const shown = pinsOn({
+                mapConfig,
+                activeTrail: {
+                    trail: routeTo(aimedAt, undefined, mapConfig),
+                    seq: 1,
+                    fromAnotherScreen: true,
+                },
+                positionRef: { current: at },
+                yCoord: at.y,
+                gameState: state({
+                    locationId: 'castle',
+                    position: at,
+                    flags: { in_sheet_2: true, found: false },
+                }),
+            });
+            expect(shown.lit).toEqual([expect.stringContaining(says)]);
+        },
+    );
+
+    it('ITEMS-105: a route from a card is to the floor its pin was tapped on, though a copy is at the same spot on another', () => {
+        const twoAtOneSpot = {
+            ...oneLayerMap([]),
+            layers: ['low', 'high'].flatMap(id => oneLayerMap([{ ...large }], id).layers),
+        };
+        const floorOf = (tappedOn?: string) =>
+            routeTo({ ...large }, tappedOn, twoAtOneSpot)?.waypoints.at(-1)?.layerId;
+        expect(floorOf('high')).toBe('high');
+        expect(floorOf()).toBe('low');
+    });
+
+    it('ITEMS-105: the card of a pin on the Map says which floor it was tapped on', () => {
+        const asked: (string | undefined)[] = [];
+        const { page } = mapWith({
+            gameState: state({ locationId: 'castle', flags: { large: true }, position: null }),
+            mapConfig: { ...castle, layers: [...castle.layers].reverse() },
+            getSpotHint: lm => lm && { title: lm.label, tier1: 'Here.', landmark: lm },
+            onPlotRouteToLandmark: (_lm, floorId) => asked.push(floorId),
+        });
+        const drawn = page.container.querySelector('.map-landmark');
+        if (!(drawn instanceof HTMLElement)) throw new Error('no pin');
+        page.click(drawn);
+        const go = page.button(/Mark route/);
+        if (!go) throw new Error(`no route button: ${page.container.textContent}`);
+        page.click(go);
+        expect(asked).toEqual(['hall_2']);
     });
 
     it('ITEMS-105: a spotlight that names no floor, from another screen, is found by its id as before', () => {

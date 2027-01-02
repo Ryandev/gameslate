@@ -185,7 +185,7 @@ describe('SPOILERS-75: the routes the Map makes are made in the place it shows',
             setWaypointFromAction: (...a: unknown[]) => seen.push(['card', ...a.slice(1)]),
         };
         const routes = routesIn(way, { locationId: 'cellar' });
-        routes.onPlotRouteToLandmark(ex1);
+        routes.onPlotRouteToLandmark(ex1, 'f1');
         routes.onTriggerWayfind({
             kind: 'waypoint',
             id: 'w',
@@ -196,7 +196,8 @@ describe('SPOILERS-75: the routes the Map makes are made in the place it shows',
             world: ex1.world,
         });
         expect(seen).toEqual([
-            ['pin', 'cellar'],
+            /* and the floor the pin was tapped on (ITEMS-105) */
+            ['pin', 'cellar', 'f1'],
             ['card', true, 'cellar'],
         ]);
     });

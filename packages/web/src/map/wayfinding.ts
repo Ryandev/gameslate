@@ -78,14 +78,28 @@ function pinAt(pinId: string | undefined, placeId: string | undefined): PinAt | 
     return pinId === undefined ? undefined : { pinId, placeId };
 }
 
+/** What a route to a pin is called, and whether it carries the pin's label with it. */
+function routeName(deps: WayfindingDeps, lm: MapLandmark, custom: CustomMapPin | undefined) {
+    if (custom) return { name: lm.label, carried: true };
+    const onMap = deps.pinName(lm.id);
+    const name = onMap ?? deps.landmarkName(lm);
+    /* SPOILERS-64: a pin this map lacks carries its label, only where this level names it */
+    return { name, carried: onMap === undefined && name !== HELD_PIN_NAME };
+}
+
 /** The floor a pin is on: a note of the player's by its own, a pin of the map by where it is: the
- * pin itself (several floors may have one of its id, ITEMS-105), else its id for a copy of it, at
- * its spot first. */
-function layerOf(map: LocationMap, lm: MapLandmark, custom?: CustomMapPin) {
+ * pin itself (several floors may have one of its id, ITEMS-105), else its id for a copy of it: on
+ * the floor it was tapped on, then at its spot. */
+function layerOf(
+    map: LocationMap,
+    lm: MapLandmark,
+    { custom, tappedOn }: { custom?: CustomMapPin | undefined; tappedOn?: string | undefined } = {},
+) {
     if (custom) return map.layers.length > 0 ? noteLayer(custom, map.layers) : undefined;
     const sameSpot = (x: MapLandmark) => x.world.every((at, axis) => at === lm.world[axis]);
     return (
         map.layers.find(l => l.landmarks.includes(lm)) ??
+        map.layers.find(l => l.id === tappedOn && l.landmarks.some(x => x.id === lm.id)) ??
         map.layers.find(l => l.landmarks.some(x => x.id === lm.id && sameSpot(x))) ??
         map.layers.find(l => l.landmarks.some(x => x.id === lm.id))
     );
@@ -117,15 +131,16 @@ export function wayfinding(deps: WayfindingDeps) {
         else if (deps.connectedClients > 1) flashToast('Marked on Map screen');
     };
 
-    const plotRouteToLandmark = (lm: MapLandmark, placeId = deps.gameState?.locationId) => {
+    const plotRouteToLandmark = (
+        lm: MapLandmark,
+        placeId = deps.gameState?.locationId,
+        tappedOn?: string,
+    ) => {
         const map = deps.locMap;
         if (!map) return;
         const custom = deps.customPinsForLocation.find(cp => cp.id === lm.id);
-        const layer = layerOf(map, lm, custom);
-        const onMap = custom ? undefined : deps.pinName(lm.id);
-        const name = custom ? lm.label : (onMap ?? deps.landmarkName(lm));
-        /* SPOILERS-64: a pin this map lacks carries its label, only where this level names it */
-        const carried = custom || (onMap === undefined && name !== HELD_PIN_NAME);
+        const layer = layerOf(map, lm, { custom, tappedOn });
+        const { name, carried } = routeName(deps, lm, custom);
         const target = {
             landmarkId: lm.id,
             world: lm.world,

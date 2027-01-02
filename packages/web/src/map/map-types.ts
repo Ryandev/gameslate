@@ -183,7 +183,8 @@ export interface MapPanelProps {
     onUpgradeNudge: () => void;
     onClearOverlay: () => void;
     onRequestNudge: () => void;
-    onPlotRouteToLandmark: (lm: MapLandmark) => void;
+    /** `floorId`: the floor the pin was tapped on, for several may have one of its id */
+    onPlotRouteToLandmark: (lm: MapLandmark, floorId?: string) => void;
     /** the pin cards' "Open map" (MAP-499): which places have a map, and how to open one; none: no button */
     openPlace?: {
         hasMap: (placeId: string) => boolean;

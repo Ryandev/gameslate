@@ -274,7 +274,7 @@ export function MapPopoverLayer({
                     onAskAiAboutSpot={p.onAskAiAboutSpot}
                     onContinueNudgeInChat={p.onContinueNudgeInChat}
                     onDeleteCustomPin={p.onDeleteCustomPin}
-                    onPlotRouteToLandmark={p.onPlotRouteToLandmark}
+                    onPlotRouteToLandmark={lm => p.onPlotRouteToLandmark(lm, activeLayer.id)}
                     onTogglePinDone={p.onTogglePinDone}
                     onTriggerWayfind={p.onTriggerWayfind}
                     resolvePin={id => linkedPin(activeLayer, pins, id)}

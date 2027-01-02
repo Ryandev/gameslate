@@ -142,14 +142,25 @@ export function destinationLandmark(trail: MapTrail | null, layer: MapLayer): Ma
     return id ? (layer.landmarks.find(l => l.id === id) ?? null) : null;
 }
 
-/** Whether a pin of a floor is the spotlight's target or a stop on the route being followed: where
- * they name a floor, that floor's pin and no other of its id (ITEMS-105). */
+/** Whether a pin of a floor is the spotlight's target or a stop on the route being followed. Where
+ * they name another floor, this one's pin of the same id is a copy of it (a dungeon floor drawn as
+ * several sheets), lit too unless its pack hides it: then it is not the one meant (ITEMS-105). */
 export function isSpotlit(
     lm: MapLandmark,
     floorId: string,
-    { target, trail }: { target: PinSpotlight | null; trail: MapTrail | null },
+    {
+        target,
+        trail,
+        isHidden,
+    }: {
+        target: PinSpotlight | null;
+        trail: MapTrail | null;
+        isHidden: (lm: MapLandmark) => boolean;
+    },
 ): boolean {
-    if (target && meansFloor(target, floorId) && isTarget(lm, target)) return true;
+    const means = (at: { layerId?: string | undefined }) =>
+        meansFloor(at, floorId) || !isHidden(lm);
+    if (target && isTarget(lm, target) && means(target)) return true;
     if (!trail || trail.nudgeOnly) return false;
-    return trail.waypoints.some(w => w.landmarkId === lm.id && meansFloor(w, floorId));
+    return trail.waypoints.some(w => w.landmarkId === lm.id && means(w));
 }

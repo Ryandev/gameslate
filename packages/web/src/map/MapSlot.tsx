@@ -72,7 +72,8 @@ export function routesIn(
 ) {
     const placeId = viewed?.locationId;
     return {
-        onPlotRouteToLandmark: (lm: MapLandmark) => way.plotRouteToLandmark(lm, placeId),
+        onPlotRouteToLandmark: (lm: MapLandmark, floorId?: string) =>
+            way.plotRouteToLandmark(lm, placeId, floorId),
         onTriggerWayfind: (act: WaypointAction) => way.setWaypointFromAction(act, true, placeId),
     };
 }

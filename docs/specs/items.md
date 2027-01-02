@@ -323,12 +323,14 @@
   that the player stands on (SPOILERS-36), that the level doesn't keep back (`revealWhen`, its area,
   its cell; a pin the player ticked, and a door that is a place, as on the Map). That one pin is
   the one "Show on map" routes to or opens, its floor the one shown, and the step's picture is cut
-  there; the Map lights that floor's pin and no other of its id. A ring that waits for Next to name it
+  there. The Map lights that floor's pin, and a copy of it on another floor (a dungeon floor drawn as
+  several sheets) unless its pack hides it. A route from a pin's card is to the floor it was tapped on,
+  and a chat button takes the first pin the Map names. A ring that waits for Next to name it
   (MAP-441) is chosen by the same rules, whether or not Next names it yet. With none drawn it is the
   first that its pack doesn't hide, else the first, as with a place's only pin. A mission's, Ref
   entry's and checklist row's pin is found the same way. _(#1535: Suikoden II's headquarters, whose
   first ring was hidden, so the step had no button)_ Held by: `widgets/StepPins.test.tsx`,
-  `map/MapTwinPins.test.tsx`
+  `map/MapTwinPins.test.tsx`, `ai/reply-actions.test.ts`
 - **ITEMS-53** When the pack draws its own inventory (slot grids or counter cards on the page),
   a "Gear" list that is read and empty, or empty once what the grids show is left out
   (ITEMS-16), is left out of the page: no "Gear: 0 items" and "No gear recorded yet." under a

@@ -279,9 +279,9 @@ describe('SPOILERS-25: reply buttons name nothing the spoiler level keeps back',
         '[[WAYPOINT:shrine|Set waypoint to Hidden Shrine]]',
         '[[ASK:Hidden Shrine?|What is in the Hidden Shrine?]]',
     ].join('\n');
-    const replyAt = (level: 'left' | 'all', reveals: string[] = []) =>
+    const replyAt = (level: 'left' | 'all', reveals: string[] = [], replyText = reply) =>
         resolveTrailFromReplyOrQuery({
-            replyText: reply,
+            replyText,
             userQuery: 'Where next?',
             manifest: manifest([...palacePins, shrine]),
             state: here,
@@ -291,6 +291,12 @@ describe('SPOILERS-25: reply buttons name nothing the spoiler level keeps back',
         });
     const named = (r: ReplyResult) =>
         r.actions.map(a => (a.kind === 'waypoint' ? a.targetName : a.label));
+
+    it('marks no route to a pin the map keeps back, though the reply asks for one', () => {
+        const asked = 'Follow the line. [[TRAIL:shrine|The way there]]';
+        expect(replyAt('all', [], asked).trail?.waypoints.at(-1)?.landmarkId).toBe('shrine');
+        expect(replyAt('left', [], asked).trail).toBeNull();
+    });
 
     it('offers no waypoint to, nor question about, a pin the map keeps back', () => {
         const r = replyAt('left');
@@ -381,5 +387,37 @@ describe('SPOILERS-25: reply buttons name nothing the spoiler level keeps back',
             spoilers: scopeAt('left', { catalogue: pack.catalogue, state: atPalace }),
         });
         expect(named(r).join('\n')).not.toContain('Red Potion');
+    });
+});
+
+describe('ITEMS-105: a place with several pins of one id', () => {
+    const gate = (x: number, over: Partial<MapLandmark> = {}) =>
+        pin('gate', { label: 'Garden Gate', kind: 'poi', world: [x, 0, 300], ...over });
+    const late = { revealWhen: { flag: 'seen' } };
+    it.each<[string, MapLandmark[], number]>([
+        ['both drawn: the first, as a step takes it', [gate(300), gate(900)], 300],
+        ['the first kept back by the level: the next', [gate(300, late), gate(900)], 900],
+        ['the second kept back: the first', [gate(300), gate(900, late)], 300],
+    ])('ITEMS-105: %s', (_, gates, x) => {
+        const now = state({ position: pos(0, 0, 220), flags: { seen: false } });
+        const base = manifest([]);
+        const map = {
+            ...oneLayerMap([]),
+            layers: gates.flatMap((lm, nth) => oneLayerMap([lm], `f${nth}`).layers),
+        };
+        const r = resolveTrailFromReplyOrQuery({
+            replyText: 'Go on.\n[[WAYPOINT:gate|Set waypoint to Garden Gate]]',
+            userQuery: 'Where now?',
+            manifest: {
+                ...base,
+                locations: { ...base.locations, temple: { name: 'Palace', map } },
+            },
+            state: now,
+            maxTier: 2,
+            categoryShown: showAll,
+            spoilers: scopeAt('found', { state: now }),
+        });
+        const worlds = r.actions.flatMap(a => (a.kind === 'waypoint' ? [a.world[0]] : []));
+        expect(worlds).toEqual([x]);
     });
 });

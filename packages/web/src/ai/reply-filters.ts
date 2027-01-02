@@ -8,7 +8,8 @@ import {
     type MapLandmark,
     type MapLayer,
 } from '@mabelguide/sdk';
-import { getLandmarkDoneState, isDonePlace } from './llm.js';
+import { getLandmarkDoneState, isDonePlace, isLandmarkHidden } from './llm.js';
+import { inShownCategory } from '../map/pinVisibility.js';
 import { inLayer, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { ReplyContext } from './reply-actions.js';
 
@@ -29,6 +30,22 @@ export function pinShownForReply(ctx: SpoilerContext, state: GameState) {
     };
     return (lm: MapLandmark, layer: MapLayer) =>
         pinSpoilerView(lm, state.locationId, inLayer(seen, layer)) === 'shown';
+}
+
+/** What a pin is offered as: whether the Map draws it by name, or null where it is no button. */
+export function offeredPin(
+    ctx: SpoilerContext & Pick<ReplyContext, 'categoryShown' | 'focusedLandmark'>,
+    state: GameState,
+) {
+    const pinRules = ctx.pack?.catalogue.pinRules ?? [];
+    const pinShown = pinShownForReply(ctx, state);
+    return (lm: MapLandmark, layer: MapLayer): { named: boolean } | null => {
+        if (isLandmarkHidden(lm, state, pinRules)) return null;
+        const tapped = lm.id === ctx.focusedLandmark?.id;
+        /* SPOILERS-25: a pin the map keeps back is never a button, whatever the model guessed */
+        const named = pinShown(lm, layer);
+        return tapped || (inShownCategory(lm, ctx.categoryShown) && named) ? { named } : null;
+    };
 }
 
 /** Whether a pin is done and no place to go back to (MAP-63): a reply names no button for it. */
