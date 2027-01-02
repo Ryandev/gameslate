@@ -112,6 +112,40 @@ describe("the run's temporary folder", () => {
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
+    it('REMOTE-44: a stale folder that cannot be removed, or that vanished since the listing, never stops the setup', () => {
+        const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-suite-clear-'));
+        const now = Date.now();
+        const old = new Date(now - 2 * DAY_MS);
+        for (const name of ['gs-suite-1-aa', 'gs-suite-2-bb', 'gs-suite-3-cc']) {
+            fs.mkdirSync(path.join(parent, name));
+            fs.utimesSync(path.join(parent, name), old, old);
+        }
+        const realRm = fs.rmSync.bind(fs);
+        const realLstat = fs.lstatSync;
+        const rm = vi.spyOn(fs, 'rmSync').mockImplementation((target, options) => {
+            if (String(target).endsWith('gs-suite-1-aa'))
+                throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+            realRm(target, options);
+        });
+        const lstat = vi.spyOn(fs, 'lstatSync').mockImplementation(target => {
+            if (String(target).endsWith('gs-suite-2-bb')) {
+                realRm(target, { recursive: true, force: true });
+                throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+            }
+            return realLstat(target, { throwIfNoEntry: true });
+        });
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            expect(clearStaleSuiteFolders(parent, now)).toEqual(['gs-suite-3-cc']);
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('gs-suite-1-aa'));
+        } finally {
+            rm.mockRestore();
+            lstat.mockRestore();
+            warn.mockRestore();
+            fs.rmSync(parent, { recursive: true, force: true });
+        }
+    });
+
     it('REMOTE-43: a folder Windows still holds open is retried, then left for the next run with a line, never a failed run', () => {
         const spy = vi.spyOn(fs, 'rmSync').mockImplementation(() => {
             throw Object.assign(new Error('EPERM: held open'), { code: 'EPERM' });

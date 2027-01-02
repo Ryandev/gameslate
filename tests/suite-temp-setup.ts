@@ -14,6 +14,17 @@ export const SUITE_TEMP_MARK = /^gs-suite-\d+-[0-9a-z]+$/;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** When a folder was last changed, or undefined when another run removed it since the listing. */
+function modifiedAt(folder: string): number | undefined {
+    try {
+        return fs.lstatSync(folder).mtimeMs;
+    } catch (error) {
+        /* Recovered: a run that started with this one cleared the folder first; only that is skipped. */
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined;
+        throw error;
+    }
+}
+
 /** Removes the marked folders in `parent` that are older than a day; returns their names. */
 export function clearStaleSuiteFolders(parent: string, nowMs: number): string[] {
     const cleared: string[] = [];
@@ -21,9 +32,10 @@ export function clearStaleSuiteFolders(parent: string, nowMs: number): string[] 
         /* a real folder only: a symlink is never followed out of the temp folder */
         if (!entry.isDirectory() || !SUITE_TEMP_MARK.test(entry.name)) continue;
         const folder = path.join(parent, entry.name);
-        if (nowMs - fs.lstatSync(folder).mtimeMs <= DAY_MS) continue;
-        fs.rmSync(folder, { recursive: true, force: true });
-        cleared.push(entry.name);
+        const modifiedMs = modifiedAt(folder);
+        if (modifiedMs === undefined || nowMs - modifiedMs <= DAY_MS) continue;
+        removeRunFolder(folder);
+        if (!fs.existsSync(folder)) cleared.push(entry.name);
     }
     return cleared;
 }
