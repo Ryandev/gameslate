@@ -341,6 +341,12 @@ describe('the release the site offers', () => {
             [manifestAt('v2.6.0')]: new Response('', { status: 404 }),
         });
         expect((await lacking.release).manifestBuilds).toEqual([]);
+        /* only a 404 is a tag without the file: any other answer stops the build */
+        const broken = newest({
+            [LATEST]: out('2.6.0'),
+            [manifestAt('v2.6.0')]: new Response('', { status: 500 }),
+        });
+        await expect(broken.release).rejects.toThrow(/500/);
     });
 
     it('SITE-53: the sdk of the release must come, and be a version', async () => {

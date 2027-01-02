@@ -688,14 +688,18 @@ describe('the Proton and Windows marks are the release’s own', () => {
         delete plugin?.programs;
         return { ...data, ...(manifestBuilds ? { manifestBuilds } : {}) };
     };
-    const onMain = KNOWN.plugins.flatMap(p =>
-        p.manifest.games.flatMap(g => (g.builds ?? []).filter(b => b.kind === 'program')),
-    )[0];
+    /* a program main's list names that Proton runs: found by asking the marks, not by its name */
+    const onMain = KNOWN.plugins
+        .flatMap(p =>
+            p.manifest.games.flatMap(g => (g.builds ?? []).filter(b => b.kind === 'program')),
+        )
+        .find(b => protonOf(byManifest(b.id))[0] === true);
 
     it('SITE-63: the release’s plugins’ list names the program, whatever main’s list names', () => {
         const id = onMain?.id ?? '';
         /* main's list names a Windows program; the release's list didn't have it: no program, no mark */
-        expect(protonOf(byManifest(id))).toEqual([expect.any(Boolean)]);
+        expect(onMain).toBeDefined();
+        expect(protonOf(byManifest(id))).toEqual([true]);
         expect(protonOf(byManifest(id, []))).toEqual([false]);
         /* the release's list names one that main's doesn't */
         const only = [{ id: 'only-in-release', name: 'Game.exe', kind: 'program' }];
