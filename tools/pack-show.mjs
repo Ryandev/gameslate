@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { portPicker } from './demo-daemon.mjs';
 import { startOpenDaemon } from './demo-open-daemon.mjs';
-import { launchWebkit } from './demo-webkit.mjs';
+import { launchWebkit, withoutOwnSignals } from './demo-webkit.mjs';
 import { linkProblems } from './links-in.mjs';
 import { outGitProblem } from './pack-show-git.mjs';
 import { makeHome } from './pack-show-home.mjs';
@@ -145,12 +145,6 @@ async function writeSheets(browser, { sheets, pictures, out }) {
 }
 
 /* Safari's engine, as on the devices; `--engine chromium` where Playwright has no WebKit (macOS 13) */
-/* launched with none of Playwright's own signal handlers: it would end the process before ours has stopped the daemon */
-const OWN_SIGNALS = { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false };
-const withoutOwnSignals = engine => ({
-    launch: options => engine.launch({ ...options, ...OWN_SIGNALS }),
-    connect: (...asked) => engine.connect(...asked),
-});
 const launchEngine = name =>
     name === 'chromium'
         ? withoutOwnSignals(chromium).launch()
@@ -172,7 +166,7 @@ async function show({ options, gameId, states, home, signals }) {
         localAssetsDir: assets,
         homeDir: home,
         refuseLinks: true,
-        onStarting: stop => signals.add(stop),
+        onStarting: (stop, force) => signals.add(stop, force),
     });
     console.log(`pack-show: the daemon is up on port ${port}`);
     let browser;

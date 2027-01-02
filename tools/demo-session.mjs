@@ -53,7 +53,11 @@ const gameArg = (
 ).toLowerCase();
 const onceCheck = process.argv.includes('--smoke');
 
+/* killed at any point after this line: the temporary home goes, and the code is the shell's for the signal, never
+ * 0 (DEMO-87); the signal's handlers are in place before the first folder is made (DEMO-94) */
+const signals = stopOnSignals();
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-demo-'));
+signals.add(() => fs.rmSync(tmpHome, { recursive: true, force: true }));
 const sockPath = path.join(tmpHome, 'mabel.sock');
 /* Maps come from the player's own files (local assets), which the demo has none of: it installs
  * stand-ins for the games that have them (demo-games.mjs). */
@@ -99,9 +103,11 @@ const cleanup = () => {
         /* Best effort: a leftover temp dir is harmless. */
     }
 };
-/* killed: the daemon and the temporary home go, and the code is the shell's for the signal, never 0 (DEMO-87) */
-const signals = stopOnSignals();
-signals.add(cleanup);
+/* and from the spawn on, the daemon too; a second signal kills it by its handle (DEMO-89) */
+signals.add(cleanup, () => {
+    daemon.kill('SIGKILL');
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+});
 
 /* Room for a loaded machine: the daemon opens every plugin before it listens, 9 s of a 12 s start
  * with twelve of them on a quiet laptop, and three demos of one run passed 30 s (2026-12-29). */

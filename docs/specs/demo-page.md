@@ -343,12 +343,36 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-86** **`yarn ui:demo`, ended by SIGINT (Ctrl-C), SIGTERM or SIGHUP, leaves none of the daemons its game parts
   started** (#1620): each is stopped, its port freed and its temporary folder removed, and the run ends with the shell's
   code for the signal (130, 143, 129), never 0. It uses `tools/stop-on-signals.mjs`, as `pack-show` does (PACKSHOW-22),
-  and the record a run on the gaming PC keeps (REMOTE-36) is closed after the daemons, with the same 143. A run not
+  and the record a run on the gaming PC keeps (REMOTE-36) is closed before them (DEMO-92), with the same 143. A run not
   signalled does what it did. A test runs a stand-in tool that makes the same calls (`gameParts` with the real
   `startOpenDaemon`), kills it with each signal, and holds that no daemon, open port or folder is left.
 - **DEMO-87** **`yarn demo`, ended by SIGINT, SIGTERM or SIGHUP, stops its daemon and removes its temporary folder**
   and ends with 130, 143 or 129 (it ended with 0 on SIGINT and SIGTERM, and did nothing on SIGHUP). A test runs the
   real script over a stand-in daemon and kills it with each signal.
+- **DEMO-89** **A stop registered once the tool is stopping runs at once, and the exit waits for it; a second signal
+  kills what a first one did not stop** (#1626). A daemon started as the signal came (the list of stops is taken once) was
+  left. A stop that hangs held the tool for good, and a second Ctrl-C did nothing. A second signal runs the `force` each
+  stop was registered with (SIGKILL by the recorded handle, and the daemon's folder removed) and ends the tool at once
+  with the first signal's code (130, 143 or 129). A test holds each on `stopOnSignals` with a made-up target, and a real
+  tool whose daemon ignores SIGTERM is ended by a second one, its daemon and folder gone.
+- **DEMO-90** **`yarn ui:demo`'s game parts (the shell's and the main games) register the session they spawn with the
+  run's signals the moment it is spawned** (#1626): killed, its session, daemon and temporary home are stopped, and the
+  run ends with 130, 143 or 129 (`partMaker`, `tools/demo-part.mjs`). A test runs a part over the real `startDemo` and
+  the real session script, kills it with SIGTERM once the daemon is up, and holds that none is left.
+- **DEMO-91** **`yarn ui:demo` starts its browsers with none of Playwright's own signal handlers** (`withoutOwnSignals`):
+  Playwright ended the tool on Ctrl-C, 0.2 s after it, with 130, before the daemon was stopped and its home removed. A
+  test opens a real Chromium under a tool with a daemon, sends SIGINT, and holds that the daemon and home are gone.
+- **DEMO-92** **A run's progress record is closed the moment the signal is heard, before any daemon is stopped**: a part
+  that fails because its daemon was stopped is the stop's doing, and the record must stay one the run may resume from
+  (REMOTE-36). A test stops a daemon that fails a part while stopping, and holds that the record lists no failure.
+- **DEMO-93** **`tools/measure-daemon.mjs --each-plugin` registers each run it starts with its signals**: it no longer
+  waits for a run in a block that no signal reaches; killed, it stops the run and ends with 130, 143 or 129, and starts
+  no other. A test kills it in the middle of a run over a stand-in bundle.
+- **DEMO-94** **`yarn demo` takes its signals before it makes its temporary home**, so a signal at any moment after
+  that removes the folder and ends with the shell's code, never by the default of the signal with the folder left.
+  A test kills the real script the moment its folder appears.
+- **DEMO-95** **The environment a daemon of these tools is given drops every `GIT_*` of the caller** (with `MABEL_*` and
+  `XDG_*`): a commit hook's `GIT_DIR` would point the daemon's git calls at the caller's repo. A test holds it.
 - **DEMO-88** **`tools/measure-daemon.mjs`, ended by SIGINT, SIGTERM or SIGHUP, stops the daemon it started and removes
   its temporary folder**, and ends with 130, 143 or 129. A test runs the real tool over a stand-in bundle and kills it
   with each signal.

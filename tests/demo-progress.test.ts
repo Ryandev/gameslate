@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { partsLine } from '../tools/demo-parts.mjs';
+import { stopOnSignals } from '../tools/stop-on-signals.mjs';
 import * as demoSide from '../tools/demo-progress.mjs';
 import type { DemoPart, Kept } from '../tools/demo-progress.mjs';
 import { PROGRESS_FILE, readProgress } from '../tools/remote-check-demo.mjs';
@@ -15,7 +16,7 @@ import { KEPT_ENV, keptEnv, type Progress } from '../tools/remote-check-resume.m
  * browser: the parts are made up, and WebKit is a fake that answers or doesn't.
  */
 
-const { demoProgress, watchWebkit, buildSum, readKept, writeProgress } = demoSide;
+const { demoProgress, watchWebkit, buildSum, readKept, writeProgress, progressHere } = demoSide;
 const dirs: string[] = [];
 const tmp = () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-progress-'));
@@ -457,5 +458,50 @@ describe("the runner's reading of it", () => {
         ].map(text => source.indexOf(text));
         expect(steps).not.toContain(-1);
         expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    });
+});
+
+describe('a run that is stopped (DEMO-92)', () => {
+    it('DEMO-92: closes its record the moment the signal is heard, before a daemon is stopped', async () => {
+        const root = tmp();
+        for (const dir of ['packages/web/dist', 'dist'])
+            fs.mkdirSync(path.join(root, dir), { recursive: true });
+        fs.writeFileSync(path.join(root, 'dist/a.js'), 'a');
+        const before = process.env[KEPT_ENV];
+        process.env[KEPT_ENV] = JSON.stringify({ build: B1, passed: [] });
+        try {
+            const target = new EventEmitter();
+            const exits: number[] = [];
+            const signals = stopOnSignals({
+                target,
+                exit: code => void exits.push(code),
+                say: () => {},
+            });
+            const webkit = { inUse: () => false, answers: () => Promise.resolve(true) };
+            const progress = progressHere(
+                root,
+                [{ name: 'game', run: () => Promise.resolve() }],
+                webkit,
+                signals,
+            );
+            /* a daemon that fails the part it served as it is stopped */
+            signals.add(async () => {
+                await progress
+                    .part({
+                        name: 'game',
+                        run: () => Promise.reject(new Error('its daemon was stopped')),
+                    })
+                    .run()
+                    .catch(() => {});
+                await progress.settled();
+            });
+            target.emit('SIGTERM');
+            await vi.waitFor(() => expect(exits).toEqual([143]));
+            const written = readProgress(root);
+            expect(written?.failed).toEqual([]);
+        } finally {
+            if (before === undefined) delete process.env[KEPT_ENV];
+            else process.env[KEPT_ENV] = before;
+        }
     });
 });

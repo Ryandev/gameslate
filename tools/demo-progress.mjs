@@ -302,9 +302,10 @@ export function progressHere(root, parts, webkit, signals) {
         write: text => kept && writeProgress(root, text),
         say: line => kept && console.log(line),
     });
-    /* with the run's `signals` (DEMO-86) the daemons are stopped before this record is closed, and the code is the
-     * same 143; on its own, as before */
-    if (kept && signals !== undefined) signals.add(() => progress.stop());
+    /* with the run's `signals` the record is closed the moment the signal is heard, before any daemon is stopped (DEMO-92):
+     * a part that fails because its daemon went is the stop's doing, not a failure the run may not resume from
+     * (REMOTE-36); the code is the same 143. On its own, as before */
+    if (kept && signals !== undefined) signals.first(() => progress.stop());
     else if (kept)
         process.on('SIGTERM', () => {
             progress.stop();

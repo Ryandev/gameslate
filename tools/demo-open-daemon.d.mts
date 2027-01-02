@@ -19,7 +19,7 @@ export function startOpenDaemon(options: {
     localAssetsDir?: string;
     homeDir?: string;
     refuseLinks?: boolean;
-    onStarting?: (stop: () => Promise<void>) => void;
+    onStarting?: (stop: () => Promise<void>, force: () => void) => void;
 }): Promise<{
     url: string;
     play: (gameId: string, frame?: object) => Promise<void>;

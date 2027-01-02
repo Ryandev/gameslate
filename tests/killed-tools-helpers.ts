@@ -68,3 +68,19 @@ export function startTool(script: string, args: string[], env: Record<string, st
         },
     };
 }
+
+/** `ended` or, when the tool has not ended in `ms`, a failure saying so: a tool that ignores a signal fails its test. */
+export async function endedWithin(ended: Promise<number | null>, ms = 20_000) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+            () => reject(new Error(`the tool had not ended ${ms} ms after the signal`)),
+            ms,
+        );
+    });
+    try {
+        return await Promise.race([ended, late]);
+    } finally {
+        clearTimeout(timer);
+    }
+}

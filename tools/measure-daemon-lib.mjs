@@ -116,15 +116,18 @@ export function growth(samples) {
     };
 }
 
+/* `GIT_*` too (DEMO-95): a hook's `GIT_DIR` and `GIT_INDEX_FILE` would point a daemon's git calls at the caller's repo */
+const DROPPED = ['MABEL_', 'XDG_', 'GIT_'];
+
 /**
- * The environment of the measured daemon: nothing of the caller's `MABEL_*` or `XDG_*`, and every
+ * The environment of the measured daemon: nothing of the caller's `MABEL_*`, `XDG_*` or `GIT_*`, and every
  * folder it could read or write under the throwaway `home` (on Windows too: its home is `USERPROFILE`, and its
  * app data `APPDATA` and `LOCALAPPDATA`), so the player's own folders (pairing included) are never opened;
  * then the tool's own `MABEL_*` on top (PACKSHOW-15, 23).
  */
 export function measuredEnv(callers, home, own) {
     const kept = Object.fromEntries(
-        Object.entries(callers).filter(([k]) => !k.startsWith('MABEL_') && !k.startsWith('XDG_')),
+        Object.entries(callers).filter(([k]) => !DROPPED.some(prefix => k.startsWith(prefix))),
     );
     return {
         ...kept,

@@ -409,8 +409,8 @@ export function gameParts(
                         root,
                         plugin,
                         port: await nextPort(),
-                        onStarting: stop => {
-                            drop = signals?.add(stop) ?? drop;
+                        onStarting: (stop, force) => {
+                            drop = signals?.add(stop, force) ?? drop;
                         },
                     });
                     const stopped = {
