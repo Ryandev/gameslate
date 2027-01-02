@@ -37,6 +37,7 @@ let tmp = '';
 let server: http.Server | null = null;
 let port = 0;
 let ctx: HttpContext;
+let linkMade: boolean[] = [];
 
 function request(
     target: string,
@@ -92,6 +93,19 @@ beforeAll(async () => {
     write('local/g/icons/data.bin', '<svg id="b"/>');
     fs.symlinkSync(path.join(tmp, 'secret.txt'), path.join(tmp, 'local/g/icons/leak.svg'));
     fs.symlinkSync(path.join(tmp, 'local/g/icons/data.bin'), path.join(tmp, 'local/g/icons/b.svg'));
+    const links: Array<{ target: string; link: string; type: fs.symlink.Type }> = [
+        { target: 'local/g/.hidden', link: 'local/g/plain-dir', type: 'junction' },
+        { target: 'local/g/.last-run-times.json', link: 'local/g/plain.json', type: 'file' },
+    ];
+    linkMade = links.map(({ target, link, type }) => {
+        try {
+            fs.symlinkSync(path.join(tmp, target), path.join(tmp, link), type);
+            return true;
+        } catch {
+            /* Recovered: a system that refuses links (Windows without the right) skips the link part */
+            return false;
+        }
+    });
     ctx = {
         policy: policy(),
         webDistDir: path.join(tmp, 'web'),
@@ -243,6 +257,26 @@ describe('/local-assets', () => {
         const res = await request(target);
         expect(res.status).toBe(404);
         expect(res.body).toBe('Not Found');
+    });
+});
+
+describe('/local-assets: the rule looks at the real name', () => {
+    it.each([
+        [0, '/local-assets/g/plain-dir/x.svg', '/local-assets/g/.hidden/x.svg'],
+        [1, '/local-assets/g/plain.json', '/local-assets/g/.last-run-times.json'],
+    ])(
+        'answers 404 for a plain name that leads to a dot-named file (%i)',
+        async (at, link, own) => {
+            const asked = linkMade[at] === true ? [link, own] : [own];
+            const statuses = await Promise.all(
+                asked.map(async target => (await request(target)).status),
+            );
+            expect(statuses.every(status => status === 404)).toBe(true);
+        },
+    );
+
+    it('still serves a plain file', async () => {
+        expect((await request('/local-assets/g/icons/a.svg')).status).toBe(200);
     });
 });
 

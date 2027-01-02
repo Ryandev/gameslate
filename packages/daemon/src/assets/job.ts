@@ -26,7 +26,7 @@ import {
 import { listAssets, openSandbox } from './job-listing.js';
 import { localBuilder, type AssetBuilder } from './renewing-sandbox.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
-import { RunClock } from './run-times.js';
+import { dropEarlierTimes, RunClock } from './run-times.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
 import { AssetWriter } from './writer.js';
@@ -172,6 +172,8 @@ interface Run {
     putOffIds: Set<string>;
     /** the run's own waiting, kept when it ends (MAP-653) */
     clock: RunClock;
+    /** how many parts were stale when the run began: none, and it keeps the earlier times */
+    staleParts: number;
 }
 
 /* One part built and stored, or failed; false when the PC was too busy for it, and it is neither. */
@@ -434,6 +436,8 @@ export async function runAssetJob(
     hooks: Hooks,
     { webp = null, parallel, tryAgainMs = TRY_AGAIN_MS }: RunOptions = {},
 ): Promise<JobResult> {
+    /* the run's first line: what comes after it (listing, hashing) is the player's wait too */
+    const clock = new RunClock(job.timesNow, job.firstLocation ?? null);
     const engine = engineKeeper(quickJs);
     const open = async () => openSandbox(await engine(), job, hooks.log);
     const opened = await patiently(open, hooks, tryAgainMs);
@@ -469,9 +473,13 @@ export async function runAssetJob(
             current: new Set(),
             tryAgainMs,
             putOffIds: new Set(),
-            clock: new RunClock(job.timesNow, job.firstLocation ?? null),
+            clock,
+            staleParts: 0,
         };
         const { stale, kept } = sortOut(run, assets);
+        /* a run that builds replaces the times, so one cut short leaves none rather than an earlier
+         * run's; a run with nothing stale leaves the last good ones (MAP-653) */
+        run.staleParts = dropEarlierTimes(job.outDir, stale.length);
         /* the player's place first, so its map is stored while the rest build (MAP-51) */
         const queue = currentLocationFirst(stale, job.firstLocation);
         hooks.watchPlace?.(place => {

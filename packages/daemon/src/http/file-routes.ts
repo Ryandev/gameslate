@@ -166,9 +166,21 @@ function hiddenName(rel: string): boolean {
         /* Recovered: malformed percent-encoding names no file; safeStaticFile answers 404 for it */
         return false;
     }
-    return decoded
-        .split(/[\\/]/)
-        .some(part => part.startsWith('.') && part !== '.' && part !== '..');
+    return hasDotPart(decoded);
+}
+
+const hasDotPart = (text: string): boolean =>
+    text.split(/[\\/]/).some(part => part.startsWith('.') && part !== '.' && part !== '..');
+
+/* The same rule on the real name of a file that is there: its real path under the real root. */
+function hiddenRealName(root: string, file: string): boolean {
+    try {
+        const real = fs.realpathSync.native(file);
+        return hasDotPart(path.relative(fs.realpathSync.native(root), real));
+    } catch {
+        /* Recovered: a file whose real name cannot be read is not sent */
+        return true;
+    }
 }
 
 /* Maps, icons and renders extracted from the player's own files (never committed). Re-extraction
@@ -179,10 +191,11 @@ function serveLocalAsset(
     root: string,
     rel: string,
 ): void {
+    const file = hiddenName(rel) ? null : safeStaticFile(root, rel);
     serveRevalidated(
         req,
         res,
-        hiddenName(rel) ? null : safeStaticFile(root, rel),
+        file !== null && hiddenRealName(root, file) ? null : file,
         PLUGIN_FILES_HEADERS,
     );
 }

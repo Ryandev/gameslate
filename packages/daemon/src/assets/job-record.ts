@@ -1,8 +1,11 @@
+import createDebug from 'debug';
 import type { LocalManifest } from '@mabelguide/sdk';
 import { recordRun, type AssetCode } from './build-record.js';
 import type { JobResult } from './job.js';
 import { writeRunTimes, type RunClock } from './run-times.js';
 import type { AssetStamps } from './stamps.js';
+
+const debug = createDebug('mabel:assets');
 
 /* What a run writes down when it ends: the build record (SETTINGS-46) and its times (MAP-653). */
 
@@ -12,13 +15,14 @@ export interface RecordedRun {
     result: JobResult;
     stamps: AssetStamps;
     clock: RunClock;
+    staleParts: number;
 }
 
 /** How a run ended. Any failed asset fails it: `extract-assets` exits 1, the cog says Failed.
  * Undeclared pin categories don't: they set only `extract-assets`' exit code (exitCodeOf). */
-export function runOutcome(r: JobResult): 'done' | 'failed' | 'cancelled' {
-    if (r.cancelled) return 'cancelled';
-    return r.failed > 0 ? 'failed' : 'done';
+export function runOutcome(result: JobResult): 'done' | 'failed' | 'cancelled' {
+    if (result.cancelled) return 'cancelled';
+    return result.failed > 0 ? 'failed' : 'done';
 }
 
 /* Whether the run lists exactly what it built. Without recorded entries (first run, or older
@@ -54,5 +58,16 @@ export function recordJobRun(run: RecordedRun, hadMaps: boolean, written: LocalM
         assetCode,
         new Date(),
     );
-    writeRunTimes(outDir, run.clock.times());
+    if (run.staleParts === 0) return;
+    try {
+        writeRunTimes(outDir, run.clock.times());
+    } catch (error) {
+        /* Recovered: the times are read by a person only, so a file that cannot be written leaves
+         * the run's outcome as it was recorded; the next run that builds writes them again */
+        debug('the run times were not written: %s', errorCode(error));
+    }
+}
+
+function errorCode(error: unknown): string {
+    return error instanceof Error && 'code' in error ? String(error.code) : 'unknown';
 }

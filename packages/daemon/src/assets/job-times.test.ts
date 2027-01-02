@@ -2,12 +2,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadQuickJs } from '@mabelguide/sdk/host';
 import { runAssetJob, type JobEvent } from './job.js';
-import { readRunTimes } from './run-times.js';
+import { readRunTimes, writeRunTimes } from './run-times.js';
+import { AssetWriter } from './writer.js';
 
 /* What a finished run keeps of its own waiting (MAP-653 to MAP-655). */
+
+afterEach(() => vi.restoreAllMocks());
 
 let quickJs: QuickJSWASMModule;
 beforeAll(async () => {
@@ -38,6 +41,7 @@ async function build(opts: {
     dir?: string;
     firstLocation?: string | null;
     cancelAfter?: number;
+    afterEvent?: (event: JobEvent) => void;
     onPlace?: (enter: (place: string | null) => void) => void;
     timesNow?: () => number;
     builders?: number;
@@ -63,7 +67,10 @@ async function build(opts: {
             timesNow: opts.timesNow,
         },
         {
-            onEvent: event => events.push(event),
+            onEvent: event => {
+                events.push(event);
+                opts.afterEvent?.(event);
+            },
             isCancelled: () =>
                 events.filter(event => event.kind === 'built').length >
                 (opts.cancelAfter ?? Infinity),
@@ -112,7 +119,7 @@ describe('the times a finished run keeps', () => {
             firstPlaceAfterMs: 100,
             ownPlaceAfterMs: 100,
         });
-        /* m3 was kept by the cancelled run, so this run lands m1 and m2 but not the player's place */
+        /* the cancelled run stored m1 and m3 (the player's place first) and stopped before m2; this run keeps m1 and m3, so this run lands only m2, and not the player's place */
         const second = await build({
             dir: first.dir,
             firstLocation: 'm3',
@@ -140,13 +147,19 @@ describe('the times a finished run keeps', () => {
 
     it('MAP-655: a place an earlier run stored and this one kept lands nothing here', async () => {
         const first = await build({ firstLocation: null });
+        /* one part stale again, the player's place kept: it lands nothing in this run */
+        const stamps = path.join(first.out, '.extract-stamps.json');
+        const text: string = fs.readFileSync(stamps, 'utf8');
+        const parsed: { assets: Record<string, unknown> } = JSON.parse(text);
+        delete parsed.assets.m1;
+        fs.writeFileSync(stamps, JSON.stringify(parsed));
         const second = await build({
             dir: first.dir,
             firstLocation: 'm2',
             timesNow: steppingClock(),
         });
         expect(readRunTimes(second.out)).toMatchObject({
-            firstPlaceAfterMs: null,
+            firstPlaceAfterMs: 100,
             ownPlaceAfterMs: null,
         });
     });
@@ -163,5 +176,93 @@ describe('the times a finished run keeps', () => {
             'schemaVersion',
         ]);
         expect(fs.existsSync(path.join(out, '.last-run-times.json'))).toBe(true);
+    });
+
+    it("MAP-653: a run that throws leaves no times rather than an earlier run's, and the error surfaces", async () => {
+        const first = await build({ firstLocation: 'm1' });
+        expect(readRunTimes(first.out)).not.toBeNull();
+        vi.spyOn(AssetWriter.prototype, 'finish').mockImplementation(() => {
+            throw new Error('the lists could not be written');
+        });
+        fs.rmSync(path.join(first.out, '.extract-stamps.json'));
+        await expect(build({ dir: first.dir, firstLocation: 'm1' })).rejects.toThrow(
+            'the lists could not be written',
+        );
+        expect(readRunTimes(first.out)).toBeNull();
+    });
+
+    it('MAP-653: a run with nothing stale keeps the last good times', async () => {
+        const first = await build({ firstLocation: 'm1', timesNow: steppingClock() });
+        const earlier = readRunTimes(first.out);
+        expect(earlier?.firstPlaceAfterMs).toBe(100);
+        await build({ dir: first.dir, firstLocation: 'm1' });
+        expect(readRunTimes(first.out)).toEqual(earlier);
+    });
+
+    it('MAP-653: a times file that cannot be written does not turn a done run into a failed one', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-times-'));
+        fs.mkdirSync(path.join(dir, 'out', '.last-run-times.json'), { recursive: true });
+        const { out } = await build({ dir, firstLocation: 'm1' });
+        const record: unknown = JSON.parse(
+            fs.readFileSync(path.join(out, '.last-build.json'), 'utf8'),
+        );
+        expect(record).toMatchObject({ lastRun: { outcome: 'done' } });
+    });
+
+    it("MAP-653: the clock starts at the run's first line, before the parts are listed", async () => {
+        const order: string[] = [];
+        await build({
+            firstLocation: 'm1',
+            timesNow: () => {
+                order.push('clock');
+                return 0;
+            },
+            afterEvent: event => order.push(event.kind),
+        });
+        expect(order[0]).toBe('clock');
+        expect(order.indexOf('clock')).toBeLessThan(order.indexOf('listed'));
+    });
+
+    it('MAP-655: a place that landed before the player walked into it leaves its time empty', async () => {
+        let enter: (place: string | null) => void = () => {};
+        const { out } = await build({
+            firstLocation: null,
+            timesNow: steppingClock(),
+            onPlace: move => {
+                enter = move;
+            },
+            afterEvent: event => {
+                if (event.kind === 'built' && event.id === 'm2') enter('m1');
+            },
+        });
+        expect(readRunTimes(out)).toMatchObject({ firstPlaceAfterMs: 100, ownPlaceAfterMs: null });
+    });
+});
+
+describe('writing the times', () => {
+    it('MAP-653: a write that fails midway leaves the earlier file whole and no temp file', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-times-write-'));
+        const earlier = {
+            schemaVersion: 1 as const,
+            began: '2027-01-01T00:00:00.000Z',
+            firstPlaceAfterMs: 1,
+            ownPlaceAfterMs: null,
+            builders: 1,
+        };
+        writeRunTimes(dir, earlier);
+        expect(() =>
+            writeRunTimes(
+                dir,
+                { ...earlier, began: '2027-01-02T00:00:00.000Z' },
+                {
+                    writeFile: (file, text) => {
+                        fs.writeFileSync(file, text.slice(0, 10));
+                        throw new Error('the disk is full');
+                    },
+                },
+            ),
+        ).toThrow('the disk is full');
+        expect(readRunTimes(dir)).toEqual(earlier);
+        expect(fs.readdirSync(dir)).toEqual(['.last-run-times.json']);
     });
 });
