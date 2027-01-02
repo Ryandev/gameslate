@@ -95,6 +95,13 @@ code names neither `/proc` nor kernel32.
 - **OSPROC-21** A program whose answer can change while it runs is never remembered: Wine's own
   programs (the game's PE is mapped into them after they start), an emulator (its game loads
   later), and any program the look found something in.
+- **OSPROC-22** The look reads a program's memory map, where Wine's Windows images show, only of a
+  program that can hold one: a file or folder that names Wine or Proton, a Windows file (`.exe`),
+  or a program whose arguments name one. A native program's map is not read (it was the largest
+  part of a look, #1629).
+- **OSPROC-23** A look finds what it found when every map was read: a native program, a game under
+  Wine or Proton, and a Windows emulator's own file under Wine give the same plugin, or none, as
+  before OSPROC-22.
 
 ## Security design (`.claude/rules/security-design.md`)
 
