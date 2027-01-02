@@ -4,6 +4,8 @@ import type { Features } from '../support-features-schema.js';
 import { countProblem, type RecordedCount } from '../support-count-schema.js';
 import { builtCatalogue, builtSample } from '../testing/sample-built.js';
 import type { Catalogue } from '../../catalogue/catalogue.js';
+import { guardNotNull } from '../../guard.js';
+import type { MapLandmark } from '../../registry.js';
 import type { CatalogueMission } from '../../catalogue/missions.js';
 import { NOT_IN_GAME } from '../full-list/not-in-game.js';
 import {
@@ -77,6 +79,48 @@ describe('the count of the full list', () => {
         const found = countFullList({ catalogue: builtCatalogue(), built });
         expect(found['ref.enemyPictures']?.have).toBe(1);
         expect(found['map.enemyPictures']?.missing).toEqual(['Imp']);
+    });
+
+    describe('SUPPORT-64: a person whose pin changes its name once met is one person', () => {
+        const peopleWith = (extra: MapLandmark[]) => {
+            const built = builtSample();
+            const layer = built.locations['keep']?.map?.layers[0];
+            guardNotNull(layer, 'the sample has a keep floor');
+            layer.landmarks.push(...extra);
+            return countFullList({ catalogue: builtCatalogue(), built })['map.people'];
+        };
+        const seller = (id: string, label: string, hiddenWhen: MapLandmark['hiddenWhen']) => ({
+            id,
+            label,
+            kind: 'npc' as const,
+            world: [5, 0, 5] satisfies MapLandmark['world'],
+            hiddenWhen,
+        });
+        const met = { flag: 'met' };
+
+        it('a plain word before the meeting and the name after, at one spot, are one', () => {
+            const found = peopleWith([
+                seller('m1', 'Shop', met),
+                seller('m2', 'Gareth', { not: met }),
+            ]);
+            expect(found).toEqual({ have: 3, listed: 3, missing: [] });
+        });
+
+        it('two people at one spot whose conditions do not shut each other out stay two', () => {
+            const found = peopleWith([
+                seller('m1', 'Shop', { flag: 'a' }),
+                seller('m2', 'Gareth', { flag: 'b' }),
+            ]);
+            expect(found?.listed).toBe(4);
+        });
+
+        it('two people side by side, each with a condition, stay two', () => {
+            const found = peopleWith([
+                seller('m1', 'Shop', met),
+                { ...seller('m2', 'Gareth', { not: met }), world: [9, 0, 5] },
+            ]);
+            expect(found?.listed).toBe(4);
+        });
     });
 
     it('SUPPORT-50: a list on the Map is out of the rows that say a place, and the rest are told', () => {

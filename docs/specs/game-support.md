@@ -240,6 +240,11 @@ hand by someone who built none of them (#1320):
   manual, the Manual ids that need a page's kind (`ref.moveButtons`, `ref.storySoFar`, `ref.backstory`,
   `ref.people`, `ref.fillsInAsYouPlay`), and `ref.people` when no entry of a people page has a portrait,
   each by the ids the record answers, with the reason.
+- **SUPPORT-64** `map.people` and `map.peoplePictures` count two people's pins at one spot of one floor as
+  one person when one's `hiddenWhen` is the `{ not }` of the other's (a seller's plain word before you meet
+  them, their name after): the first in the list names both. Two people side by side, or at one spot with
+  conditions that don't shut each other out, stay two (#1584). The counts of items and ship parts are not
+  looked at by this rule.
 - _SUPPORT-61a (not built: #1320, needs a design of what a game's total is) One entry or a short list is
   enough for a yes (`missions.side`, `items.carried`, `items.counts`, `chat.knowsYourGame`,
   `missions.collectibles`, `missions.main`); an icon on each enemy makes `ref.people` a yes; `items.counts`

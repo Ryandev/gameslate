@@ -1,5 +1,6 @@
 import { actorLabelToSlug } from '../../map/actor-slug.js';
 import { BOSS_CATEGORY, findPinPicture, hasBossPicture } from '../../map/pin-picture.js';
+import type { Condition } from '../../condition.js';
 import { pinRuleMatchesAt } from '../../map/pins.js';
 import { effectiveLandmarkKind, type LandmarkKind, type MapLandmark } from '../../registry.js';
 import {
@@ -14,6 +15,7 @@ import {
 
 interface PlacedPin {
     pin: MapLandmark;
+    floor: string;
     kind: LandmarkKind;
     /** the place it is drawn in; undefined on a floor every place shares */
     place: string | undefined;
@@ -43,13 +45,34 @@ function pinsOf(built: BuiltGame): PlacedPin[] {
         const key = `${floor}\n${pin.id}`;
         /* a goal's mark stands for the step, beside the thing's own */
         if (pin.goal === undefined && !seen.has(key))
-            seen.set(key, { pin, kind: effectiveLandmarkKind(pin), place, placeName });
+            seen.set(key, { pin, floor, kind: effectiveLandmarkKind(pin), place, placeName });
     };
     for (const [place, { map, name }] of Object.entries(built.locations))
         for (const layer of map?.layers ?? [])
             for (const pin of layer.landmarks) add(pin, layer.id, place, name);
     for (const layer of built.sharedLayers) for (const pin of layer.landmarks) add(pin, layer.id);
     return [...seen.values()];
+}
+
+const sameCondition = (a: Condition, b: Condition): boolean =>
+    JSON.stringify(a) === JSON.stringify(b);
+const shutOutBy = (a: Condition, b: Condition): boolean =>
+    ('not' in a && sameCondition(a.not, b)) || ('not' in b && sameCondition(b.not, a));
+
+/* What a person is counted under. Two pins at one spot, one hidden when the other shows (a seller's
+   "Shop" before you meet them, their name after), are one person: the first in the list names both. */
+function personName(p: PlacedPin, all: readonly PlacedPin[]): string {
+    const { hiddenWhen } = p.pin;
+    if (hiddenWhen === undefined) return p.pin.label;
+    const twin = all.find(
+        q =>
+            q.floor === p.floor &&
+            q.pin.world.every((v, i) => v === p.pin.world[i]) &&
+            q.pin.hiddenWhen !== undefined &&
+            shutOutBy(hiddenWhen, q.pin.hiddenWhen),
+    );
+    if (twin === undefined) return p.pin.label;
+    return all.indexOf(twin) < all.indexOf(p) ? twin.pin.label : p.pin.label;
 }
 
 /* a category whose pins are marked with one of these is of things to take, not of doors or levers */
@@ -83,14 +106,16 @@ export function countPins({ catalogue, built }: FullCountInput): FoundCounts {
     };
     const ofKind = (kind: LandmarkKind) => pins.filter(p => p.kind === kind);
     const bosses = pins.filter(p => p.pin.category === BOSS_CATEGORY);
+    const people = ofKind('npc');
+    const named = (p: PlacedPin) => personName(p, people);
     const spots = pins.filter(p => p.kind === 'poi' || p.kind === 'objective');
     return {
         'map.bosses': tallyNames(bosses, label, () => true),
         'map.bossPictures': tallyNames(bosses, label, ({ pin, kind, place }) =>
             hasBossPicture({ ...pin, kind }, built, { pinRules, locationId: place }),
         ),
-        'map.people': tallyNames(ofKind('npc'), label, () => true),
-        'map.peoplePictures': tallyNames(ofKind('npc'), label, hasPicture),
+        'map.people': tallyNames(people, named, () => true),
+        'map.peoplePictures': tallyNames(people, named, hasPicture),
         'map.itemPictures': tally(pins.filter(isTaken), where, hasPicture),
         'map.holds': tally(
             pins.filter(p => p.pin.holds !== undefined || isChest(p.pin.label)),
