@@ -80,7 +80,7 @@ function lstatOrNone(p: string): fs.Stats | undefined {
     }
 }
 
-/** `listOrNone` (the Windows rule lists through it too) over the entries `entries` gives, for a look that holds them (SETTINGS-909). */
+/** `listOrNone` (Linux only) over the entries `entries` gives, for a look that holds them (SETTINGS-909). */
 export const namesFromEntries =
     (entries: (dir: string) => readonly fs.Dirent[]) =>
     (dir: string): string[] | null => {
