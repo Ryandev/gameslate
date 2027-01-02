@@ -231,7 +231,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const page = useRef<HTMLDivElement>(null);
     useKeptGameRow(permissions.place.gameId, place === 'permissions', page);
     const row = place === null ? undefined : rows.get(place);
-    const now = nowView(props);
+    const now = nowView(props, share.network.view?.pcOs);
     useToldFront(row === undefined, props.onFront);
     const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
     const later = laterCrumbs(place, {

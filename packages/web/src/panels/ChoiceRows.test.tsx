@@ -136,6 +136,46 @@ describe('ChoiceRows', () => {
         expect(made).toEqual(['b picked', 'b passed', 'b picked', 'kept']);
     });
 
+    it.each([
+        ['ArrowUp', 'a', 'a'],
+        ['ArrowDown', 'a', 'a'],
+        ['ArrowUp', 'b', 'b'],
+        ['ArrowDown', 'b', 'b'],
+        ['ArrowLeft', 'b', 'a'],
+        ['ArrowRight', 'a', 'b'],
+    ] as const)('SHELL-76: %s on side %s of a switch leaves %s chosen', (key, from, to) => {
+        const made: string[] = [];
+        const drawn = render(
+            <ChoiceRows
+                legend="Pick one"
+                look="switch"
+                options={OPTIONS.slice(0, 2)}
+                value={from}
+                onChange={value => made.push(value)}
+            />,
+            { attached: true },
+        );
+        drawn.container.querySelector<HTMLElement>('input:checked')?.focus();
+        /* the page's own listener has the key before the browser's answer to it is stopped */
+        const atPage: boolean[] = [];
+        const page = (ev: Event) => atPage.push(ev.defaultPrevented);
+        window.addEventListener('keydown', page);
+        const ev = press(drawn.container, key);
+        window.removeEventListener('keydown', page);
+        expect(made).toEqual(from === to ? [] : [to]);
+        expect(atPage).toEqual([from !== to]);
+        expect(ev.defaultPrevented).toBe(true);
+    });
+
+    it('SETTINGS-356: the browser’s own answer to Up and Down at the ends, which would go round, is stopped, and only to that press', () => {
+        const drawn = render(<Group start="c" />, { attached: true });
+        expect(press(drawn.container, 'ArrowDown').defaultPrevented).toBe(true);
+        expect(checked(drawn.container)).toBe('c');
+        const next = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
+        document.body.dispatchEvent(next);
+        expect(next.defaultPrevented).toBe(false);
+    });
+
     it('SETTINGS-836: marks no row while none is chosen', () => {
         const r = render(
             <ChoiceRows
