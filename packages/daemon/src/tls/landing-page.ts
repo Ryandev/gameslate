@@ -424,7 +424,7 @@ ${namedHost === null ? appleSteps(name, download, goOn) : appleByName(namedHost)
 ${goOn}
 <p>Your browser will warn once. In Chrome: "Your connection is not private", then Advanced, then "Proceed to ${escapeHtml(hostname)} (unsafe)".</p>
 <h2>Stop the warning coming back</h2>
-<p>You don't need the certificate to use ${PRODUCT_NAME}: it only stops the browser's warning. ${download}, then install and trust it. ${OWN_DEVICES}</p>
+<p>${PRODUCT_NAME} works without the certificate, but the browser then can't check it's really your PC. ${download}, then install and trust it. ${OWN_DEVICES}</p>
 <ul>
 <li><strong>Android:</strong> Opening the downloaded file won't work. Android says "must be installed in Settings", because it installs a certificate authority only from the Settings app. Instead, open Settings and search for "CA certificate" (it is under Security, then Encryption &amp; credentials, on most phones), tap Install anyway, and choose the downloaded file.</li>
 <li><strong>Windows:</strong> open the downloaded file, choose Install Certificate, then Current User, then "Place all certificates in the following store", Browse, Trusted Root Certification Authorities, then Next, Finish and Yes.</li>

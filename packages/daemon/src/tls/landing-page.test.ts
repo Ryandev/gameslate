@@ -208,8 +208,8 @@ describe('the landing page', () => {
         expect(wontWork).toBeGreaterThan(-1);
         expect(settings).toBeGreaterThan(wontWork);
         expect(text).toContain('"must be installed in Settings"');
-        expect(text).toContain("You don't need the certificate to use Mabel");
-        expect(text).toContain("it only stops the browser's warning");
+        expect(text).toContain('Mabel works without the certificate');
+        expect(text).toContain("the browser then can't check it's really your PC");
     });
 
     it('PAIRING-04: is titled "Set up this device", says why, and continues to the https link', () => {

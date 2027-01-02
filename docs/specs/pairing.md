@@ -1320,8 +1320,8 @@ PAIRING-21):
   the downloaded file won't work, and that Android's own message says so ("must be installed in
   Settings"): Android 11 and later install a certificate authority only from the Settings app.
   Then come the Settings steps (search Settings for "CA certificate", as menu names differ by
-  maker). "Continue to the secure app" stays first, and the page says the certificate isn't needed
-  to use Mabel: it only stops the browser's warning. _(#1347; the maintainer met it, 2026-12-31.
+  maker). "Continue to the secure app" stays first, and the page says Mabel works without the
+  certificate, but the browser then can't check it's really the player's PC. _(#1347; the maintainer met it, 2026-12-31.
   Not yet read on a real Android phone.)_
 - **PAIRING-22** The device secret, pairing codes and both certificates' private
   keys never appear in the journal, `Mabel.log`, a problem report or any answer but their
