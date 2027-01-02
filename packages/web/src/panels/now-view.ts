@@ -17,7 +17,7 @@ function linkOf(p: SettingsPageProps): NowLink {
         live,
         pageStale: false,
         unreadNotice: null,
-        readingStopped: false,
+        readingStopped: null,
         gameSilent: false,
         consent: p.consent ?? null,
         devices: live ? p.connectedClients : null,
