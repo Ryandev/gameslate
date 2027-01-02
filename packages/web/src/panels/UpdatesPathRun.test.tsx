@@ -79,6 +79,7 @@ function plugin(id: string, update: Partial<NonNullable<InstalledInfo['update']>
         sha256: 'a',
         wants: [],
         automatic: true,
+        shown: 'c'.repeat(64),
         waitingForGame: false,
     };
     return {

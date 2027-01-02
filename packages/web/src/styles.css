@@ -5793,6 +5793,27 @@ button.guide-need {
     margin: 0;
     padding-left: 18px;
 }
+/* both addresses of a plugin that changes its address, over Install (PLUGINS-104) */
+.plugin-address-change {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+}
+.plugin-address-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+.plugin-address {
+    display: block;
+    max-height: 6em;
+    overflow-y: auto;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
 /* a folder a plugin reads (FILES-06): apart from the words, in the path style */
 .plugin-files-folder,
 .plugin-looked-folder {

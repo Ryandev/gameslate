@@ -74,7 +74,7 @@ const plugin = (id, name, author, installed, over = {}) => ({
 });
 const info = update => ({ url: 'https://example.test/m.json', updates: true, autoUpdate: false,
     previous: '0.9.0', update, checkError: null, index: null });
-const waiting = { version: '1.1.0', sha256: 'a'.repeat(64), wants, automatic: false, waitingForGame: false };
+const waiting = { version: '1.1.0', sha256: 'a'.repeat(64), shown: 'c'.repeat(64), wants, automatic: false, waitingForGame: false };
 const data = {
     plugins: [plugin('quest', 'Example Quest', 'Ada Example', info(waiting)), plugin('gc', 'GameCube', null, null),
         plugin('snes', 'Super Nintendo', 'Example', { ...info(null), updates: false })],
