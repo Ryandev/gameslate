@@ -60,6 +60,6 @@ export function hookMaySkip(
     readOwnTree: () => string | undefined,
 ): boolean;
 export function newLintProblems(
-    target: { paths: readonly string[] },
+    target: { paths: readonly string[]; cwd?: string },
     spawn: Spawn,
 ): string | undefined;

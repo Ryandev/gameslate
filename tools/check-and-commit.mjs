@@ -334,26 +334,33 @@ export function notesFit(paths, spawn) {
 }
 
 /** The refusal for a problem ESLint finds on the lines `paths` change, or undefined (REMOTE-48). */
-export function newLintProblems({ paths }, spawn) {
+export function newLintProblems({ paths, cwd = process.cwd() }, spawn) {
     const git = (...args) =>
-        spawn('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    const lintText = eslintLintText(spawn, process.cwd());
+        spawn('git', args, {
+            cwd,
+            encoding: 'utf8',
+            maxBuffer: 256 * 1024 * 1024,
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+    const lintText = eslintLintText(spawn, cwd);
     return lintRefusal({
         paths,
-        exists: file => existsSync(file),
-        lint: eslintLint(spawn, process.cwd()),
-        lintHead: file => {
-            const shown = git('show', `HEAD:./${file}`);
+        exists: file => existsSync(join(cwd, file)),
+        lint: eslintLint(spawn, cwd),
+        lintHead: (file, headPath) => {
+            const shown = git('show', `HEAD:./${headPath}`);
             if (exitStatus(shown) !== 0)
                 return {
                     kind: 'failed',
-                    reason: `git show HEAD:./${file}: ${String(shown.stderr).trim()}`,
+                    reason: `git show HEAD:./${headPath}: ${String(shown.stderr).trim()}`,
                 };
             return lintText(file, String(shown.stdout));
         },
-        readDiff: files => {
+        /* the whole diff, not the named files': git pairs a rename only when both names are in it */
+        readDiff: () => {
             const diff = git(
                 'diff',
+                '-M',
                 '-U0',
                 '--relative',
                 '--no-color',
@@ -361,7 +368,6 @@ export function newLintProblems({ paths }, spawn) {
                 '--dst-prefix=b/',
                 'HEAD',
                 '--',
-                ...files,
             );
             if (exitStatus(diff) !== 0)
                 return { kind: 'failed', reason: `git diff: ${String(diff.stderr).trim()}` };

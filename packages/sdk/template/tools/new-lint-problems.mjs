@@ -32,6 +32,20 @@ export function changedRanges(diff) {
     return changed;
 }
 
+/** The files a `git diff -M` text says were renamed: new path to old path (a pure rename has no lines). */
+export function renamedFiles(diff) {
+    const renamed = new Map();
+    let from;
+    for (const line of diff.split('\n')) {
+        if (line.startsWith('rename from ')) from = line.slice('rename from '.length);
+        else if (line.startsWith('rename to ') && from !== undefined) {
+            renamed.set(line.slice('rename to '.length), from);
+            from = undefined;
+        }
+    }
+    return renamed;
+}
+
 /** Whether a problem (`file`, `line`, `endLine`) touches a line `changed` (from `changedRanges`) lists. */
 export function onChangedLine({ file, line, endLine }, changed) {
     return (changed.get(file) ?? []).some(([first, last]) => line <= last && endLine >= first);
@@ -62,8 +76,10 @@ function newOnes(found, atHead) {
 
 /**
  * The refusal for the named files, or undefined when none brings a problem. `lint(files)` answers
- * `{ kind: 'linted', problems }` or `{ kind: 'failed', reason }`; `lintHead(file)` the same for HEAD's copy;
- * `readDiff(files)` is `{ kind: 'read', diff }` (`git diff -U0` of them against HEAD) or
+ * `{ kind: 'linted', problems }` or `{ kind: 'failed', reason }`; `lintHead(file, headPath)` the same for
+ * HEAD's copy, which sits at `headPath` (the old name of a renamed file);
+ * `readDiff(files)` is `{ kind: 'read', diff }` (`git diff -M -U0` against HEAD, so a rename is paired: it
+ * names no path, for the old name of a renamed file must be in it too) or
  * `{ kind: 'failed', reason }`; `isNewFile(file)` says HEAD lacks it (all of it is new); `exists(file)`
  * says it is on the disk (a deleted or renamed-away file has nothing to lint).
  */
@@ -80,16 +96,18 @@ export function lintRefusal({ paths, lint, lintHead, readDiff, isNewFile, exists
     if (diff.kind === 'failed')
         return `lint: git could not say what changed (${diff.reason}): nothing sent, nothing committed`;
     const changed = changedRanges(diff.diff);
-    for (const file of files) if (isNewFile(file)) changed.set(file, [[1, Infinity]]);
+    const renamed = renamedFiles(diff.diff);
+    const isAllNew = file => isNewFile(file) && !renamed.has(file);
+    for (const file of files) if (isAllNew(file)) changed.set(file, [[1, Infinity]]);
     const onChanged = linted.problems.filter(problem => onChangedLine(problem, changed));
     const found = [];
     for (const file of files) {
         const ofFile = onChanged.filter(problem => problem.file === file);
-        if (isNewFile(file) || !ofFile.some(({ rule }) => WHOLE_RULES.has(rule))) {
+        if (isAllNew(file) || !ofFile.some(({ rule }) => WHOLE_RULES.has(rule))) {
             found.push(...ofFile);
             continue;
         }
-        const head = lintHead(file);
+        const head = lintHead(file, renamed.get(file) ?? file);
         if (head.kind === 'failed')
             return `lint: ESLint could not be run on HEAD's ${file} (${head.reason}): nothing sent, nothing committed`;
         found.push(...newOnes(ofFile, head.problems));

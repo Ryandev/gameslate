@@ -280,7 +280,8 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   were thrown away in one night, each on one dropped connection)_
 - **REMOTE-48** With `--remote`, before anything is sent, ESLint runs here on the named `.ts`, `.tsx` and
   `.mjs` files, and the run is refused, nothing sent and nothing committed, when a warning or an error sits on
-  a line the commit changes (the named files against HEAD, staged or not; a file HEAD lacks is all new; a file
+  a line the commit changes (the named files against HEAD, staged or not; a file HEAD lacks is all new, but a
+  renamed one is its old self: only the lines it changed are new, and a pure rename brings nothing; a file
   gone from the disk is not linted). `max-lines` and `max-lines-per-function` measure the whole file or
   function, so they refuse only what HEAD's copy did not already have: an edit inside a function that was
   already too long goes through. The message names each as `file:line  rule`. A problem on a line the commit leaves alone doesn't refuse: the caps

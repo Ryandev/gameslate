@@ -113,7 +113,7 @@ function changedSince(commit) {
     const changed = new Map();
     for (const file of git('ls-files', '-z', '--others', '--exclude-standard').split('\0'))
         changed.set(file, [[1, Infinity]]);
-    const diff = git('diff', '-U0', '--no-color', '--no-ext-diff', '--dst-prefix=b/', commit);
+    const diff = git('diff', '-M', '-U0', '--no-color', '--no-ext-diff', '--dst-prefix=b/', commit);
     for (const [file, ranges] of changedRanges(diff)) changed.set(file, ranges);
     return changed;
 }

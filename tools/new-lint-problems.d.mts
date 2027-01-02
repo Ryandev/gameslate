@@ -11,6 +11,7 @@ export type LintResult =
 export type DiffResult = { kind: 'read'; diff: string } | { kind: 'failed'; reason: string };
 export type LintRun = (files: readonly string[]) => LintResult;
 export function changedRanges(diff: string): Map<string, [number, number][]>;
+export function renamedFiles(diff: string): Map<string, string>;
 export function onChangedLine(
     problem: { file: string; line: number; endLine: number },
     changed: Map<string, [number, number][]>,
@@ -18,7 +19,7 @@ export function onChangedLine(
 export function lintRefusal(input: {
     paths: readonly string[];
     lint: LintRun;
-    lintHead: (file: string) => LintResult;
+    lintHead: (file: string, headPath: string) => LintResult;
     readDiff: (files: readonly string[]) => DiffResult;
     isNewFile: (file: string) => boolean;
     exists: (file: string) => boolean;
