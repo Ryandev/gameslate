@@ -12,6 +12,7 @@ import { readProcStat } from './launch-descent.js';
 import { descendantPids } from './process-walk.js';
 import {
     bridgeStateMessage,
+    ReadingAnnouncer,
     unsupportedMessage,
     runLaunchWrapper,
     WrapperProblems,
@@ -116,6 +117,8 @@ describe('runLaunchWrapper', () => {
         const problems = new WrapperProblems();
         const relinked = vi.spyOn(problems, 'relinked');
         const tellAgain = vi.spyOn(problems, 'tellAgain');
+        const looked = vi.spyOn(problems, 'lookAtNextTry');
+        const resend = vi.spyOn(ReadingAnnouncer.prototype, 'resend');
         const run = runLaunchWrapper(
             ['sleep', '60'],
             { kind: 'unix-socket', path: sock },
@@ -139,6 +142,12 @@ describe('runLaunchWrapper', () => {
             expect(ipc.wrappers()).toEqual([me]);
             /* REPORTS-25: each connection lets a failed read be told again */
             expect(relinked).toHaveBeenCalledTimes(2);
+            /* after the game it reads, which is how the daemon knows that the game may be read */
+            const [, reading] = resend.mock.invocationCallOrder;
+            const [, stopped] = relinked.mock.invocationCallOrder;
+            expect(reading).toBeLessThan(stopped ?? 0);
+            /* REPORTS-61: each tick looks whether a stopped game's next try moved */
+            expect(looked).toHaveBeenCalled();
         } finally {
             /* no sleep when the wrapper never started it: the failure above is then the one to see */
             const sleep = sleepChild();
@@ -154,6 +163,7 @@ describe('runLaunchWrapper', () => {
         }
         /* and so does the game's end (its session stops) */
         expect(tellAgain).toHaveBeenCalledTimes(1);
+        resend.mockRestore();
     });
 });
 

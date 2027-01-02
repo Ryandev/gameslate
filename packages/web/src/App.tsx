@@ -21,9 +21,12 @@ import { BuildAskedProvider } from './panels/BuildQuestionSlot.js';
 import { CardAskProvider } from './panels/ConnectCard.js';
 import { AddDeviceContext, addDeviceIn } from './panels/ConnectThen.js';
 import { NetworkProvider } from './panels/NetworkSwitch.js';
+import { SetupAskProvider } from './banners/SetupAsk.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
 import { consentHoldsGame, consentReadingGame } from './banners/ConsentBanners.js';
+import { GameNotRead } from './banners/GameNotRead.js';
+import type { StoppedReading } from './banners/stopped-words.js';
 import { NoGameSteps, gameRunsUnread } from './banners/NoGameSteps.js';
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
 import { usePopUps } from './shellPopUps.js';
@@ -42,7 +45,9 @@ export function PairedApp({ door }: { door?: PairingDoor }) {
         <NetworkProvider told={app.live.networkOn}>
             <CardAskProvider>
                 <BuildAskedProvider>
-                    <Shell app={app} door={door} />
+                    <SetupAskProvider notice={app.live.unsupportedGame}>
+                        <Shell app={app} door={door} />
+                    </SetupAskProvider>
                 </BuildAskedProvider>
             </CardAskProvider>
         </NetworkProvider>
@@ -218,6 +223,7 @@ function PageBody(props: PageBodyProps) {
 
 type ScreenShown =
     | { kind: 'unsupported-version'; version: UnsupportedVersion }
+    | { kind: 'not-read-yet'; stopped: StoppedReading }
     | { kind: 'no-game' }
     | { kind: 'settings' }
     | { kind: 'guide' }
@@ -229,14 +235,15 @@ type ScreenShown =
 export function screenFor(now: {
     page: Page | null;
     unsupportedVersion: UnsupportedVersion | null;
+    readingStopped: StoppedReading | null;
     /** the game was opened here for the first time, and its spoiler level isn't chosen yet */
     spoilerAnswerDue: boolean;
 }): ScreenShown {
-    const { page, unsupportedVersion, spoilerAnswerDue } = now;
+    const { page, unsupportedVersion, readingStopped, spoilerAnswerDue } = now;
     if (page === null) {
-        return unsupportedVersion
-            ? { kind: 'unsupported-version', version: unsupportedVersion }
-            : { kind: 'no-game' };
+        if (unsupportedVersion) return { kind: 'unsupported-version', version: unsupportedVersion };
+        if (readingStopped) return { kind: 'not-read-yet', stopped: readingStopped };
+        return { kind: 'no-game' };
     }
     if (page === 'settings') return { kind: 'settings' };
     if (isGuidePage(page)) return { kind: 'guide' };
@@ -253,6 +260,7 @@ function Screen({ app, pairing, page, chrome, place, guides, onSelect }: PageBod
     const screen = screenFor({
         page,
         unsupportedVersion: versionToSay(live),
+        readingStopped: live.readingStopped,
         spoilerAnswerDue: spoilerQuestionFor(app) !== null,
     });
     switch (screen.kind) {
@@ -261,6 +269,8 @@ function Screen({ app, pairing, page, chrome, place, guides, onSelect }: PageBod
             return (
                 <UnsupportedVersionScreen version={screen.version} onOpenSettings={openSettings} />
             );
+        case 'not-read-yet':
+            return <GameNotRead stopped={screen.stopped} onDetails={app.shell.openProblem} />;
         case 'no-game':
             /* SHELL-23: the banners above say that no game is live; nothing of a game is below */
             return (

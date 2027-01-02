@@ -86,6 +86,7 @@ const start = () => ({
     a: `${p(`On Windows, start it as you always do. On Linux, start it through ${n}.`)}
 ${ul(
     'Linux, a PC game in Steam: open the game’s Properties and set its launch options to <code>~/.local/bin/mabel run -- %command%</code>',
+    'Linux, a PC game outside Steam: in a terminal, type <code>~/.local/bin/mabel run --</code>, then the game’s own command',
     `Linux, a console game: start it with ${n}’s launcher for that console. ${link(LINUX_BY_HAND_URL, 'Step 5 here says which')}.`,
     'Windows, a PlayStation game: keep your disc files in <code>Games\\PSX</code>, in your user folder.',
 )}

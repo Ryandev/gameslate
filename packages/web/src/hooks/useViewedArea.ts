@@ -10,6 +10,7 @@ import type {
 import { getActiveObjectivesForDifficulty } from '@mabelguide/sdk';
 import { floorButtonLabels } from '../map/floor-names.js';
 import type { MapPanelProps } from '../map/map-types.js';
+import type { PlaceShown } from '../map/nextMark.js';
 import type { AppModel } from './useAppModel.js';
 import type { CameFrom } from '../map/exitTap.js';
 import type { PanelId } from '../settings/appConfig.js';
@@ -27,6 +28,8 @@ export interface ViewedArea {
     layerId?: string;
     /** opened by tapping an exit: the place left, whose exit back lights (MAP-519) */
     cameFrom?: CameFrom;
+    /** the place this visit began on, once exits led on from it: the way there stays open (MAP-660) */
+    askedFor?: string;
 }
 
 export interface ViewedAreaDeps {
@@ -134,6 +137,13 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
     ]);
 }
 
+/** The place the Map shows in this game where it isn't the player's (`here`), or undefined. */
+export const placeShownOf = (
+    area: ViewedArea | null,
+    { gameId, here }: { gameId: string | null; here: string | undefined },
+): PlaceShown | undefined =>
+    area && area.gameId === gameId && area.locationId !== here ? area : undefined;
+
 /** MAP-310: the area's tab is left with the Map: on another panel, the Map comes back on the
  * player's own place, Follow as it was. */
 export function useLeaveViewedArea(
@@ -181,6 +191,8 @@ export function openPlaceMap(
         followNow: { current: boolean };
         /** while a place is already shown, the follow it was opened with: the way back is the same */
         wasFollowing?: boolean;
+        /** the place the visit began on, where an exit of it, or beyond it, was tapped (MAP-660) */
+        askedFor?: string | undefined;
     },
     locationId: string,
     /** opened by tapping an exit: the place left, and the floor that leads back to it (MAP-574) */
@@ -192,13 +204,15 @@ export function openPlaceMap(
         wasFollowing: d.wasFollowing ?? d.followNow.current,
         ...(by?.layerId === undefined ? {} : { layerId: by.layerId }),
         ...(by ? { cameFrom: by.cameFrom } : {}),
+        ...(d.askedFor === undefined ? {} : { askedFor: d.askedFor }),
     });
     d.showSpotlight(null);
 }
 
 /** The app model's pieces `useViewedArea` reads. */
 export function useViewedAreaOf(
-    m: Pick<AppModel, 'gameId' | 'gameState' | 'manifest' | 'loc' | 'shell' | 'live' | 'locMap'>,
+    m: Pick<AppModel, 'gameId' | 'gameState' | 'manifest' | 'locMap'> &
+        ShownPlaceModel & { loc: Pick<AppModel['loc'], 'placeTitle'> },
 ) {
     return useViewedArea({
         gameId: m.gameId,
@@ -213,6 +227,12 @@ export function useViewedAreaOf(
         /* the Whole map's tab is there from a visited place too (MAP-310) */
         homeMap: m.locMap && withSharedFloors(m.manifest, m.gameState?.locationId ?? '', m.locMap),
     });
+}
+
+/** What of the app's model holds the place the Map shows, and shows another. */
+export interface ShownPlaceModel {
+    shell: Pick<AppModel['shell'], 'viewedArea' | 'setViewedArea' | 'followMemo'>;
+    live: Pick<AppModel['live'], 'showSpotlight'>;
 }
 
 /** `useLeaveViewedArea` over the app model. */

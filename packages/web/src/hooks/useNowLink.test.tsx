@@ -17,15 +17,21 @@ describe('what the shell holds for the card at the top of Settings', () => {
             live: true,
             pageStale: false,
             unreadNotice: null,
-            readingStopped: false,
+            readingStopped: null,
             gameSilent: false,
             consent: null,
             devices: 3,
         });
         expect(held({}, 'unknown').stream).toBe('unknown');
         expect(held({ unsupportedGame: 'Not read: x' }).unreadNotice).toBe('Not read: x');
-        const stopped = { gameId: 'g', plugin: 'P', game: 'G', problemId: null };
-        expect(held({ readingStopped: stopped }).readingStopped).toBe(true);
+        const stopped = {
+            gameId: 'g',
+            plugin: 'P',
+            game: 'G',
+            problemId: null,
+            next: { kind: 'soon' as const },
+        };
+        expect(held({ readingStopped: stopped }).readingStopped).toEqual(stopped);
         expect(held({ gameSilent: true }).gameSilent).toBe(true);
         expect(held({ consent: consentState() }).consent).toEqual(consentState());
     });

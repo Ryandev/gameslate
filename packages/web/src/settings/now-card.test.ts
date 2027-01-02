@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { consentState, pausedEntry, prompt } from '../testing/consent.js';
+import type { TryAgain } from '../banners/stopped-words.js';
 import { nowCard, type NowFacts } from './now-card.js';
 
 const facts = (over: Partial<NowFacts> = {}): NowFacts => ({
@@ -8,7 +9,7 @@ const facts = (over: Partial<NowFacts> = {}): NowFacts => ({
     pageStale: false,
     gameTitle: 'Doom',
     unreadNotice: null,
-    readingStopped: false,
+    readingStopped: null,
     gameSilent: false,
     consent: null,
     devices: 1,
@@ -29,12 +30,46 @@ describe('what the card at the top of Settings says', () => {
         });
     });
 
+    it('SETTINGS-914: on Linux it says the game is started through Mabel; on Windows and before the PC says, it doesn’t', () => {
+        const hint = (pcOs?: 'windows' | 'other') => nowCard(facts({ pcOs })).hint;
+        expect(hint('other')).toBe(
+            'On Linux, start your game through Mabel and it’ll appear here.',
+        );
+        expect(hint('windows')).toBe('Start a game and it’ll appear here.');
+        expect(hint()).toBe('Start a game and it’ll appear here.');
+    });
+
     it('SETTINGS-167: a game that streams is named, with nothing else to do about it', () => {
         expect(nowCard(facts({ stream: 'streaming' }))).toEqual({
             playing: true,
             title: 'Playing Doom',
             hint: null,
             action: null,
+        });
+    });
+
+    it('REPORTS-60, SETTINGS-897: a game whose plugin stopped is named, in the words of the page it has no first state for', () => {
+        const stopped = (next: TryAgain) =>
+            nowCard(
+                facts({
+                    readingStopped: {
+                        gameId: 'doom',
+                        plugin: 'P',
+                        game: 'Doom',
+                        problemId: 1,
+                        next,
+                    },
+                }),
+            );
+        expect(stopped({ kind: 'minutes', minutes: 2 })).toEqual({
+            playing: false,
+            title: 'Doom is running',
+            hint: "Mabel can't read it yet, and tries again in 2 minutes. It'll appear here by itself.",
+            action: 'no-show',
+        });
+        expect(stopped({ kind: 'over' })).toMatchObject({
+            title: "Mabel can't read Doom",
+            hint: "Your game isn't affected. To try again, save and restart Doom.",
         });
     });
 
@@ -66,7 +101,6 @@ describe('what the card at the top of Settings says', () => {
             UNREAD,
             'no-show',
         ],
-        ['a plugin that stopped', { readingStopped: true }, UNREAD, 'no-show'],
         ['a game allowed that never sent anything', { gameSilent: true }, UNREAD, 'no-show'],
         ['a first question', { consent: consentState({ prompts: [prompt()] }) }, UNREAD, 'no-show'],
         [

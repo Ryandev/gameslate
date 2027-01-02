@@ -332,6 +332,8 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
     z.object({
         type: z.literal('bridge:reading-stopped'),
         record: ProblemRecordSchema.refine(r => r.source === 'plugin', 'a plugin record'),
+        /** as `ReadingStopped`'s, sent again when it changes; absent from an older wrapper (REPORTS-61) */
+        retryInMs: z.number().int().nonnegative().nullable().optional(),
     }),
     /* a wrapper's first message on each connection: the daemon reads only its descendants */
     z.object({ type: z.literal('bridge:hello'), pid: z.number().int().gt(1) }),

@@ -43,6 +43,46 @@ describe('the card at the top of Settings', () => {
         expect(card(r)?.querySelector('a')).toBeNull();
     });
 
+    it('SETTINGS-914: on a Linux PC the card says to start the game through Mabel, once the PC has said what it is', async () => {
+        const answers = (pcOs: string) =>
+            vi.stubGlobal(
+                'fetch',
+                vi.fn((url: string) =>
+                    Promise.resolve(
+                        url === '/api/network'
+                            ? new Response(
+                                  JSON.stringify({
+                                      lan: false,
+                                      fixed: false,
+                                      link: null,
+                                      pcOs,
+                                      here: true,
+                                      problem: null,
+                                  }),
+                              )
+                            : new Response('{}', { status: 404 }),
+                    ),
+                ),
+            );
+        const sub = (drawn: ReturnType<typeof render>) =>
+            drawn.container.querySelector('.settings-head-sub')?.textContent;
+        answers('other');
+        const linux = render(page());
+        expect(sub(linux)).toBe('Start a game and it’ll appear here.');
+        await act(() => Promise.resolve());
+        await vi.waitFor(() =>
+            expect(sub(linux)).toBe(
+                'On Linux, start your game through Mabel and it’ll appear here.',
+            ),
+        );
+        answers('windows');
+        const windows = render(page());
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(sub(windows)).toBe('Start a game and it’ll appear here.');
+    });
+
     it('SETTINGS-896, SETTINGS-901: "How to set up a game" opens Help, in the app, with the steps on the page', async () => {
         const r = render(page());
         r.click(r.button('How to set up a game'));
@@ -65,7 +105,7 @@ describe('the card at the top of Settings', () => {
             live: true,
             pageStale: false,
             unreadNotice: null,
-            readingStopped: false,
+            readingStopped: null,
             gameSilent: true,
             consent: null,
             devices: 3,
@@ -111,7 +151,7 @@ describe('the card at the top of Settings', () => {
             live: true,
             pageStale: false,
             unreadNotice: null,
-            readingStopped: false,
+            readingStopped: null,
             gameSilent: false,
             consent: null,
             devices: 3,

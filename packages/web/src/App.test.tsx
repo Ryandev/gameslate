@@ -357,7 +357,15 @@ describe('the shell with no game live', () => {
         ['a blocked game', { unsupportedGame: 'Not read: The Game is blocked in Settings.' }],
         [
             'a plugin whose read failed',
-            { readingStopped: { gameId: 'zelda-ish', plugin: 'P', game: 'G', problemId: 4 } },
+            {
+                readingStopped: {
+                    gameId: 'zelda-ish',
+                    plugin: 'P',
+                    game: 'G',
+                    problemId: 4,
+                    next: { kind: 'soon' },
+                },
+            },
         ],
     ] as const)(
         'FIRSTRUN-27: with a game running that is not read (%s) the body does not list the steps to start a game',
@@ -370,6 +378,33 @@ describe('the shell with no game live', () => {
             ).not.toBeNull();
         },
     );
+
+    it('SHELL-85: a game started without Mabel has the whole page under its line, and Show me how opens the steps there', () => {
+        const unsupportedGame =
+            'Launch The Game through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command%';
+        const page = shell({ ...NO_GAME, unsupportedGame });
+        expect(page.r.container.querySelector('.not-launched p')?.textContent).toBe(
+            "The Game is running, but Mabel can't read it. Close it, then start it through Mabel.",
+        );
+        expect(page.text()).toContain('Ready when you are');
+        expect(page.r.container.querySelector('.no-game-q-body')).toBeNull();
+        page.r.click(page.r.button('Show me how'));
+        expect(page.r.container.querySelector('.no-game-q-body')?.textContent).toContain(
+            'From Steam',
+        );
+        /* a plugin that stopped reading, or a question about the game, still has its own words */
+        const readingStopped = {
+            gameId: 'g',
+            plugin: 'P',
+            game: 'G',
+            problemId: 4,
+            next: { kind: 'soon' as const },
+        };
+        for (const more of [{ readingStopped }, { consent: consentState({ prompts: [prompt()] }) }])
+            expect(shell({ ...NO_GAME, unsupportedGame, ...more }).text()).not.toContain(
+                'Ready when you are',
+            );
+    });
 
     it('SHELL-57: with no game live the Map is not an empty page: the body is the no-game page, and a streaming game or Settings has none', () => {
         const s = shell(NO_GAME);
@@ -423,8 +458,57 @@ describe('the shell with no game live', () => {
         expect(streaming.r.container.querySelector('[data-testid="map-page"]')).not.toBeNull();
     });
 
+    it.each([
+        [
+            { kind: 'soon' },
+            'G is running',
+            "Mabel can't read it yet, and is trying again. It'll appear here by itself.",
+        ],
+        [
+            { kind: 'minutes', minutes: 4 },
+            'G is running',
+            "Mabel can't read it yet, and tries again in 4 minutes. It'll appear here by itself.",
+        ],
+        [
+            { kind: 'over' },
+            "Mabel can't read G",
+            "Your game isn't affected. To try again, save and restart G.",
+        ],
+    ] as const)(
+        'REPORTS-60: a game that runs and was never read (%o) has a page that says so, with Details, and no line under the tabs there or in Settings',
+        (next, title, words) => {
+            const readingStopped = {
+                gameId: 'zelda-ish',
+                plugin: 'P',
+                game: 'G',
+                problemId: 4,
+                next,
+            };
+            const s = shell({ ...NO_GAME, readingStopped });
+            const page = s.r.container.querySelector('main.no-game-page');
+            expect(page?.querySelector('h2')?.textContent).toBe(title);
+            expect(page?.querySelector('.no-game-sub')?.textContent).toBe(words);
+            expect(s.r.container.querySelector('.reading-stopped')).toBeNull();
+            s.r.click([...(page?.querySelectorAll('button') ?? [])][0]);
+            expect((model.current as AppModel).shell.openProblem).toHaveBeenCalledWith(4);
+            /* its first state brings the game's own page */
+            s.show(STREAMING);
+            expect(s.r.container.querySelector('main.no-game-page')).toBeNull();
+            s.r.unmount();
+            /* the card says it there (SETTINGS-897) */
+            const inSettings = shell({ ...NO_GAME, readingStopped, settingsOpen: true });
+            expect(inSettings.r.container.querySelector('.reading-stopped')).toBeNull();
+        },
+    );
+
     it('REPORTS-25: the stopped line sits under the tabs on every page, Settings too, and Details opens the problem', () => {
-        const readingStopped = { gameId: 'zelda-ish', plugin: 'P', game: 'G', problemId: 4 };
+        const readingStopped = {
+            gameId: 'zelda-ish',
+            plugin: 'P',
+            game: 'G',
+            problemId: 4,
+            next: { kind: 'soon' as const },
+        };
         for (const settingsOpen of [false, true]) {
             const s = shell({ ...STREAMING, readingStopped, settingsOpen });
             const line = s.r.container.querySelector<HTMLElement>('.reading-stopped');
@@ -432,7 +516,9 @@ describe('the shell with no game live', () => {
             const page = s.r.container.querySelector(
                 settingsOpen ? '[data-testid="settings-page"]' : '[data-testid="map-page"]',
             );
-            expect(line?.textContent).toBe('P stopped reading G.Details');
+            expect(line?.textContent).toBe(
+                "Mabel lost track of G. Your game isn't affected, and Mabel is trying again.Details",
+            );
             /* after the tabs in the page's order, before the page itself */
             expect(tabs && line && tabs.compareDocumentPosition(line)).toBe(
                 Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1278,7 +1364,19 @@ describe('SHELL-70: no offer to move to the .local name inside the app', () => {
 
 describe('what is drawn for the page in front', () => {
     const version = { game: 'A game', works: [], supportUrl: null, buildId: null };
-    const nothing = { page: null, unsupportedVersion: null, spoilerAnswerDue: false };
+    const nothing = {
+        page: null,
+        unsupportedVersion: null,
+        readingStopped: null,
+        spoilerAnswerDue: false,
+    };
+    const stopped = {
+        gameId: 'g',
+        plugin: 'P',
+        game: 'G',
+        problemId: null,
+        next: { kind: 'soon' as const },
+    };
     it.each([
         [
             'no page, a version not supported',
@@ -1286,6 +1384,8 @@ describe('what is drawn for the page in front', () => {
             'unsupported-version',
         ],
         ['no page', {}, 'no-game'],
+        ['no page, a game never read', { readingStopped: stopped }, 'not-read-yet'],
+        ['the Map, its reading stopped', { page: 'map', readingStopped: stopped }, 'panel'],
         ['no page, spoilers unanswered', { spoilerAnswerDue: true }, 'no-game'],
         ['Settings', { page: 'settings' }, 'settings'],
         ['Settings, spoilers unanswered', { page: 'settings', spoilerAnswerDue: true }, 'settings'],

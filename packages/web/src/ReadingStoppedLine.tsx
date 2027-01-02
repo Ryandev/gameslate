@@ -1,24 +1,28 @@
-import type { ReadingStopped } from '@mabelguide/sdk';
+import { stoppedLine, type StoppedReading } from './banners/stopped-words.js';
 
 /**
- * REPORTS-25: the plugin reading the game failed, so the page has stopped changing. Under the
- * tabs on every page, in the danger red, until the PC says it reads again or the game stops.
- * Only the names from the plugin's listing: nothing its code said. Details opens Settings →
- * About at the problem.
+ * REPORTS-25, 58, 59: the plugin reading the game failed, so the page has stopped changing. Under
+ * the tabs on every page, until the PC says it reads again or the game stops: in the bar's own
+ * colour while Mabel tries again by itself, in the danger red once the player has to start the game
+ * again. Details opens Settings → About at the problem, which names the plugin.
  */
 export function ReadingStoppedLine({
     stopped,
     onDetails,
 }: {
-    stopped: ReadingStopped | null;
+    stopped: StoppedReading | null;
     onDetails: (problemId: number | null) => void;
 }) {
     if (stopped === null) return null;
+    const isOver = stopped.next.kind === 'over';
     return (
-        <div className="unsupported-game reading-stopped" role="alert">
-            <p>
-                {stopped.plugin} stopped reading {stopped.game}.
-            </p>
+        /* a new box when it turns red: a screen reader says what the player must do at once */
+        <div
+            key={isOver ? 'over' : 'again'}
+            className={`unsupported-game reading-stopped${isOver ? ' is-over' : ''}`}
+            role={isOver ? 'alert' : 'status'}
+        >
+            <p>{stoppedLine(stopped)}</p>
             <button
                 type="button"
                 className="reading-stopped-details"

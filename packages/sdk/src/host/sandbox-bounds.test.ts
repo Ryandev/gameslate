@@ -216,14 +216,14 @@ describe('PluginSandbox bounds', () => {
         expect(lines.filter(l => /budget/.test(l))).toHaveLength(1);
     });
 
-    /* the time budget's after-the-fact rule (a call that ran past twice its budget on a loaded
-     * machine) switches the plugin off, so its poll's state is dropped: it would take the line
+    /* the time budget's after-the-fact rule (a poll that worked past its second and wasn't
+     * stopped, REPORTS-65) switches the plugin off, so its poll's state is dropped: it would take the line
      * down over a session that reads nothing more */
     it('REPORTS-53: drops the state of a poll that returned late, having switched the plugin off', () => {
         let clock = 0;
         const { session, lines } = open(
             guest(`__gsHost.read(h, "0", 4); return JSON.stringify(base);`),
-            { now: () => clock, onRead: () => (clock += SANDBOX_LIMITS.callMs * 3) },
+            { now: () => clock, onRead: () => (clock += SANDBOX_LIMITS.pollMs + 1) },
         );
         expect(session?.poll()).toBeNull();
         expect(lines.join('\n')).toMatch(/off until restart: poll took/);

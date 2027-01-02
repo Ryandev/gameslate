@@ -38,7 +38,12 @@ export interface OpenGameOptions {
     /** the clock the sandbox's budgets are kept by */
     now?: () => number;
     /** each failure of the game's code, as a record, with what the plugin said for the PC's own page alone */
-    onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
+    onProblem?: (
+        record: ProblemRecord,
+        said: string | undefined,
+        call: SandboxCall,
+        goesOn: boolean,
+    ) => void;
     /** the engine was stopped while the game's sandbox restarted (PLUGINLOAD-32) */
     onRestartStopped?: () => void;
     /** what the plugin may spend, shared by every sandbox opened for it (GAMECODE-18) */
@@ -116,8 +121,8 @@ export function openGame(
         ...(onRestartStopped ? { onRestartStopped } : {}),
         ...(onProblem
             ? {
-                  onProblem: (problem, said, call) =>
-                      onProblem({ source: 'plugin', plugin, problem }, said, call),
+                  onProblem: (problem, said, call, goesOn) =>
+                      onProblem({ source: 'plugin', plugin, problem }, said, call, goesOn),
               }
             : {}),
     });

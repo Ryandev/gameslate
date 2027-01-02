@@ -173,6 +173,6 @@ export async function installLatest(s: ReturnType<typeof setup>, o: ReleaseOptio
     void s.latest(o);
     const installer = s.make();
     const preview = await installer.preview(LATEST);
-    await installer.install(LATEST, preview.sha256);
+    await installer.install(LATEST, preview.shown);
     return installer;
 }

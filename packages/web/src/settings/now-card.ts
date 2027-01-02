@@ -1,9 +1,7 @@
 import type { NoPluginsLine, StreamStatus } from '../banners/NoGameBanner.js';
-import {
-    consentHoldsGame,
-    consentReadingGame,
-    consentSpeaksOf,
-} from '../banners/ConsentBanners.js';
+import { consentHoldsGame, consentReadingGame } from '../banners/ConsentBanners.js';
+import { wantsSetUp } from '../banners/launch-notice.js';
+import { notReadYet, type StoppedReading } from '../banners/stopped-words.js';
 import type { ConsentState } from '../session/consent-messages.js';
 
 /** What the card at the top of Settings says is happening now (SETTINGS-167, 896 to 899). */
@@ -26,8 +24,8 @@ export interface NowLink {
     pageStale: boolean;
     /** the PC's line for a game that runs and isn't read */
     unreadNotice: string | null;
-    /** a plugin stopped reading the game that runs (REPORTS-25) */
-    readingStopped: boolean;
+    /** the game that runs, whose plugin stopped reading it (REPORTS-25) */
+    readingStopped: StoppedReading | null;
     /** the PC reads a game that has sent nothing for as long as the page waits (FIRSTRUN-22) */
     gameSilent: boolean;
     consent: ConsentState | null;
@@ -41,6 +39,8 @@ export interface NowFacts extends NowLink {
     gameTitle: string | null;
     /** what to say of the plugins: `asking` until the PC's list has come, `unread` when it couldn't */
     noPlugins: NoPluginsLine | 'asking' | 'unread';
+    /** the PC's system, which says how a game is started there; absent until the PC says */
+    pcOs?: 'windows' | 'other' | undefined;
 }
 
 const card = (title: string, more: Partial<NowCard> = {}): NowCard => ({
@@ -51,21 +51,9 @@ const card = (title: string, more: Partial<NowCard> = {}): NowCard => ({
     ...more,
 });
 
-/* A COPY of the two fixed ends of the daemon's `launchThroughMabel` (attach/direct-attach.ts), whose
- * notice says a game was started without Mabel: tests/now-card-launch.test.ts fails when they drift. */
-const STARTED_WITHOUT_MABEL = /^Launch .+ through Mabel to read it/s;
-
-/** Whether how to set up a game is the way on: the game was started without Mabel, and no line of its
- * own (a pause, a question) says something else about it. */
-const wantsSetUp = (f: NowFacts): boolean =>
-    f.unreadNotice !== null &&
-    STARTED_WITHOUT_MABEL.test(f.unreadNotice) &&
-    !consentSpeaksOf(f.consent, f.unreadNotice);
-
-/* a game runs that isn't shown: it waits for an answer, is blocked, can't be read, or its plugin stopped */
+/* a game runs that isn't shown: it waits for an answer, is blocked, or can't be read */
 const runsUnread = (f: NowFacts): boolean =>
     f.unreadNotice !== null ||
-    f.readingStopped ||
     f.gameSilent ||
     consentHoldsGame(f.consent) ||
     (f.consent?.blockedAllowed.length ?? 0) > 0;
@@ -101,15 +89,24 @@ export function nowCard(f: NowFacts): NowCard {
         return card(`Playing ${f.gameTitle ?? 'a game'}`, { playing: true });
     if (f.stream === 'unknown') return card('Connecting…');
     if (!f.live) return card('Can’t reach your PC', { hint: 'Trying again…' });
+    if (f.readingStopped !== null) {
+        /* REPORTS-60: the page's own words, here too */
+        const { title, words } = notReadYet(f.readingStopped);
+        return card(title, { hint: words, action: 'no-show' });
+    }
     const reading = consentReadingGame(f.consent);
     if (reading !== null) return card(`Waiting for ${reading}…`);
     if (runsUnread(f))
         return card('A game is running, but Mabel isn’t reading it', {
-            action: wantsSetUp(f) ? 'set-up' : 'no-show',
+            action: wantsSetUp(f.consent, f.unreadNotice) ? 'set-up' : 'no-show',
         });
     if (f.noPlugins !== null) return pluginsCard(f.noPlugins);
     return card('No game running', {
-        hint: 'Start a game and it’ll appear here.',
+        /* on Linux only a game started through Mabel is read (SETTINGS-914) */
+        hint:
+            f.pcOs === 'other'
+                ? 'On Linux, start your game through Mabel and it’ll appear here.'
+                : 'Start a game and it’ll appear here.',
         action: 'set-up',
     });
 }

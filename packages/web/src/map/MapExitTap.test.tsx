@@ -391,6 +391,8 @@ describe('MAP-520: the way back to following is the one a place opened from Miss
             locationId: 'cave',
             wasFollowing: true,
             cameFrom: from,
+            /* the visit began there: the way to it stays (MAP-660) */
+            askedFor: 'other',
         });
     });
 

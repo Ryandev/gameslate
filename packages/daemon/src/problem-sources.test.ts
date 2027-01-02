@@ -356,8 +356,8 @@ describe('REPORTS-25: a failed read, from a wrapper and from the daemon', () => 
         problems.readingFailed(record(1));
         expect(sent).toEqual([
             { type: 'bridge:problem', record: record(1) },
-            { type: 'bridge:reading-stopped', record: record(1) },
-            { type: 'bridge:reading-stopped', record: record(1) },
+            { type: 'bridge:reading-stopped', record: record(1), retryInMs: 0 },
+            { type: 'bridge:reading-stopped', record: record(1), retryInMs: 0 },
         ]);
         for (const message of sent) expect(IpcMessageSchema.safeParse(message).success).toBe(true);
     });
@@ -405,6 +405,40 @@ describe('REPORTS-25: a failed read, from a wrapper and from the daemon', () => 
         expect(sent).toHaveLength(2);
     });
 
+    it('REPORTS-61: a wrapper says when its stopped game is tried again, tells a wait that moves while it runs, and on a new connection what is left of it, never the old one', () => {
+        const problems = new WrapperProblems();
+        const sent: IpcMessage[] = [];
+        let away = false;
+        let next: number | null = 240_000;
+        problems.attach(message => !away && sent.push(message) > 0);
+        problems.askNextTryOf(() => next);
+        const waits = () => sent.map(told => ('retryInMs' in told ? told.retryInMs : 'none said'));
+        problems.lookAtNextTry();
+        expect(sent).toEqual([]);
+        problems.readingFailed(record(1));
+        problems.lookAtNextTry();
+        expect(waits()).toEqual([240_000]);
+        next = null;
+        problems.lookAtNextTry();
+        problems.lookAtNextTry();
+        expect(waits()).toEqual([240_000, null]);
+        for (const message of sent) expect(IpcMessageSchema.safeParse(message).success).toBe(true);
+        /* away: it moves twice, and only how it stands at the link's return is sent */
+        away = true;
+        next = 60_000;
+        problems.lookAtNextTry();
+        next = 30_000;
+        problems.relinked();
+        away = false;
+        problems.relinked();
+        expect(waits()).toEqual([240_000, null, 30_000]);
+        /* read again: nothing more to look at */
+        problems.tellAgain();
+        next = null;
+        problems.lookAtNextTry();
+        expect(sent).toHaveLength(3);
+    });
+
     it("the daemon takes a failed read's plugin record, and nothing with text", () => {
         expect(
             IpcMessageSchema.safeParse({ type: 'bridge:reading-stopped', record: record(3) })
@@ -443,4 +477,26 @@ describe('REPORTS-25: a failed read, from a wrapper and from the daemon', () => 
         expect(sent.filter(m => m.type === 'bridge:reading-stopped')).toHaveLength(stops);
         fs.rmSync(dir, { recursive: true, force: true });
     });
+
+    it.each(['daemon', 'run'] as const)(
+        'REPORTS-64: a late poll whose reading goes on at once is kept as a problem by `%s`, and stops nothing',
+        async sub => {
+            const { problemsFor } = await import('./problems/daemon-problems.js');
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-quiet-'));
+            const side = problemsFor(sub, { configDir: dir }, '2.3.0', () => {});
+            const failed = vi.fn();
+            side.tellReading({ reading: { failed } });
+            const sent: string[] = [];
+            side.wrapper.attach(message => sent.push(message.type) > 0);
+            side.add(record(1), undefined, 'poll', true);
+            expect(failed).not.toHaveBeenCalled();
+            expect(sent).toEqual(sub === 'run' ? ['bridge:problem'] : []);
+            expect(side.log.idOf(record(1)) !== null).toBe(sub === 'daemon');
+            /* the next one that doesn't go on is told */
+            side.add(record(1), undefined, 'poll', false);
+            expect(failed).toHaveBeenCalledTimes(sub === 'daemon' ? 1 : 0);
+            expect(sent.slice(1)).toEqual(sub === 'run' ? ['bridge:reading-stopped'] : []);
+            fs.rmSync(dir, { recursive: true, force: true });
+        },
+    );
 });

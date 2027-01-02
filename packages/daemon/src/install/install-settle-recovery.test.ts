@@ -49,7 +49,7 @@ describe('PLUGINS-30: settling', () => {
         });
         s.latest();
         const preview = await s.make().preview(LATEST);
-        void dying.install(LATEST, preview.sha256);
+        void dying.install(LATEST, preview.shown);
         await vi.waitFor(() => expect(loading).toBe(true));
         settleAtStart(root);
         expect(fs.existsSync(demoDir())).toBe(false);
@@ -72,7 +72,7 @@ describe('PLUGINS-33: an unfinished mark is settled before the next operation', 
             }),
         );
         const preview = await next.preview(`${otherBase}/manifest.json`);
-        await next.install(`${otherBase}/manifest.json`, preview.sha256);
+        await next.install(`${otherBase}/manifest.json`, preview.shown);
         expect(versionOn()).toBe('1.0.0');
         expect(versionOn('other')).toBe('1.0.0');
         expect(saved().loading).toBeNull();
@@ -151,7 +151,7 @@ describe('PLUGINS-36, 37, 38, 39: what is recorded, and when it is tried again',
             }),
         );
         const preview = await demo.preview(`${otherBase}/manifest.json`);
-        await demo.install(`${otherBase}/manifest.json`, preview.sha256);
+        await demo.install(`${otherBase}/manifest.json`, preview.shown);
         /* demo's manifest now promises 1.1.0 but its zip is other's 1.0.0 */
         const lie = makeRelease({ version: '1.1.0' });
         const zipUrl = `${BASE}/download/v1.1.0/other-1.0.0.zip`;
@@ -177,7 +177,7 @@ describe('PLUGINS-36, 37, 38, 39: what is recorded, and when it is tried again',
         const zipUrl = 'https://example.com/rogue/demo-9.0.0.zip';
         s.routes.set(zipUrl, rogue.zip);
         const preview = await installer.preview(zipUrl);
-        await expect(installer.install(zipUrl, preview.sha256)).rejects.toThrow(/9\.0\.0/);
+        await expect(installer.install(zipUrl, preview.shown)).rejects.toThrow(/9\.0\.0/);
         expect(saved().plugins.demo?.failedSha256).toBeNull();
         expect(saved().plugins.demo?.checkError).toBeNull();
         expect(saved().plugins.demo?.version).toBe('1.0.0');

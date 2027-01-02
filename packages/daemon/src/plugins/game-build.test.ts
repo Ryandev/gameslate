@@ -138,6 +138,61 @@ describe("the PC's answer to the build question, in GET /api/plugins (FIRSTRUN-1
         expect(build(both.control, 'g')?.folder).toBe('~/Games/g');
     });
 
+    describe('MAP-662: a folder that builds some of the maps', () => {
+        const wads = (folders: string[], more: object = {}) => ({
+            label: folders.join(),
+            folders,
+            files: ['*.wad', 'names.kpf'],
+            ...more,
+        });
+        const own = wads(['~/Games/g/wads'], { partial: true });
+        const steam = wads(['~/Games/g-steam']);
+        const put = (folder: string, file: string) => {
+            fs.mkdirSync(path.join(home, 'Games', folder), { recursive: true });
+            fs.writeFileSync(path.join(home, 'Games', folder, file), 'x');
+        };
+
+        it('is built from when no folder builds them all and it takes the same kind of files', async () => {
+            put('g/wads', 'free.wad');
+            const { control } = rig({ inputs: [own, steam], hold: true });
+            expect(build(control, 'g')).toMatchObject({ folder: '~/Games/g/wads', missing: false });
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(control.currentJob()?.folder).toBe('~/Games/g/wads');
+        });
+
+        it('waits behind a folder that builds them all, whichever is listed first, and only while that one holds files', () => {
+            put('g/wads', 'free.wad');
+            fs.mkdirSync(path.join(home, 'Games', 'g-steam'));
+            const inputs = [own, steam];
+            expect(build(rig({ inputs }).control, 'g')?.folder).toBe('~/Games/g/wads');
+            put('g-steam', 'whole.wad');
+            expect(build(rig({ inputs }).control, 'g')?.folder).toBe('~/Games/g-steam');
+        });
+
+        it('is no folder to build from while it holds none of the files, or is switched off', () => {
+            fs.mkdirSync(path.join(home, 'Games', 'g', 'wads'), { recursive: true });
+            const { control } = rig({ inputs: [own, steam] });
+            expect(build(control, 'g')?.folder).toBeNull();
+            put('g/wads', 'free.wad');
+            const { control: off } = rig({ inputs: [own, steam] });
+            expect(build(off, 'g')?.folder).toBe('~/Games/g/wads');
+            expect(off.opts.blocks.setFolder('~/Games/g/wads', true, true)).toBeNull();
+            expect(build(off, 'g')?.folder).toBeNull();
+        });
+
+        it.each([
+            ['other files than the whole one', { files: ['*.z64'] }],
+            ['one file more than the whole one', { files: ['*.wad', '*.z64'] }],
+            ['no files by name', { files: undefined }],
+        ])('is never built from when it takes %s', (_what, more) => {
+            put('g/wads', 'free.wad');
+            put('g/wads', 'g.z64');
+            const other = { ...own, ...more };
+            expect(build(rig({ inputs: [other, steam] }).control, 'g')?.folder).toBeNull();
+        });
+    });
+
     it('FIRSTRUN-15: a folder that holds none of the files is no folder, and is not "not found" either; no folder at all is', () => {
         fs.rmSync(path.join(home, 'Games', 'g', 'g.bin'));
         const empty = rig({ inputs: [{ label: 'Steam copy', folders: ['~/Games/g'] }] });

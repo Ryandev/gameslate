@@ -131,6 +131,10 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   which opens the popup of SITE-50 and, with scripts off, the latest release. It says that Windows is in testing, and
   the page links the source. _(Until 2026-12-31 there were two buttons, "Linux" and "Windows"; the maintainer:
   "drop the seperate windows/linux buttons for one button")_
+- **SITE-67** Step 3 of the front page's three, "Play", has one more line: "On Linux, start it through Mabel", a link to
+  the answer "How do I start a game with it?" (`faq/#start`). That answer gives the line for a game in Steam and the
+  one for a PC game outside it, each with its folder (LINUXINSTALL-79). Why: a newcomer on Linux started their
+  game from its own icon, as the step said, and waited six minutes. _(#1618, 2027-01-02)_
 - **SITE-04** Each page's policy `<meta>` is the first element of its `<head>` and allows the site's own
   origin only. Its scripts are the site's own files, none inline. No request leaves the origin and
   nothing is stored. A link that leaves carries no referrer. Checked in a browser at 1440 and 390 px.

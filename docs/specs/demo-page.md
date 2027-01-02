@@ -225,14 +225,14 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   the visitor's browser makes no request beyond its own origin. Moving the pin to a release is a
   one-line change once the maintainer has published and pinned one.
 - **DEMO-76** The live reading recovers by itself as the PC app's does. The sandbox's time limit is
-  kept on a clock, so a busy computer alone can break it: the plugin then gets a fresh runtime
+  kept on a clock in a browser, so a busy computer alone can break it: the plugin then gets a fresh runtime
   within the sandbox's own restart budget (`packages/sdk/src/host/restart-budget.ts`: the first at once,
   the next after 30 s, then twice as long each time) and the app goes on following the game. The
   page says the reading stopped only while it is stopped: not for an overrun the very next poll
   mends, and no more once a reading arrives. A plugin that breaks its limits every time stays
   reported. A first start that runs out of time is tried once more, then said. _(2026-12-29:
   a visitor's busy computer broke the limit once and the demo said for good that the reading had stopped.)_
-- **DEMO-79** One reading may take up to 1.5 s on this page, where the PC's app allows 250 ms: the page runs one pinned plugin of
+- **DEMO-79** One reading may take up to 1.5 s by the clock on this page, where the PC's app allows 1 s of work (REPORTS-65): the page runs one pinned plugin of
   our own in the visitor's browser, so a computer that is only busy goes on being followed. One that takes longer is DEMO-76's.
   _(2026-12-30, #1216: on a laptop with other work, 5 readings of 175 went over 250 ms, the longest 1,655, and the map stopped for good.)_
 - **DEMO-07** The plugin's own asset code can build a place's map from the engine's WAD with no

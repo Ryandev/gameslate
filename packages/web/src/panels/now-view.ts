@@ -17,7 +17,7 @@ function linkOf(p: SettingsPageProps): NowLink {
         live,
         pageStale: false,
         unreadNotice: null,
-        readingStopped: false,
+        readingStopped: null,
         gameSilent: false,
         consent: p.consent ?? null,
         devices: live ? p.connectedClients : null,
@@ -31,10 +31,15 @@ function pluginsOf(p: SettingsPageProps): NowFacts['noPlugins'] {
 }
 
 /** What the card at the top of Settings says now. */
-export function nowView(p: SettingsPageProps): NowView {
-    const link = p.now ?? linkOf(p);
+export function nowView(props: SettingsPageProps, pcOs: NowFacts['pcOs']): NowView {
+    const link = props.now ?? linkOf(props);
     return {
-        card: nowCard({ ...link, gameTitle: p.gameTitle ?? p.gameId, noPlugins: pluginsOf(p) }),
+        card: nowCard({
+            ...link,
+            gameTitle: props.gameTitle ?? props.gameId,
+            noPlugins: pluginsOf(props),
+            pcOs,
+        }),
         devices: link.devices,
     };
 }

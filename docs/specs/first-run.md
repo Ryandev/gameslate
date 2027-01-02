@@ -206,7 +206,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   that holds the rest of the page inert and takes the focus), so its buttons are reached by scrolling
   on a short screen (`tools/ui-check-build-question.mjs`). The PC decides whether to ask and from
   where: `GET /api/plugins` carries, per game, the folder a build would use (MAP-88's rule, a folder
-  that holds the game's files, never a partial one), whether the player said Not now, and how the
+  that holds the game's files, a partial one only as MAP-662 says), whether the player said Not now, and how the
   last run of this asset code ended; the page only draws it. Nothing is asked where map building is
   turned off (that is the player's choice), where the plugin's files are already allowed (the PC
   builds by itself as the game starts, MAP-80), after a cancelled or failed build (MAP-81, over a
@@ -439,8 +439,9 @@ Linux the launch option is the player's yes to it, and the build question then f
   found in is on top (a subfolder of a listed folder counts, a trailing slash does not matter).
   _(#867, 3)_
 - **FIRSTRUN-27** With a game running that is not being read (the player chose Never, or it is
-  blocked, or unsupported, which the PC says as the line under the bar; or its plugin's read failed, REPORTS-25), the Map's page does not list the steps to start a
-  game. _(#867, 4)_
+  blocked, or unsupported, which the PC says as the line under the bar; or its plugin's read failed,
+  whose page is REPORTS-60's), the Map's page does not list the steps to start a game.
+  One started without Mabel needs them, and has them (SHELL-85). _(#867, 4)_
 - **FIRSTRUN-30** A folder that isn't there holds no subfolders, so a `*` folder part reaches
   nothing in it and the search for a disc or a game's files says nothing about it: only another
   error (a permission, a file where a folder should be read as a folder) is a folder it couldn't

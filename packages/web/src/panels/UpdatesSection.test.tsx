@@ -104,6 +104,7 @@ const pending = (over = {}) => ({
     sha256: sha,
     wants: [],
     automatic: true,
+    shown: 'c'.repeat(64),
     waitingForGame: false,
     ...over,
 });
