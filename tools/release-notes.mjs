@@ -240,6 +240,30 @@ function mapsProblems(notes, facts) {
         : [];
 }
 
+/*
+ * RELPAGE-27: "Do this first" asks for a game's maps only where they moved since the last release
+ * players got (`mapsMoved`, which counts a failed release's moves), or the game is new in this release.
+ * Read from each game of a plugin (`noun` "game"); the core's areas have no maps, so nothing is asked
+ * of it. The other direction (maps moved, not named) is `mapsProblems`.
+ */
+function mapsSinceProblems(notes, facts) {
+    if (facts.noun !== 'game') return [];
+    const said = notes.doFirst ?? '';
+    const asksMaps = /\bmaps?\b/i.test(said);
+    const asked = game =>
+        asksMaps && (facts.games.length === 1 || namesGame(said, game.title, facts.games));
+    const fresh = id => (facts.newGames ?? []).includes(id);
+    return facts.games
+        .filter(game => asked(game) && !facts.mapsMoved.includes(game.id) && !fresh(game.id))
+        .map(
+            game =>
+                `"Do this first" asks for the maps of ${game.title} to be built again, but they did not move ` +
+                `since ${facts.previous ?? 'the last release'} (its mapsSince is ${game.mapsSince}, and ${facts.version} is being released): ` +
+                'move mapsSince (`--maps-changed <id>`, or `yarn release-plugins --maps <plugin>/<game>=changed`), ' +
+                'or take the game out of the line, which says only what must be built',
+        );
+}
+
 /**
  * Everything wrong with a release's notes, one line each. `facts` is what the release changed:
  * `{ noun, every?, previous, games: [{ id, title }], changed: [id], shared: [path], mapsMoved:
@@ -260,7 +284,12 @@ export function notesProblems(notes, facts) {
             `the notes name no ${facts.noun}: add one, or "Nothing you'll notice: <why>"`,
         );
     else problems.push(...sectionProblems(notes, facts), ...coverageProblems(notes, facts));
-    return [...problems, ...staleProblems(notes, facts), ...mapsProblems(notes, facts)];
+    return [
+        ...problems,
+        ...staleProblems(notes, facts),
+        ...mapsProblems(notes, facts),
+        ...mapsSinceProblems(notes, facts) /* RELPAGE-27: delete this line to turn it off */,
+    ];
 }
 
 /** The headings' order wherever they are shown: by name. */

@@ -159,7 +159,7 @@ function manifestChanges(before, after) {
     const games = [...after.games, ...before.games.filter(g => !of(after, g.id))];
     const rest = ({ version: _version, games: _games, ...other }) => other;
     return {
-        games: games.map(({ id, title }) => ({ id, title })),
+        games: games.map(({ id, title, mapsSince }) => ({ id, title, mapsSince })),
         changed: games.map(g => g.id).filter(id => !same(of(before, id), of(after, id))),
         /* a game new in this release has no maps built anywhere yet */
         mapsMoved: after.games
@@ -289,6 +289,7 @@ function withMapsChanged(release, ids) {
     const moved = ids.filter(id => !newGames.includes(id));
     return {
         ...release,
+        games: games.map(g => (moved.includes(g.id) ? { ...g, mapsSince: release.version } : g)),
         changed: [...new Set([...changed, ...ids])],
         mapsMoved: [...new Set([...mapsMoved, ...moved])],
     };
