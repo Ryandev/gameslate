@@ -11,6 +11,7 @@ import {
     pinnedLock,
     releaseZip,
     requireLicence,
+    requireManifest,
     statedSha256,
 } from '../tools/pin-plugin.mjs';
 
@@ -148,7 +149,7 @@ describe('pin-plugin', () => {
             version,
             zipBytes,
             shaFileText: sha,
-            entryNames: [`${id}/LICENSE`],
+            entryNames: [`${id}/LICENSE`, `${id}/manifest.json`],
             manifestText: JSON.stringify({ id, version }),
         });
         /* the two never pinned have no copy yet */
@@ -283,5 +284,113 @@ describe('pin-plugin', () => {
             /n64 1\.2\.0 holds no n64\/LICENSE.*0\.52\.0/,
         );
         expect(() => requireLicence([...without, 'n64/LICENSE'], release)).not.toThrow();
+    });
+});
+
+describe("RELPLUG-14: a plugin's first pin adds its entry to the lock", () => {
+    const manifestText = JSON.stringify({ id: 'newest', version: '0.1.0' });
+    const download = (repo: string, { id, version }: { id: string; version: string }) => ({
+        id,
+        version,
+        zipBytes,
+        shaFileText: sha,
+        entryNames: [`${id}/LICENSE`, `${id}/manifest.json`],
+        manifestText,
+        repo,
+    });
+    const FIRST = ['--first', 'newest=Owner/mabelguide-newest', 'newest@0.1.0'];
+    const run = (argv: string[], held = lock) => {
+        const written: Record<string, string> = {};
+        const downloaded: string[] = [];
+        const lines = pinAll(argv, {
+            download: (repo, pin) => {
+                downloaded.push(repo);
+                return download(repo, pin);
+            },
+            read: file => {
+                const name = path.basename(file);
+                if (name === 'plugins.lock.json') return JSON.stringify(held);
+                const copies: Record<string, string> = {
+                    'n64.json': '{"id":"n64","version":"0.1.0"}',
+                    'other.json': '{"id":"other","version":"1.0.0"}',
+                };
+                return copies[name];
+            },
+            write: (file, text) => void (written[path.basename(file)] = text),
+        });
+        return { lines, written, downloaded };
+    };
+    const entriesOf = (text: string | undefined) =>
+        z
+            .object({ plugins: z.array(z.object({ id: z.string() }).passthrough()) })
+            .parse(JSON.parse(text ?? '{}')).plugins;
+
+    it('RELPLUG-14: reads --first <id>=<owner>/<repo> beside the pins, and refuses a bad one', () => {
+        expect(parsePins(FIRST)).toEqual([
+            { id: 'newest', version: '0.1.0', first: 'Owner/mabelguide-newest' },
+        ]);
+        expect(parsePins(['n64@1.0.0', ...FIRST])).toHaveLength(2);
+        for (const bad of ['newest', 'newest=Owner', 'newest=a/b/c', '=Owner/x', 'newest= /x'])
+            expect(() => parsePins(['--first', bad, 'newest@0.1.0'])).toThrow(
+                /is not <id>=<owner>\/<repo>/,
+            );
+        expect(() => parsePins(['--first'])).toThrow(/is not <id>=<owner>\/<repo>/);
+        expect(() => parsePins(['--first', 'other=Owner/x', 'newest@0.1.0'])).toThrow(
+            /--first names "other", which is not pinned here/,
+        );
+    });
+
+    it('RELPLUG-14: adds the entry in id order, with the zip as it pins, and a copy of its manifest', () => {
+        const { lines, written, downloaded } = run(FIRST);
+        expect(downloaded).toEqual(['Owner/mabelguide-newest']);
+        expect(lines).toEqual([`pinned newest 0.1.0 ${sha}`]);
+        expect(entriesOf(written['plugins.lock.json']).map(entry => entry.id)).toEqual([
+            'n64',
+            'newest',
+            'other',
+        ]);
+        expect(entriesOf(written['plugins.lock.json'])[1]).toEqual({
+            id: 'newest',
+            repo: 'Owner/mabelguide-newest',
+            version: '0.1.0',
+            url: 'https://github.com/Owner/mabelguide-newest/releases/download/v0.1.0/newest-0.1.0.zip',
+            sha256: sha,
+        });
+        expect(JSON.parse(written['newest.json'] ?? '')).toEqual(JSON.parse(manifestText));
+        expect(entriesOf(written['known-plugins.json']).map(entry => entry.id)).toContain('newest');
+    });
+
+    it('RELPLUG-14: a plugin the lock holds is refused with --first, and nothing is written', () => {
+        const held = { plugins: [...lock.plugins, { ...lock.plugins[0], id: 'newest' }] };
+        const written: string[] = [];
+        expect(() =>
+            pinAll(FIRST, {
+                download,
+                read: file => (file.endsWith('.lock.json') ? JSON.stringify(held) : undefined),
+                write: file => void written.push(file),
+            }),
+        ).toThrow(/"newest" is already in plugins.lock.json: pin it without --first/);
+        expect(written).toEqual([]);
+    });
+
+    it('RELPLUG-14: an id the lock lacks and --first leaves out is refused, naming --first', () => {
+        expect(() => run(['newest@0.1.0'])).toThrow(
+            /no plugin "newest".*known ids: n64, other.*--first <id>=<owner>\/<repo>/,
+        );
+    });
+
+    it('RELPLUG-14: a zip with no manifest is refused, saying the core keeps a copy of it', () => {
+        const release = { id: 'newest', version: '0.1.0' };
+        expect(() => requireManifest(['newest/LICENSE', ''], release)).toThrow(
+            /newest 0\.1\.0 holds no newest\/manifest.json.*copy/,
+        );
+        expect(() => requireManifest(['newest/manifest.json'], release)).not.toThrow();
+        expect(() =>
+            pinnedFiles(
+                lock,
+                [{ ...download('Owner/x', release), id: 'n64', entryNames: ['n64/LICENSE'] }],
+                () => undefined,
+            ),
+        ).toThrow(/holds no n64\/manifest.json/);
     });
 });

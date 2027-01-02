@@ -2,6 +2,8 @@ import type { PluginLock } from './pin-plugin.mjs';
 
 export interface Release {
     id: string;
+    /* the repo of a plugin the lock doesn't hold yet (RELPLUG-13) */
+    first?: string;
 }
 /* whether a game's maps changed in this release (RELPLUG-03) */
 export interface MapsDeclaration {
@@ -27,6 +29,7 @@ export interface ReleaseDeps {
     exists(dir: string): boolean;
     readFile(file: string): string;
     writeFile(file: string, text: string): void;
+    removeFile(file: string): void;
     sleep(ms: number): Promise<void>;
     now(): number;
     log(line: string): void;
@@ -46,7 +49,7 @@ export function findRepo(
     lock: PluginLock,
     id: string,
     reposDir: string,
-    deps: { exists: ReleaseDeps['exists']; originOf(dir: string): string },
+    deps: { exists: ReleaseDeps['exists']; originOf(dir: string): string; first?: string },
 ): { slug: string; dir: string };
 export const PIN_PATHS: string[];
 export function pinsInProgress(statusText: string): string | null;
@@ -57,7 +60,9 @@ export function warnIfOutOfStep(
 export function releasePlugins(
     args: ReleaseArgs,
     deps: ReleaseDeps,
-): Promise<{ id: string; version: string; raised: { game: string; was?: string }[] }[]>;
+): Promise<
+    { id: string; version: string; raised: { game: string; was?: string }[]; first?: true }[]
+>;
 export function waitForRelease(
     slug: string,
     tag: string,

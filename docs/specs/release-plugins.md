@@ -59,3 +59,23 @@ releases plugin repos and pins them, each with the notes its own repo holds. It 
   (`site-follow.yml`, SITE-54), so the site lists them, also when a later plugin of the run failed. Where it can't, it says so, with
   the command to type, and goes on: GitHub's own timer for the look comes hours late. _(the maintainer, 2027-01-01; the look
   in place of the site's own workflow: #1469)_
+- **RELPLUG-13** A plugin's first release, one the lock doesn't hold yet, is `yarn release-plugins --first
+  <id>=<owner>/<repo> --summary "<note>" <id>`. It is released at the version its repo's files already
+  say (0.1.0 for a new repo), not the next patch: the notes are `release-notes/<that version>.md`, and
+  the release commit holds them with no change to the version lines. Before the tool waits, it refuses
+  a `--first` whose repo isn't `<owner>/<name>`, one for an id that isn't released in this run, one for an
+  id the lock already holds (saying to release it without `--first`), and a repo whose
+  `plugin/manifest.json` names another id. An id the lock doesn't hold and `--first` doesn't name is
+  refused as RELPLUG-01 says, and the refusal names `--first`. _(#1191: the first release of Twilight
+  Princess, 2026-12-30, was done by hand)_
+- **RELPLUG-14** `node tools/pin-plugin.mjs --first <id>=<owner>/<repo> <id>@<version>` pins a plugin
+  the lock doesn't hold: its entry (id, repo, version, url, sha256) is added to the lock in id order,
+  its manifest copy is the release zip's own manifest, and the index of known plugins is made with it,
+  all written once after every release is checked (RELPLUG-11). A release zip with no
+  `<id>/manifest.json` is refused, saying the core keeps a copy of it. A `--first` for an id the lock
+  holds, or for an id not pinned in the call, is refused with nothing written.
+- **RELPLUG-15** A first release is pinned through RELPLUG-14 in the same run as the others, and a stop
+  after the pin (RELPLUG-07) puts the lock and index back and removes the manifest copy the run wrote,
+  which had no earlier one. Once its pin is committed the tool says the two lines still to be written by
+  hand: the plugin's line in `README.md`'s list of plugins and its repo in `CLAUDE.md`'s list of plugin
+  repos.
