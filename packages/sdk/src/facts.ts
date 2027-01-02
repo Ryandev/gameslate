@@ -19,6 +19,29 @@ export type RewardTier = z.infer<typeof RewardTierSchema>;
 export const RewardSchema = z.union([z.string().min(1), z.array(RewardTierSchema).min(1)]);
 export type Reward = z.infer<typeof RewardSchema>;
 
+/**
+ * Whose words a list's facts stand under (ITEMS-105): a closed set, so a pack names one and never
+ * writes a label. `quest` is Where, Needs, Reward; `thing` is Where, Who can wear it, What it does.
+ */
+export const FactLabelsSchema = z.enum(['quest', 'thing']);
+export type FactLabels = z.infer<typeof FactLabelsSchema>;
+
+export interface FactLabelWords {
+    where: string;
+    needs: string;
+    reward: string;
+}
+
+const FACT_LABEL_WORDS: Record<FactLabels, FactLabelWords> = {
+    quest: { where: 'Where', needs: 'Needs', reward: 'Reward' },
+    thing: { where: 'Where', needs: 'Who can wear it', reward: 'What it does' },
+};
+
+/** the words for a list's `factLabels`; a list that says nothing is a quest's */
+export function factLabelWords(labels: FactLabels | undefined): FactLabelWords {
+    return FACT_LABEL_WORDS[labels ?? 'quest'];
+}
+
 export interface EntryFacts {
     where?: string | undefined;
     needsText?: string | undefined;

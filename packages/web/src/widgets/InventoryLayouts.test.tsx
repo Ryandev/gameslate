@@ -340,6 +340,49 @@ describe('InventoryLayouts', () => {
             expect(r.button('Ask Guide')).toBeDefined();
         });
 
+        describe('ITEMS-106: a tile opens the facts of the list row with its id', () => {
+            const listed = (revealWhen?: { flag: string }) => ({
+                ...pouch,
+                collectibles: [
+                    {
+                        id: 'gear',
+                        title: 'Gear',
+                        noun: 'piece of gear',
+                        factLabels: 'thing' as const,
+                        entries: [
+                            {
+                                id: 'sword',
+                                name: 'Sword',
+                                where: 'In the armoury.',
+                                needs: [['Fighter']],
+                                reward: 'Cuts well.',
+                                collectedBy: { flag: 'sword' },
+                                ...(revealWhen ? { revealWhen } : {}),
+                            },
+                        ],
+                    },
+                ],
+            });
+            const opened = (cat: ReturnType<typeof listed>, level: SpoilerLevel = 'all') => {
+                const r = renderLayouts(cat, {}, ['sword'], { level });
+                r.click(r.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[1]);
+                return factLines(r.container.querySelector('.mm-mask-detail'));
+            };
+
+            it("draws the row's lines under the list's own words", () => {
+                expect(opened(listed())).toEqual([
+                    ['Where', 'In the armoury.'],
+                    ['Who can wear it', 'Fighter'],
+                    ['What it does', 'Cuts well.'],
+                ]);
+            });
+
+            it('draws nothing of a row the spoiler level keeps back, and nothing with no row', () => {
+                expect(opened(listed({ flag: 'never' }), 'left')).toEqual([]);
+                expect(opened({ ...listed(), collectibles: [] })).toEqual([]);
+            });
+        });
+
         /* CHAT-10: the question is Mabel's, written from the item's own catalogue entry; the app
          * sends it as a suggestion (app-props.test.ts) */
         it.each([

@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import type { Condition } from '../condition.js';
-import { collectReferences, PackConditionSchema } from '../condition.js';
+import { collectReferences, PackConditionSchema, type Condition } from '../condition.js';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
 import {
@@ -30,7 +29,7 @@ import {
     WalkthroughSchema,
 } from '../guide.js';
 import { ManualSchema, manualProblems, manualReachProblems } from '../ref-manual.js';
-import { RewardSchema } from '../facts.js';
+import { FactLabelsSchema, RewardSchema } from '../facts.js';
 import { counterProblems } from '../counter-opens.js';
 import { MapCellIdSchema } from '../registry.js';
 import { RoomThingKindSchema, roomThingProblems } from '../map/room-things.js';
@@ -299,6 +298,8 @@ export const CollectibleSetSchema = z
         /** the set's names are no spoiler: its rows are named at every level, and gate nothing
          * a title may name (ITEMS-64, like `actorNotes.reference.namesSafe`, QUEST-14) */
         namesSafe: z.boolean().optional(),
+        /** whose words the rows' facts stand under: `quest` (default) or `thing` (ITEMS-105) */
+        factLabels: FactLabelsSchema.optional(),
     })
     .strict();
 export type CollectibleSet = z.infer<typeof CollectibleSetSchema>;

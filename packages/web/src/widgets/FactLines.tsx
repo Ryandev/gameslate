@@ -1,4 +1,4 @@
-import type { Reward } from '@mabelguide/sdk';
+import { factLabelWords, type FactLabels, type FactLabelWords, type Reward } from '@mabelguide/sdk';
 import type { ReactNode } from 'react';
 
 /*
@@ -9,17 +9,33 @@ import type { ReactNode } from 'react';
  */
 
 type FactKind = 'where' | 'droppedBy' | 'needs' | 'reward';
-const LABEL: Record<FactKind, string> = {
-    where: 'Where',
-    droppedBy: 'Dropped by',
-    needs: 'Needs',
-    reward: 'Reward',
-};
 
-function Fact({ kind, children }: { kind: FactKind; children: ReactNode }) {
+/* a list's own words (ITEMS-105) for the three it can rename; Dropped by is always its own */
+function labelOf(kind: FactKind, words: FactLabelWords): string {
+    switch (kind) {
+        case 'where':
+            return words.where;
+        case 'needs':
+            return words.needs;
+        case 'reward':
+            return words.reward;
+        case 'droppedBy':
+            return 'Dropped by';
+    }
+}
+
+function Fact({
+    kind,
+    words,
+    children,
+}: {
+    kind: FactKind;
+    words: FactLabelWords;
+    children: ReactNode;
+}) {
     return (
         <>
-            <dt className="fact-lbl">{LABEL[kind]}</dt>
+            <dt className="fact-lbl">{labelOf(kind, words)}</dt>
             <dd className={`fact is-${kind}`}>{children}</dd>
         </>
     );
@@ -49,23 +65,41 @@ export interface FactLinesProps {
     /** the needed items, drawn held or not; absent when there are none */
     needItems?: ReactNode;
     reward?: Reward | undefined;
+    /** whose words the lines stand under: a list's `factLabels` (ITEMS-105); absent is a quest's */
+    labels?: FactLabels | undefined;
 }
 
-export function FactLines({ where, droppedBy, needsText, needItems, reward }: FactLinesProps) {
+export function FactLines({
+    where,
+    droppedBy,
+    needsText,
+    needItems,
+    reward,
+    labels,
+}: FactLinesProps) {
     const hasNeeds = Boolean(needsText) || Boolean(needItems);
     if (!where && !droppedBy && !hasNeeds && !reward) return null;
+    const words = factLabelWords(labels);
     return (
         <dl className="facts">
-            {where && <Fact kind="where">{where}</Fact>}
-            {droppedBy && <Fact kind="droppedBy">{droppedBy}</Fact>}
+            {where && (
+                <Fact kind="where" words={words}>
+                    {where}
+                </Fact>
+            )}
+            {droppedBy && (
+                <Fact kind="droppedBy" words={words}>
+                    {droppedBy}
+                </Fact>
+            )}
             {hasNeeds && (
-                <Fact kind="needs">
+                <Fact kind="needs" words={words}>
                     {needsText && <span className="fact-needs-text">{needsText}</span>}
                     {needItems}
                 </Fact>
             )}
             {reward && (
-                <Fact kind="reward">
+                <Fact kind="reward" words={words}>
                     <RewardText reward={reward} />
                 </Fact>
             )}

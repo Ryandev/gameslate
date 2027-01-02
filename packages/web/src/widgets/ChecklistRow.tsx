@@ -39,6 +39,7 @@ function ChecklistRowBody({
                 needsText={needs}
                 needItems={entry.needItems?.length ? props.needItems(entry.needItems) : null}
                 reward={entry.reward}
+                labels={props.set.factLabels}
             />
             <div className="bomber-actions">
                 {opens !== null && (

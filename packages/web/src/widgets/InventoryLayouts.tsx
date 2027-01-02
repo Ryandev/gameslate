@@ -37,6 +37,8 @@ import { IconClose } from '../icons.js';
 import type { GuideContext } from '../prompt/guide-context.js';
 import type { AskGuide, IconUrl } from './common.js';
 import { DoneMark, InlineUnknownCount, UnknownMark } from './GuideBits.js';
+import { tileRowFacts, type TileRowFacts } from './tile-row-facts.js';
+import { TileRowFactLines } from './TileRowFactLines.js';
 import { EntryPinAction } from './RowPinAction.js';
 import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
@@ -186,6 +188,7 @@ function SlotMark({ status }: { status: CollectibleStatus }) {
 function SlotDetail({
     item,
     entry,
+    rowFacts,
     status,
     state,
     ctx,
@@ -195,6 +198,8 @@ function SlotDetail({
 }: {
     item: CatalogueItem;
     entry: ReferenceEntry | undefined;
+    /** the facts of the list row with this item's id (ITEMS-106); a guide entry's own lines win */
+    rowFacts: TileRowFacts | undefined;
     state: GameState;
     ctx: EvaluationContext;
     guide: GuideContext;
@@ -230,6 +235,9 @@ function SlotDetail({
                         <EntryPinAction guide={guide} entry={entry} state={state} ctx={ctx} />
                     </div>
                 </div>
+            )}
+            {!entry && rowFacts && (
+                <TileRowFactLines facts={rowFacts} state={state} ctx={ctx} guide={guide} />
             )}
             {item.source && <div className="bomber-meta">{item.source}</div>}
             {status === 'missing' && (
@@ -343,6 +351,7 @@ function SlotGrid({
                 <SlotDetail
                     item={item}
                     entry={findRevealedItemEntry(catalogue, item.id, state, ctx)}
+                    rowFacts={tileRowFacts({ catalogue, itemId: item.id, state, scope })}
                     state={state}
                     ctx={ctx}
                     guide={guide}

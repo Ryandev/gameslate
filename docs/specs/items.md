@@ -438,3 +438,14 @@
   opened them; seven more lists in other pinned plugins were reported)_
 - **ITEMS-104** A game's `missions.collectibles` mark counts only lists that can be opened (ITEMS-103): a
   game whose every list is out of reach counts none. _(#1403)_
+- **ITEMS-105** A list of things to find (`collectibles`) may say whose words its rows' facts stand
+  under, `factLabels`, one of a closed set: `quest` (the default, and what a list that says nothing
+  gets): **Where**, **Needs**, **Reward**; or `thing`: **Where**, **Who can wear it** (in the place
+  of Needs) and **What it does** (in the place of Reward). The labels are the core's words: a pack
+  names the set, never writes a label, and any other value fails the pack contract. The order of the
+  lines, and which of them a row has, are as ITEMS-32 says. _(#1334)_
+- **ITEMS-106** A tapped tile in Inventory shows, under its name and mark, the facts of the row with
+  the same id in a list the pack has, drawn as that list draws them (ITEMS-105) and under the row's
+  own spoiler rules: a row its `revealWhen` keeps back, or one its `when` leaves out, adds nothing to
+  the card. With no such row the card is as it was. _(#1334; the logic is held by
+  `tile-row-facts.test.ts`; the look waits for a picture)_

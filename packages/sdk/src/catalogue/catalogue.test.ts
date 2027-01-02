@@ -670,6 +670,24 @@ describe('checkCatalogue', () => {
     });
 });
 
+describe('ITEMS-105: a list names the words its facts stand under, from a closed set', () => {
+    const withLabels = (factLabels: unknown) => ({
+        ...valid,
+        collectibles: valid.collectibles.map(c => ({ ...c, factLabels })),
+    });
+
+    it.each([
+        ['quest', true],
+        ['thing', true],
+        [undefined, true],
+        ['Who can wear it', false],
+        ['', false],
+        [3, false],
+    ])('factLabels %j: accepted %s', (value, ok) => {
+        expect(CatalogueSchema.safeParse(withLabels(value)).success).toBe(ok);
+    });
+});
+
 describe('catalogueFlagRefs', () => {
     it('finds the flags every condition site reads: missions, pins, chips', () => {
         const cat: Catalogue = {

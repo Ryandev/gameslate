@@ -156,6 +156,10 @@ export const EXEMPT_FIELDS: ReadonlyArray<{ why: string; fields: readonly string
         ],
     },
     {
+        why: 'the words a list’s facts stand under: a look at a row the list already has, not a thing the game gives',
+        fields: ['set.factLabels', 'set.factLabels=quest', 'set.factLabels=thing'],
+    },
+    {
         why: 'which pins, people or rows a rule or a filter is about',
         fields: [
             'pinRule.match',

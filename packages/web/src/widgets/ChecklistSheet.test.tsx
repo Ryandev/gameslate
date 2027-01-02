@@ -680,10 +680,10 @@ describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
 });
 
 describe('ITEMS-32: a row’s facts each on a labelled line, Where, Needs, Reward', () => {
-    const facts = (entry: CollectibleEntry) => {
+    const facts = (entry: CollectibleEntry, set: CollectibleSet = SET) => {
         const v = render(
             <ChecklistSheet
-                set={SET}
+                set={set}
                 entries={[entry]}
                 state={state({ flags: {} })}
                 locationName={e => e.name}
@@ -740,6 +740,17 @@ describe('ITEMS-32: a row’s facts each on a labelled line, Where, Needs, Rewar
     it('takes needs from either the items or the text alone', () => {
         expect(facts({ ...ALL, needs: undefined })[1]).toEqual(['Needs', 'hammer']);
         expect(facts({ ...ALL, needItems: undefined })[1]).toEqual(['Needs', 'Adult']);
+    });
+
+    /* ITEMS-105: the list names whose words its facts stand under */
+    it.each([
+        ['thing', ['Where', 'Who can wear it', 'What it does']],
+        ['quest', ['Where', 'Needs', 'Reward']],
+        [undefined, ['Where', 'Needs', 'Reward']],
+    ] as const)('ITEMS-105: a list with factLabels %s labels them %j', (factLabels, labels) => {
+        const rows = facts(ALL, { ...SET, factLabels });
+        expect(rows.map(([l]) => l)).toEqual(labels);
+        expect(rows.map(([, v]) => v)).toEqual(['In the shell.', 'Adulthammer', 'A bigger quiver']);
     });
 });
 
