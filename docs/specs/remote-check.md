@@ -278,3 +278,18 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   asks again, four times in all, 15 s apart. Only the record makes a pass: none, or one that says
   anything else, commits nothing, and an answer is never asked for twice. _(2027-01-02: two passed checks
   were thrown away in one night, each on one dropped connection)_
+- **REMOTE-48** With `--remote`, before anything is sent, ESLint runs here on the named `.ts`, `.tsx` and
+  `.mjs` files, and the run is refused, nothing sent and nothing committed, when a warning or an error sits on
+  a line the commit changes (the named files against HEAD, staged or not; a file HEAD lacks is all new; a file
+  gone from the disk is not linted). `max-lines` and `max-lines-per-function` measure the whole file or
+  function, so they refuse only what HEAD's copy did not already have: an edit inside a function that was
+  already too long goes through. The message names each as `file:line  rule`. A problem on a line the commit leaves alone doesn't refuse: the caps
+  hold those, and the PC's check stays the one that counts (#1615). _(2027-01-02: two commits in a row lost a
+  round on the PC to a one-letter name, a function a line too long and a test too complex)_
+- **REMOTE-49** That lint runs without type information: the rules it exists for (`id-length`,
+  `max-lines-per-function`, `complexity`) read syntax alone, and a type-aware run of a few files started a
+  TypeScript service and took four times as long (6.6 s against 1.6 s for four files on a busy laptop). Rules that need types are
+  switched off there (`mabel/no-ignored-result` stops ESLint without them), and a disable comment for one is
+  not reported unused. If
+  ESLint or git can't run, or ESLint says nothing parseable, the run is refused and says why: a lint that failed is not a lint
+  that found nothing.

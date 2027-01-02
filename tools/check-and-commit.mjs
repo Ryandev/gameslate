@@ -25,6 +25,10 @@
  * With `--on <sha>` it refuses at once unless HEAD is that commit: for a commit stacked on another, whose
  * check says nothing of what it stands on (COMMIT-05).
  *
+ * With `--remote`, ESLint also runs here on the named `.ts`, `.tsx` and `.mjs` files before anything is
+ * sent, and a problem on a line the commit changes stops it (`new-lint-problems.mjs`, REMOTE-48): the
+ * PC's check would find it only after the upload and the install. The PC's check stays the one that counts.
+ *
  * Before the check, the notes of a plugin's coming release are held to the tree about to be committed
  * (`release-fit.mjs`, RELPAGE-26): here, for the PC has no release's tag to compare with.
  *
@@ -42,6 +46,7 @@ import {
     describeProblem,
     readDeclared,
 } from './identity-check.mjs';
+import { eslintLint, eslintLintText, lintFirst, lintRefusal } from './new-lint-problems.mjs';
 import { REMOTE_ENV, remoteCheckFromEnv } from './remote-check.mjs';
 
 export const CHECKED_TREE_ENV = 'MABEL_CHECKED_TREE';
@@ -328,6 +333,44 @@ export function notesFit(paths, spawn) {
     );
 }
 
+/** The refusal for a problem ESLint finds on the lines `paths` change, or undefined (REMOTE-48). */
+export function newLintProblems({ paths }, spawn) {
+    const git = (...args) =>
+        spawn('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const lintText = eslintLintText(spawn, process.cwd());
+    return lintRefusal({
+        paths,
+        exists: file => existsSync(file),
+        lint: eslintLint(spawn, process.cwd()),
+        lintHead: file => {
+            const shown = git('show', `HEAD:./${file}`);
+            if (exitStatus(shown) !== 0)
+                return {
+                    kind: 'failed',
+                    reason: `git show HEAD:./${file}: ${String(shown.stderr).trim()}`,
+                };
+            return lintText(file, String(shown.stdout));
+        },
+        readDiff: files => {
+            const diff = git(
+                'diff',
+                '-U0',
+                '--relative',
+                '--no-color',
+                '--no-ext-diff',
+                '--dst-prefix=b/',
+                'HEAD',
+                '--',
+                ...files,
+            );
+            if (exitStatus(diff) !== 0)
+                return { kind: 'failed', reason: `git diff: ${String(diff.stderr).trim()}` };
+            return { kind: 'read', diff: String(diff.stdout ?? '') };
+        },
+        isNewFile: file => exitStatus(git('cat-file', '-e', `HEAD:./${file}`)) !== 0,
+    });
+}
+
 function main(argv) {
     if (argv[0] === '--tree-checked') {
         const skip = hookMaySkip(process.env[CHECKED_TREE_ENV], readHookTree);
@@ -367,7 +410,11 @@ function main(argv) {
     const git = { readTree, readHead: () => readHead(spawnSync) };
     const run = inheritedRunner(spawnSync);
     const remote = parsed.remote || process.env[REMOTE_ENV] === '1';
-    const check = remote ? remoteCheckFromEnv(localCheck(run)) : localCheck(run);
+    const check = remote
+        ? lintFirst(remoteCheckFromEnv(localCheck(run)), target =>
+              newLintProblems(target, spawnSync),
+          )
+        : localCheck(run);
     const result = checkAndCommit({ ...parsed, check }, run, git, existsSync);
     if (!result.committed) {
         console.error(result.reason);

@@ -54,6 +54,10 @@ beforeEach(() => {
     for (const dir of [...AREAS, 'node_modules/.bin'])
         fs.mkdirSync(path.join(repo, dir), { recursive: true });
     fs.copyFileSync(TOOL, path.join(repo, 'tools/lint-caps.mjs'));
+    fs.copyFileSync(
+        path.join(path.dirname(TOOL), 'new-lint-problems.mjs'),
+        path.join(repo, 'tools/new-lint-problems.mjs'),
+    );
     fs.writeFileSync(path.join(repo, 'node_modules/.bin/eslint'), ESLINT, { mode: 0o755 });
     fs.writeFileSync(path.join(repo, 'lint-caps.json'), JSON.stringify(CAPS));
 });

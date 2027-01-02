@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { changedRanges, onChangedLine } from './new-lint-problems.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPS_FILE = path.join(ROOT, 'lint-caps.json');
@@ -112,19 +113,8 @@ function changedSince(commit) {
     const changed = new Map();
     for (const file of git('ls-files', '-z', '--others', '--exclude-standard').split('\0'))
         changed.set(file, [[1, Infinity]]);
-    let ranges = [];
     const diff = git('diff', '-U0', '--no-color', '--no-ext-diff', '--dst-prefix=b/', commit);
-    for (const line of diff.split('\n')) {
-        if (line.startsWith('+++ b/')) {
-            ranges = [];
-            changed.set(line.slice('+++ b/'.length), ranges);
-        }
-        const hunk = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(line);
-        if (!hunk) continue;
-        const first = Number(hunk[1]);
-        const count = Number(hunk[2] ?? 1);
-        if (count > 0) ranges.push([first, first + count - 1]);
-    }
+    for (const [file, ranges] of changedRanges(diff)) changed.set(file, ranges);
     return changed;
 }
 
@@ -156,9 +146,7 @@ function newProblems(problems, excess) {
             if (words === LEFT_MAIN) mainMissing = true;
             continue;
         }
-        const onChangedLines = problems.filter(({ file, line, endLine }) =>
-            (changed.get(file) ?? []).some(([first, last]) => line <= last && endLine >= first),
-        );
+        const onChangedLines = problems.filter(problem => onChangedLine(problem, changed));
         if (onChangedLines.length > found.problems.length)
             found = { words, problems: onChangedLines };
         if (found.problems.length >= excess) break;
