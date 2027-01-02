@@ -56,6 +56,7 @@ export function aDayOn(seen: {
     after: PluginOnADay[];
     named: Record<string, string>;
     withdrawn?: Record<string, string[]>;
+    byHash?: string[];
 }): { came: string[]; startedAgain: string[]; wrong: string[] };
 export function asIfOff<Installed extends { plugins: object }, Checks extends object>(
     saved: { installed: Installed; checks: Checks },

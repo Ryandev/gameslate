@@ -182,6 +182,7 @@ async function twoDaysOn(places, github) {
     const withdrawn = Object.fromEntries(
         list.map(plugin => [plugin.id, plugin.withdrawn?.versions ?? []]),
     );
+    const byHash = list.filter(plugin => plugin.withdrawn?.sha256.length > 0).map(({ id }) => id);
     const came = [];
     for (const day of ['a day on', 'two days on']) {
         const before = await pluginsNow();
@@ -189,7 +190,7 @@ async function twoDaysOn(places, github) {
         await pluginCheckAfter(places, startedAt);
         const asked = github.requests().filter(({ at }) => at >= startedAt);
         const named = namedNewest(asked, repos);
-        const found = aDayOn({ before, after: await pluginsNow(), named, withdrawn });
+        const found = aDayOn({ before, after: await pluginsNow(), named, withdrawn, byHash });
         say(`${day} (the saved times were moved): ${JSON.stringify({ ...found, named })}`);
         if (found.wrong.length > 0) throw new Error(`${day}: ${found.wrong.join('; ')}`);
         came.push(...found.came);
@@ -236,6 +237,7 @@ const pluginRequests = github => github.requests().filter(({ from }) => from ===
 const notesOf = version => ({ version, items: [throwaway.TEST_NOTES] });
 const UP_TO_DATE = { installed: TODAY, says: 'Up to date.', notes: notesOf(TODAY), press: [] };
 const WAS_PUT_BACK = `Mabel ${BROKEN} didn't start, so Mabel ${TODAY} was put back. It won't install by itself again.`;
+const CHECK_FAILED = "The check couldn't reach GitHub. It tries again later.";
 const PUT_BACK = {
     installed: TODAY,
     says: WAS_PUT_BACK,
@@ -318,6 +320,47 @@ async function brokenIsPutBack(places, github, used) {
     );
 }
 
+/** WINDOWS-34: one check that finds no release to read, then a good one: the page goes on saying which
+ * version was put back, with Try again (UPDATES-26). */
+async function saidThroughAFailedCheck(github, used) {
+    const page = await openUpdatesPage(used.open.browser);
+    /* no such folder: every file of the newest release answers 404 */
+    github.release('none');
+    await page.press('Check now');
+    const failed = await page.shows('a check that failed', {
+        ...PUT_BACK,
+        on: true,
+        says: [WAS_PUT_BACK, CHECK_FAILED],
+        warnings: [WAS_PUT_BACK, CHECK_FAILED],
+    });
+    say(`Settings → Updates, after a check that failed: ${failed}`);
+    github.release(BROKEN);
+    await page.press('Check now');
+    const good = await page.shows('the next good check', { ...PUT_BACK, on: true });
+    say(`Settings → Updates, after the next good check: ${good}`);
+    await page.close();
+}
+
+/** WINDOWS-34: Try again after a put back fetches that version once more, and it is put back again. */
+async function triedAgain(github, used) {
+    const page = await openUpdatesPage(used.open.browser);
+    const tries = zipsAsked(github, BROKEN);
+    await page.press('Try again');
+    await mabel.waitFor(
+        `${BROKEN} to be fetched again`,
+        () => zipsAsked(github, BROKEN) === tries + 1,
+        2 * MINUTE_MS,
+    );
+    await mabel.waitFor(
+        `${BROKEN} to be put back again`,
+        async () => (await mabel.askIfThere('/api/updates'))?.status.kind === 'put-back',
+        5 * MINUTE_MS,
+    );
+    const after = await page.shows('Try again pressed', { ...PUT_BACK, on: true });
+    say(`Settings → Updates, Try again pressed on ${BROKEN}: ${after}`);
+    await page.close();
+}
+
 /** WINDOWS-34: switched off on the page itself, a newer Mabel is looked for, read about and installed
  * by presses alone, and the page left open says what is new in it. */
 async function playerDecides(places, github, used) {
@@ -373,6 +416,8 @@ async function thePath(places, report, { github, setup, checkout }) {
     await offMeansOff(places, github, used);
     await brokenIsPutBack(places, github, used);
     await updatesPageShows(used, 'after the version that did not start', { ...PUT_BACK, on: true });
+    await saidThroughAFailedCheck(github, used);
+    await triedAgain(github, used);
     await playerDecides(places, github, used);
     await used.open.browser.close();
     await steps.uninstall(places);

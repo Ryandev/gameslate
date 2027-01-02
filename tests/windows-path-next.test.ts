@@ -386,6 +386,16 @@ describe('WINDOWS-31: whether plugins follow', () => {
             expect(aDayOn({ before: [due], after: taken, named, withdrawn }).wrong).toHaveLength(1);
         });
 
+        it('says where to look when the list takes a zip of that plugin back by its hash alone', () => {
+            const idle = { id: 'one', version: '0.18.0', waiting: null };
+            const seen = (byHash: string[]) =>
+                aDayOn({ before: [idle], after: [idle], named: { one: '0.19.0' }, byHash }).wrong;
+            expect(seen(['two'])).toHaveLength(1);
+            const [missed = '', hint] = seen(['one']);
+            expect(hint).toContain('by its hash alone');
+            expect(hint).toContain(missed);
+        });
+
         it('expects nothing of one that waits for a yes, and no move that was not due', () => {
             const asks = { ...before, waiting: waits('0.18.0', false) };
             const named = { one: '0.18.0' };

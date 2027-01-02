@@ -13,8 +13,10 @@ export interface UpdatesPageSeen {
 export interface UpdatesPageExpected {
     on: boolean;
     installed: string;
-    says: string;
-    plugins: string[];
+    /** the sentence under the version, or each of them */
+    says: string | string[];
+    /** null while the plugins were never checked: the page then has no such part (UPDATES-45) */
+    plugins: string[] | null;
     /** in the warning colour; none when left out */
     warnings?: string[];
     notes: { version: string; items: string[] } | null;
