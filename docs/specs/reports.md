@@ -338,17 +338,23 @@ Beside REPORTS-25, from its security review (#137):
   - **A stall** (a call past its time budget, but not over 2 s) restarts at once. Each further one within
     the hour waits 30 seconds, then twice as long each time, up to 15 minutes, counted from when the
     plugin was switched off.
+  - **Two minutes of good reading in a row start those waits over,** at 30 seconds. A read is good when it
+    gives the game's state. A read that fails, any switch-off, and 5 seconds with no good read start the two
+    minutes again, so a plugin that stalls every few reads gets none of it.
   - **Any other limit, or a call that ran over 2 s,** gets 3 restarts an hour, and stalls don't use
     those up.
   - **A restart whose load fails** is judged by what broke the load.
   - **Why:** the time budget (250 ms a call) is kept on a clock, not on the plugin's own CPU time, so a
     busy PC alone can break it (its overruns are some 250 to 600 ms), and 3 an hour for everything could
     cost a player up to an hour of reading. Now such a stall costs at most 15 minutes.
-  - **What it holds back:** at most 8 restarts an hour for stalls and 3 for the rest. That bounds how
+  - **What it holds back:** at most 8 restarts an hour for stalls and 3 for the rest; for a plugin that reads
+    well for two minutes between its stalls, about 34 in place of the 8. That bounds how
     often a runaway plugin holds the daemon up, not how long each time: a plugin that catches its own
     out-of-memory errors held the thread for 18 to 58 seconds in a review's probe (2026-12-28), since
     the engine hardly asks the clock then. That is older than these restarts, and is #943.
-  - _(decided by the lead's agent and the lead's review, 2026-12-28; not the maintainer's ruling)_
+  - _(decided by the lead's agent and the lead's review, 2026-12-28; not the maintainer's ruling. The two
+    minutes: the lead's ruling too, 2027-01-02. On a PC that kept stopping for a moment, one game's reading
+    stayed off for ten minutes though it read well in between.)_
 - **REPORTS-42** Settling the row into view (REPORTS-25) scrolls to it again whenever it is off
   screen, whether or not its top moved since the last frame: a scroll cut short while the page
   below was not laid out leaves the row off screen and still, and the page then grows below it

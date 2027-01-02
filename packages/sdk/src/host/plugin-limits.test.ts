@@ -91,6 +91,23 @@ function sandboxOf(
 }
 
 describe('PluginLimits', () => {
+    it('REPORTS-55: a switch-off for another limit, restarted at once, ends the good reading in a row', () => {
+        const waitAfter = (between: (limits: PluginLimits) => void): number => {
+            const limits = new PluginLimits();
+            const stall = (at: number) => ({ kind: 'over-time', at, ranMs: 600 }) as const;
+            for (let count = 0; count < 4; count++) limits.restarts.spend(stall(0), 0);
+            for (let now = 0; now <= 130_000; now += 1000) {
+                if (now === 65_000) between(limits);
+                limits.restarts.goodRead(now);
+            }
+            return limits.restarts.waitMs(stall(130_000), 130_000);
+        };
+        expect(waitAfter(() => undefined)).toBe(30_000);
+        expect(
+            waitAfter(limits => limits.switchOff({ kind: 'over-memory', at: 65_000, ranMs: 1 })),
+        ).toBe(240_000);
+    });
+
     const READ_BYTES = 4 * 1024 * 1024;
     const readsInBudget = SANDBOX_LIMITS.readBytesPerSecond / READ_BYTES;
     /* `reads` reads of 4 MB, the error caught as a plugin might, then a state */
