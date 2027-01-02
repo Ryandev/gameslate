@@ -36,7 +36,8 @@
   use on a slot grid (ITEMS-115). The colour belongs to the game: a theme that sets none gets its own
   accent, never one fixed gold. _(the maintainer, 2027-01-02)_
 - **THEME-11** (#1507) The rim is seen: 3:1 against the slot it is drawn in, the one thing it has to be
-  told from (the slot's own colour, or the surface; its empty look is the same colour). It is not
+  told from (the slot's own colour; or, with none, both the surface and the subtle surface, which an
+  empty slot is drawn in). It is not
   measured against the card behind the slot, because nothing is drawn outside the slot. `themeProblems`
   refuses a set `equippedRim` that fails it, a gold rim on a gold slot included. The app draws the rim
   in the slot's ink (the theme's ink where it has no slot colours of its own) when the chosen colour, a

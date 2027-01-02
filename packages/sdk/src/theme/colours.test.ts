@@ -284,6 +284,17 @@ describe('THEME-10, THEME-11: the rim round the item in use', () => {
         expect(themeProblems(withColours(plain, { equippedRim: '#ff5a5a' }))).toEqual([]);
     });
 
+    it('THEME-11: without slot colours, the rim is seen on the empty slot too (the subtle surface)', () => {
+        const sameAsEmpty = withColours(plain, {
+            surface: '#000000',
+            surfaceSubtle: '#ff5a5a',
+            equippedRim: '#ff5a5a',
+        });
+        expect(themeProblems(sameAsEmpty)).toContain(
+            'equippedRim #ff5a5a on surfaceSubtle: 1.00:1 (3:1 wanted)',
+        );
+    });
+
     it('THEME-11: an accent that fails, with no rim set, is drawn in text, not refused', () => {
         expect(themeProblems(NAVY)).toEqual([]);
     });

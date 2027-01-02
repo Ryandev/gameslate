@@ -187,7 +187,12 @@ function slotProblems(theme: PackTheme, problems: string[]): void {
 
 /** The colours the app draws where a theme sets none (the web app's :root; a test holds them equal): a
  * rim is measured against these too, so no game draws one nobody measured (THEME-11). */
-export const STOCK_COLOURS = { surface: '#1f201c', ink: '#ecebe4', accent: '#c8a24a' } as const;
+export const STOCK_COLOURS = {
+    surface: '#1f201c',
+    surfaceSubtle: '#272822',
+    ink: '#ecebe4',
+    accent: '#c8a24a',
+} as const;
 
 /* what the rim on a slot is seen against (THEME-11): the slot it is drawn in, the one thing it has to
  * be told from (its empty look is the same colour: slotBg names both); the app's stock surface where
@@ -195,7 +200,10 @@ export const STOCK_COLOURS = { surface: '#1f201c', ink: '#ecebe4', accent: '#c8a
 function rimGrounds(theme: PackTheme): Array<[string, string]> {
     const colors = theme.colors ?? {};
     return colors.slotBg === undefined
-        ? [['surface', colors.surface ?? STOCK_COLOURS.surface]]
+        ? [
+              ['surface', colors.surface ?? STOCK_COLOURS.surface],
+              ['surfaceSubtle', colors.surfaceSubtle ?? STOCK_COLOURS.surfaceSubtle],
+          ]
         : [['slotBg', colors.slotBg]];
 }
 

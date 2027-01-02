@@ -183,9 +183,16 @@ function EquipmentList(props: {
                                             loading="lazy"
                                         />
                                     )}
-                                    <span>{label}</span>
+                                    <span>
+                                        {label}
+                                        {isEq && (
+                                            <>
+                                                {' '}
+                                                <span className="visually-hidden">in use</span>
+                                            </>
+                                        )}
+                                    </span>
                                 </span>
-                                {isEq && <span className="eq-dot">Eq</span>}
                             </div>
                         );
                     })}

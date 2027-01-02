@@ -3610,10 +3610,25 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
 }
 
 /* ITEMS-115: the item in use is rimmed inside its slot, on the slot's own ground, touching its
- * edge, nothing outside it; its name stays where it was. The grid in the selector outranks the
- * shadows a page frame, a missing slot and a selected one give the slot */
-.mm-mask-grid .mm-mask-slot.is-in-use {
+ * edge, nothing outside it; its name stays where it was. The repeated classes weigh more than the
+ * shadows a page frame, a missing slot, a chosen one (own slot colours on a page: four classes)
+ * and a selected one give the slot, wherever they come in the file. A selected one lists both. */
+.mm-mask-grid.mm-mask-grid .mm-mask-slot.is-in-use.is-in-use {
     box-shadow: inset 0 0 0 3px var(--equipped-rim);
+}
+.mm-mask-grid.mm-mask-grid .mm-mask-slot.is-in-use.is-in-use.is-selected {
+    box-shadow:
+        inset 0 0 0 3px var(--equipped-rim),
+        0 0 0 2px rgba(34, 32, 29, 0.18);
+}
+
+/* the rim takes 3 px inside the edge: a name or count keeps 1 px off it, plain and trimmed frames too */
+.mm-mask-slot.is-in-use .mm-mask-fallback {
+    padding: 4px;
+}
+.mm-mask-slot.is-in-use .slot-count {
+    right: 4px;
+    bottom: 4px;
 }
 
 .mm-mask-slot.is-transform {
@@ -4006,19 +4021,10 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
     color: var(--ink);
 }
 
+/* ITEMS-115: the item in use is rimmed as a slot's is, in the game's rim colour, with no "Eq" word */
 .item-cell.eq {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent-text);
+    box-shadow: inset 0 0 0 3px var(--equipped-rim);
     font-weight: 600;
-}
-
-.eq-dot {
-    font-family: var(--font-body);
-    font-variant-numeric: tabular-nums;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 .goal-list {

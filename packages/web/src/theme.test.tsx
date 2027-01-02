@@ -68,7 +68,11 @@ describe('THEME-10, THEME-11: the rim round the item in use', () => {
         const css = fs.readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8');
         const root = /:root\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
         for (const [name, want] of Object.entries(STOCK_COLOURS))
-            expect(root).toMatch(new RegExp(`--${name}:\\s*${want}\\s*;`));
+            expect(root).toMatch(
+                new RegExp(
+                    `--${name.replace(/[A-Z]/g, ch => `-${ch.toLowerCase()}`)}:\\s*${want}\\s*;`,
+                ),
+            );
     });
 
     it('THEME-10: a theme with nothing to measure leaves the stock accent, in the stylesheet', () => {
@@ -81,9 +85,62 @@ describe('THEME-10, THEME-11: the rim round the item in use', () => {
         const css = fs
             .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
             .replace(/\/\*[\s\S]*?\*\//g, '');
-        const rule = /\.mm-mask-grid \.mm-mask-slot\.is-in-use\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        const rule =
+            /\.mm-mask-grid\.mm-mask-grid \.mm-mask-slot\.is-in-use\.is-in-use\s*\{([^}]*)\}/.exec(
+                css,
+            )?.[1] ?? '';
         expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 3px var\(--equipped-rim\)\s*;/);
         expect(rule).not.toMatch(/[^t] 0 0 0 \d+px var\(--equipped-rim\)/);
+    });
+
+    /* what a selector weighs: ids, then classes, attributes and pseudo-classes (no :is/:not here) */
+    const weight = (selector: string) =>
+        (selector.match(/\.[\w-]+|\[[^\]]+\]|(?<!:):[\w-]+/g) ?? []).length;
+    const slotShadowRules = (css: string) =>
+        [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].flatMap(([, selectors, body]) =>
+            /box-shadow\s*:/.test(body ?? '')
+                ? (selectors ?? '')
+                      .split(',')
+                      .map(selector => selector.trim())
+                      .filter(selector => /\.mm-mask-slot(\.[\w-]+)*$/.test(selector))
+                : [],
+        );
+
+    it('ITEMS-115: the rim outweighs every other shadow a slot is given (a page frame, missing, picked)', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const selectors = slotShadowRules(css);
+        const inUse = selectors.filter(selector => /is-in-use/.test(selector));
+        const others = selectors.filter(selector => !/is-in-use/.test(selector));
+        expect(inUse.length).toBeGreaterThan(0);
+        expect(others.length).toBeGreaterThan(5);
+        const plain = Math.min(...inUse.filter(s => !/is-selected/.test(s)).map(weight));
+        for (const other of others) expect(plain, other).toBeGreaterThan(weight(other));
+        /* tied to what the page and own-colour rules weigh at most: the chosen one on an own-slot page */
+        expect(Math.max(...others.map(weight))).toBeGreaterThanOrEqual(4);
+    });
+
+    it('ITEMS-115: a name or count in a slot in use keeps clear of the 3 px rim', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const bodyOf = (selector: string) =>
+            new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+        expect(bodyOf('.mm-mask-slot.is-in-use .mm-mask-fallback')).toMatch(/padding:\s*4px\s*;/);
+        const count = bodyOf('.mm-mask-slot.is-in-use .slot-count');
+        expect(count).toMatch(/right:\s*4px\s*;/);
+        expect(count).toMatch(/bottom:\s*4px\s*;/);
+    });
+
+    it('ITEMS-115: an item in use that is also selected draws both shadows, the rim and the selection', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const rule =
+            /\.mm-mask-slot\.is-in-use[^{}]*\.is-selected\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(rule).toMatch(/inset 0 0 0 3px var\(--equipped-rim\)/);
+        expect(rule).toMatch(/0 0 0 2px rgba\(34, 32, 29, 0\.18\)/);
     });
 });
 

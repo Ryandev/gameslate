@@ -273,6 +273,31 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
     }
 }
 
+/* ITEMS-115: the item in use is measured, not skipped: an inset rim in the game's rim colour, on a
+ * held slot and on a missing one (a page frame's missing rule once won), and not on every slot of
+ * the page. A page with no slot in use says nothing (the demo sets `equipped` on some games only) */
+async function inUseProblems(page) {
+    return page.$$eval('[data-frame="page"] .mm-mask-slot', slots => {
+        const inUse = slots.filter(slot => slot.classList.contains('is-in-use'));
+        if (inUse.length === 0) return [];
+        const probe = document.createElement('i');
+        probe.style.color = 'var(--equipped-rim)';
+        inUse[0].append(probe);
+        const rim = window.getComputedStyle(probe).color;
+        probe.remove();
+        const out = [];
+        for (const slot of inUse) {
+            const shadow = window.getComputedStyle(slot).boxShadow;
+            const kind = slot.classList.contains('is-missing') ? 'missing' : 'held';
+            if (!shadow.includes(rim) || !/\binset\b/.test(shadow))
+                out.push(`the ${kind} slot in use has no inset rim in ${rim} (${shadow})`);
+        }
+        if (slots.length > 1 && inUse.length === slots.length)
+            out.push('every slot of the page is in use, so none is told apart by its rim');
+        return out;
+    });
+}
+
 /* ITEMS-03: what you don't have is greyed, what you have carries no ring; a page with neither
  * kind of slot is skipped (the Map), one with only one kind can't compare and says so */
 async function heldProblems(page) {
@@ -285,8 +310,8 @@ async function heldProblems(page) {
                 !s.classList.contains('is-in-use'),
         );
         const missing = slots.filter(s => s.classList.contains('is-missing'));
-        if (owned.length === 0 && missing.length === 0) return [];
         const out = [];
+        if (owned.length === 0 && missing.length === 0) return [];
         for (const s of owned) {
             const ring = window.getComputedStyle(s).boxShadow;
             if (ring !== 'none') out.push(`a held slot is ringed (${ring})`);
@@ -407,6 +432,6 @@ async function cardProblems(page, noCounters) {
     );
     if (seeThrough) problems.push(`a slot's fill lets the page through (${seeThrough})`);
     problems.push(...(await countProblems(page)));
-    problems.push(...(await heldProblems(page)));
+    problems.push(...(await heldProblems(page)), ...(await inUseProblems(page)));
     return problems;
 }
