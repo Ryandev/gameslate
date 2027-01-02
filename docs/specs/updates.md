@@ -701,6 +701,11 @@ have automatic updates on, but still show whats in the new version + an install 
   out. Shut, it asks nothing of a player who has just installed Mabel: the page can't tell them from one who updated,
   and "Do this first" is for the latter (the same walk). It stays open while the page asks the PC again.
   "It was 2.6.0" is not said.
+  While a check runs (Check now, "Checking…") or after one failed, the notes the page was showing stay as they were,
+  open or shut and the same version's: they are not shut, and not swapped for the other version's for a moment (the
+  one found, with the switch off, for the one that runs) until the answer is in (#1677). The space round the card is
+  10 px above and below, whichever other rule of the Help card is loaded after it. Held by: `UpdatesSection.test.tsx`
+  and `tools/ui-check-update-notes.mjs`.
 - **UPDATES-45** **Plugins.** A line for what the PC sends: "2 updates install tomorrow." (switch on, each waiting a
   day, PLUGINS-101), "1 update needs your yes." with the plugin's row ("Needs your yes"), "N updates are available.", "1
   plugin couldn't be checked." in the warning colour with its row ("Not checked"), "All up to date." A plugin that needs

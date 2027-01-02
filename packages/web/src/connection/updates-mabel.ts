@@ -39,6 +39,8 @@ export interface MabelPart {
     copyLine: string | null;
     /** a check or an install is running: Check now waits */
     working: boolean;
+    /** a check is running or failed: the notes the page was showing stay, open or shut, until its answer is in (UPDATES-44) */
+    keepsNotes: boolean;
     badge: string | undefined;
 }
 
@@ -56,6 +58,7 @@ const NONE: MabelPart = {
     primary: null,
     copyLine: null,
     working: false,
+    keepsNotes: false,
     badge: undefined,
 };
 
@@ -158,7 +161,7 @@ function fromProblem(view: UpdaterView, status: Problem, isLinux: boolean): Mabe
                 ],
             });
         case 'failed':
-            return problem({ sentences: [failureWords(view, status.reason)] });
+            return problem({ sentences: [failureWords(view, status.reason)], keepsNotes: true });
     }
 }
 
@@ -211,6 +214,7 @@ function fromStatus(view: UpdaterView, isLinux: boolean): MabelPart {
                 sentences: [say('Checking…')],
                 notes: installedNotes(view),
                 working: true,
+                keepsNotes: true,
             });
         case 'up-to-date':
             return part({ sentences: [say('Up to date.')], notes: installedNotes(view) });
@@ -310,6 +314,7 @@ function failed(view: UpdaterView, reason: keyof typeof FAILED_WORDS): MabelPart
         ...NONE,
         sentences: [warn(FAILED_WORDS[reason])],
         primary: canTry ? install('Try again') : null,
+        keepsNotes: true,
         badge: 'Failed',
     };
 }
@@ -322,6 +327,7 @@ function working(view: UpdaterView, version: string | null): MabelPart {
             sentences: [say('Checking…')],
             notes: installedNotes(view),
             working: true,
+            keepsNotes: true,
         };
     return {
         ...NONE,
@@ -422,13 +428,15 @@ function fromRequest(view: UpdaterView, linux: LinuxUpdatesPart): MabelPart | nu
             };
         case 'waiting': {
             const asking = 'Asking the updater…';
-            if (view.on) return { ...NONE, sentences: [say(asking)], working: true };
+            if (view.on)
+                return { ...NONE, sentences: [say(asking)], working: true, keepsNotes: true };
             return {
                 ...NONE,
                 sentences: found === null ? [] : [say(`Mabel ${found} is available.`)],
                 notes: found === null ? null : notesShown(view, found),
                 primary: install('Install', true, asking),
                 working: true,
+                keepsNotes: true,
             };
         }
         case 'after-game':

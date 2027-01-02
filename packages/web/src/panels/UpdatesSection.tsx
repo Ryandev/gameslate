@@ -289,17 +289,17 @@ function MabelLines(props: {
     const { data, act } = props;
     const part = mabelPart(data);
     const { primary } = part;
+    /* a check that runs or failed leaves the notes as they were: they are not swapped for the other version's, nor shut (UPDATES-44) */
+    const held = useRef(part.notes);
+    const notes = part.keepsNotes && held.current ? held.current : part.notes;
+    held.current = notes;
     return (
         <>
             <p>Mabel {data.installed}</p>
             <Lines sentences={part.sentences} />
             {part.asks.length > 0 && <PluginAsks plugins={part.asks} />}
-            {part.notes && (
-                <UpdateNotes
-                    key={part.notes.version}
-                    version={part.notes.version}
-                    blocks={part.notes.blocks}
-                />
+            {notes && (
+                <UpdateNotes key={notes.version} version={notes.version} blocks={notes.blocks} />
             )}
             {primary && props.mayChange && (
                 <div className="update-primary">

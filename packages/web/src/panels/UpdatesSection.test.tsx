@@ -847,6 +847,44 @@ describe('UpdatesSection: after an update (UPDATES-44)', () => {
         expect(drawnNotes(r)).toEqual([]);
     });
 
+    const OTHER = '- Something only 2.8.0 has.';
+    const showing = (data: UpdatesResponse) => (
+        <UpdatesSection mayChange data={data} error={null} act={() => undefined} plugins={[]} />
+    );
+
+    it.each([
+        ['a check that failed (Windows)', mabel({ kind: 'failed', reason: 'unreachable' })],
+        ['a check that failed (Linux)', linux({ kind: 'failed', reason: 'unreachable' })],
+    ])('UPDATES-44: What’s new stays open, with the same notes, under %s', (_when, later) => {
+        const at = (data: Running) => showing({ ...data, installedNotes: NOTES });
+        const r = render(at(mabel({ kind: 'up-to-date' })));
+        r.click(notesButton(r));
+        expect(drawnNotes(r)).toHaveLength(2);
+        r.rerender(at(later));
+        expect(notesButton(r)?.getAttribute('aria-expanded')).toBe('true');
+        expect(drawnNotes(r)).toHaveLength(2);
+        /* and when the answer is in, still open: the same version's notes */
+        r.rerender(at(mabel({ kind: 'up-to-date' })));
+        expect(drawnNotes(r)).toHaveLength(2);
+    });
+
+    it('UPDATES-44: Check now does not swap the notes of the version found for those of the one that runs', () => {
+        const found28 = (status: UpdateStatus) =>
+            showing(mabel(status, { on: false, installed: '2.7.0', installedNotes: NOTES }));
+        const r = render(found28(found('2.8.0', OTHER)));
+        r.click(notesButton(r));
+        expect(notesButton(r)?.textContent).toBe("What's new in 2.8.0");
+        r.rerender(found28({ kind: 'checking' }));
+        expect(notesButton(r)?.textContent).toBe("What's new in 2.8.0");
+        expect(notesButton(r)?.getAttribute('aria-expanded')).toBe('true');
+        expect(drawnNotes(r)).toEqual(['LI Something only 2.8.0 has.']);
+        r.rerender(found28(found('2.8.0', OTHER)));
+        expect(notesButton(r)?.getAttribute('aria-expanded')).toBe('true');
+        /* the answer is that the version is no longer there: what runs is said */
+        r.rerender(found28({ kind: 'up-to-date' }));
+        expect(notesButton(r)?.textContent).toBe("What's new in 2.7.0");
+    });
+
     it('Linux: the updater’s "installed" for the version that runs is "Up to date." with its notes', () => {
         const s = section(
             linux(
