@@ -10,6 +10,9 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   A folder a `partial` location lists is never asked about when the game runs from it, while one no
   location lists is: so never list, as `partial`, a folder players are likely to use (Freedoom in
   `~/Games/Freedoom`, 2026-12-29).
+  The PC builds from a `partial` location by itself, and asks to, only when its `files` are all among
+  a complete location's (the core's MAP-652): give Freedoom's the same `*.wad` as Steam's, and a ROM
+  for icons its own.
   Name the exact files a build opens. `*.wad` also matched the port's own `dsda-doom.wad`, so a player was
   asked, said yes, and got a failed build. A location without `files` never gets the running game's
   folder offered. Run `yarn validate` after any change of folders, and test that a folder with only the

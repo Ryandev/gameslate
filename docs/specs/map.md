@@ -457,7 +457,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   (FILES-06) with "Allow and build" and "Cancel", to a page that may change plugins (PAIRING-16).
   "Allow and build" records the grants the page showed (FILES-08) and starts the build from the
   folder the PC names for the game (`GET /api/plugins`, MAP-88's rule: one that holds the game's
-  files, never a partial one) and forgets a "Not now" to FIRSTRUN-10's question once it started; "Cancel" hides the ask until the Map is opened again.
+  files, a partial one only as MAP-652 says) and forgets a "Not now" to FIRSTRUN-10's question once it started; "Cancel" hides the ask until the Map is opened again.
   A page that may not change plugins (PAIRING-17) is offered no such button: the app tells the Map
   whether its page may, and an unpaired page is shown no ask. The ask is shown
   only for a game whose plugin has map building on, and not while a build runs. While "Build the
@@ -495,8 +495,19 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   dropped without a look at its folders or a line in the log, however many samples arrive.
 - **MAP-88** The PC builds by itself only from a source that builds all of the game's maps (not one
   its plugin marks `partial`, such as a ROM kept "for icons") and that holds the plugin's files
-  now; the first such folder that is not blocked is used. A game with none is not built, and the
-  log says so once.
+  now; the first such folder that is not blocked is used. A game with none is built from a folder
+  MAP-652 allows, or else not built, and the log says so once.
+- **MAP-652** When no folder builds all of a game's maps, one its plugin marks `partial` is used if
+  it takes only kinds of files that a folder building them all takes too: Freedoom's `.wad`s in the
+  player's own folder, beside Steam's. It builds maps, only fewer. The location must name its files,
+  and hold some now. One that takes other files (a ROM kept "for icons", a disc's folder of
+  pictures) is never used, for the game would then count as built with no map. A folder that builds
+  them all is always used first, and while the folder the game runs from waits for the player's yes,
+  that is what is asked about (FIRSTRUN-90). It is the folder of the question (FIRSTRUN-10), of the
+  Map's own ask (MAP-82) and of a build the PC starts by itself (MAP-80); what other folders built
+  stays. The price: a player who later gets the whole game presses Rebuild for the rest.
+  _(the lead, 2027-01-02. Why: on a fresh PC with Freedoom in `~/Games/Doom/wads` the Map said
+  "none are built yet" with nothing to press, and only Settings could build.)_
 - **MAP-89** When "Allow and build" is refused (the PC's reason: a build already running, a folder
   blocked, the page not paired), the Map keeps and shows the reason after the ask has gone, until
   the player allows again or a build runs; it is then gone for good (it does not return when the

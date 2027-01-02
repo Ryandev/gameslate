@@ -6,6 +6,7 @@ import {
     SDK_API,
     type PluginManifest,
 } from '@mabelguide/sdk';
+import { hasWholeKind } from '../packages/daemon/src/game-folders/folder-checks.js';
 
 /*
  * The manifests of the plugin releases pinned in plugins.lock.json (copies: `yarn build` fetches
@@ -32,7 +33,28 @@ const manifest = (id: string): PluginManifest => {
     return m;
 };
 
+/* the folders marked `partial` of every pinned game, by whether the PC may build from them by itself */
+const partial = (wholeKind: boolean) =>
+    [...manifests.values()].flatMap(plugin =>
+        plugin.games.flatMap(game =>
+            game.inputs
+                .filter(at => at.partial === true && hasWholeKind(game, at) === wholeKind)
+                .map(at => `${game.id}: ${at.label}`),
+        ),
+    );
+
 describe('the pinned plugin releases', () => {
+    it("MAP-652: of every game's folders for some of the maps only Doom's own WADs are built from: never a ROM for icons, nor Demon's Souls' pictures", () => {
+        expect(partial(true)).toEqual(['doom: Freedoom, or your own Doom WADs']);
+        expect(partial(false).map(at => at.split(':')[0])).toEqual([
+            'demons-souls',
+            'demons-souls',
+            'demons-souls',
+            'ship-of-harkinian',
+            '2ship2harkinian',
+        ]);
+    });
+
     it('are the versions plugins.lock.json pins', () => {
         expect(lock.plugins.map(p => [p.id, manifest(p.id).version])).toEqual(
             lock.plugins.map(p => [p.id, p.version]),

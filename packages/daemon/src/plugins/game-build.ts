@@ -34,7 +34,9 @@ const checksOf = (at: AskedOf): FolderChecksAt => at.checks ?? lookEveryTime(at.
 
 /** The first offered folder that builds all of the game's maps, is not blocked and holds files
  * (MAP-88): a source that builds only some of the maps (an N64 ROM "for icons") builds none of the
- * rest, and would record the game as built. */
+ * rest, and would record the game as built. With none, one that builds some of them from the same kind
+ * of files (MAP-652), but not while the folder the game runs from waits for the player's yes, which
+ * the question is then about (FIRSTRUN-90). */
 export function buildFolder(control: PluginControl, game: Game, at: AskedOf): string | undefined {
     const { pc } = at;
     /* the player's blocks are read now, never from what was kept (SETTINGS-644) */
@@ -43,8 +45,14 @@ export function buildFolder(control: PluginControl, game: Game, at: AskedOf): st
     /* a game held from building maps has no folder, one that appears while the daemon runs too
      * (SETTINGS-670): the Map must not ask for a build the PC refuses */
     if (mapsHeldFor(blocks, at.pluginId, game.id)) return undefined;
-    const { buildable, readFrom } = checksOf(at).of(game, at);
-    return buildable.find(folder => !nothingReadFrom({ look: { pc }, blocks }, folder, readFrom));
+    const checks = checksOf(at);
+    const { buildable, someMaps, readFrom } = checks.of(game, at);
+    const isRead = (folder: string) => !nothingReadFrom({ look: { pc }, blocks }, folder, readFrom);
+    const whole = buildable.find(isRead);
+    if (whole !== undefined || someMaps.length === 0) return whole;
+    /* only a paired screen is offered a found folder, so it is asked for as one (GAMEDIR-16) */
+    const { found } = checks.of(game, { pluginId: at.pluginId, paired: true }).choices;
+    return found ? undefined : someMaps.find(isRead);
 }
 
 /** How the last run of this asset code ended when it was the player's no: a cancel or a failure

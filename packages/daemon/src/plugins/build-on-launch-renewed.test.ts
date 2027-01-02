@@ -65,4 +65,24 @@ describe('building a game by itself while its folder is asked again', () => {
         await settle();
         expect(starts).toHaveLength(1);
     });
+
+    it('MAP-652, FIRSTRUN-90: a folder that builds some of the maps waits while the one the game runs from waits for its yes', async () => {
+        const wads = path.join(home, 'Games', 'g', 'wads');
+        fs.mkdirSync(wads, { recursive: true });
+        fs.writeFileSync(path.join(wads, 'g.bin'), 'x');
+        const some = [
+            { label: 'Own', folders: ['~/Games/g/wads'], files: ['g.bin'], partial: true },
+            ...inputs,
+        ];
+        const gameOf = ({ control }: ReturnType<typeof launchRig>) =>
+            control.list(control.opts.gameFolders(), true)[0]?.games[0];
+        const asked = launchRig(home, { runsFrom: dir, inputs: some });
+        expect(gameOf(asked)?.found?.folder).toBe('~/Apps/game');
+        expect(gameOf(asked)?.build?.folder).toBeNull();
+        await buildOnLaunch(asked.control, 'g');
+        await settle();
+        expect(asked.starts).toEqual([]);
+        const alone = launchRig(home, { inputs: some });
+        expect(gameOf(alone)?.build?.folder).toBe('~/Games/g/wads');
+    });
 });
