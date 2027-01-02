@@ -10,6 +10,7 @@ import { ImageHashes } from '../pack/image-hashes.js';
 import { switchedOffSource } from '../testing/switched-off-source.js';
 import { DirectAttach } from './direct-attach.js';
 import { WrappedGame, WrapperProblems } from './launch-wrapper.js';
+import { nextTryOf } from './next-try.js';
 import type * as ProcessMatch from './process-match.js';
 
 /*
@@ -117,7 +118,10 @@ function wrapped(plugin: PinnedSource, problems = new WrapperProblems()) {
     };
     /* the messages since the last call */
     const said = () => sent.splice(0).map(m => m.type);
-    return { game, ticks, said };
+    /* the waits that came with the stopped readings since the last call */
+    const waits = () =>
+        sent.splice(0).flatMap(m => (m.type === 'bridge:reading-stopped' ? [m.retryInMs] : []));
+    return { game, ticks, said, waits };
 }
 
 /* the wrapper over the real sandbox, whose poll stalls (an endless loop) or works on past
@@ -170,6 +174,7 @@ async function realSandbox() {
     );
     const [source] = sandbox.module(sandbox.describe()).sources;
     if (!source) throw new Error('no source');
+    problems.askNextTryOf(record => nextTryOf([{ ...source, pluginId: 'demo' }], record));
     const stalls = (memory: GameMemory): GameMemory => ({
         ...memory,
         resolveSymbol: () => {
@@ -178,7 +183,7 @@ async function realSandbox() {
             return control.now === 'stall' ? 1n : 2n;
         },
     });
-    const { ticks, said } = wrapped(
+    const { ticks, said, waits } = wrapped(
         {
             ...source,
             pluginId: 'p',
@@ -192,7 +197,7 @@ async function realSandbox() {
         await ticks(1);
         control.now = 'ok';
     };
-    return { control, lines, ticks, said, pollOnce, sandbox };
+    return { control, lines, ticks, said, waits, pollOnce, sandbox };
 }
 
 describe('the launch wrapper, its plugin switched off', () => {
@@ -253,6 +258,21 @@ describe('the launch wrapper, its plugin switched off', () => {
         await ticks(1);
         expect(said()).toEqual(['bridge:state']);
         expect(off.counts).toMatchObject({ opened: 1, closed: 0 });
+    });
+
+    it('REPORTS-61: the first word of a stalled plugin is how long it waits, never that it is tried at once', async () => {
+        const { ticks, waits, pollOnce, sandbox } = await realSandbox();
+        await ticks(2);
+        /* the first stall restarts at once and is told to nobody (REPORTS-64) */
+        await pollOnce('stall');
+        await ticks(1);
+        expect(waits()).toEqual([]);
+        await pollOnce('stall');
+        const told = waits();
+        expect(told).toHaveLength(1);
+        expect(told[0]).toBeGreaterThan(20_000);
+        expect(told[0]).toBeLessThanOrEqual(30_000);
+        sandbox.dispose();
     });
 
     /* the whole way, as it happened on the PC: the real sandbox, a poll that stalls, or one that

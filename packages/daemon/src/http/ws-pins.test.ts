@@ -48,6 +48,7 @@ async function serve(known: string[]) {
     vi.spyOn(catalog, 'provides').mockImplementation(id => known.includes(id));
     const host: WsHost = {
         live: newLiveSession(),
+        readingStopped: () => null,
         clients: new Set(),
         policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         store: new PlayerStore(tmp),

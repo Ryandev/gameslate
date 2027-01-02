@@ -456,6 +456,7 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
         const sent: string[] = [];
         const host: WsHost = {
             live,
+            readingStopped: () => null,
             clients: new Set(),
             policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
             store: new PlayerStore(tmp),

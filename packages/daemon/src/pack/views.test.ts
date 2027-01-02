@@ -1,5 +1,6 @@
 import type { GameState, ObjectiveMeta, ServerWsMessage, SessionEvent } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TickPace } from '../attach/tick-pace.js';
 import type { PackCatalog } from './pack-views.js';
 import {
     broadcastChangedViews,
@@ -598,5 +599,70 @@ describe('broadcastChangedViews', () => {
         expect(h.sent.map(s => s.hearts)).toEqual(sentAfterWait);
         expect(h.broadcasts).toHaveLength(sentAfterWait.length);
         expect(vi.getTimerCount()).toBe(0);
+    });
+
+    /* a game whose every state changes, five a second, for a while; working out its views takes `viewsMs`, which
+     * passes on both clocks. What was sent, when, and how long it all took */
+    const play = (viewsMs: number, states: number, isDiscrete = (_nth: number) => true) => {
+        vi.useFakeTimers({ now: NOW });
+        let spent = 0;
+        const clock = { now: () => performance.now() + spent, worked: () => spent };
+        const rig = viewsHarness(null);
+        const schedule = unsentViewsSchedule(new TickPace(clock));
+        const sentAt: number[] = [];
+        const target: ViewsTarget = {
+            ...rig.target,
+            packs: () =>
+                ({
+                    changedViewsMessage: (gameId: string, state: GameState) => {
+                        sentAt.push(clock.now());
+                        spent += viewsMs;
+                        return rig.target.packs().changedViewsMessage(gameId, state);
+                    },
+                }) as unknown as PackCatalog,
+        };
+        const startedAt = clock.now();
+        const changedAt: number[] = [];
+        for (let nth = 1; nth <= states; nth++) {
+            /* the thread was held for what was worked: the game's next state is due by the same clock */
+            const due = startedAt + nth * 200;
+            while (clock.now() < due) vi.advanceTimersByTime(1);
+            const state = hearts(nth);
+            rig.setActive({ gameId: 'g', state });
+            changedAt.push(clock.now());
+            broadcastChangedViews(schedule, target, {
+                gameId: 'g',
+                state,
+                discrete: isDiscrete(nth),
+            });
+        }
+        const tookMs = clock.now() - startedAt;
+        const workedMs = spent;
+        vi.advanceTimersByTime(5_000);
+        expect(vi.getTimerCount()).toBe(0);
+        return { sent: rig.sent.map(one => one.hearts), sentAt, changedAt, tookMs, workedMs };
+    };
+
+    it('REPORTS-66: a place that changes at every state, 240 ms of views each, takes half of the time at most, and the last one arrives', () => {
+        const { sent, tookMs, workedMs } = play(240, 300);
+        expect(tookMs).toBeGreaterThanOrEqual(60_000);
+        expect(workedMs).toBeGreaterThan(tookMs / 3);
+        expect(workedMs).toBeLessThanOrEqual(tookMs / 2 + 240);
+        expect(sent.at(-1)).toBe(300);
+    });
+
+    it('REPORTS-66: an ordinary change of place, 5 ms of views, still goes at once, each one', () => {
+        const { sent, sentAt, changedAt } = play(5, 20);
+        expect(sent).toEqual(Array.from({ length: 20 }, (_, nth) => nth + 1));
+        expect(sentAt).toEqual(changedAt);
+    });
+
+    it('REPORTS-66: a change of place within the rest waits for its end, not for the send of a live change', () => {
+        /* the first rests until 480 ms, the live change at 400 would go at 500 */
+        const { sent, sentAt, changedAt } = play(240, 3, nth => nth !== 2);
+        expect(sent[0]).toBe(1);
+        expect(sent.at(-1)).toBe(3);
+        expect((sentAt[1] ?? 0) - (changedAt[0] ?? 0)).toBeGreaterThanOrEqual(480);
+        expect((sentAt[1] ?? 0) - (changedAt[0] ?? 0)).toBeLessThan(482);
     });
 });

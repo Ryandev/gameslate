@@ -1588,6 +1588,17 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
     margin: 0;
     color: var(--muted);
 }
+/* REPORTS-60: the same gap under the title as the page with no game has */
+.no-game-said {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+/* REPORTS-60: a finger's width as well as its height */
+.no-game-details {
+    min-width: 44px;
+    font-size: 13px;
+}
 .no-game-questions {
     display: flex;
     flex-direction: column;
@@ -2100,9 +2111,6 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
     margin: 8px 0;
 }
 
-/* REPORTS-25: a plugin's failed read, in the danger colour whatever the theme's accent (red is
- * for warnings); the names run to two or three lines on a phone, Details under them. The tint is
- * mixed over the page's own solid colour, so a theme's lighter page can't thin its contrast */
 /* SHELL-85: the line, and its button beside it, or under it where there's no room */
 .not-launched {
     display: flex;
@@ -2121,12 +2129,20 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
     min-height: 44px;
 }
 
+/* REPORTS-25, 58: a plugin's failed read, in the bar's ordinary colour while Mabel tries again by
+ * itself; the words run to two or three lines on a phone, Details under them */
 .reading-stopped {
     padding-bottom: 0;
+    font-weight: 600;
+}
+
+/* REPORTS-59: the player has to start the game again, in the danger colour whatever the theme's
+ * accent (red is for warnings). The tint is mixed over the page's own solid colour, so a theme's
+ * lighter page can't thin its contrast */
+.reading-stopped.is-over {
     background: color-mix(in srgb, var(--danger) 16%, var(--app-bg));
     border-bottom-color: color-mix(in srgb, var(--danger) 40%, transparent);
     color: var(--danger-text);
-    font-weight: 600;
 }
 
 .reading-stopped p {

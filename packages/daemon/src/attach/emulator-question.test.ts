@@ -545,6 +545,25 @@ describe.each(READERS)('SETTINGS-120: $reader', ({ rigOf, program, how, kinds })
         expect(rig.daemon.activeGame()).toBe('g');
     });
 
+    it.each([
+        ['a launch wrapper connecting', (r: Rig) => r.attach.wrapperConnected()],
+        ['Forget answer', (r: Rig) => void r.daemon.consent.forget('demo', 'g')],
+    ])('REPORTS-25: %s takes the stopped line down with the reading', async (_what, take) => {
+        const rig = rigOf();
+        await playing(rig);
+        rig.daemon.reading.failed(
+            {
+                source: 'plugin',
+                plugin: { id: 'demo', version: '1.0.0', sdkApi: 5 },
+                problem: { kind: 'over-time', gameId: 'g' },
+            },
+            1,
+        );
+        expect(rig.daemon.reading.now()).not.toBeNull();
+        take(rig);
+        expect(rig.daemon.reading.now()).toBeNull();
+    });
+
     it('SETTINGS-120: allowed before, an emulator holding another game is asked about nothing and shows nothing', async () => {
         writeAllow(dir, 'g', [BUILD.id]);
         const rig = rigOf();

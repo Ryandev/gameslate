@@ -11,7 +11,7 @@ const nowLinkOf = (s: LinkStatus, stream: StreamStatus): NowLink => ({
     live: s.connStatus === 'live',
     pageStale: s.pageIsStale,
     unreadNotice: s.unsupportedGame,
-    readingStopped: s.readingStopped !== null,
+    readingStopped: s.readingStopped,
     gameSilent: s.gameSilent,
     consent: s.consent,
     devices: s.connStatus === 'live' ? s.connectedClients : null,

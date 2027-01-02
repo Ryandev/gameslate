@@ -70,11 +70,11 @@ export class MabelDaemon {
     private readonly live = newLiveSession();
     /** the game whose plugin failed a read (REPORTS-25), told to every screen */
     readonly reading = new ReadingStoppedState(
-        () => (this.pluginControl?.manifests() ?? []).map(p => p.manifest),
-        stopped => {
-            this.live.readingStopped = stopped;
-            this.broadcast({ type: 'game:reading', stopped });
-        },
+        () => ({
+            manifests: (this.pluginControl?.manifests() ?? []).map(({ manifest }) => manifest),
+            sources: this.pluginControl?.loadedPlugins().sources ?? [],
+        }),
+        stopped => this.broadcast({ type: 'game:reading', stopped }),
     );
 
     private readonly progress = new PlayerProgress();
@@ -114,7 +114,7 @@ export class MabelDaemon {
     /* each wrapped game whose plugin was asked for, with the call that lets that plugin go */
     private readonly openedForGames = new Map<string, (() => void) | null>();
     /** what the readers are reading now (SETTINGS-71) */
-    readonly readingNow = new ReadingNow(wallClockMs);
+    readonly readingNow = new ReadingNow(wallClockMs, gameId => this.reading.clear(gameId));
     private problems: { routes: ProblemRoutes; log: ProblemLog } | null = null;
     private discStatus: () => DiscStatus | null = () => null;
     /** Settings → Updates' routes (docs/specs/updates.md); the tester's build gives its updater. */
@@ -304,6 +304,7 @@ export class MabelDaemon {
         });
         this.wsHost = {
             live: this.live,
+            readingStopped: () => this.reading.now(),
             clients: this.clients,
             policy: this.policy,
             store: this.store,
@@ -540,7 +541,6 @@ export class MabelDaemon {
         /* a game whose first reads failed stops without ever streaming */
         this.openedForGames.get(gameId)?.();
         this.openedForGames.delete(gameId);
-        this.reading.clear(gameId);
         this.readingNow.end(gameId);
         this.consent.gameStopped(gameId);
         this.pluginControl?.gameStopped(gameId);
@@ -553,13 +553,32 @@ export class MabelDaemon {
         stopLiveGame(this.live, gameId, { keep, broadcast: m => this.broadcast(m) });
     }
 
+    /* whether what a wrapper says of a game is taken: a blocked game's, or one no answer lets a plugin
+     * read, changes nothing (SETTINGS-74, 107, 113, 666) */
+    private mayTake(gameId: string, opened: OpenedProgram | null): boolean {
+        return !this.gameBlocked(gameId) && this.consent.mayRead(gameId, opened);
+    }
+
+    /* sent after the record's own bridge:problem, so the log holds it. A game that may not be read has no
+     * line: nobody tries it again, and no state of it would take the line down (REPORTS-25) */
+    private wrapperStopped(
+        { record, retryInMs }: Extract<WrapperMessage, { type: 'bridge:reading-stopped' }>,
+        opened: OpenedProgram | null,
+    ): void {
+        /* a wrapper from before this order says it before the game it reads: asking then would put a question
+         * about a program nobody named */
+        if (opened === null) return;
+        const gameId = record.source === 'plugin' ? record.problem.gameId : undefined;
+        if (gameId !== undefined && !this.mayTake(gameId, opened)) return;
+        this.reading.failedInWrapper(record, this.problems?.log.idOf(record) ?? null, retryInMs);
+    }
+
     private ingestWrapperState(
         msg: Extract<WrapperMessage, { type: 'bridge:state' }>,
         opened: OpenedProgram | null,
     ): void {
-        /* before anything of it is kept: a blocked game's state, or one no answer lets a plugin
-         * read, changes nothing (SETTINGS-74, 107, 113, 666) */
-        if (this.gameBlocked(msg.gameId) || !this.consent.mayRead(msg.gameId, opened)) return;
+        /* before anything of it is kept */
+        if (!this.mayTake(msg.gameId, opened)) return;
         this.openForFirstState(msg.gameId);
         const state = this.bridgeStateEnricher?.(msg.gameId, msg.state) ?? msg.state;
         this.keptUnder = sessionReader(msg.gameId, msg.plugin ?? 'unknown', this.packs);
@@ -585,8 +604,7 @@ export class MabelDaemon {
         } else if (msg.type === 'bridge:problem') {
             this.problems?.log.add(msg.record, msg.said);
         } else if (msg.type === 'bridge:reading-stopped') {
-            /* sent after the record's own bridge:problem, so the log holds it */
-            this.reading.failed(msg.record, this.problems?.log.idOf(msg.record) ?? null);
+            this.wrapperStopped(msg, opened);
         } else {
             this.ingestGameStopped(msg.gameId);
         }

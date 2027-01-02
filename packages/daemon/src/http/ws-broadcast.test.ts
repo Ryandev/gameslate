@@ -195,6 +195,7 @@ describe('real sockets', () => {
     async function serve(prepare: (host: WsHost) => void) {
         const host: WsHost = {
             live: newLiveSession(),
+            readingStopped: () => null,
             clients: new Set(),
             policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
             store: new PlayerStore(tmp),

@@ -9,7 +9,7 @@ export interface PaceClock {
 const REAL_CLOCK: PaceClock = { now: monotonicMs, worked: workedMs };
 
 /**
- * A reader's share of its thread (REPORTS-66): each tick is followed by a rest at least as long as the tick
+ * A reader's share of its thread, and that of a wrapper's views (REPORTS-66): each tick is followed by a rest at least as long as the tick
  * worked, with all that it did (the poll, the views of what was read, a plugin's restart, a session's start). A
  * plugin near its limit at every poll so leaves Mabel half of the time.
  */

@@ -1071,6 +1071,7 @@ describe('admits', () => {
             wss: new WebSocketServer({ noServer: true }),
             ws: {
                 live: newLiveSession(),
+                readingStopped: () => null,
                 clients: new Set(),
                 policy: { hostname: 'h', mdnsFqdn: 'h.local', extraHosts: [] },
                 store: new PlayerStore(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-serve-'))),
