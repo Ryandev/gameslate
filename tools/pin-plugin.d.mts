@@ -10,7 +10,8 @@ export interface PluginPin {
 export interface PluginLock {
     plugins: PluginPin[];
 }
-export function lockEntry(lock: PluginLock, id: string): PluginPin;
+export const FIRST_HINT: string;
+export function lockEntry(lock: PluginLock, id: string, hintFirst?: string): PluginPin;
 export function releaseZip(assetNames: readonly string[], id: string, version: string): string;
 export function statedSha256(shaFileText: string): string;
 export function pinnedLock(
@@ -25,7 +26,19 @@ export function requireLicence(
     entryNames: readonly string[],
     release: { id: string; version: string },
 ): void;
-export function parsePins(argv: readonly string[]): { id: string; version: string }[];
+export interface Pin {
+    id: string;
+    version: string;
+    /** the repo, for a plugin the lock doesn't hold yet (RELPLUG-14) */
+    first?: string;
+}
+export function parsePins(argv: readonly string[]): Pin[];
+export function parseFirst(given: string, usage: string): [string, string];
+export function withFirstEntries(lock: PluginLock, pins: readonly Pin[]): PluginLock;
+export function requireManifest(
+    entryNames: readonly string[],
+    release: { id: string; version: string },
+): void;
 export interface PluginRelease {
     id: string;
     version: string;

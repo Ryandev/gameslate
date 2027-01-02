@@ -109,6 +109,7 @@ function world(answer: (call: Call) => Partial<RunResult> | undefined = () => un
             return text;
         },
         writeFile: (f, text) => void files.set(f, text),
+        removeFile: file => void files.delete(file),
         sleep: ms => {
             clock += ms;
             return Promise.resolve();
@@ -912,5 +913,206 @@ describe('release-plugins', () => {
         git('worktree', 'add', '-q', '--detach', tree);
         expect(mainCheckout(main, outsideGit)).toBe(main);
         expect(mainCheckout(tree, outsideGit)).toBe(main);
+    });
+});
+
+describe("RELPLUG-13: a plugin's first release", () => {
+    const REPO = '/home/user/src/gameslate-newp';
+    const SLUG = 'Owner/gameslate-newp';
+    const COPY = `${CORE}/tests/fixtures/plugin-manifests/newp.json`;
+    const FIRST = ['--summary', 'a new plugin', '--first', `newp=${SLUG}`, 'newp'];
+    const newManifest = (id: string) => `{\n    "id": "${id}",\n    "version": "0.1.0"\n}\n`;
+    /* newp's repo stands at 0.1.0 with its notes; its release run succeeds; pinning writes its copy */
+    const firstWorld = (
+        manifestId = 'newp',
+        { origin = `https://github.com/${SLUG}.git`, notesCommitted = false } = {},
+    ) => {
+        const rig: ReturnType<typeof world> = world(call => {
+            if (call.args[0] === 'tools/pin-plugin.mjs')
+                rig.files.set(COPY, pinnedCopy('0.1.0', 'a'));
+            if (call.cmd === 'gh' && call.args.includes(SLUG)) {
+                const runs = [{ headBranch: 'v0.1.0', status: 'completed', conclusion: 'success' }];
+                return { stdout: JSON.stringify(runs) };
+            }
+            if (call.args.join(' ') === 'remote get-url origin' && call.cwd === REPO)
+                return { stdout: `${origin}\n` };
+            /* the notes are new in the repo unless a test says they are committed */
+            if (call.args[0] === 'status' && call.args.includes('release-notes/0.1.0.md'))
+                return { stdout: notesCommitted ? '' : '?? release-notes/0.1.0.md\n' };
+            return undefined;
+        });
+        rig.files.set(`${REPO}/package.json`, pkg('0.1.0'));
+        rig.files.set(`${REPO}/plugin/manifest.json`, newManifest(manifestId));
+        rig.files.set(
+            `${REPO}/release-notes/0.1.0.md`,
+            "# A first one\n\nNothing you'll notice: a first release.\n",
+        );
+        return rig;
+    };
+
+    it('RELPLUG-13: reads --first <id>=<owner>/<repo> for a plugin released in this run', () => {
+        expect(parseArgs([...FIRST, 'ps1']).releases).toEqual([
+            { id: 'newp', first: SLUG },
+            { id: 'ps1' },
+        ]);
+        for (const bad of ['newp', 'newp=Owner', 'newp=a/b/c', '=Owner/x'])
+            expect(() => parseArgs(['--summary', 's', '--first', bad, 'newp'])).toThrow(
+                /is not <id>=<owner>\/<repo>/,
+            );
+        expect(() => parseArgs(['--summary', 's', 'newp', '--first'])).toThrow(
+            /is not <id>=<owner>\/<repo>/,
+        );
+        expect(() => parseArgs(['--summary', 's', '--first', `other=${SLUG}`, 'newp'])).toThrow(
+            /--first names "other", which is not released here/,
+        );
+        expect(() =>
+            parseArgs([
+                '--summary',
+                's',
+                '--first',
+                `newp=${SLUG}`,
+                '--first',
+                `newp=${SLUG}`,
+                'newp',
+            ]),
+        ).toThrow(/"newp" is named twice/);
+    });
+
+    it('RELPLUG-13: takes an id the lock lacks only with --first, and refuses one it holds', () => {
+        expect(() => checkReleaseIds(parseArgs(FIRST), lock)).not.toThrow();
+        expect(() => checkReleaseIds(parseArgs(['--summary', 's', 'newp']), lock)).toThrow(
+            /no plugin "newp".*known ids: gamecube, ps1.*--first <id>=<owner>\/<repo>/,
+        );
+        expect(() =>
+            checkReleaseIds(parseArgs(['--summary', 's', '--first', `ps1=${SLUG}`, 'ps1']), lock),
+        ).toThrow(/"ps1" is already in plugins.lock.json: release it without --first/);
+    });
+
+    it('RELPLUG-13: releases at the version its files say, with its notes, and pins it with --first', async () => {
+        const rig = firstWorld();
+        const released = await releasePlugins(parseArgs(FIRST), rig.deps);
+        expect(released).toEqual([{ id: 'newp', version: '0.1.0', raised: [], first: true }]);
+        const said = rig.calls.map(line);
+        expect(said).toContain(
+            `mabelguide: node tools/release-page.mjs check 0.1.0 --repo ${REPO}`,
+        );
+        expect(
+            said.find(
+                entry => entry.includes('check-and-commit') && entry.includes('gameslate-newp'),
+            ),
+        ).toBe(
+            'gameslate-newp: yarn run check-and-commit -m chore(release): 0.1.0: A first one package.json plugin/manifest.json release-notes/0.1.0.md',
+        );
+        /* before the first release, and again after the pull: both for the version as it stands */
+        expect(said.filter(entry => entry.includes('release-page.mjs check 0.1.0'))).toHaveLength(
+            2,
+        );
+        expect(said.filter(entry => entry.includes('release-page.mjs check 0.1.1'))).toEqual([]);
+        expect(said).toContain('gameslate-newp: git tag v0.1.0');
+        expect(said).toContain(
+            `mabelguide: node tools/pin-plugin.mjs --first newp=${SLUG} newp@0.1.0`,
+        );
+        expect(said.at(-1)).toMatch(
+            /plugins.lock.json .*tests\/fixtures\/plugin-manifests\/newp.json$/,
+        );
+        expect(rig.files.get(`${REPO}/package.json`)).toBe(pkg('0.1.0'));
+        expect(rig.files.get(`${REPO}/plugin/manifest.json`)).toBe(newManifest('newp'));
+    });
+
+    it('RELPLUG-13: a repo whose manifest names another plugin is refused before anything is released', async () => {
+        const rig = firstWorld('someone-else');
+        await expect(releasePlugins(parseArgs(FIRST), rig.deps)).rejects.toThrow(
+            /newp: plugin\/manifest.json names "someone-else", not "newp"/,
+        );
+        expect(rig.calls.some(call => call.args.includes('tag'))).toBe(false);
+        expect(rig.calls.some(call => call.args.includes('push'))).toBe(false);
+    });
+
+    it('RELPLUG-13: a folder whose origin is another owner or repo is refused before anything is released', async () => {
+        for (const origin of [
+            'https://github.com/Other/gameslate-newp.git',
+            'git@github.com:Other/gameslate-newp.git',
+            'https://github.com/Owner/gameslate-other',
+            'https://github.com/gameslate-newp',
+        ]) {
+            const rig = firstWorld('newp', { origin });
+            await expect(releasePlugins(parseArgs(FIRST), rig.deps)).rejects.toThrow(
+                /newp: .*'s origin is .*, not Owner\/gameslate-newp/,
+            );
+            for (const word of ['tag', 'push', 'check-and-commit', 'install'])
+                expect(rig.calls.some(call => call.args.includes(word))).toBe(false);
+        }
+    });
+
+    it('RELPLUG-13: an origin in any of the forms git gives, with the same owner and repo, is taken', async () => {
+        for (const origin of [
+            `git@github.com:${SLUG}.git`,
+            `ssh://git@github.com/${SLUG}`,
+            `https://github.com/${SLUG}/`,
+            'https://github.com/owner/gameslate-newp.git',
+        ]) {
+            const rig = firstWorld('newp', { origin });
+            await expect(releasePlugins(parseArgs(FIRST), rig.deps)).resolves.toHaveLength(1);
+        }
+    });
+
+    it('RELPLUG-13: notes and version lines committed already: runs the check, makes no commit, tags', async () => {
+        const rig = firstWorld('newp', { notesCommitted: true });
+        const released = await releasePlugins(parseArgs(FIRST), rig.deps);
+        expect(released).toEqual([{ id: 'newp', version: '0.1.0', raised: [], first: true }]);
+        const said = rig.calls.map(line);
+        expect(said).toContain('gameslate-newp: yarn run check');
+        expect(
+            said.some(entry => entry.includes('gameslate-newp: yarn run check-and-commit')),
+        ).toBe(false);
+        expect(said.indexOf('gameslate-newp: yarn run check')).toBeLessThan(
+            said.indexOf('gameslate-newp: git tag v0.1.0'),
+        );
+        expect(said).toContain('gameslate-newp: git tag v0.1.0');
+    });
+
+    it('RELPLUG-15: says the line still to be written by hand, once the pin is committed', async () => {
+        const rig = firstWorld();
+        await releasePlugins(parseArgs(FIRST), rig.deps);
+        expect(rig.logs.at(-1)).toBe(
+            "still to write by hand: gameslate-newp in CLAUDE.md's list of plugin repos (the README holds no list of plugins)",
+        );
+        const plain = world();
+        await releasePlugins(args, plain.deps);
+        expect(plain.logs.join('\n')).not.toContain('still to write by hand');
+    });
+
+    it("RELPLUG-15: a stop after the pin puts the files back and removes the copy that wasn't there", async () => {
+        const rig: ReturnType<typeof world> = world(call => {
+            if (call.args[0] === 'tools/pin-plugin.mjs') {
+                rig.files.set(COPY, pinnedCopy('0.1.0', 'a'));
+                rig.files.set(
+                    `${CORE}/tests/fixtures/plugin-manifests/gamecube.json`,
+                    pinnedCopy('0.8.19', 'b'),
+                );
+            }
+            if (call.cmd === 'gh' && call.args.includes(SLUG)) {
+                const runs = [{ headBranch: 'v0.1.0', status: 'completed', conclusion: 'success' }];
+                return { stdout: JSON.stringify(runs) };
+            }
+            if (call.args.join(' ') === 'remote get-url origin' && call.cwd === REPO)
+                return { stdout: `https://github.com/${SLUG}\n` };
+            return undefined;
+        });
+        rig.files.set(`${REPO}/package.json`, pkg('0.1.0'));
+        rig.files.set(`${REPO}/plugin/manifest.json`, newManifest('newp'));
+        rig.files.set(
+            `${REPO}/release-notes/0.1.0.md`,
+            "# A first one\n\nNothing you'll notice: a first release.\n",
+        );
+        const both = parseArgs(['--summary', 's', '--first', `newp=${SLUG}`, 'newp', 'gamecube']);
+        await expect(releasePlugins(both, rig.deps)).rejects.toThrow(
+            /asset code changed since 0\.8\.18/,
+        );
+        expect(rig.files.has(COPY)).toBe(false);
+        expect(rig.files.get(`${CORE}/plugins.lock.json`)).toBe('{ "before": true }\n');
+        expect(
+            rig.calls.some(call => call.args.includes('check-and-commit') && call.cwd === CORE),
+        ).toBe(false);
     });
 });
