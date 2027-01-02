@@ -7,6 +7,7 @@ import {
     type LinuxResult,
     type LinuxUpdatesPart,
     type PluginAsk,
+    type UpdateFailure,
     type UpdateStatus,
     type UpdaterView,
 } from '@mabelguide/sdk';
@@ -124,9 +125,14 @@ type Problem = Extract<
     { kind: 'install-failed' | 'put-back' | 'refused' | 'failed' }
 >;
 
+const failureWords = (reason: UpdateFailure, isLinux: boolean): Sentence =>
+    warn(reason === 'internal' && !isLinux ? INTERNAL_FAILURE_WINDOWS : FAILURE_WORDS[reason]);
+
 /* a look or an install that went wrong: the warning colour, and Try again where a version can be tried */
 function fromProblem(view: UpdaterView, status: Problem, isLinux: boolean): MabelPart {
-    const { installed } = view;
+    const { installed, checkFailed } = view;
+    /* the last check's own line, under the sentence about a version that stays said */
+    const since = checkFailed === undefined ? [] : [failureWords(checkFailed, isLinux)];
     const problem = (rest: Partial<MabelPart>): MabelPart => ({ ...NONE, ...rest });
     switch (status.kind) {
         case 'install-failed':
@@ -136,12 +142,13 @@ function fromProblem(view: UpdaterView, status: Problem, isLinux: boolean): Mabe
                     ...(isLinux
                         ? []
                         : [say("Close any window open in Mabel's folder, then try again.")]),
+                    ...since,
                 ],
                 primary: install('Try again'),
             });
         case 'put-back':
             return problem({
-                sentences: [putBackWords(status.version, installed)],
+                sentences: [putBackWords(status.version, installed), ...since],
                 primary: status.version === null ? null : install('Try again'),
             });
         case 'refused':
@@ -151,15 +158,7 @@ function fromProblem(view: UpdaterView, status: Problem, isLinux: boolean): Mabe
                 ],
             });
         case 'failed':
-            return problem({
-                sentences: [
-                    warn(
-                        status.reason === 'internal' && !isLinux
-                            ? INTERNAL_FAILURE_WINDOWS
-                            : FAILURE_WORDS[status.reason],
-                    ),
-                ],
-            });
+            return problem({ sentences: [failureWords(status.reason, isLinux)] });
     }
 }
 
