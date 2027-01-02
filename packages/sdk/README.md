@@ -820,8 +820,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 - **0.23.0**: an asset the plugin lists may carry `locations` (the location ids its part builds the
   map of). The core builds the part of the place the player is in first and writes each place's
   map into the index as its part lands, so the Map draws that level while the rest of the game
-  builds (MAP-51, MAP-52). Since MAP-651 a part that names none counts as building the place whose id
-  is its own (MAP-651); any other keeps its listed order. An older core ignores
+  builds (MAP-51, MAP-52). A plugin that names none keeps its listed order; an older core ignores
   the field, so none requires `^0.23.0` to run, only to be ordered.
 - **0.22.0**: an actor note may carry `where` (lines, up to 8 of 400 characters: where it is met,
   drawn first as the Where line) and `tip` (a sentence on how to fight it, drawn last), both longer
