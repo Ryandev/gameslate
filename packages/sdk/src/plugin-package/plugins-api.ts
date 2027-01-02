@@ -31,8 +31,11 @@ export const InstalledInfoSchema = z.object({
     update: z
         .object({
             version: z.string(),
-            /** its zip's sha256: confirming sends it back, so only this version installs */
+            /** its zip's sha256 */
             sha256: Sha256Schema,
+            /** the hash of all this offer was drawn from: confirming sends it back, so only what
+             * was shown installs (PLUGINS-112) */
+            shown: Sha256Schema,
             /** permissions it asks for that this version doesn't have: it waits for consent */
             wants: z.array(PluginPermissionSchema),
             /** it installs itself (auto-update on, nothing new asked, not failed before, and the Updates switch on) */
@@ -355,7 +358,7 @@ export const PluginPreviewSchema = z.object({
     /** the files its asset code reads, one line per folder; installing accepts them (FILES-06,
      * 10) */
     files: z.array(FileLineSchema),
-    /** the zip's sha256: the install refuses any other */
+    /** the zip's sha256 */
     sha256: Sha256Schema,
     /** where that hash came from: the manifest, a `.zip.sha256` beside the zip, or only this
      * download */

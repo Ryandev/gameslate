@@ -69,6 +69,8 @@ async function mount(open: boolean, mayChange = true): Promise<{ api: () => Plug
     };
 }
 
+const SHOWN = 'e'.repeat(64);
+
 describe('usePlugins', () => {
     it('asks the daemon to check for plugin updates when the cog opens', async () => {
         const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
@@ -140,20 +142,90 @@ describe('usePlugins', () => {
     it("returns a preview, or throws the daemon's reason", async () => {
         stubFetch({
             '/api/plugins': { status: 200, body: empty },
-            '/api/plugins/preview': { status: 200, body: { preview } },
+            '/api/plugins/preview': {
+                status: 200,
+                body: {
+                    preview,
+                    fetches: {
+                        url: preview.url,
+                        host: 'example.com',
+                        replacesUrl: null,
+                        replacesNoAddress: null,
+                    },
+                    shown: SHOWN,
+                },
+            },
         });
         const { api } = await mount(true);
         let got: unknown;
         await act(async () => {
             got = await api().preview(preview.url);
         });
-        expect(got).toEqual(preview);
+        expect(got).toEqual({ ...preview, cameFrom: null, shown: SHOWN });
         stubFetch({
             '/api/plugins': { status: 200, body: empty },
             '/api/plugins/preview': { status: 409, body: { error: 'only https URLs are fetched' } },
         });
         await act(async () => {
             await expect(api().preview('http://x')).rejects.toThrow('only https URLs are fetched');
+        });
+    });
+
+    it.each([
+        ['a line break', 'https://a.example/m\nhttps://b.example/'],
+        ['a mark that turns the text round', 'https://a.example/\u202egro.elpmaxe'],
+        ['a space', 'https://a.example/m and more'],
+        ['another scheme', 'javascript:alert(1)'],
+    ])('PLUGINS-104: an address with %s is never shown, old or new', async (_what, url) => {
+        const plain = {
+            url: preview.url,
+            host: 'example.com',
+            replacesUrl: null,
+            replacesNoAddress: null,
+        };
+        for (const body of [
+            { preview, fetches: { ...plain, replacesUrl: url }, shown: SHOWN },
+            { preview: { ...preview, url }, fetches: plain, shown: SHOWN },
+        ]) {
+            stubFetch({
+                '/api/plugins': { status: 200, body: empty },
+                '/api/plugins/preview': { status: 200, body },
+            });
+            const { api } = await mount(true);
+            await act(async () => {
+                await expect(api().preview(preview.url)).rejects.toThrow(
+                    'not a plain https address',
+                );
+            });
+        }
+    });
+
+    it('PLUGINS-104: a preview carries the address the plugin was added from before', async () => {
+        const replacesUrl =
+            'https://github.com/o/mabel-demo/releases/latest/download/manifest.json';
+        stubFetch({
+            '/api/plugins': { status: 200, body: empty },
+            '/api/plugins/preview': {
+                status: 200,
+                body: {
+                    preview,
+                    fetches: {
+                        url: preview.url,
+                        host: 'example.com',
+                        replacesUrl,
+                        replacesNoAddress: null,
+                    },
+                    shown: SHOWN,
+                },
+            },
+        });
+        const { api } = await mount(true);
+        await act(async () => {
+            expect(await api().preview(preview.url)).toEqual({
+                ...preview,
+                cameFrom: { url: replacesUrl },
+                shown: SHOWN,
+            });
         });
     });
 

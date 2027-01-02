@@ -21,6 +21,9 @@ const model = (over: Record<string, unknown> = {}) => {
     return { m, openGame };
 };
 
+/* what a screen reader says of a button: its name, else its text */
+const nameOf = (button: Element) => button.getAttribute('aria-label') ?? button.textContent;
+
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
@@ -57,7 +60,7 @@ describe('the toast that says a game needs its maps rebuilt', () => {
         expect(t.text()).toContain('Castlevania has an update.');
         expect(t.text()).toContain('the primary device can do it');
         expect(t.container.textContent).not.toMatch(/Rebuild$/);
-        expect([...t.container.querySelectorAll('button')].map(b => b.textContent)).toEqual(['×']);
+        expect([...t.container.querySelectorAll('button')].map(nameOf)).toEqual(['Dismiss']);
     });
 
     it('SHELL-55: dismissed stays dismissed for that game and version, through a reload, and returns with a new version', () => {
@@ -122,7 +125,7 @@ describe('the toast that says a game needs its maps rebuilt', () => {
     it('SHELL-53: Rebuild and × are real buttons, reached in order by the keyboard', () => {
         const t = render(<RebuildStripSlot m={model().m} mayChange />);
         const buttons = [...t.container.querySelectorAll('button')];
-        expect(buttons.map(b => b.textContent)).toEqual(['Rebuild', '×']);
+        expect(buttons.map(nameOf)).toEqual(['Rebuild', 'Dismiss']);
         for (const b of buttons) expect(b.tabIndex).toBe(0);
     });
 

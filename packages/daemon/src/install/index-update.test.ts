@@ -191,7 +191,7 @@ describe('PLUGINS-98: the index is the floor', () => {
         expect(versionOn()).toBe('1.0.0');
         const update = infoOf(installer)?.update;
         expect(update).toMatchObject({ version: '1.1.0', automatic: false });
-        await installer.update('demo', update?.sha256 ?? '');
+        await installer.update('demo', update?.shown ?? '');
         expect(versionOn()).toBe('1.1.0');
     });
 

@@ -100,7 +100,7 @@ describe('PLUGINS-42, 43: a missing folder, and another URL', () => {
             }),
         );
         const preview = await installer.preview(`${base}/manifest.json`);
-        await expect(installer.install(`${base}/manifest.json`, preview.sha256)).rejects.toThrow(
+        await expect(installer.install(`${base}/manifest.json`, preview.shown)).rejects.toThrow(
             /9\.0\.0/,
         );
         expect(saved().plugins.demo?.failedSha256).toBeNull();

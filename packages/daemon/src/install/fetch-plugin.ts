@@ -56,6 +56,15 @@ const SERVER_ERROR = 500;
 
 const isRedirect = (status: number) => status >= 300 && status < 400 && status !== 304;
 
+/** Refuses an address on a host its plugin's link doesn't keep to. */
+export function guardHost(
+    url: string,
+    what: string,
+    hostOk: (url: URL) => boolean = () => true,
+): void {
+    guard(hostOk(new URL(url)), () => `${what}: ${new URL(url).hostname} is refused`);
+}
+
 /** `url`'s response after redirects, each hop checked by `httpsUrl`. */
 async function get(
     fetchFn: FetchFn,
@@ -64,7 +73,7 @@ async function get(
     hostOk: (url: URL) => boolean = () => true,
 ): Promise<Response> {
     let at = httpsUrl(url);
-    guard(hostOk(new URL(at)), () => `${what}: ${new URL(at).hostname} is refused`);
+    guardHost(at, what, hostOk);
     for (let hops = 0; ; hops++) {
         const resp = await fetchFn(at).catch((e: unknown) => {
             throw new NetworkFailure(`couldn't fetch ${what} (${message(e)})`);
@@ -267,6 +276,11 @@ const GITHUB_HOSTS = new Set([
     'release-assets.githubusercontent.com',
 ]);
 export const githubHost = (url: URL): boolean => GITHUB_HOSTS.has(url.hostname) && url.port === '';
+
+/** The hosts a plugin's link keeps to, at Add, Install and each update (PLUGINS-104): GitHub's for a
+ * github.com link, its manifest, its zip and every redirect; any public one for another link. */
+export const hostsOfLink = (link: string): ((url: URL) => boolean) | undefined =>
+    new URL(link).hostname === 'github.com' ? githubHost : undefined;
 
 /** A known plugin's zip: exactly its URL, nothing beside it, redirects only to GitHub's hosts;
  * refused unless its sha256 is the index's. */

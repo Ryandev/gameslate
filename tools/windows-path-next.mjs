@@ -146,7 +146,9 @@ async function theYes(places) {
     for (const { id, waiting } of asked)
         await mabel.askMabel('/api/plugins/update', {
             pluginId: id,
+            /* a Mabel from before `shown` asks for the zip's hash instead */
             sha256: waiting.sha256,
+            shown: waiting.shown,
             fileKeys: fileKeysOf(waiting.asks),
         });
     const now = await pluginsNow();

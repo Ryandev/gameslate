@@ -373,8 +373,10 @@ export class PluginSandbox {
                     lastProblem = null;
                     /* a state that came too late is dropped: it would take the line down over a
                      * session that reads nothing more (REPORTS-53) */
+                    if (state !== null && !dead()) this.limits.restarts.goodRead(this.now());
                     return dead() ? null : state;
                 } catch (e) {
+                    this.limits.restarts.badRead();
                     /* Recovered: the problem is reported, and this poll has no state (null). */
                     report(errorText(e));
                     return null;
