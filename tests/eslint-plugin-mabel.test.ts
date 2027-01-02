@@ -30,6 +30,37 @@ describe('mabel/no-manual-guard', () => {
     });
 });
 
+describe('mabel/short-name', () => {
+    const typescript = new RuleTester({ languageOptions: { parser: tseslint.parser } });
+    const short = { messageId: 'short' };
+    const options = [{ exceptions: ['x', '_'] }];
+    typescript.run('short-name', rules['short-name'], {
+        valid: [
+            { code: 'const { seconds, x, _ } = time;', options },
+            /* id-length reports these itself */
+            'const { s: t } = time;',
+            'const { s = 1 } = time;',
+            /* fills a name made elsewhere */
+            '({ s } = time);',
+            'for ([{ s }] of times) use(s);',
+            /* a data field, and names that hold no value */
+            'const time = { s };',
+            'type Wait = (s: number) => void;',
+            "import { z } from 'zod';",
+            'class Time { constructor(s: number) {} }',
+        ],
+        invalid: [
+            { code: 'const { s } = time;', errors: [short] },
+            { code: 'const { x } = time;', errors: [short] },
+            { code: 'const { x, s } = time;', options, errors: [short] },
+            { code: 'const { time: { s } } = game;', errors: [short] },
+            { code: 'const wait = ({ s }) => s;', errors: [short] },
+            { code: 'for (const { s } of times) use(s);', errors: [short] },
+            { code: 'class Time { constructor(private s: number) {} }', errors: [short] },
+        ],
+    });
+});
+
 describe('mabel/catch-recovers', () => {
     tester.run('catch-recovers', rules['catch-recovers'], {
         valid: [
