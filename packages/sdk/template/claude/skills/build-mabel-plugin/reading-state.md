@@ -12,7 +12,7 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
 - **Count the calls out of the sandbox, and time a poll while maps are being built.** Doom walked its 500 to
   1,000 map objects one small read at a time: 2,700 calls a poll. That took 31 ms on an idle machine and up
   to 321 ms during a build, past the sandbox's 250 ms, and after a few such polls the page went dead for half
-  a minute. A sample longer than the game's own step is also found torn and taken again, up to three times.
+  a minute. (Since sdk 0.68.0 a poll has 1 s of its own work, and one over 250 ms is in the log: aim far below that, for a slow PC takes several times as long as yours.) A sample longer than the game's own step is also found torn and taken again, up to three times.
   Read a list's objects by 4 KB page with one `readMany`: the pages the last sample needed first (remember
   their places, never what they held), then any new ones. An unreadable page drops the sample, and a walk
   has a bound and ends on a loop. A test holds the number of calls for a made-up level at the size the game

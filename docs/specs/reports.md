@@ -117,7 +117,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
 - **REPORTS-10** A plugin's kind is decided by the core from what the host saw, never from the
   error's text, in this order: a limit the call broke and the host enforces (`over-read-budget`;
   `over-time` for a WebAssembly call stopped by its watchdog or a call that ran past twice its
-  budget, even one that returned or caught the error, unless it broke a limit named here first); `over-time` when the budget's interrupt
+  budget, a poll past its budget alone (REPORTS-65), even one that returned or caught the error, unless it broke a limit named here first); `over-time` when the budget's interrupt
   fired; `stack-overflow` for the host's own stack running out (V8's `RangeError`);
   `over-memory` and `stack-overflow` for an error whose prototype is the engine's InternalError's
   with the engine's message (forgeable: see the residual); `refused-hook-call` when a hook threw
@@ -335,7 +335,7 @@ Beside REPORTS-25, from its security review (#137):
     1.2 seconds, then at gaps that double to a minute, not at every poll. What a plugin says as it fails
     to start, or to restart, is one line of at most 500 characters in the log.
 - **REPORTS-55** When a plugin may restart depends on the first limit it broke.
-  - **A stall** (a call past its time budget, but not over 2 s) restarts at once. Each further one within
+  - **A stall** (a call past its time budget that worked for no more than 2 s) restarts at once. Each further one within
     the hour waits 30 seconds, then twice as long each time, up to 15 minutes, counted from when the
     plugin was switched off.
   - **Two minutes of good reading in a row start those waits over,** at 30 seconds. A read is good when it
@@ -343,12 +343,11 @@ Beside REPORTS-25, from its security review (#137):
     minutes again, so a plugin that stalls every few reads gets none of it. For a game started through Mabel
     the reads are in its own process, so they don't shorten the service's waits after a stall in the plugin's
     views.
-  - **Any other limit, or a call that ran over 2 s,** gets 3 restarts an hour, and stalls don't use
+  - **Any other limit, or a call that worked for over 2 s,** gets 3 restarts an hour, and stalls don't use
     those up.
   - **A restart whose load fails** is judged by what broke the load.
-  - **Why:** the time budget (250 ms a call) is kept on a clock, not on the plugin's own CPU time, so a
-    busy PC alone can break it (its overruns are some 250 to 600 ms), and 3 an hour for everything could
-    cost a player up to an hour of reading. Now such a stall costs at most 15 minutes.
+  - **Why:** a slow PC can make a good call work past its time, as a level loads (waiting for the PC isn't work,
+    REPORTS-63), and 3 an hour for everything could cost a player up to an hour of reading. Now such a stall costs at most 15 minutes.
   - **What it holds back:** at most 8 restarts an hour for stalls and 3 for the rest; for a plugin that reads
     well for two minutes between its stalls, about 34 in place of the 8. That bounds how
     often a runaway plugin holds the daemon up, not how long each time: a plugin that catches its own
@@ -357,6 +356,50 @@ Beside REPORTS-25, from its security review (#137):
   - _(decided by the lead's agent and the lead's review, 2026-12-28; not the maintainer's ruling. The two
     minutes: the lead's ruling too, 2027-01-02. On a PC that kept stopping for a moment, one game's reading
     stayed off for ten minutes though it read well in between.)_
+- **REPORTS-63** **A PC that a game keeps busy stops no good reading.** Each call while a game is read is held to its own
+  thread's work, as a load is (PLUGINLOAD-34): a poll to 1 second (REPORTS-65), the start and the end of a session and a
+  pack's views to 250 ms. What other programs take of the PC isn't in it.
+  - **The wall's clock stands behind it**, for a call that hangs: 3 seconds for a poll, 2 for the others
+    (`SANDBOX_LIMITS.pollWallMs`, `callWallMs`). Code the engine can't interrupt is stopped half a second after them
+    (PLUGINLOAD-32).
+  - **While one call takes that long** the game itself goes on. Under a launch wrapper only the reading of that game
+    waits: the page keeps its last picture, and everything else Mabel does goes on. Where Mabel's own process
+    reads (on Windows, over RetroArch's network commands, to fill in what a wrapper leaves out, and for every pack's
+    views), its pages wait too.
+  - **A call that really works too long is stopped as before**, and counted as before (REPORTS-55).
+  - **Windows** counts a thread's work in steps of about 16 ms, so a call may be stopped up to a step early or late.
+  - A browser can't tell a thread's work, and the demo counts the time that passes, as before (DEMO-79).
+  - A map build's calls keep their 10 minutes by the clock (`ASSET_LIMITS`).
+  - Held by: `call-work.test.ts`, on two clocks that move apart. _(#1627, 2027-01-02: a newcomer's Map stopped again
+    and again. On a laptop given 2 processors with 6 busy programs, 9 polls of 288 passed 250 ms by the clock, the
+    longest 660 with 169 of work. In a virtual machine with its processors taken, 732 and 228)_
+- **REPORTS-64** **One late poll among hundreds is not told to the page.** A first stall (REPORTS-55) restarts
+  at once: the page keeps its last picture, no stopped line comes up (REPORTS-25), and a launch wrapper sends
+  no `bridge:reading-stopped`. The problem is recorded and the log says it, as before.
+  - **One that has to wait for its restart puts the line up**, until the game is read again.
+  - **One passed over whose game can't be read again after all** (its restart fails, its session won't start) puts the
+    line up then.
+  - **Every other failed read is told at once, as before**: a broken limit of another kind, a plugin whose engine had to
+    be stopped from outside (PLUGINLOAD-32), a poll that throws.
+  - Held by: `call-work.test.ts`, `switched-off-readers.test.ts`, `problem-sources.test.ts`. _(#1627)_
+- **REPORTS-65** **A poll may work for 1 second, and no longer.** The poll that reads a whole new level works longest, and
+  a restart reads that level anew, so passing one over (REPORTS-64) doesn't help it.
+  - **Nothing past the second is let pass**, also not a poll that its engine couldn't stop and that ended by itself: a
+    poll comes again and again. The other calls keep their allowance of twice their time (REPORTS-10).
+  - **A poll that worked for over 250 ms is in the log**, at most once a minute, so a slow plugin is still found.
+  - Held by: `call-work.test.ts`. _(the lead, 2027-01-02, #1627. The most a good poll worked: 599 ms in a virtual machine,
+    575 on a laptop short of processors and memory; with 250 ms three in a row were stopped there, and the line came up.
+    The most of a pack's views was 98 ms, so they keep their 250)_
+- **REPORTS-66** **A plugin near the limit leaves Mabel its share.** Each tick of a reader is followed by a rest at least as
+  long as the tick worked, counted from its end, with all that it did: the poll, the views of what was read, a plugin's
+  restart, a session's start. So a reader holds its thread for half of the time at most.
+  - **The views of a launch wrapper's states rest in the same way**: Mabel's own process works them out as the states
+    come. A change of place, items or flags within the rest waits for its end and then shows the latest state, so it is
+    late by the rest at most and never lost. An ordinary one still goes at once.
+  - **Every timer that reads goes by it** (`runTicks`, `TickPace`): the launch wrapper's, those of the daemon's own readers,
+    and RetroArch's. Mabel's own read that fills in what a wrapper leaves out gives its last answer within its rest.
+  - **An ordinary tick still comes every 200 ms**: its rest is over long before.
+  - Held by: `tick-pace.test.ts`, `direct-attach-scan.test.ts`, `views.test.ts`. _(the lead, 2027-01-02, #1627)_
 - **REPORTS-42** Settling the row into view (REPORTS-25) scrolls to it again whenever it is off
   screen, whether or not its top moved since the last frame: a scroll cut short while the page
   below was not laid out leaves the row off screen and still, and the page then grows below it
@@ -378,7 +421,7 @@ Beside REPORTS-25, from its security review (#137):
 ### The load's time budget
 
 - **REPORTS-57** A plugin's `describe`, called once as the plugin is loaded, is held to the load's time
-  budget (8 s, `SANDBOX_LIMITS.loadMs`; 3 until 2027-01-01, PLUGINLOAD-34), not to a live poll's (250 ms): how long it takes grows with the
+  budget (8 s, `SANDBOX_LIMITS.loadMs`; 3 until 2027-01-01, PLUGINLOAD-34), not to a live poll's (1 s of work, REPORTS-65): how long it takes grows with the
   games in the plugin, and on a busy PC a plugin was refused with every one of its games.
   - **A `describe` that takes 1 s** loads the plugin, which stays on, with no problem recorded.
   - **One past 8 s** is refused with the reason it has always had (`describe` interrupted, and the

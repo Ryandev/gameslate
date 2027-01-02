@@ -113,7 +113,12 @@ export interface InspectOptions {
     /** each failure of the plugin's live code, as a record (docs/specs/reports.md), and what
      * the plugin's error said, for the PC's own page alone (REPORTS-26), and the call it
      * failed in: a failed `poll` stops the game's reading (REPORTS-25) */
-    onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
+    onProblem?: (
+        record: ProblemRecord,
+        said: string | undefined,
+        call: SandboxCall,
+        goesOn: boolean,
+    ) => void;
     /** what the plugin may spend, kept by whoever opens it again and again (PLUGINLOAD-21) */
     limits?: PluginLimits;
     /** told what the live code's `describe` said, as text, the moment it said it: a caller that opens the plugin
@@ -163,8 +168,8 @@ function loadLive(
         ...(limits ? { limits } : {}),
         ...(onProblem
             ? {
-                  onProblem: (problem, said, call) =>
-                      onProblem({ source: 'plugin', plugin, problem }, said, call),
+                  onProblem: (problem, said, call, goesOn) =>
+                      onProblem({ source: 'plugin', plugin, problem }, said, call, goesOn),
               }
             : {}),
     });

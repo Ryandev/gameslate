@@ -1,4 +1,5 @@
 import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
+import { runTicks } from './tick-pace.js';
 
 export const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -21,19 +22,20 @@ export function runProcessAttach(
         if (line !== last) log(line);
         last = line;
     };
-    const timer = setInterval(() => {
+    const stopTicks = runTicks(() => {
         try {
             /* a tick may await the plugin's open: its failure is reported when it ends */
-            Promise.resolve(daemonLoop.run(what.label, () => attach.tick())).then(() => {
+            return Promise.resolve(daemonLoop.run(what.label, () => attach.tick())).then(() => {
                 last = null;
             }, failed);
         } catch (e) {
             /* Reported: a tick that throws before it first awaits, said by `failed` as any other */
             failed(e);
+            return undefined;
         }
     }, intervalMs);
     return () => {
-        clearInterval(timer);
+        stopTicks();
         attach.close();
     };
 }
