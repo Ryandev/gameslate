@@ -32,7 +32,7 @@ export interface FolderChecked {
      * order they are offered; the ones the player blocked are not taken out here */
     buildable: string[];
     /** the offered folders holding files that build some of the maps and are of the same kind as the
-     * ones that build them all (`hasWholeKind`), in the order they are offered (MAP-652) */
+     * ones that build them all (`hasWholeKind`), in the order they are offered (MAP-662) */
     someMaps: string[];
     /** the real folders the files of each offered folder are in, for the list to know when all of them
      * are switched off (FILES-43); none for a folder that holds none, or can't be read */
@@ -43,7 +43,7 @@ export interface FolderChecked {
 
 /** Whether a location marked `partial` takes only files that one building all of the game's maps takes
  * too (Freedoom's WADs beside Steam's): it builds maps, only fewer. One that takes other files (a ROM
- * "for icons") may build none. Only for a location that names its files (MAP-652). */
+ * "for icons") may build none. Only for a location that names its files (MAP-662). */
 export function hasWholeKind(game: Game, location: Game['inputs'][number]): boolean {
     if (location.partial !== true || !location.files) return false;
     const files = declaredFiles(location);

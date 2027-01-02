@@ -44,7 +44,7 @@ const partial = (wholeKind: boolean) =>
     );
 
 describe('the pinned plugin releases', () => {
-    it("MAP-652: of every game's folders for some of the maps only Doom's own WADs are built from: never a ROM for icons, nor Demon's Souls' pictures", () => {
+    it("MAP-662: of every game's folders for some of the maps only Doom's own WADs are built from: never a ROM for icons, nor Demon's Souls' pictures", () => {
         expect(partial(true)).toEqual(['doom: Freedoom, or your own Doom WADs']);
         expect(partial(false).map(at => at.split(':')[0])).toEqual([
             'demons-souls',

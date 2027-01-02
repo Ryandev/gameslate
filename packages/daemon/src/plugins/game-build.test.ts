@@ -138,7 +138,7 @@ describe("the PC's answer to the build question, in GET /api/plugins (FIRSTRUN-1
         expect(build(both.control, 'g')?.folder).toBe('~/Games/g');
     });
 
-    describe('MAP-652: a folder that builds some of the maps', () => {
+    describe('MAP-662: a folder that builds some of the maps', () => {
         const wads = (folders: string[], more: object = {}) => ({
             label: folders.join(),
             folders,

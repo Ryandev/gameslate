@@ -66,7 +66,7 @@ describe('building a game by itself while its folder is asked again', () => {
         expect(starts).toHaveLength(1);
     });
 
-    it('MAP-652, FIRSTRUN-90: a folder that builds some of the maps waits while the one the game runs from waits for its yes', async () => {
+    it('MAP-662, FIRSTRUN-90: a folder that builds some of the maps waits while the one the game runs from waits for its yes', async () => {
         const wads = path.join(home, 'Games', 'g', 'wads');
         fs.mkdirSync(wads, { recursive: true });
         fs.writeFileSync(path.join(wads, 'g.bin'), 'x');
