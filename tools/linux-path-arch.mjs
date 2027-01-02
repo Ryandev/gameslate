@@ -117,7 +117,8 @@ export async function powerCut() {
 /** Longer than the installer waits for an answer. */
 export const ASLEEP_MS = 200_000;
 
-/** As asleep: nothing in the PC runs, and its clocks go on. */
+/** Nearly as asleep: nothing in the PC runs while its clock goes on. Unlike in a sleep, a timer that was set goes
+ * on too, so one that should have ended is over at once. */
 export async function asleepFor(ms) {
     docker('pause', NAME);
     await new Promise(resolve => setTimeout(resolve, ms));

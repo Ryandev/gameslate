@@ -622,7 +622,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
     UPDATES-08 has the order on Windows.
   - Built for the plugins' switch and for Mabel's own, on Linux (LINUXINSTALL-74) and on Windows (UPDATES-08).
 
-### On a real systemd, for every change (the lead, 2027-01-02)
+### On a real systemd, when what it runs changes (the lead, 2027-01-02)
 
 - **LINUXINSTALL-76** `.github/workflows/linux-path.yml`, by hand or when a change touches what it runs (the Linux
   installer and units, the updater, its own scripts), takes a player's Mabel through its updates on a PC that is thrown
@@ -635,22 +635,25 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   version record is right, nothing of a swap is left, the plugin the player chose at the install is
   there, and the settings file is as it was but for the one answer the switch saves when it is pressed. The run
   holds no secret, and keeps nothing but pictures of the page.
-- **LINUXINSTALL-77** Installed with `--no-updates`, its plugin come and a newer version out, in 200 s GitHub is asked nothing. Then
+- **LINUXINSTALL-77** Installed with `--no-updates`, its plugin come and a newer version out, in 200 s github.com is asked nothing. Then
   Check now finds it, Install installs it, and the page left open comes back by itself. One that ends at each
   start is put back (`crashed`). Switched on by a press, one that answers after 100 s is waited for and stays; one that
   never answers is put back (`no-answer`). Settings → Updates is read at each, in LINUXINSTALL-71's words.
 - **LINUXINSTALL-78** The power is cut with a new version's files in and its Mabel not yet answering: at the next start the
   old one is put back by itself (`interrupted`) and the page says so. The switch then tries that version again, and
-  this time everything in the PC stands still for 200 s, longer than the installer waits for an answer, while its
-  clocks go on, as they do in a sleep: the update goes in.
+  this time everything in the PC stands still for 200 s, longer than the installer waits for an answer, while the clock
+  the installer reads goes on. The new version counts the 100 s of its start one at a time, so nearly all of them come
+  after the standstill, and it goes in because the installer gives that time back (LINUXINSTALL-11). The run fails when
+  it answers sooner than half of them, which would prove nothing.
 
-  Not seen by it: a real PC going to sleep, a real loss of power (the disk keeps all that was written), a game being read,
+  Not seen by it: a real PC going to sleep (there a timer that was set stops too), a real loss of power (the disk keeps all that was written), a game being read,
   a Node that changes with the update, the install line itself, any Linux but Arch, and ChimeraOS's own changes to it.
 
   First seen on 2027-01-02 (GitHub runs 53238709851 and 53246774097, 19 and 20 minutes, Arch with systemd 263): switched
-  off, nothing asked; the good one installed; the one that ends put back; the slow one waited for and installed; the
-  silent one put back; the one cut by the power put back at the next start, and installed on the next try through the
-  200 s. The page said each.
+  off, github.com asked nothing; the good one installed; the one that ends put back; the slow one waited for and installed; the
+  silent one put back; the one cut by the power put back at the next start, and installed on the next try. In those two
+  runs the slow start was one timer, over at once after the standstill, so they don't show the time given back. The
+  page said each.
 
 ## Testing
 

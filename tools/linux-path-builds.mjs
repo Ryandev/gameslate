@@ -13,14 +13,17 @@ import { linuxManifestText, manifestText, signFile } from './update-signing.mjs'
 import { stampCheckout, TEST_NOTES } from './windows-path-throwaway.mjs';
 
 const STATEMENT_SERIAL = 1;
+/** Past the 30 s one round of the installer's wait may take, and well inside its 180 s. */
+export const SLOW_SECONDS = 100;
 const DAEMON = "__pathMain && process.argv[2] === 'daemon'";
 
 /** What a version's daemon does before anything of Mabel's: nothing, or what the run needs to see. */
 export const BEHAVIOURS = {
     plain: '',
     crashes: `if (${DAEMON}) process.exit(1);\n`,
-    /* past the 30 s one question may take, and well inside the installer's 180 s */
-    slow: `if (${DAEMON}) await new Promise(done => setTimeout(done, 100_000));\n`,
+    /* counted a second at a time, as Mabel's own start is work and not one wait: a PC that stands still takes one
+     * tick off it, and the rest is still to come when it goes on */
+    slow: `if (${DAEMON}) for (let second = 0; second < ${SLOW_SECONDS}; second += 1) await new Promise(done => setTimeout(done, 1000));\n`,
     silent: `if (${DAEMON}) await new Promise(() => setInterval(() => {}, 60_000));\n`,
 };
 

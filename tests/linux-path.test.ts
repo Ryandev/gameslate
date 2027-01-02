@@ -4,15 +4,23 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import vm from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { z } from 'zod';
 import { checkStatement } from '../packages/daemon/src/updates/signed-files.js';
 import { checkLinuxEntry } from '../packages/daemon/src/updates/linux-entry.js';
 import { mabelPart } from '../packages/web/src/connection/updates-mabel.js';
 import { guardNotNull, type LinuxOutcome, type UpdaterView } from '@mabelguide/sdk';
 import { ARCH_IMAGE, ASLEEP_MS, refuseOutsideLinuxActions } from '../tools/linux-path-arch.mjs';
-import { BEHAVIOURS, publishLinux, withFirstWords } from '../tools/linux-path-builds.mjs';
+import {
+    BEHAVIOURS,
+    publishLinux,
+    SLOW_SECONDS,
+    withFirstWords,
+} from '../tools/linux-path-builds.mjs';
 import * as pages from '../tools/linux-path-pages.mjs';
+import { closureOf } from '../tools/ui-checks-for-diff.mjs';
 import { publicKeyText } from '../tools/update-signing.mjs';
 import { ownReleaseFile } from '../tools/windows-path-github.mjs';
 import { makeCertificates } from '../tools/windows-path-network.mjs';
@@ -137,10 +145,8 @@ https.get({ host: '127.0.0.1', port: ${port}, servername: 'github.com' }, answer
     });
 
     it('wait longer than one question may take, and less than the installer waits', () => {
-        const ms = Number(/done, ([\d_]+)\)/.exec(BEHAVIOURS.slow)?.[1]?.replaceAll('_', ''));
-        const limit = installerWaits();
-        expect(ms).toBeGreaterThan(30_000);
-        expect(ms).toBeLessThan((limit - 30) * 1000);
+        expect(SLOW_SECONDS).toBeGreaterThan(30);
+        expect(SLOW_SECONDS).toBeLessThan(installerWaits() - 30);
     });
 });
 
@@ -182,8 +188,21 @@ describe('LINUXINSTALL-78: the power cut and the sleep', () => {
         );
     });
 
-    it('sleeps longer than the installer waits for an answer', () => {
+    it('stands still longer than the installer waits for an answer', () => {
         expect(ASLEEP_MS).toBeGreaterThan(installerWaits() * 1000);
+    });
+
+    it('starts slowly a second at a time, so that a standstill takes no more than one off it', async () => {
+        const waits: number[] = [];
+        const atOnce = (done: () => void, ms: number) => {
+            waits.push(ms);
+            done();
+        };
+        const words = BEHAVIOURS.slow.replaceAll('process.argv[2]', "'daemon'");
+        await vm.runInNewContext(`(async () => { const __pathMain = true; ${words} })()`, {
+            setTimeout: atOnce,
+        });
+        expect(waits).toEqual(Array(SLOW_SECONDS).fill(1000));
     });
 });
 
@@ -212,6 +231,26 @@ describe('LINUXINSTALL-76: where and when it runs', () => {
         expect(workflow).not.toMatch(/secrets\.|continue-on-error|: write/);
         const kept = [...workflow.matchAll(/^ +path: (.*)$/gm)].map(([, what]) => what);
         expect(kept).toEqual(['${{ runner.temp }}/linux-path/*.png']);
+    });
+
+    it('for every script it loads or runs', () => {
+        const Workflow = z.object({
+            on: z.object({ pull_request: z.object({ paths: z.array(z.string()) }) }),
+        });
+        const { paths } = Workflow.parse(parse(read('.github/workflows/linux-path.yml'))).on
+            .pull_request;
+        const files = { exists: (file: string) => fs.existsSync(path.join(REPO, file)), read };
+        const loaded = ['tools/linux-path.mjs', 'scripts/bundle-daemon.mjs'].flatMap(script => [
+            ...closureOf(script, files),
+        ]);
+        /* the walk found something to compare */
+        expect(loaded).toContain('tools/update-signing.mjs');
+        const unwatched = loaded.filter(
+            file => !paths.some(pattern => path.matchesGlob(file, pattern)),
+        );
+        expect(unwatched).toEqual([]);
+        const gone = paths.filter(pattern => !pattern.includes('*') && !files.exists(pattern));
+        expect(gone).toEqual([]);
     });
 
     it('in an image named by what is in it', () => {

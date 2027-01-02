@@ -13,7 +13,7 @@ import { performance } from 'node:perf_hooks';
 import { isDeepStrictEqual } from 'node:util';
 import { chromium } from 'playwright';
 import * as arch from './linux-path-arch.mjs';
-import { makeVersions } from './linux-path-builds.mjs';
+import { makeVersions, SLOW_SECONDS } from './linux-path-builds.mjs';
 import { found, neverChecked, putBack, upToDate } from './linux-path-pages.mjs';
 import { askIfThere, askMabel, waitFor } from './windows-path-ask.mjs';
 import { makeCertificates } from './windows-path-network.mjs';
@@ -185,7 +185,7 @@ async function openedPage(browser, report) {
     };
 }
 
-/** LINUXINSTALL-77: switched off with a newer version out, nothing at all is asked of GitHub, and the page
+/** LINUXINSTALL-77: switched off with a newer version out, nothing at all is asked of github.com, and the page
  * says so: nothing of the plugins either, which were never checked (UPDATES-45). */
 async function offMeansOff({ readsNow }, github) {
     github.release(GOOD);
@@ -200,7 +200,7 @@ async function offMeansOff({ readsNow }, github) {
     const problems = updatesPageProblems(seen, { ...neverChecked(FIRST), plugins: null });
     if (problems.length > 0) throw new Error(`switched off, the page: ${problems.join('; ')}`);
     say(`Settings → Updates, switched off: ${JSON.stringify(seen)}`);
-    say(`switched off: in ${LONG_ENOUGH_MS / 1000} s GitHub was asked nothing`);
+    say(`switched off: in ${LONG_ENOUGH_MS / 1000} s github.com was asked nothing`);
 }
 
 /** With the switch off: looked for, read about and installed by presses alone. */
@@ -275,12 +275,20 @@ async function powerIsCut(open, github) {
 }
 
 /** LINUXINSTALL-78: one that was stopped is tried again by itself (LINUXINSTALL-63), and this time the PC
- * sleeps, for longer than the installer waits for an answer. */
+ * stands still, for longer than the installer waits for an answer. Most of the new version's start comes
+ * after it, so it goes in only because that time is given back. */
 async function sleptThrough(open) {
     await halfWay(CUT);
     await arch.asleepFor(arch.ASLEEP_MS);
-    say(`slept ${arch.ASLEEP_MS / 1000} s while ${CUT} was starting`);
+    say(`stood still for ${arch.ASLEEP_MS / 1000} s while ${CUT} was starting`);
+    const wokeAt = performance.now();
     await comesTo(CUT, 'installed', undefined, 5 * MINUTE_MS);
+    const secondsAfter = Math.round((performance.now() - wokeAt) / 1000);
+    if (secondsAfter < SLOW_SECONDS / 2)
+        throw new Error(
+            `${CUT} was in ${secondsAfter} s after the standstill, which proves nothing of it`,
+        );
+    say(`${CUT} went in ${secondsAfter} s after the standstill`);
     await isWhole(CUT, open.config);
     await open.reads('after the sleep', upToDate({ on: true, installed: CUT }));
 }
