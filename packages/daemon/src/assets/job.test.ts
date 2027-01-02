@@ -59,6 +59,7 @@ async function run(
         wasm?: WasmFile[];
         pinCategories?: DeclaredPinCategories;
         partial?: boolean;
+        onlyParts?: string[];
         assetCode?: AssetCode;
         firstLocation?: string | null;
         /* the lists' clock (ASSETS-71) */
@@ -88,6 +89,7 @@ async function run(
             inputs: [input],
             pick: 'files',
             partial: opts.partial,
+            ...(opts.onlyParts ? { onlyParts: opts.onlyParts } : {}),
             outDir: out,
             firstLocation: opts.firstLocation,
             now: opts.now,
@@ -1491,6 +1493,101 @@ globalThis.__gsAssets = {
             expect(clean.result).toMatchObject({ failed: 0 });
             expect(kept(clean.out)).toEqual(all(['a', 'b']));
             expect(readMapsBuilt(clean.out, OTHER)).toMatchObject({ code: { state: 'current' } });
+        });
+    });
+
+    describe('ASSETS-79: walk data found bad after the lists are written drops nothing an earlier build made', () => {
+        const OTHER: AssetCode = { ...ASSET_CODE, version: '2.0.0', sha256: 'e'.repeat(64) };
+        /* each part is a place of one floor named for it, with a walk graph; the `bad` part's stairs lead to a floor it lacks */
+        const guest = (ids: string[], bad: string | null) => `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({ assets: ${JSON.stringify(ids)}.map(id => ({ id, label: id })), notes: [] }),
+    buildAsset: (gameId, id) => {
+        const area = { floor: 0, loops: [[0, 0, 10, 0, 10, 10, 0, 10]] };
+        const to = id === ${JSON.stringify(bad)} ? 'cellar' : id;
+        const stairs = { from: 0, to: 0, toLayer: to, a: [5, 0], b: [5, 10], kind: 'walk', dest: [2, 5] };
+        return JSON.stringify([
+            { kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+            { kind: 'location', id, location: { name: id, map: { viewBox: [1, 1], layers: [{
+                id, name: id, priority: 0, rooms: [], svg: 'maps/' + id + '.svg',
+                affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+                landmarks: ['x', 'y', 'z'].map(p => ({ id: p, label: p, world: [0, 0, 0] })),
+            }] } } },
+            { kind: 'nav', id, graph: { schemaVersion: 1, areas: [area], links: [stairs] } },
+        ]);
+    },
+};`;
+        const places = (out: string) =>
+            Object.keys(
+                LocalManifestSchema.parse(
+                    JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')),
+                ).locations,
+            ).sort();
+
+        it('keeps the earlier places when this run fails a part on its walk data, and the next clean build drops them', async () => {
+            const dir = tmp();
+            const first = await run({ dir, code: guest(['a', 'b', 'c'], null) });
+            expect(places(first.out)).toEqual(['a', 'b', 'c']);
+
+            const second = await run({ dir, code: guest(['a', 'b'], 'b'), assetCode: OTHER });
+            expect(second.result).toMatchObject({ failed: 1 });
+            expect(places(second.out)).toEqual(['a', 'b', 'c']);
+            expect(readMapsBuilt(second.out, OTHER)).toMatchObject({ lastBuildFailed: true });
+
+            const clean = await run({ dir, code: guest(['a', 'b'], null), assetCode: OTHER });
+            expect(clean.result).toMatchObject({ failed: 0 });
+            expect(places(clean.out)).toEqual(['a', 'b']);
+        });
+    });
+
+    describe('ASSETS-80: a build asked for some parts builds those and nothing else', () => {
+        const PARTS = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({ assets: ['a', 'b', 'c'].map(id => ({ id, label: id })), notes: [] }),
+    buildAsset: (gameId, id) => JSON.stringify([
+        { kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+        { kind: 'location', id, location: { name: id, map: { viewBox: [1, 1], layers: [{
+            id: 'floor-' + id, name: 'Floor', priority: 0, rooms: [], svg: 'maps/' + id + '.svg',
+            affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+            landmarks: ['x', 'y', 'z'].map(p => ({ id: p, label: p, world: [0, 0, 0] })),
+        }] } } },
+    ]),
+};`;
+        const built = (events: JobEvent[]) =>
+            events.flatMap(event => (event.kind === 'built' ? [event.id] : []));
+
+        it('builds only the parts named, counts only them, and drops none an earlier build made', async () => {
+            const dir = tmp();
+            await run({ dir, code: PARTS });
+            const asked = await run({
+                dir,
+                code: PARTS,
+                coreVersion: 'next',
+                assetCode: { ...ASSET_CODE, version: '2.0.0', sha256: 'f'.repeat(64) },
+                onlyParts: ['b'],
+                partial: true,
+            });
+            expect(built(asked.events)).toEqual(['b']);
+            expect(asked.events.find(event => event.kind === 'listed')).toMatchObject({ total: 1 });
+            expect(asked.result).toMatchObject({ built: 1, upToDate: 0, failed: 0 });
+            const index: unknown = JSON.parse(
+                fs.readFileSync(path.join(asked.out, 'manifest.json'), 'utf8'),
+            );
+            expect(Object.keys(LocalManifestSchema.parse(index).locations).sort()).toEqual([
+                'a',
+                'b',
+                'c',
+            ]);
+        });
+
+        it('refuses a part the plugin does not list, naming it, and writes nothing', async () => {
+            const dir = tmp();
+            await expect(run({ dir, code: PARTS, onlyParts: ['b', 'nope'] })).rejects.toThrow(
+                /nope/,
+            );
+            expect(fs.existsSync(path.join(dir, 'out', 'manifest.json'))).toBe(false);
         });
     });
 

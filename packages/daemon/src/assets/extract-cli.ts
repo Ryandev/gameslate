@@ -33,6 +33,8 @@ export interface ExtractRequest {
     /** builds only some of the game's assets: the run drops none an earlier one built
      * (SETTINGS-103) */
     partial: boolean;
+    /** `--part`: build only these parts of the game (ASSETS-80); given, the run is partial */
+    onlyParts?: string[];
     outDir: string | undefined;
 }
 
@@ -88,17 +90,43 @@ export function parseExtractArgs(
             'input-dir': { type: 'string' },
             'wad-dir': { type: 'string' },
             'out-dir': { type: 'string' },
+            part: { type: 'string', multiple: true },
         },
     });
-    const files = [...(values.input ?? []), ...(values.wad ?? [])];
-    const dir = values['input-dir'] ?? values['wad-dir'];
-    const outDir = values['out-dir'];
+    const parts = values.part ?? [];
+    const request = requestFrom(
+        {
+            files: [...(values.input ?? []), ...(values.wad ?? [])],
+            dir: values['input-dir'] ?? values['wad-dir'],
+            outDir: values['out-dir'],
+            asksParts: parts.length > 0,
+        },
+        patterns,
+    );
+    return typeof request === 'string' || parts.length === 0
+        ? request
+        : { ...request, partial: true, onlyParts: parts };
+}
+
+/* What was given, as a request, or why not. `asksParts`: `--part` was given, which alone is a
+ * request too (the inputs are then the folder the plugin offers). */
+function requestFrom(
+    given: {
+        files: string[];
+        dir: string | undefined;
+        outDir: string | undefined;
+        asksParts: boolean;
+    },
+    patterns: readonly string[],
+): ExtractRequest | string {
+    const { files, dir, outDir } = given;
     if (dir && files.length) return 'give files or a folder, not both';
     if ((dir || files.length) && patterns.length === 0)
         return 'the plugin lists no files it reads for this game, so none can be given';
     if (dir) return folderRequest(dir, patterns, outDir);
-    /* only an output folder: the inputs are the folder the plugin offers */
-    if (files.length === 0 && outDir) return { inputs: [], pick: 'folder', partial: false, outDir };
+    /* only an output folder or parts: the inputs are the folder the plugin offers */
+    if (files.length === 0 && (outDir || given.asksParts))
+        return { inputs: [], pick: 'folder', partial: false, outDir };
     if (files.length === 0)
         return 'usage: extract-assets <game> --input <file> ... | --input-dir <folder>';
     /* refused, never dropped: the player named it */
@@ -142,16 +170,13 @@ export function extractInputs(
     /** what the player switched off, asked only of a folder the plugin offers */
     switches: FolderSwitches = { problem: () => null, withoutOff: read => read },
 ):
-    | (Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick' | 'partial'> & {
+    | (Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick' | 'partial' | 'onlyParts'> & {
           outDir?: string;
       })
     | string {
     const given = args.length ? parseExtractArgs(args, gamePatterns(game.inputs)) : null;
     if (typeof given === 'string') return given;
-    if (given?.inputs.length) {
-        if (given.pick !== 'folder' || given.inputRoot === undefined) return given;
-        return { ...given, partial: folderIsPartial(game, given.inputRoot) };
-    }
+    if (given?.inputs.length) return givenInputs(game, given);
     if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
     const offered = offeredInputs(game, pc);
     if (!offered)
@@ -168,7 +193,19 @@ export function extractInputs(
         pick: 'folder',
         partial: offered.partial,
         outDir: given?.outDir,
+        ...partsAsked(given),
     };
+}
+
+/* `--part` makes any build partial (ASSETS-80): it drops nothing an earlier build made. */
+function partsAsked(given: ExtractRequest | null): { onlyParts?: string[]; partial?: true } {
+    return given?.onlyParts ? { onlyParts: given.onlyParts, partial: true } : {};
+}
+
+/* The files or folder given: a folder is as partial as the location it reads (SETTINGS-103). */
+function givenInputs(game: PluginManifest['games'][number], given: ExtractRequest) {
+    if (given.pick !== 'folder' || given.inputRoot === undefined) return given;
+    return { ...given, partial: given.partial || folderIsPartial(game, given.inputRoot) };
 }
 
 function describe(e: JobEvent): string | null {

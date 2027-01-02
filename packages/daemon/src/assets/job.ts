@@ -24,6 +24,13 @@ import {
 } from './job-format.js';
 import { listAssets, openSandbox } from './job-listing.js';
 import { localBuilder, type AssetBuilder } from './renewing-sandbox.js';
+import {
+    finishLists,
+    keptOnlyThisCodesParts,
+    partsAsked,
+    replacesIndex,
+    runOutcome,
+} from './job-index.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
@@ -67,6 +74,8 @@ export interface AssetJob {
     pick: InputPick;
     /** a source that builds only some of the game's assets: the run never drops earlier ones */
     partial?: boolean;
+    /** build only these parts (`extract-assets --part`, ASSETS-80): a developer's ask, always with `partial` */
+    onlyParts?: readonly string[];
     outDir: string;
     /** the pin categories the game's pack declares, which the pins it extracts are checked
      * against */
@@ -121,12 +130,7 @@ export interface JobResult {
     undeclaredPinCategories: Array<{ from: 'current' | 'earlier build'; line: string }>;
 }
 
-/** How a run ended. Any failed asset fails it: `extract-assets` exits 1, the cog says Failed.
- * Undeclared pin categories don't: they set only `extract-assets`' exit code (exitCodeOf). */
-export function runOutcome(r: JobResult): 'done' | 'failed' | 'cancelled' {
-    if (r.cancelled) return 'cancelled';
-    return r.failed > 0 ? 'failed' : 'done';
-}
+export { runOutcome };
 
 /** Builder threads: how many, and how to start one. */
 export type Parallel = { count: number; spawn: () => AssetBuilder };
@@ -396,28 +400,6 @@ function failUnjoinedNavs(run: Run, assets: readonly AssetDescriptor[], written:
     }
 }
 
-/* Whether the run lists exactly what it built. Without recorded entries (first run, or older
- * stamps) a failed asset's earlier listing isn't known, a partial source builds only some of the
- * game's assets, and a run with a failed part may have read the wrong files and listed too little
- * (ASSETS-78): each adds to the earlier index rather than replace it. */
-function replacesIndex(run: Run): boolean {
-    return runOutcome(run.result) === 'done' && run.stamps.knowIndex && !run.job.partial;
-}
-
-/* A partial run adds to the maps earlier ones left, so it replaces none of them; but a retry that
- * kept parts (up to date: stamped with this run's key, so by this code), whose stamps all carry
- * that key and cover every map the manifest now lists, holds only maps this code built or kept
- * (SETTINGS-190). So does a partial run that rebuilt every part, where the stamps say what each
- * earlier part listed. A cancelled run's stamps are only those of the parts it got to. */
-function keptOnlyThisCodesParts(run: Run, written: LocalManifest): boolean {
-    return (
-        !run.result.cancelled &&
-        run.stamps.knowIndex &&
-        run.stamps.allMatchKey() &&
-        run.stamps.coversLocations(Object.keys(written.locations))
-    );
-}
-
 /* Every map is this run's when it replaced the index, or when there were none before it. */
 function recordJobRun(run: Run, hadMaps: boolean, written: LocalManifest): void {
     const { outDir, assetCode } = run.job;
@@ -474,7 +456,9 @@ export async function runAssetJob(
     if (!opened) return { ...nothingBuilt(), cancelled: true };
     const builders: AssetBuilder[] = [];
     try {
-        const { assets, notes } = listAssets(opened.sandbox, job);
+        const listed = listAssets(opened.sandbox, job);
+        const { notes } = listed;
+        const assets = partsAsked(listed.assets, job.onlyParts);
         hooks.onEvent({ kind: 'listed', total: assets.length, notes });
         /* nothing recognised in the inputs (a wrong or empty folder) says nothing about what an
          * earlier run built: finishing as a complete run would delete all of it */
@@ -512,8 +496,7 @@ export async function runAssetJob(
         for (let i = 0; i < count; i++)
             builders.push(parallel ? parallel.spawn() : localBuilder(open, job.gameId));
         if (queue.length) await buildAndFlush(run, queue, kept, builders);
-        const written = run.writer.finish({ complete: replacesIndex(run) });
-        failUnjoinedNavs(run, assets, written);
+        const written = finishLists(run, places => failUnjoinedNavs(run, assets, places));
         run.result.undeclaredPinCategories = pinCategoryReport(job, run.current, written);
         run.stamps.save();
         recordJobRun(run, hadMaps, written);

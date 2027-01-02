@@ -29,7 +29,7 @@ export function assetJobFor(o: {
     gameId: string;
     assets: GameAssets;
     registry: ReadonlyMap<string, string>;
-    from: Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick' | 'partial'>;
+    from: Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick' | 'partial' | 'onlyParts'>;
     downloaded: ReadonlyArray<{ path: string; name: string }>;
     outDir: string;
     /** the place the player is in now, whose part is built first (MAP-51) */
