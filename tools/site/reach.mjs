@@ -25,6 +25,9 @@ function getsIt({ release, sdk, brings }, plugin, updatesSince) {
     );
 }
 
+/* a game a release listed with no `features` (an older list) brought none (SITE-60) */
+const NO_FEATURES = { yes: [], partial: {}, no: [] };
+
 const degree = ({ yes, partial }, id) => (yes.includes(id) ? 2 : id in partial ? 1 : 0);
 
 /** What of `builds` of a game needs the next Mabel: 'all', 'some', or '' for nothing. */
@@ -37,7 +40,7 @@ export function needsNext(support, { plugin, game, builds }, updatesSince = UPDA
     if (!had || known.length === 0) return 'all';
     const { features } = game;
     const better = [...features.yes, ...Object.keys(features.partial)].some(
-        id => degree(features, id) > degree(had.features, id),
+        id => degree(features, id) > degree(had.features ?? NO_FEATURES, id),
     );
     return better || known.length < builds.length ? 'some' : '';
 }

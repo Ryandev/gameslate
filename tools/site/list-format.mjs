@@ -11,15 +11,18 @@ const isObject = value => typeof value === 'object' && value !== null && !Array.
 const isStrings = value => Array.isArray(value) && value.every(s => typeof s === 'string');
 const isText = value => typeof value === 'string' && value !== '';
 
-/* what of a game's record is read: its id, its builds' ids, and the features the reach rule compares */
+/* what of a game's record is read: its id, its builds' ids, and the features the reach rule compares, when it has them */
 function problemWithGame(game, at) {
     if (!isObject(game) || !isText(game.gameId)) return `${at}.gameId`;
     if (!Array.isArray(game.builds) || !game.builds.every(b => isObject(b) && isText(b.id)))
         return `${at}.builds`;
+    /* an older release's list has none: that game brings no features (SITE-60); one that is there is read whole */
     const { features } = game;
-    if (!isObject(features) || !isStrings(features.yes) || !isObject(features.partial))
-        return `${at}.features`;
-    if (!isStrings(features.no)) return `${at}.features.no`;
+    if (features !== undefined) {
+        if (!isObject(features) || !isStrings(features.yes) || !isObject(features.partial))
+            return `${at}.features`;
+        if (!isStrings(features.no)) return `${at}.features.no`;
+    }
     if (game.links !== undefined && !(Array.isArray(game.links) && game.links.every(isObject)))
         return `${at}.links`;
     return undefined;

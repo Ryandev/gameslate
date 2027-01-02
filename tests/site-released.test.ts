@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Misfit } from '../tools/site/github.mjs';
-import { newestRelease, runGh } from '../tools/site/released.mjs';
+import { needsNext } from '../tools/site/reach.mjs';
+import { newestRelease, runGh, siteData } from '../tools/site/released.mjs';
 import { isVersion, readSupport } from '../tools/site/support.mjs';
 
 /* What the published site offers of Mabel (docs/specs/site.md, SITE-52): the release that is out. The plugins
@@ -139,6 +140,7 @@ describe('the release the site offers', () => {
         await expect(at(new Response('', { status: 404 }))).rejects.toThrow(
             /answered 404 for the games of 2\.5\.0/,
         );
+        await expect(at('x')).rejects.toThrow(/another release's/);
         await expect(at({ ...listOf('v2.5.0'), release: 'v2.4.0' })).rejects.toThrow(
             /another release's/,
         );
@@ -159,9 +161,18 @@ describe('the release the site offers', () => {
         };
     };
     it.each<[string, (list: ReturnType<typeof listOf>) => unknown, RegExp]>([
-        ['an older list, games with no features', () => v250(), /plugins\.0\.games\.0\.features/],
         [
-            'a newer one, features in another shape',
+            'features that are a string',
+            l => ({
+                ...l,
+                plugins: [
+                    { ...l.plugins[0], games: [{ ...l.plugins[0]?.games[0], features: 'x' }] },
+                ],
+            }),
+            /plugins\.0\.games\.0\.features/,
+        ],
+        [
+            'features in another shape',
             l => ({
                 ...l,
                 plugins: [
@@ -171,6 +182,19 @@ describe('the release the site offers', () => {
             /plugins\.0\.games\.0\.features/,
         ],
         ['plugins that are no list', l => ({ ...l, plugins: 'x' }), /plugins/],
+        [
+            'a build with no id',
+            l => ({
+                ...l,
+                plugins: [{ ...l.plugins[0], games: [{ gameId: 'g', builds: [{}] }] }],
+            }),
+            /builds/,
+        ],
+        [
+            'a plugin with no version',
+            l => ({ ...l, plugins: [{ id: 'snes', games: [] }] }),
+            /plugins\.0/,
+        ],
         [
             'a game with no id',
             l => ({ ...l, plugins: [{ ...l.plugins[0], games: [{}] }] }),
@@ -194,6 +218,61 @@ describe('the release the site offers', () => {
             expect(said).not.toContain('\n');
         },
     );
+
+    it('SITE-60: an older list, its games with no features, is read: they bring none, and the build goes on', async () => {
+        const { release } = newest({ [LATEST]: out('2.5.0'), [gamesAt('v2.5.0')]: v250() });
+        const { support } = await release;
+        const [plugin] = support.plugins;
+        expect(plugin?.games.map((g: { gameId: string }) => g.gameId)).toEqual(['g']);
+        expect(plugin?.games[0]).not.toHaveProperty('features');
+        /* a plugin's newer release, with the game as it is now, asked of what that Mabel brings */
+        const build = { id: 'b', label: 'L', verification: 'unit_only' };
+        const game = {
+            gameId: 'g',
+            title: 'G',
+            source: 'record' as const,
+            path: 'x',
+            builds: [build],
+            features: { yes: ['map.outline'], partial: {}, no: [], na: [] },
+        };
+        const newer = { id: 'snes', repo: 'someone/snes', version: '1.1.0', games: [game] };
+        expect(
+            needsNext(
+                { ...support, brings: support.plugins },
+                { plugin: newer, game, builds: [build] },
+            ),
+        ).toBe('some');
+    });
+
+    it('SITE-60: a list that doesn’t fit stops before anything is written, the old site stays', async () => {
+        const { fetch } = github({
+            ...SDK,
+            ...PROGRAMS,
+            [LATEST]: out('2.5.0'),
+            [gamesAt('v2.5.0')]: { ...listOf('v2.5.0'), plugins: 'x' },
+        });
+        const before = fs.readdirSync(root).sort();
+        const asked: string[] = [];
+        const said = await siteData({
+            fetch,
+            pins: [],
+            gh: (args: string[]) => {
+                asked.push(...args);
+                return '';
+            },
+            root,
+            kept,
+        }).then(
+            () => '',
+            (e: Error) => e.message,
+        );
+        expect(said).toMatch(
+            /^the games listed at v2\.5\.0 are not in the format this site reads: plugins$/,
+        );
+        /* nothing after the list was asked, and the build step writes its folder only after siteData answers */
+        expect(asked).toEqual([]);
+        expect(fs.readdirSync(root).sort()).toEqual(before);
+    });
 
     it('SITE-61: the core’s Windows programs come from the release’s tag, in the format read', async () => {
         const at = (programs: unknown) =>
