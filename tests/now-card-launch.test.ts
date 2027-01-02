@@ -14,7 +14,7 @@ const actionFor = (unreadNotice: string) =>
         pageStale: false,
         gameTitle: null,
         unreadNotice,
-        readingStopped: false,
+        readingStopped: null,
         gameSilent: false,
         devices: 1,
         consent: null,

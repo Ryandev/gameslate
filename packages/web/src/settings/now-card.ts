@@ -1,6 +1,7 @@
 import type { NoPluginsLine, StreamStatus } from '../banners/NoGameBanner.js';
 import { consentHoldsGame, consentReadingGame } from '../banners/ConsentBanners.js';
 import { wantsSetUp } from '../banners/launch-notice.js';
+import { notReadYet, type StoppedReading } from '../banners/stopped-words.js';
 import type { ConsentState } from '../session/consent-messages.js';
 
 /** What the card at the top of Settings says is happening now (SETTINGS-167, 896 to 899). */
@@ -23,8 +24,8 @@ export interface NowLink {
     pageStale: boolean;
     /** the PC's line for a game that runs and isn't read */
     unreadNotice: string | null;
-    /** a plugin stopped reading the game that runs (REPORTS-25) */
-    readingStopped: boolean;
+    /** the game that runs, whose plugin stopped reading it (REPORTS-25) */
+    readingStopped: StoppedReading | null;
     /** the PC reads a game that has sent nothing for as long as the page waits (FIRSTRUN-22) */
     gameSilent: boolean;
     consent: ConsentState | null;
@@ -50,10 +51,9 @@ const card = (title: string, more: Partial<NowCard> = {}): NowCard => ({
     ...more,
 });
 
-/* a game runs that isn't shown: it waits for an answer, is blocked, can't be read, or its plugin stopped */
+/* a game runs that isn't shown: it waits for an answer, is blocked, or can't be read */
 const runsUnread = (f: NowFacts): boolean =>
     f.unreadNotice !== null ||
-    f.readingStopped ||
     f.gameSilent ||
     consentHoldsGame(f.consent) ||
     (f.consent?.blockedAllowed.length ?? 0) > 0;
@@ -89,6 +89,11 @@ export function nowCard(f: NowFacts): NowCard {
         return card(`Playing ${f.gameTitle ?? 'a game'}`, { playing: true });
     if (f.stream === 'unknown') return card('Connecting…');
     if (!f.live) return card('Can’t reach your PC', { hint: 'Trying again…' });
+    if (f.readingStopped !== null) {
+        /* REPORTS-60: the page's own words, here too */
+        const { title, words } = notReadYet(f.readingStopped);
+        return card(title, { hint: words, action: 'no-show' });
+    }
     const reading = consentReadingGame(f.consent);
     if (reading !== null) return card(`Waiting for ${reading}…`);
     if (runsUnread(f))

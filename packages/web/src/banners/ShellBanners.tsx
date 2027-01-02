@@ -27,6 +27,10 @@ const settingsShare = (shell: AppModel['shell']) => {
     };
 };
 
+/* REPORTS-60: with no page of the game for the line to stand over, the page or Settings' card says it */
+const stoppedOver = (stream: StreamStatus, live: AppModel['live']) =>
+    stream === 'streaming' ? live.readingStopped : null;
+
 const NONE: ConsentState['paused'] = [];
 
 /** The banners under the bar (`readAway`: the read question put away after a failing answer, so the
@@ -96,7 +100,10 @@ export function ShellBanners({
                 detail={pausedHere || bodySaysIt ? null : line}
                 gameRunning={m.live.isGameRunning}
             />
-            <ReadingStoppedLine stopped={m.live.readingStopped} onDetails={m.shell.openProblem} />
+            <ReadingStoppedLine
+                stopped={stoppedOver(stream, m.live)}
+                onDetails={m.shell.openProblem}
+            />
             <NoGameBanner
                 stream={stream}
                 connStatus={m.live.connStatus}

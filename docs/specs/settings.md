@@ -1876,8 +1876,9 @@ missing is the number on the cog.
   "Can’t reach your PC" and "Trying again…"; when this page can't read the PC's Mabel (SHELL-20),
   "Can’t read your PC"; when a game was allowed and its first data is on its way (FIRSTRUN-22),
   "Waiting for <game>…"; and when a game runs that isn't being read (started without Mabel, blocked,
-  waiting for an answer, an unsupported version, its plugin stopped), "A game is running, but Mabel
-  isn’t reading it", with the reason in the strip above. That last one has "What to try", which opens Help at
+  waiting for an answer, an unsupported version), "A game is running, but Mabel isn’t reading it", with the
+  reason in the strip above. One whose plugin stopped before anything was read has the title and words of its
+  page (REPORTS-60). Those last two have "What to try", which opens Help at
   "My game doesn’t show up" (SETTINGS-901), or, for a game started without Mabel, "How to set up a
   game". A game that was allowed and has sent nothing for 30 seconds
   (FIRSTRUN-22) is one that isn't being read. _(the maintainer, 2026-12-31, "mock up looks good"; the cases

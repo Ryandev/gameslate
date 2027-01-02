@@ -23,6 +23,7 @@ import { logRefused, neverReadNotice } from './never-read.js';
 import { RUN_USAGE, startGame } from './start-game.js';
 import { runTicks } from './tick-pace.js';
 import { notReadNotice } from './reading-blocks.js';
+import { nextTryOf, ToldTry, type NextTry } from './next-try.js';
 import { waitsToRestart } from './restart-wait.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
@@ -88,7 +89,9 @@ export class WrapperProblems {
     private readonly pending: IpcMessage[] = [];
     private send: ((message: IpcMessage) => boolean) | null = null;
     /* the failed read the daemon was told of, while no state was read since */
-    private stopped: Extract<IpcMessage, { type: 'bridge:reading-stopped' }> | null = null;
+    private stopped: { record: ProblemRecord; message: IpcMessage; next: ToldTry } | null = null;
+    /* when a stopped game is tried again: the wrapper's own plugins know, once it reads with them */
+    private nextTry: (record: ProblemRecord) => NextTry = () => 0;
 
     /** `said` is the plugin's error's own words, sent beside the record, plain, for the PC's page
      * alone (REPORTS-26): the first a record was made with. */
@@ -103,9 +106,30 @@ export class WrapperProblems {
 
     /** The plugin's `poll` failed: the daemon says its game's reading stopped (REPORTS-25). */
     readingFailed(record: ProblemRecord): void {
-        if (this.stopped) return;
-        this.stopped = { type: 'bridge:reading-stopped', record };
-        this.pending.push(this.stopped);
+        if (!this.stopped) this.tellStopped(record, this.nextTry(record));
+    }
+
+    /** Where the next try of a stopped game is asked for (REPORTS-61). */
+    askNextTryOf(nextTry: (record: ProblemRecord) => NextTry): void {
+        this.nextTry = nextTry;
+    }
+
+    /** Looked at while the wrapper runs: a next try that moved is told again. A restart that fails
+     * moves it with no failed read to tell of it. */
+    lookAtNextTry(): void {
+        if (!this.stopped) return;
+        const { record, next } = this.stopped;
+        const now = this.nextTry(record);
+        if (!next.isStill(now)) this.tellStopped(record, now);
+    }
+
+    /* in place of what still waits to be sent of it: the daemon is told how it stands now */
+    private tellStopped(record: ProblemRecord, next: NextTry): void {
+        const message: IpcMessage = { type: 'bridge:reading-stopped', record, retryInMs: next };
+        const queued = this.stopped ? this.pending.indexOf(this.stopped.message) : -1;
+        if (queued !== -1) this.pending.splice(queued, 1);
+        this.stopped = { record, message, next: new ToldTry(next) };
+        this.pending.push(message);
         this.flush();
     }
 
@@ -118,7 +142,7 @@ export class WrapperProblems {
      * again (a plugin waiting for its restart fails no more reads: REPORTS-54), and what queued
      * while it was away goes now. */
     relinked(): void {
-        if (this.stopped && !this.pending.includes(this.stopped)) this.pending.push(this.stopped);
+        if (this.stopped) this.tellStopped(this.stopped.record, this.nextTry(this.stopped.record));
         this.flush();
     }
 
@@ -457,14 +481,17 @@ export async function runLaunchWrapper(
 
     let game: WrappedGame | null = null;
     const link = new DaemonLink(socketPath, () => {
-        problems.relinked();
+        /* what it reads goes first: the daemon takes a stopped reading of a game it may read */
         game?.reannounce();
+        problems.relinked();
     });
     problems.attach(message => link.send(message));
+    problems.askNextTryOf(record => nextTryOf(reading.plugins, record));
     game = new WrappedGame(reading, link);
     const wrapped = game;
     const stopTicks = runTicks(() => {
         link.keepConnected();
+        problems.lookAtNextTry();
         if (pid === undefined) return undefined;
         return wrapped
             .tick(pid)

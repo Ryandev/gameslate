@@ -39,7 +39,11 @@ export function shownProgramName(name: string): string | null {
 export class ReadingNow {
     private readonly records = new Map<string, ReadingRecord>();
 
-    constructor(private readonly now: () => number) {}
+    constructor(
+        private readonly now: () => number,
+        /** a game is read no more: it stopped, its permission went, or another reader has it */
+        private readonly ended: (gameId: string) => void = () => {},
+    ) {}
 
     /** A reader attached to `gameId`. */
     begin(
@@ -66,6 +70,7 @@ export class ReadingNow {
 
     end(gameId: string): void {
         this.records.delete(gameId);
+        this.ended(gameId);
     }
 
     list(): ReadingRecord[] {
