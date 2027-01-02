@@ -371,6 +371,10 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   one line (`UPDATES_PLUGINS_SINCE`, none yet, #1434), and a test that asks the app itself fails on the day it
   does and the line isn't set. The same rule holds the PC games named as read on Windows, and the versions on the Ship of Harkinian
   page. _(the maintainer, 2027-01-01)_
+- **SITE-68** (#1673) A plugin the app keeps at the Mabel's pin on Windows (PLUGINS-102: one with a game on the core's list
+  of Windows programs, the file the app reads) never updates by itself there, so its Windows versions need the next Mabel
+  whatever Mabel is on offer, and its other builds follow SITE-53. The site reads the plugin ids from that same file, and a
+  test holds them to the app's own `heldWithMabel`.
 - **SITE-54** The site follows the plugins by itself. It states what it was made from in `made-from.json`: the version of
   Mabel and of each plugin, which plugin each game is, and each newest release it refused, with when (SITE-52). A refused one is left
   alone until the plugin has a newer one or a day has passed; a time that hasn't come yet counts as long ago. `.github/workflows/site-follow.yml` compares that with each plugin's newest

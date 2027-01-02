@@ -3,7 +3,30 @@
  * Mabel installs the plugins it was built with. So the site lists each plugin's newest release, and says
  * at a game that the Mabel it offers can't bring that it needs the next one.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { compareVersions } from './sdk.mjs';
+
+/* the plugins the app keeps at this Mabel's pin on Windows (PLUGINS-102, `heldWithMabel`): those with a game on
+ * the core's list of Windows programs. Read from that same file; tests/site-reach.test.ts holds the two together */
+export const HELD_WITH_MABEL = new Set(
+    JSON.parse(
+        fs.readFileSync(
+            path.resolve(
+                import.meta.dirname,
+                '../../packages/daemon/src/attach/windows-programs.json',
+            ),
+            'utf8',
+        ),
+    ).map(program => program.pluginId),
+);
+
+/* how the records write where a build runs: "(Linux x64)", or ", Windows (not run)" */
+export const ON_LABEL = /(?: \((Linux|Windows) x64\)|, (Linux|Windows)(?: \(not run\))?)$/;
+export const systemOf = build => {
+    const on = ON_LABEL.exec(build.label);
+    return on?.[1] ?? on?.[2] ?? 'Linux';
+};
 
 /** The first Mabel that brings our plugins' newer releases by itself (#1434), as "2.7.0"; null while none
  * does. Set it in the change that builds that: tests/site-reach.test.ts fails once the app does and this is null. */
@@ -30,8 +53,21 @@ const NO_FEATURES = { yes: [], partial: {}, no: [] };
 
 const degree = ({ yes, partial }, id) => (yes.includes(id) ? 2 : id in partial ? 1 : 0);
 
-/** What of `builds` of a game needs the next Mabel: 'all', 'some', or '' for nothing. */
-export function needsNext(support, { plugin, game, builds }, updatesSince = UPDATES_PLUGINS_SINCE) {
+/** What of `builds` of a game needs the next Mabel: 'all', 'some', or '' for nothing. A plugin the app keeps at
+ * Mabel's pin on Windows never updates by itself there: its Windows builds wait for the next Mabel, its others
+ * don't (SITE-68). */
+export function needsNext(support, of, updatesSince = UPDATES_PLUGINS_SINCE) {
+    if (!HELD_WITH_MABEL.has(of.plugin.id)) return needsNextOf(support, of, updatesSince);
+    const windows = of.builds.filter(build => systemOf(build) === 'Windows');
+    const others = of.builds.filter(build => systemOf(build) !== 'Windows');
+    const found = [
+        ...(windows.length ? [needsNextOf(support, { ...of, builds: windows }, null)] : []),
+        ...(others.length ? [needsNextOf(support, { ...of, builds: others }, updatesSince)] : []),
+    ];
+    return found.every(kind => kind === found[0]) ? (found[0] ?? '') : 'some';
+}
+
+function needsNextOf(support, { plugin, game, builds }, updatesSince) {
     if (getsIt(support, plugin, updatesSince)) return '';
     const had = support.brings
         .find(p => p.id === plugin.id)

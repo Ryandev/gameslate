@@ -9,7 +9,8 @@ import { faqGroups } from '../tools/site/faq.mjs';
 import { renderGamePage } from '../tools/site/game-page.mjs';
 import { siteGames, windowsPcGames } from '../tools/site/games.mjs';
 import { renderSitePage } from '../tools/site/page.mjs';
-import { UPDATES_PLUGINS_SINCE, needsNext } from '../tools/site/reach.mjs';
+import { heldWithMabel } from '../packages/daemon/src/install/held-with-mabel.js';
+import { HELD_WITH_MABEL, UPDATES_PLUGINS_SINCE, needsNext } from '../tools/site/reach.mjs';
 import { READ_AGAINST, renderSohPage } from '../tools/site/soh.mjs';
 import { readSupport, type SupportData, type SupportGame } from '../tools/site/support.mjs';
 
@@ -174,6 +175,71 @@ describe('what needs the next Mabel', () => {
             `The lists below are from version ${READ_AGAINST} of the plugin. Version 99.0.0 has come out since.`,
         );
         expect(page(READ_AGAINST).querySelector('[data-read-against]')).toBeNull();
+    });
+
+    it('SITE-68: a plugin the app keeps at Mabel’s pin on Windows needs the next Mabel there, and only there', () => {
+        const [listed] = WINDOWS_PROGRAMS;
+        const fresh = (system: string) => ({
+            id: (system === 'Windows' ? 'e' : 'f').repeat(32),
+            label: `Ship of Harkinian 99.0.0, ${system}`,
+            verification: 'live_route',
+        });
+        const newer = game(listed.gameId, { builds: [fresh('Windows'), fresh('Linux')] });
+        const support = {
+            release: 'v2.7.0',
+            sdk: '0.70.0',
+            brings: [plugin('1.0.0', [game(listed.gameId)], listed.pluginId)],
+            plugins: [plugin('1.1.0', [newer], listed.pluginId)],
+        };
+        const [entry] = support.plugins;
+        const says = (builds: SupportGame['builds']) =>
+            needsNext(support, { plugin: entry, game: newer, builds }, '2.7.0');
+        expect(says([fresh('Windows')])).toBe('all');
+        expect(says([fresh('Linux')])).toBe('');
+        expect(says(newer.builds)).toBe('some');
+        /* the page: the line stands at the Windows version alone */
+        const soh = readSupport({}).plugins.filter(item => item.id === 'shipofharkinian');
+        const page = parse(
+            renderSohPage({
+                ...support,
+                brings: soh,
+                plugins: soh.map(item => ({
+                    ...item,
+                    version: '99.0.0',
+                    minSdk: '0.63.0',
+                    games: item.games.map((each, index) =>
+                        index
+                            ? each
+                            : {
+                                  ...each,
+                                  builds: [...each.builds, fresh('Windows'), fresh('Linux')],
+                              },
+                    ),
+                })),
+            }),
+        );
+        const lines = [...page.querySelectorAll('[data-build]')]
+            .filter(li => words(li).includes('Needs the next'))
+            .map(li => li.getAttribute('data-build'));
+        expect(lines).toEqual([fresh('Windows').id]);
+        /* a plugin the app doesn't hold updates on Windows as everywhere */
+        const free = { ...entry, id: 'n64' };
+        expect(
+            needsNext(
+                { ...support, plugins: [free] },
+                { plugin: free, game: newer, builds: [fresh('Windows')] },
+                '2.7.0',
+            ),
+        ).toBe('all');
+    });
+
+    it('SITE-68: the plugins the site holds are those the app holds on a Windows PC', () => {
+        const held = heldWithMabel({ games: {} as never }, WINDOWS_PROGRAMS);
+        const ids = [...new Set(WINDOWS_PROGRAMS.map(program => program.pluginId))];
+        expect(ids.length).toBeGreaterThan(0);
+        expect([...HELD_WITH_MABEL].sort()).toEqual(ids.sort());
+        for (const id of ids) expect(held(id)).toBe(true);
+        expect(held('not-listed')).toBe(false);
     });
 
     it('SITE-53: the FAQ counts apart what works today and what needs the next Mabel, and once none does gives one number', () => {
