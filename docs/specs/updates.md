@@ -544,9 +544,13 @@ its absence is a failure: a build too broken to clear the mark is put back.
   - With no version to name (the switch turned off): "An update didn't start, so Mabel <installed> was
     put back. Updates were turned off so it doesn't install again." No Try again: there is no version to try.
 
-  It stays while a check with the switch on (the daily one, or Check now) finds that version,
-  an older one or the installed one. A newer version, a check that fails, Install now, or
-  Check now with the switch off replaces it. The tray's status line names the game only (TRAY-04), so it
+  It stays, whichever way the switch is, while a check (the daily one, or Check now) finds that version,
+  an older one or the installed one, and over a check that couldn't finish: that one's own sentence
+  ("The check couldn't reach GitHub. It tries again later.") stands under it, the check is tried again hourly, and Try again stays. A
+  refusal is said in its place until the next good check. A newer version found replaces it, Try again
+  starts the install, and a newer version installed by hand clears it. _(until 2027-01-02 a failed check,
+  or Check now with the switch off, replaced it, and the next check then said "Mabel <version> is
+  available." with the switch on and nothing to press)_ The tray's status line names the game only (TRAY-04), so it
   says nothing of updates. The README says what the message means and what Try again does.
 - **UPDATES-27** The `windows-launcher` job runs the launcher over these cases
   (`tools/check-windows-launcher.mjs`): a staged build that exits at once is put back, with
@@ -676,7 +680,10 @@ have automatic updates on, but still show whats in the new version + an install 
   LINUXINSTALL-71's. On Windows "didn't install" stays, with Try again, while that build waits: after the first check, a
   check that finds it again, one that finds nothing newer and one that couldn't reach GitHub. A newer version or a
   refusal is said in its place; where a newer one is offered, Install installs that one, never the older one that
-  waits. Try again, and that version running, clear it; the switch turned off discards that build and says so.
+  waits. A check that couldn't finish has its own sentence under it, and no sentence says that the build
+  installs once you stop playing: nothing but Try again or the next start tries it. When the player's own
+  Install or Try again comes to nothing (no network, a disk that refuses), why is said in its place until the
+  next check. Try again, and that version running, clear it; the switch turned off discards that build and says so.
 - **UPDATES-44** After an update, under "Mabel 2.7.0" and "Up to date.", "What's new in 2.7.0" stands with
   `installedNotes` (UPDATES-39), with the switch on or off, as plain text; with none the heading is left out.
   "It was 2.6.0" is not said.
