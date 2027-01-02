@@ -59,3 +59,7 @@ export function hookMaySkip(
     checkedTree: string | undefined,
     readOwnTree: () => string | undefined,
 ): boolean;
+export function newLintProblems(
+    target: { paths: readonly string[] },
+    spawn: Spawn,
+): string | undefined;

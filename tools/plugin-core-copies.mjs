@@ -23,6 +23,11 @@ export const CORE_COPIES = [
     ['tools/check-and-commit.mjs', 'tools/check-and-commit.mjs'],
     ['tools/check-and-commit.d.mts', 'tools/check-and-commit.d.mts'],
     ['plugin/check-and-commit.test.ts', 'tests/check-and-commit.test.ts'],
+    /* and lint the named files here before a remote check sends them (REMOTE-48, REMOTE-49) */
+    ['tools/new-lint-problems.mjs', 'tools/new-lint-problems.mjs'],
+    ['tools/new-lint-problems.d.mts', 'tools/new-lint-problems.d.mts'],
+    ['tools/eslint-untyped.config.mjs', 'tools/eslint-untyped.config.mjs'],
+    ['plugin/new-lint-problems.test.ts', 'tests/new-lint-problems.test.ts'],
     /* and may run that check on the gaming PC (`--remote`, docs/specs/remote-check.md) */
     ['tools/remote-check.mjs', 'tools/remote-check.mjs'],
     ['tools/remote-check.d.mts', 'tools/remote-check.d.mts'],
