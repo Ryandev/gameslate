@@ -3,7 +3,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { deadlineIn } from '@mabelguide/sources';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import type { GameState } from '@mabelguide/sdk';
 import { ReadingAnnouncer } from './attach/launch-wrapper.js';
@@ -12,6 +12,7 @@ import {
     ConsentStateSchema,
     type ConsentState,
 } from './attach/consent-messages.js';
+import { ReadingBlocks } from './attach/reading-blocks.js';
 import { MabelDaemon } from './server.js';
 import { BUILD_ID, pluginListing, writeAllow } from './testing/consent.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
@@ -294,6 +295,81 @@ describe('forgetting an answer, end to end (SETTINGS-119)', () => {
         });
         expect((await forgetBody('{}')).status).toBe(400);
         s.close();
+    });
+});
+
+describe('REPORTS-25: the stopped line of a game that may not be read', () => {
+    const stopped = {
+        type: 'bridge:reading-stopped',
+        record: {
+            source: 'plugin',
+            plugin: { id: 'demo', version: '1.0.0', sdkApi: 5 },
+            problem: { kind: 'over-time', gameId: 'g' },
+        },
+        retryInMs: 0,
+    };
+    const block = () => {
+        new ReadingBlocks(tmp, () => {}).setGame('g', true, true);
+        daemon.consent.refresh();
+    };
+    const update = () => {
+        const control = emptyPluginControl(tmp, undefined, daemon.consent);
+        daemon.setPluginControl(control);
+        control.setLoaded(
+            pluginListing('g', [
+                { id: BUILD_ID, name: 'Build' },
+                { id: 'new', name: 'New' },
+            ]),
+        );
+        daemon.consent.refresh();
+    };
+    /* the wrapper's messages come in order: once this one is seen, those before it were handled */
+    async function handled(): Promise<void> {
+        const mark = `mark ${Math.random()}`;
+        const seen = vi.spyOn(daemon, 'reportUnsupported');
+        send({ type: 'bridge:unsupported', detail: mark });
+        await until(() => seen.mock.calls.some(([detail]) => detail === mark));
+        seen.mockRestore();
+    }
+
+    it.each<[string, () => unknown]>([
+        ['Forget', () => forget('demo', 'g')],
+        ['Block', block],
+        ['an update that pauses it', update],
+    ])(
+        '%s takes it down, and a wrapper that goes on trying does not put it back',
+        async (_what, take) => {
+            writeAllow(tmp, 'g', [BUILD_ID]);
+            send({ type: 'bridge:hello', pid: process.pid });
+            send(reading);
+            send(stopped);
+            await until(() => daemon.reading.now() !== null);
+            await take();
+            expect(daemon.reading.now()).toBeNull();
+            send({ ...stopped, retryInMs: 240_000 });
+            await handled();
+            expect(daemon.reading.now()).toBeNull();
+        },
+    );
+
+    it('from a wrapper that has not said what it reads, it is not put up and nothing is asked', async () => {
+        send({ type: 'bridge:hello', pid: process.pid });
+        send(stopped);
+        await handled();
+        expect(daemon.reading.now()).toBeNull();
+        expect(daemon.consent.stateFor({ canChange: true }).prompts).toEqual([]);
+    });
+
+    it('is not put up while the player has not answered, and is after Allow', async () => {
+        send({ type: 'bridge:hello', pid: process.pid });
+        send(reading);
+        send(stopped);
+        await handled();
+        expect(daemon.reading.now()).toBeNull();
+        const [asked] = daemon.consent.stateFor({ canChange: true }).prompts;
+        expect((await answer(asked?.promptId ?? '', 'allow')).status).toBe(200);
+        send(stopped);
+        await until(() => daemon.reading.now() !== null);
     });
 });
 

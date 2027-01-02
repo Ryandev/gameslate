@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { workedMs } from '@mabelguide/sdk/host';
 import { monotonicMs } from '@mabelguide/sources';
-import { runLaunchWrapper, WrappedGame } from './launch-wrapper.js';
+import { runLaunchWrapper, WrappedGame, WrapperProblems } from './launch-wrapper.js';
 import { runProcessAttach } from './run-process-attach.js';
 import { runTicks, TickPace } from './tick-pace.js';
 
@@ -138,7 +138,7 @@ describe('REPORTS-66: on the real clocks, every timer that reads goes by it', ()
             if (ticks.length === 3) process.kill(pid, 'SIGTERM');
             return Promise.resolve();
         });
-        const problems = { attach: () => {}, relinked: () => {}, tellAgain: () => {} };
+        const problems = new WrapperProblems();
         await runLaunchWrapper(
             ['sleep', '120'],
             { kind: 'unix-socket', path: '/nonexistent/mabel-test.sock' },

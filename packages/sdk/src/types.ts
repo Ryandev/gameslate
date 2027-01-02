@@ -354,8 +354,8 @@ export const ClientWsMessageSchema = z.discriminatedUnion('type', [
 export type ClientWsMessage = z.infer<typeof ClientWsMessageSchema>;
 
 /**
- * The game whose plugin failed a read (REPORTS-25): the page says "<plugin> stopped reading
- * <game>." Only what the core knows: the names from the plugin's manifest as the daemon loaded
+ * The game whose plugin failed a read (REPORTS-25): the page says that Mabel lost track of it, and
+ * when it tries again. Only what the core knows: the names from the plugin's manifest as the daemon loaded
  * it, and the id of the problem it recorded (null when the log couldn't take it), never the
  * plugin's own words.
  */
@@ -365,6 +365,9 @@ export const ReadingStoppedSchema = z
         plugin: z.string().min(1),
         game: z.string().min(1),
         problemId: z.number().int().min(1).nullable(),
+        /** milliseconds until Mabel tries again, null when it won't until the game is started again;
+         * absent from a service that doesn't say (REPORTS-61) */
+        retryInMs: z.number().int().nonnegative().nullable().optional(),
     })
     .strict();
 export type ReadingStopped = z.infer<typeof ReadingStoppedSchema>;

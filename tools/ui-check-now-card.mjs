@@ -68,7 +68,7 @@ import { listProps } from './tools/ui-check-settings-list-fixture.mjs';
 
 const noop = () => undefined;
 const base = { ...listProps(true), connectedClients: 3, gameTitle: 'Super Metroid' };
-const now = { stream: 'not-streaming', live: true, pageStale: false, unreadNotice: null, readingStopped: false,
+const now = { stream: 'not-streaming', live: true, pageStale: false, unreadNotice: null, readingStopped: null,
     gameSilent: false, consent: null, devices: 3 };
 const PROPS = {
     none: { isGameRunning: false, now },
