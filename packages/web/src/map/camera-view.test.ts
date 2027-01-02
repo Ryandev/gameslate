@@ -140,7 +140,7 @@ describe('MAP-548: a step marks its place through the shared projection', () => 
         iconFor: () => null,
         iconSrc: () => null,
         mapOf: () => map,
-        drawn: drawnAt('left'),
+        drawnIn: () => drawnAt('left'),
     };
 
     it("MAP-548: the spot is the camera's, over the floor's own viewBox", () => {

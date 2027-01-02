@@ -27,6 +27,7 @@ const deps = (over: Partial<GuideContextDeps> = {}): GuideContextDeps => ({
     imageExt: 'webp',
     gameState: state({ locationId: 'deku_tree' }),
     scope: scopeAt('left'),
+    manualDoneForGame: undefined,
     locMap: { layers: [{ id: 'f1', label: 'F1', landmarks: [chest] }] } as never,
     locationNames: { deku_tree: { name: 'Inside the Deku Tree' } },
     routeTo: () => undefined,

@@ -1,6 +1,7 @@
 import {
     layerViewBox,
     shownActorPicture,
+    type GameState,
     type MapLandmark,
     type MapLayer,
     type RowPin,
@@ -31,9 +32,9 @@ export interface StepArtDeps {
     iconSrc: (icon: string) => string | null;
     /** the map of a place, the player's own or another's; none when not known */
     mapOf: (locationId: string | undefined) => LocationMap | undefined;
-    /** what the Map draws now: which floors (MISSIONS-73), which pins (ITEMS-105), which cells
-     * (SPOILERS-85) */
-    drawn: DrawnPinContext;
+    /** what the Map draws now with that place in view: which floors (MISSIONS-73), which pins
+     * (ITEMS-105), which cells (SPOILERS-85) */
+    drawnIn: (placeId: string | undefined) => DrawnPinContext;
 }
 
 const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
@@ -49,9 +50,9 @@ const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
 function placeOf(
     deps: StepArtDeps,
     map: LocationMap,
-    found: FloorPin | undefined,
+    { found, placeId }: { found: FloorPin | undefined; placeId: string | undefined },
 ): PlacePicture | null {
-    const { scope, state, ctx } = deps.drawn;
+    const { scope, state, ctx } = deps.drawnIn(placeId);
     const layer = found
         ? found.layer
         : map.layers.find(
@@ -60,7 +61,7 @@ function placeOf(
     const url = layer ? mapUrl(deps, layer.id) : null;
     if (!layer || !url) return null;
     const outline = { planUrl: planUrlOf(deps, layer), viewBox: layerViewBox(map, layer) };
-    const drawn = { url, outline, ...cellsOf(deps, layer, outline, found?.lm.cell) };
+    const drawn = { url, outline, ...cellsOf(state, layer, outline, found?.lm.cell) };
     if (!found) return { ...drawn, at: null };
     const [x, y, z] = found.lm.world;
     const [vbW, vbH] = outline.viewBox;
@@ -83,7 +84,7 @@ function planUrlOf(deps: StepArtDeps, layer: MapLayer): string {
 
 /* SPOILERS-85: a floor that names cells says where its drawing is, for the Map's own cut */
 function cellsOf(
-    deps: StepArtDeps,
+    state: GameState | null,
     layer: MapLayer,
     outline: PlaceOutline,
     pinCell: string | undefined,
@@ -94,7 +95,7 @@ function cellsOf(
         cells: {
             layer,
             ...outline,
-            state: deps.drawn.state,
+            state,
             ...(pinCell === undefined ? {} : { pinCell }),
         },
     };
@@ -116,7 +117,7 @@ export function subjectsOf(deps: StepArtDeps, shows: Shows | undefined): string[
 
 /**
  * MISSIONS-59, 62: the piece of map around a row's pin; none when the built map lacks the pin (its
- * whole floor would say nothing of where) or `keptBack` says the Map wouldn't show it so.
+ * whole floor would say nothing of where), its pack hides it, or `keptBack` says the Map wouldn't show it so.
  */
 export function pinPlaceOf(
     deps: StepArtDeps,
@@ -125,9 +126,9 @@ export function pinPlaceOf(
 ): PlacePicture | null {
     const map = deps.mapOf(pin.locationId);
     const at = { pinId: pin.pinId, placeId: pin.locationId };
-    const found = map && findDrawnPin(map, at, deps.drawn);
-    if (!found || keptBack(found.lm, found.layer)) return null;
-    return placeOf(deps, map, found);
+    const found = map && findDrawnPin(map, at, deps.drawnIn(at.placeId));
+    if (!found || found.hidden || keptBack(found.lm, found.layer)) return null;
+    return placeOf(deps, map, { found, placeId: at.placeId });
 }
 
 /** The step's art, or null when it has none to draw. */
@@ -139,9 +140,13 @@ export function stepArtFor(
     const map = deps.mapOf(locationId);
     const found =
         map && step.pinId !== undefined
-            ? findDrawnPin(map, { pinId: step.pinId, placeId: locationId ?? '' }, deps.drawn)
+            ? findDrawnPin(
+                  map,
+                  { pinId: step.pinId, placeId: locationId ?? '' },
+                  deps.drawnIn(locationId),
+              )
             : undefined;
-    const place = map ? placeOf(deps, map, found) : null;
+    const place = map ? placeOf(deps, map, { found, placeId: locationId }) : null;
     const subjects = subjectsOf(deps, step.shows);
     return place || subjects.length > 0 ? { place, subjects } : null;
 }

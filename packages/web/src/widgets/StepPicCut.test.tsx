@@ -75,6 +75,7 @@ function realGuide(
         imageExt: 'webp',
         gameState: s,
         scope: scopeAt('left'),
+        manualDoneForGame: undefined,
         locMap: undefined,
         locationNames: { deku_tree: { name: 'Deku Tree', map } },
         routeTo: () => undefined,

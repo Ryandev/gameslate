@@ -1,15 +1,11 @@
 import { withSharedFloors } from '../session/sharedLayers.js';
 import { useEffect, useMemo } from 'react';
-import type {
-    GameManifest,
-    GameState,
-    LocationMapConfig,
-    MapLandmark,
-    SpotlightTarget,
-} from '@mabelguide/sdk';
+import type { GameManifest, GameState, LocationMapConfig, MapLandmark } from '@mabelguide/sdk';
 import { getActiveObjectivesForDifficulty } from '@mabelguide/sdk';
 import { floorButtonLabels } from '../map/floor-names.js';
+import type { PinSpotlight } from '../map/map-focus.js';
 import type { MapPanelProps } from '../map/map-types.js';
+import { stateAtPlace } from '../session/stateAtPlace.js';
 import type { AppModel } from './useAppModel.js';
 import type { CameFrom } from '../map/exitTap.js';
 import type { PanelId } from '../settings/appConfig.js';
@@ -37,7 +33,7 @@ export interface ViewedAreaDeps {
     hereName: string;
     viewedArea: ViewedArea | null;
     setViewedArea: (area: ViewedArea | null) => void;
-    showSpotlight: (target: SpotlightTarget | null) => void;
+    showSpotlight: (target: PinSpotlight | null) => void;
     /** told, on the way back, whether to follow the player again */
     resumeFollow: { current: boolean };
     /** told, on the way back, which of the player's own floors to show */
@@ -93,14 +89,7 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
             locationId: id,
             mapConfig: area.map,
             place: { title: area.name, viewed: { tabs, onPick: leave } },
-            /* nothing of the player's own place: not their marker, trail, route or what's around them */
-            gameState: gameState && {
-                ...gameState,
-                locationId: id,
-                position: null,
-                enemies: [],
-                npcs: [],
-            },
+            gameState: gameState && stateAtPlace(gameState, id),
             roomId: undefined,
             yCoord: undefined,
             positionRef: NO_PLAYER,
@@ -170,7 +159,7 @@ export function showAreaPin(
         layerId,
     });
     /* no label: the Map names the pin as its level does, "?" while it holds it back (SPOILERS-76) */
-    d.showSpotlight({ landmarkId: lm.id });
+    d.showSpotlight({ landmarkId: lm.id, layerId });
     d.setActivePanel('map');
 }
 

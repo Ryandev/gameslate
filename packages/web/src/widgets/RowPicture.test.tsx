@@ -257,6 +257,7 @@ describe('MISSIONS-61: no piece of map where the Map would hide something', () =
             imageExt: 'webp',
             gameState: state({ flags, locationId: 'gate' }),
             scope: scopeAt(level),
+            manualDoneForGame: undefined,
             locMap: undefined,
             locationNames: { inn: { name: 'Inn', map: p.map ?? oneLayerMap([cook]) } },
             routeTo: noop,

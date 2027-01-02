@@ -71,6 +71,7 @@ function guideFor(over: Partial<GuideContextDeps>, log: Log) {
         imageExt: 'png',
         gameState: state({ locationId: 'world' }),
         scope: scopeAt('left'),
+        manualDoneForGame: undefined,
         locMap: worldMap,
         locationNames: names,
         nextGoal: GOAL,

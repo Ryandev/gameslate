@@ -29,7 +29,7 @@ const deps = (over: Partial<StepArtDeps> = {}): StepArtDeps => ({
     iconFor: () => null,
     iconSrc: () => null,
     mapOf: () => withReveal(open),
-    drawn: drawnAt('left', state({ flags: {} })),
+    drawnIn: () => drawnAt('left', state({ flags: {} })),
     ...over,
 });
 
@@ -38,11 +38,15 @@ describe('MISSIONS-73: a step with no pin picks a floor the Map draws', () => {
         ['the first floor, its reveal not met, is passed over', {}, 'f2'],
         [
             'its reveal met: the first floor',
-            { drawn: drawnAt('left', state({ flags: { open: true } })) },
+            { drawnIn: () => drawnAt('left', state({ flags: { open: true } })) },
             'f1',
         ],
-        ['"Everything" withholds no floor', { drawn: drawnAt('all', state({ flags: {} })) }, 'f1'],
-        ['no state read: no reveal holds', { drawn: drawnAt('left', null) }, 'f2'],
+        [
+            '"Everything" withholds no floor',
+            { drawnIn: () => drawnAt('all', state({ flags: {} })) },
+            'f1',
+        ],
+        ['no state read: no reveal holds', { drawnIn: () => drawnAt('left', null) }, 'f2'],
         ['the second floor not built', { localMaps: new Set(['f1']) }, null],
         [
             'every built floor withheld: no picture',
@@ -69,6 +73,7 @@ describe('MISSIONS-73: through the guide the app builds', () => {
             routeTo: () => undefined,
             ask: () => undefined,
             scope: scopeAt(level),
+            manualDoneForGame: undefined,
             art: { rev: 'r7', maps: new Set(['f1', 'f2']), actors: new Set(), actorNotes: null },
         };
         return guideContext(g);

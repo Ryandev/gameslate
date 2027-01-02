@@ -96,11 +96,20 @@ describe('trail lookups', () => {
 
 describe('isSpotlit', () => {
     it('is the spotlight target or a stop on a followed route, not a nudge', () => {
-        expect(isSpotlit(pin('chest'), { landmarkId: 'chest' }, null)).toBe(true);
         expect(
-            isSpotlit(pin('owl', { requiresObjective: 'o1' }), { objectiveId: 'o1' }, null),
+            isSpotlit(pin('chest'), 'f1', { target: { landmarkId: 'chest' }, trail: null }),
         ).toBe(true);
-        expect(isSpotlit(pin('chest'), null, trail(false, 'chest'))).toBe(true);
-        expect(isSpotlit(pin('chest'), null, trail(true, 'chest'))).toBe(false);
+        expect(
+            isSpotlit(pin('owl', { requiresObjective: 'o1' }), 'f1', {
+                target: { objectiveId: 'o1' },
+                trail: null,
+            }),
+        ).toBe(true);
+        expect(isSpotlit(pin('chest'), 'f1', { target: null, trail: trail(false, 'chest') })).toBe(
+            true,
+        );
+        expect(isSpotlit(pin('chest'), 'f1', { target: null, trail: trail(true, 'chest') })).toBe(
+            false,
+        );
     });
 });

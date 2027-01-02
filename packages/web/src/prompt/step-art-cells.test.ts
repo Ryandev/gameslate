@@ -25,7 +25,7 @@ const deps = (over: Partial<StepArtDeps> = {}): StepArtDeps => ({
     iconFor: () => null,
     iconSrc: () => null,
     mapOf: () => held,
-    drawn: drawnAt('left', now),
+    drawnIn: () => drawnAt('left', now),
     ...over,
 });
 const step = (over: Partial<WalkthroughStep> = {}): WalkthroughStep => ({
@@ -58,7 +58,7 @@ describe('SPOILERS-85: a floor that names cells says what the Map’s cut needs'
     });
 
     it('SPOILERS-85: no state read yet is null, never a made-up one', () => {
-        const noState = deps({ drawn: drawnAt('left', null) });
+        const noState = deps({ drawnIn: () => drawnAt('left', null) });
         expect(stepArtFor(noState, step(), 'here')?.place?.cells?.state).toBeNull();
     });
 });

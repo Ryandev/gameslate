@@ -126,7 +126,7 @@ describe('showAreaPin', () => {
             layerId: 'f1',
         });
         /* no label: the Map names the pin as its level does (SPOILERS-76) */
-        expect(showSpotlight).toHaveBeenCalledWith({ landmarkId: 'lab_chest' });
+        expect(showSpotlight).toHaveBeenCalledWith({ landmarkId: 'lab_chest', layerId: 'f1' });
         expect(setActivePanel).toHaveBeenCalledWith('map');
     });
 });

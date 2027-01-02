@@ -37,6 +37,8 @@ export const drawnAt = (level: SpoilerLevel, state: GameState | null = null): Dr
     scope: scopeAt(level, { state }),
     state,
     pinRules: [],
+    pinCategories: undefined,
+    manualDoneForGame: undefined,
     ctx: {},
 });
 

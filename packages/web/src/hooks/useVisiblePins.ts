@@ -30,6 +30,7 @@ import {
     pinAsNamed,
     pinAsShown,
     pinContextShown,
+    pinDrawnView,
     pinHoldsShown,
     pinSpoilerView,
     unseenPin,
@@ -74,7 +75,10 @@ function usePinsAsSeen(
         const view = pinSpoilerView(lm, p.locationId, sc);
         return view === 'withheld' && spotlit(lm) ? 'masked' : view;
     };
-    const viewed = passed.map(lm => ({ lm, view: spotlightView(lm) }));
+    const viewed = passed.map(lm => ({
+        lm,
+        view: pinDrawnView(lm, p.locationId, sc, spotlit(lm)),
+    }));
     const ids = new Set(viewed.filter(v => v.view === 'masked').map(v => v.lm.id));
     const landmarks = viewed.flatMap(({ lm, view }) =>
         view === 'withheld'
@@ -203,7 +207,8 @@ export function useVisiblePins(
     const { gameState, manualDoneForGame, pinRules, mapOptions } = p;
     const trail = p.activeTrail?.trail ?? null;
     const spotTarget = p.spotlight?.target ?? null;
-    const isSpotlighted = (lm: MapLandmark) => isSpotlit(lm, spotTarget, trail);
+    const isSpotlighted = (lm: MapLandmark) =>
+        isSpotlit(lm, activeLayer.id, { target: spotTarget, trail });
     const actors = useLiveActors(gameState, mapOptions, activeLayer, p.mapConfig.layers);
     /* a shared floor takes no partner, and is not one of the place's own floors (MAP-509) */
     const ownCount = ownFloors(p.mapConfig.layers).length;

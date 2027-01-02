@@ -12,7 +12,6 @@ import {
     type ReadingStopped,
     type UnsupportedVersion,
     type SessionEvent,
-    type SpotlightTarget,
 } from '@mabelguide/sdk';
 import { z } from 'zod';
 import { eventsKeyForGame, loadJson, STORAGE_KEYS } from '../settings/appConfig.js';
@@ -36,10 +35,11 @@ import { checkPageApp } from '../session/appUpdate.js';
 import { useLinkStatus } from './useLinkStatus.js';
 import { useStreamStatus } from '../banners/NoGameBanner.js';
 import { useNowLink } from './useNowLink.js';
+import type { PinSpotlight } from '../map/map-focus.js';
 import { playerPlaceOf } from '../spoilers/spoiler-scope.js';
 
 /* A counter that changes on every send, so sending the same overlay again still re-shows it. */
-export type SpotlightState = { target: SpotlightTarget | null; seq: number } | null;
+export type SpotlightState = { target: PinSpotlight | null; seq: number } | null;
 export type { TrailState };
 /** a pack's views and the game they were computed for */
 type GameViews = { gameId: string; views: PackViews };
@@ -52,7 +52,7 @@ const CustomPinsSchema = z.record(z.string(), z.array(CustomMapPinSchema));
 const SessionEventsSchema = z.array(SessionEventSchema);
 
 const bumpSpotlight =
-    (target: SpotlightTarget | null) =>
+    (target: PinSpotlight | null) =>
     (prev: SpotlightState): SpotlightState => ({ target, seq: (prev?.seq ?? 0) + 1 });
 
 /** React state persisted to localStorage on every update; `update` derives from the previous value. */
@@ -301,7 +301,7 @@ function overlayActions(
         if (payload.type === 'trail') sentTrails.sent(payload.trail);
         ws.send(JSON.stringify(payload));
     };
-    const showSpotlight = (target: SpotlightTarget | null) => setSpotlight(bumpSpotlight(target));
+    const showSpotlight = (target: PinSpotlight | null) => setSpotlight(bumpSpotlight(target));
     /** Shows a trail on every screen; clearing it clears the spotlight too. */
     const broadcastTrail = (trail: MapTrail | null) => {
         send({ type: 'trail', trail });

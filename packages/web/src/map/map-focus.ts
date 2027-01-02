@@ -15,6 +15,14 @@ import type { NavMap } from '../nav/navMap.js';
 
 type Waypoint = MapTrail['waypoints'][number];
 
+/** A spotlight as this screen holds it: one it lit itself knows its pin's floor, for a place may
+ * have several pins of one id (ITEMS-105). The other screens are sent the id alone. */
+export type PinSpotlight = SpotlightTarget & { layerId?: string };
+
+/** Whether what names a floor, or none, means this one. */
+const meansFloor = (at: { layerId?: string | undefined }, floorId: string): boolean =>
+    at.layerId === undefined || at.layerId === floorId;
+
 export interface FocusPoint {
     world: [number, number, number];
     layer: MapLayer;
@@ -32,10 +40,10 @@ const isTarget = (lm: MapLandmark, target: SpotlightTarget) =>
 
 /**
  * The pin a spotlight points at, searching the shown floor first; null when it isn't on this map.
- * A note is on the floor `noteLayer` gives it.
+ * One that names its floor is looked for there alone. A note is on the floor `noteLayer` gives it.
  */
 export function spotlightFocus(
-    target: SpotlightTarget,
+    target: PinSpotlight,
     activeLayer: MapLayer,
     layers: readonly MapLayer[],
     {
@@ -48,7 +56,7 @@ export function spotlightFocus(
     },
 ): FocusPoint | null {
     const matches = (lm: MapLandmark) => !isCalibration(lm) && !held(lm) && isTarget(lm, target);
-    for (const layer of [activeLayer, ...layers]) {
+    for (const layer of [activeLayer, ...layers].filter(l => meansFloor(target, l.id))) {
         const pin = layer.landmarks.find(matches);
         if (pin) return { world: pin.world, layer };
     }
@@ -134,12 +142,14 @@ export function destinationLandmark(trail: MapTrail | null, layer: MapLayer): Ma
     return id ? (layer.landmarks.find(l => l.id === id) ?? null) : null;
 }
 
-/** Whether a pin is the spotlight's target or a stop on the route being followed. */
+/** Whether a pin of a floor is the spotlight's target or a stop on the route being followed: where
+ * they name a floor, that floor's pin and no other of its id (ITEMS-105). */
 export function isSpotlit(
     lm: MapLandmark,
-    target: SpotlightTarget | null,
-    trail: MapTrail | null,
+    floorId: string,
+    { target, trail }: { target: PinSpotlight | null; trail: MapTrail | null },
 ): boolean {
-    if (target && isTarget(lm, target)) return true;
-    return Boolean(trail && !trail.nudgeOnly && trail.waypoints.some(w => w.landmarkId === lm.id));
+    if (target && meansFloor(target, floorId) && isTarget(lm, target)) return true;
+    if (!trail || trail.nudgeOnly) return false;
+    return trail.waypoints.some(w => w.landmarkId === lm.id && meansFloor(w, floorId));
 }

@@ -9,6 +9,8 @@ import {
     tabTitlesOf,
     themeShown,
 } from './app-props.js';
+import { oneLayerMap, pin, state } from './testing/fixtures.js';
+import { scopeAt } from './testing/spoilers.js';
 
 describe('ITEMS-09: contextNotInStrip', () => {
     it.each([
@@ -67,6 +69,7 @@ describe("the header's logo and tab icons come from the theme, once the player's
             gameId: 'game',
             way: { plotRouteToLandmark: () => undefined },
             spoilers: { scope: { level: 'left' } },
+            pins: { manualDoneForGame: new Set() },
         } as unknown as AppModel;
         expect(guideFor(m).iconSrc('gs_token')).toBe('/local-assets/game/icons/gs_token.png');
     });
@@ -125,6 +128,7 @@ describe("the guide's Ask", () => {
             manifest: null,
             way: { plotRouteToLandmark: () => undefined },
             spoilers: { scope: { level: 'left' } },
+            pins: { manualDoneForGame: new Set() },
             nav: { enabledPanels: ['chat'] },
             setActivePanel,
             chat: { askCompanion },
@@ -132,5 +136,29 @@ describe("the guide's Ask", () => {
         guideFor(m).ask('Where is the hostile & item?');
         expect(askCompanion).toHaveBeenCalledWith('Where is the hostile & item?');
         expect(setActivePanel).toHaveBeenCalledWith('chat');
+    });
+});
+
+describe('ITEMS-105: the guide asks for a pin with the player’s own ticks', () => {
+    it.each([
+        ['not ticked', [], 70],
+        ['ticked', ['castle:council'], 20],
+    ])('ITEMS-105: %s', (_, ticks, x) => {
+        const gameState = state({ locationId: 'castle', flags: { open: false } });
+        const hall = (at: number, over = {}) => pin('council', { world: [at, 0, 50], ...over });
+        const halls = [hall(20, { revealWhen: { flag: 'open' } }), hall(70)];
+        const m = {
+            ...modelWith(undefined, []),
+            gameState,
+            locMap: {
+                ...oneLayerMap([]),
+                layers: halls.flatMap((lm, nth) => oneLayerMap([lm], `hall_${nth}`).layers),
+            },
+            manifest: null,
+            way: { plotRouteToLandmark: () => undefined },
+            spoilers: { scope: scopeAt('found', { state: gameState }) },
+            pins: { manualDoneForGame: new Set(ticks) },
+        } as unknown as AppModel;
+        expect(guideFor(m).pinHere('council', 'castle')?.world[0]).toBe(x);
     });
 });

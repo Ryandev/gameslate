@@ -8,8 +8,8 @@ import type {
     PinCategory,
     PinRule,
     Position3D,
-    SpotlightTarget,
 } from '@mabelguide/sdk';
+import type { PinSpotlight } from './map-focus.js';
 import type { CameFrom } from './exitTap.js';
 import type { LocalAssets } from '../session/registryData.js';
 import type { TrailState } from '../session/sentTrails.js';
@@ -176,7 +176,7 @@ export interface MapPanelProps {
         resume: { current: boolean };
         layer: { current: string | null };
     };
-    spotlight?: { target: SpotlightTarget | null; seq: number } | null;
+    spotlight?: { target: PinSpotlight | null; seq: number } | null;
     activeTrail?: TrailState;
     nudgeCard?: NudgeCardState | null;
     onDismissNudgeCard: () => void;

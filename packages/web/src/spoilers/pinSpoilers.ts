@@ -21,7 +21,7 @@ import {
     type PinRule,
     type SpoilerView,
 } from '@mabelguide/sdk';
-import { getLandmarkDoneState } from '../ai/llm.js';
+import { getLandmarkDoneState, isLandmarkHidden } from '../ai/llm.js';
 import { isStillAPlace } from '../map/pinDone.js';
 import type { SpoilerScope } from './spoiler-scope.js';
 
@@ -150,6 +150,23 @@ export function pinSpoilerView(
         namesUnseen: true,
         revealed: scope.isRevealed(key),
     });
+}
+
+/**
+ * How the Map draws a pin of the floor `c` is for, its pack's own word that it isn't there
+ * (MAP-381) counted: the one answer, for the Map and for what points at a pin from elsewhere
+ * (ITEMS-105). A pin pointed at (`spotlit`) is drawn whatever its pack says, a "?" where the level
+ * keeps it back (SPOILERS-60).
+ */
+export function pinDrawnView(
+    lm: MapLandmark,
+    locationId: string,
+    c: PinSpoilerContext,
+    spotlit = false,
+): SpoilerView {
+    if (!spotlit && isLandmarkHidden(lm, c.state, c.pinRules)) return 'withheld';
+    const view = pinSpoilerView(lm, locationId, c);
+    return view === 'withheld' && spotlit ? 'masked' : view;
 }
 
 /** Whether a drawn pin's context is drawn too (SPOILERS-19): found, revealed, its pack's context

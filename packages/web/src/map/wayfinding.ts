@@ -79,15 +79,16 @@ function pinAt(pinId: string | undefined, placeId: string | undefined): PinAt | 
 }
 
 /** The floor a pin is on: a note of the player's by its own, a pin of the map by where it is: the
- * pin itself (several floors may have one of its id, ITEMS-105), else its id for a copy of it. */
-function layerOf(map: LocationMap, lm: MapLandmark, custom: CustomMapPin | undefined) {
-    if (!custom) {
-        return (
-            map.layers.find(l => l.landmarks.includes(lm)) ??
-            map.layers.find(l => l.landmarks.some(x => x.id === lm.id))
-        );
-    }
-    return map.layers.length > 0 ? noteLayer(custom, map.layers) : undefined;
+ * pin itself (several floors may have one of its id, ITEMS-105), else its id for a copy of it, at
+ * its spot first. */
+function layerOf(map: LocationMap, lm: MapLandmark, custom?: CustomMapPin) {
+    if (custom) return map.layers.length > 0 ? noteLayer(custom, map.layers) : undefined;
+    const sameSpot = (x: MapLandmark) => x.world.every((at, axis) => at === lm.world[axis]);
+    return (
+        map.layers.find(l => l.landmarks.includes(lm)) ??
+        map.layers.find(l => l.landmarks.some(x => x.id === lm.id && sameSpot(x))) ??
+        map.layers.find(l => l.landmarks.some(x => x.id === lm.id))
+    );
 }
 
 /** A waypoint's place, where it is known. */
@@ -190,8 +191,6 @@ export function trailThrough(
     from: Position3D | null,
     map: LocationMap | undefined,
 ): MapTrail {
-    const layerOf = (lm: MapLandmark) =>
-        map?.layers.find(l => l.landmarks.some(x => x.id === lm.id))?.id;
     const start: MapTrail['waypoints'] = from
         ? [{ label: 'Start', world: [from.x, from.y, from.z] }]
         : [];
@@ -200,7 +199,7 @@ export function trailThrough(
         waypoints: [
             ...start,
             ...pins.map(lm => {
-                const layerId = layerOf(lm);
+                const layerId = map && layerOf(map, lm)?.id;
                 return {
                     world: lm.world,
                     landmarkId: lm.id,
