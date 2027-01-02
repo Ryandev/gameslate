@@ -673,7 +673,10 @@ have automatic updates on, but still show whats in the new version + an install 
   only buttons are Check now and, when it is the player's turn, one more. On Linux a failed or refused install
   is forgotten after a later check, or when the version that runs is not the one that made it, and a failed one
   with a version found has Try again; the words for a put-back that crashed, went unanswered or was silent are
-  LINUXINSTALL-71's.
+  LINUXINSTALL-71's. On Windows "didn't install" stays, with Try again, while that build waits: after the first check, a
+  check that finds it again, one that finds nothing newer and one that couldn't reach GitHub. A newer version or a
+  refusal is said in its place; where a newer one is offered, Install installs that one, never the older one that
+  waits. Try again, and that version running, clear it; the switch turned off discards that build and says so.
 - **UPDATES-44** After an update, under "Mabel 2.7.0" and "Up to date.", "What's new in 2.7.0" stands with
   `installedNotes` (UPDATES-39), with the switch on or off, as plain text; with none the heading is left out.
   "It was 2.6.0" is not said.

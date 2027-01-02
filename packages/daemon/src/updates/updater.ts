@@ -93,6 +93,9 @@ export class Updater implements SettingsUpdater {
     private readonly startedAt: number;
     /** whether this run has checked by itself yet: once a minute after the start (UPDATES-09) */
     private checkedThisRun = false;
+    /* the build the launcher couldn't put in place before this start, by its manifest's hash: what
+     * `handedOver` names once this run hands one over itself, so it is kept apart */
+    private notPutInPlace: string | null = null;
 
     constructor(private readonly opts: UpdaterOptions) {
         this.startedAt = opts.now();
@@ -159,6 +162,7 @@ export class Updater implements SettingsUpdater {
                 s.handedOver = null;
             } else if (s.handedOver === staged.manifestSha256) {
                 s.outcome = { kind: 'install-failed', version: staged.version };
+                this.notPutInPlace = staged.manifestSha256;
             }
         }
         if (putBack) this.recordPutBack(s, putBack.version);
@@ -208,7 +212,16 @@ export class Updater implements SettingsUpdater {
         if (this.opts.rootKey === null) return { kind: 'no-key' };
         if (this.unreadable) return { kind: 'state-unreadable' };
         if (this.running) return { kind: 'checking' };
-        return this.state.outcome;
+        return this.failedInstall() ?? this.state.outcome;
+    }
+
+    /* an install that failed stays said, whatever a check finds since: that build still waits, and
+     * only Install now tries it again (UPDATES-43). Not over a newer version or a refusal. */
+    private failedInstall(): UpdateStatus | null {
+        const { staged, outcome } = this.state;
+        if (staged === null || staged.manifestSha256 !== this.notPutInPlace) return null;
+        if (outcome.kind === 'available' || outcome.kind === 'refused') return null;
+        return { kind: 'install-failed', version: staged.version };
     }
 
     /** Why updates can't be used at all, or null: the routes answer 409 with it. */
@@ -260,10 +273,14 @@ export class Updater implements SettingsUpdater {
         return this.check(this.state.on ? 'auto' : 'look');
     }
 
-    /** Install now (UPDATES-15): the staged build, or what a check stages first. */
+    /** Install now (UPDATES-15): the staged build, or what a check stages first. Where the page offers
+     * a version newer than the one staged, that one or nothing. */
     async installNow(): Promise<void> {
-        if (!this.state.staged) await this.check('install');
-        if (this.state.staged) this.handOver();
+        const { staged, outcome } = this.state;
+        const passedOver = outcome.kind === 'available' ? staged : null;
+        if (!staged || passedOver) await this.check('install');
+        const now = this.state.staged;
+        if (now && now.manifestSha256 !== passedOver?.manifestSha256) this.handOver();
     }
 
     /** The tester's yes to one release, which installs it. No build holds a plugin now, so no
@@ -299,7 +316,14 @@ export class Updater implements SettingsUpdater {
         const staged = this.state.staged;
         if (!staged) return;
         try {
-            this.save({ ...this.state, handedOver: staged.manifestSha256 });
+            const { version, notes, manifestSha256 } = staged;
+            const tried = this.notPutInPlace === manifestSha256;
+            this.save({
+                ...this.state,
+                handedOver: manifestSha256,
+                ...(tried && { outcome: { kind: 'ready', version, notes } }),
+            });
+            this.notPutInPlace = null;
         } catch (e) {
             /* not handed over: the page says why, rather than "ready" on every Install now */
             this.state = { ...this.state, outcome: outcomeOf(e) };
