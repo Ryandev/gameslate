@@ -111,6 +111,8 @@ export const FILLED_COPIES = [['.github/workflows/release.yml', 'github/workflow
 export const COMPANION_FILES = [
     ['.mailmap', 'mailmap'],
     ['.githooks/pre-commit', 'githooks/pre-commit'],
+    /* a repo may add steps of its own, so it is not a copy; a Node version or step it lacks is named (#1616) */
+    ['.github/workflows/ci.yml', 'github/workflows/ci.yml'],
     ['vitest.config.ts', 'vitest.config.ts'],
     ['eslint.config.mjs', 'eslint.config.mjs'],
     ['plugin/env-example.test.ts', 'plugin/env-example.test.ts'],

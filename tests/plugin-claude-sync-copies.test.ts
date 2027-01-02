@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CORE_COPIES, FILLED_COPIES } from '../tools/plugin-core-copies.mjs';
+import { COMPANION_FILES, CORE_COPIES, FILLED_COPIES } from '../tools/plugin-core-copies.mjs';
 import {
     copiesPart,
     driftLines,
@@ -131,6 +131,27 @@ describe('plugin-claude-sync: the core copies', () => {
         write(repo, '.mailmap', 'Ryan <r@example.com>\nClaude <noreply@anthropic.com>\n');
         write(repo, '.githooks/pre-commit', 'x\nnode tools/identity-check.mjs ident || exit 1\n');
         expect(driftLines({ repo, templateDir, companions })).toEqual([]);
+    });
+
+    it("PCSYNC-15: a repo's ci.yml is a companion: an older one is named, a current one and one with a line of its own are not", () => {
+        const template = path.join(ROOT, 'packages/sdk/template');
+        const ci = COMPANION_FILES.filter(([file]) => file === '.github/workflows/ci.yml');
+        expect(ci).toEqual([['.github/workflows/ci.yml', 'github/workflows/ci.yml']]);
+        expect(CORE_COPIES.map(([file]) => file)).not.toContain('.github/workflows/ci.yml');
+        expect(FILLED_COPIES.map(([file]) => file)).not.toContain('.github/workflows/ci.yml');
+        const current = read(template, 'github/workflows/ci.yml');
+        const nodeLine = "node-version: '24'";
+        expect(current).toContain(nodeLine);
+        const drift = (name: string, text: string) => {
+            const repo = path.join(mk(), name);
+            write(repo, '.github/workflows/ci.yml', text);
+            return driftLines({ repo, templateDir: template, companions: ci });
+        };
+        expect(drift('mabelguide-current', current)).toEqual([]);
+        expect(drift('mabelguide-own', `${current}      - run: yarn own:step\n`)).toEqual([]);
+        expect(drift('mabelguide-old', current.replace(nodeLine, "node-version: '22'"))).toEqual([
+            `mabelguide-old: .github/workflows/ci.yml lacks the template's line: ${nodeLine}`,
+        ]);
     });
 
     it('PCSYNC-09: a companion that lacks a line makes the repo out of step', () => {

@@ -62,6 +62,9 @@ each unchanged, and the sync brings an existing repo to it.
 - **PCSYNC-14** A repo's `.github/workflows/release.yml` follows the rule of PCSYNC-08 against the
   template's, with the plugin's id where the template says `{{id}}` (`FILLED_COPIES`). A repo with a step
   of its own there is reported `edited`: its copy is brought up to date by hand.
+- **PCSYNC-15** A repo's `.github/workflows/ci.yml` is a companion of the template's (`COMPANION_FILES`), not a
+  copy: a line of the template's that it lacks (the Node version, a step) is named as in PCSYNC-09 and
+  nothing is written; a line the repo adds of its own is not named, and a current file names nothing.
 - **PCSYNC-11** `yarn release-plugins` runs the sync's report on each repo it is about to release
   and says, before releasing, which are out of step and the command that updates them
   (`yarn plugins:claude --write`). It warns and goes on: a repo's edited copy can't be fixed by
