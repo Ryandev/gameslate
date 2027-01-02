@@ -37,7 +37,7 @@ function askFor(
     if (data.job?.state === 'running') return null;
     const plugin = data.plugins.find(p => p.games.some(g => g.id === gameId));
     const game = plugin?.games.find(g => g.id === gameId);
-    /* the folder the PC says holds the game's files (MAP-88), never a partial one */
+    /* the folder the PC says holds the game's files (MAP-88, MAP-662) */
     const folder = game?.build?.folder;
     if (!plugin || !game || folder === undefined || folder === null) return null;
     if (!plugin.features.assets.on || plugin.files.accepted) return null;

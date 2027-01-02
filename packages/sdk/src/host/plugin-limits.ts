@@ -38,6 +38,7 @@ export class PluginLimits {
 
     /** the plugin broke a limit, or a restart's load failed: the first breach stands until a restart */
     switchOff(off: SwitchOff, replace = false): void {
+        this.restarts.badRead();
         if (replace || this.off === null) this.off = off;
     }
 

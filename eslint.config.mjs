@@ -149,6 +149,14 @@ const OLD_BROWSER_RULES = Object.entries(NEW_BROWSER_CALLS).map(([object, names]
         'Safari 15.4 lacks this, and the app opens there: fill it in packages/web/src/polyfills.ts first (BROWSER-09).',
 }));
 
+/* A sign typed in a button stands where its font puts it: the header's "+" was 4 px low (SHELL-82) */
+const TYPED_SIGN_RULE = {
+    selector:
+        "JSXElement[openingElement.name.name='button'] > JSXText[value=/^\\s*[+\u2212\u00d7\u2715\u2716\u2713\u2039\u203a\u2190-\u2193\u25b4\u25b8\u25be\u25c2\u22ee\u22ef]\\s*$/]",
+    message:
+        'Draw the sign with an icon from packages/web/src/icons.tsx: a typed one is not in the middle of its button (SHELL-82).',
+};
+
 const GAME_ID_RULE = {
     selector: GAME_ID_LITERAL,
     message:
@@ -500,6 +508,7 @@ export default tseslint.config(
                 ...AI_KEY_RULES,
                 ...HTML_SINK_RULES,
                 ...OLD_BROWSER_RULES,
+                TYPED_SIGN_RULE,
             ],
         },
     },
@@ -511,6 +520,7 @@ export default tseslint.config(
                 GAME_ID_RULE,
                 ...HTML_SINK_RULES,
                 ...OLD_BROWSER_RULES,
+                TYPED_SIGN_RULE,
             ],
         },
     },
