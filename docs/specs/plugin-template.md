@@ -144,5 +144,13 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   is, how often it stands and where first, and that a condition many rows use is written once by name in the catalogue's `conditions`. Where few
   are repeated it says to look for a search or a table made anew for each row when the steps are over, and that there is too much data in one file when only the
   letters are. In a plugin by game it names the game whose file it is, and says that the others aren't touched (#1249).
+- **TEMPLATE-38** (#1426) `@mabelguide/sdk/testing` exports `rowsNamingUnseen(catalogue, samples, { level? })`: for each sample state (a name, a
+  `GameState` and, as the plugin knows them, the names of `unvisitedAreas`) it names each where-row of a Ref entry that the screen draws in
+  that state (its `revealWhen` met or absent, in a section and entry whose `when` is not unmet) and that the chat would leave out, because its
+  text (`<label>: <detail>`) names something `unseenNames` holds back at `level`, the default a new player has: a place not visited, or an item,
+  mission, chapter or entry not yet told. One line for each, naming the sample, the entry, the row and the held-back name. It also gives how
+  many drawn rows it looked at and a sentence that says when it found none, so an empty list is never read as a pass on nothing. Held by:
+  `plugin-testing/rows-naming-unseen.test.ts`. _(#1426: a pack opened Secret of Mana's shop rows by a story step and named places the player
+  had not been to; the screen drew them and the chat held them back)_
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.
