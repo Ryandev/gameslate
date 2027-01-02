@@ -320,6 +320,12 @@
 - **MAP-54** While a build's parts land, the PC says `assets:updated` for a game at most once per 500 ms: the first announcement goes out at once (the player's place draws as soon as its part is stored), those that follow within the window become one, sent when the window ends, so none is lost and the last one always goes. A game's window does not hold back another game's. _(#164, from the review of #163: a Freedoom 1 build of 38 parts made a screen reload its map data up to 38 times)_
 - **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo builds only the places it is asked for (DEMO-51, DEMO-52). A part that names no places is told by its own id (MAP-651); a place no part builds, and a game that isn't being read, keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in was left in its listed order until MAP-651.)_
 - **MAP-52** A place's map is listed as its part lands, not when the whole build ends: the writer writes the locations index (`manifest.json`) and the asset index (`assets-manifest.json`) after each part it stores, merged into what an earlier run left, and the run's end is still the final, complete write (it drops what no current part built). The PC says `assets:updated` for each part that wrote a place, while the job still runs, so the Map draws the player's place while the rest build, and a place whose part isn't stored yet keeps MAP-45's words for that place only. The browser demo does the same: the Worker tells the page each part's files as it stores it (`extractToStore`'s `onStored`) and the page answers them and says `assets:updated`; a build that then fails takes them back (DEMO-21). _(#133, 4: both places; each part's announcement is not coalesced, so a Freedoom 1 build of 38 parts makes a screen reload its map data up to 38 times)_
+- **MAP-663** A page that is open draws the maps a command in a terminal builds (`mabel extract-assets`), with no
+  reload. The command is a process of its own, so Mabel looks at the live game's built files every 2 seconds and
+  says `assets:updated` when another process changed them: as parts land, when the run ends, and when the maps are
+  deleted by hand. Maps built while the game was stopped are told when it is started again. While its own build
+  of the game runs it doesn't look: that build says so itself. _(#1619, 2027-01-02: a newcomer's page
+  still said "none are built yet" after the command had built 72)_
 - **MAP-53** While the PC (or the demo page) builds the maps of any game, the cog shows the bar
   (NOTICE-01) and Settings starts with its row (NOTICE-07), from the same job as MAP-45; nothing
   before the run has listed its parts but the bar sliding (NOTICE-04). They go when the build ends
@@ -457,7 +463,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   (FILES-06) with "Allow and build" and "Cancel", to a page that may change plugins (PAIRING-16).
   "Allow and build" records the grants the page showed (FILES-08) and starts the build from the
   folder the PC names for the game (`GET /api/plugins`, MAP-88's rule: one that holds the game's
-  files, never a partial one) and forgets a "Not now" to FIRSTRUN-10's question once it started; "Cancel" hides the ask until the Map is opened again.
+  files, a partial one only as MAP-662 says) and forgets a "Not now" to FIRSTRUN-10's question once it started; "Cancel" hides the ask until the Map is opened again.
   A page that may not change plugins (PAIRING-17) is offered no such button: the app tells the Map
   whether its page may, and an unpaired page is shown no ask. The ask is shown
   only for a game whose plugin has map building on, and not while a build runs. While "Build the
@@ -495,8 +501,19 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   dropped without a look at its folders or a line in the log, however many samples arrive.
 - **MAP-88** The PC builds by itself only from a source that builds all of the game's maps (not one
   its plugin marks `partial`, such as a ROM kept "for icons") and that holds the plugin's files
-  now; the first such folder that is not blocked is used. A game with none is not built, and the
-  log says so once.
+  now; the first such folder that is not blocked is used. A game with none is built from a folder
+  MAP-662 allows, or else not built, and the log says so once.
+- **MAP-662** When no folder builds all of a game's maps, one its plugin marks `partial` is used if
+  it takes only kinds of files that a folder building them all takes too: Freedoom's `.wad`s in the
+  player's own folder, beside Steam's. It builds maps, only fewer. The location must name its files,
+  and hold some now. One that takes other files (a ROM kept "for icons", a disc's folder of
+  pictures) is never used, for the game would then count as built with no map. A folder that builds
+  them all is always used first, and while the folder the game runs from waits for the player's yes,
+  that is what is asked about (FIRSTRUN-90). It is the folder of the question (FIRSTRUN-10), of the
+  Map's own ask (MAP-82) and of a build the PC starts by itself (MAP-80); what other folders built
+  stays. The price: a player who later gets the whole game presses Rebuild for the rest.
+  _(the lead, 2027-01-02. Why: on a fresh PC with Freedoom in `~/Games/Doom/wads` the Map said
+  "none are built yet" with nothing to press, and only Settings could build.)_
 - **MAP-89** When "Allow and build" is refused (the PC's reason: a build already running, a folder
   blocked, the page not paired), the Map keeps and shows the reason after the ask has gone, until
   the player allows again or a build runs; it is then gone for good (it does not return when the
@@ -967,7 +984,10 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   place's among them, don't fit one line the whole set is one dropdown, showing the place and
   listing every name in full: never a wrapped row. There is no Back button. It draws no player
   marker, no walked trail and no route or waypoint. Showing another place replaces the tab,
-  never two. _(#565 item 4, the maintainer's answer to the pictures of 8f187744)_
+  never two. "Show on map" opens it whole (the first of the five levels, MAP-43) with the pin lit, so its
+  ways out are on the screen; in the player's own place it goes close to the pin. _(#565 item 4, the
+  maintainer's answer to the pictures of 8f187744; whole: #1586. In a real browser:
+  `tools/ui-check-way-back.mjs`)_
 - **MAP-489** The tabs of MAP-310 are measured as they are drawn, each at least 44 px wide, so a
   set a few pixels too wide for the room is the dropdown, never a last tab cut ("Zora Ca") against
   the buttons beside it: at 390 px, with the tabs "1F", "1F", "B1" and the place, whatever the
@@ -1494,7 +1514,7 @@ The web half.
   that place as a visited place does (MAP-310), with no route; a pin with none has no such button,
   and a held-back pin stays "?" with no button. Below "Everything" a place not yet
   reached has none either: it is offered at "Everything", or where the place is visited, reached
-  in the save, or the player's own; Next's mark (MAP-502) is not held to this. On the player's own
+  in the save, or the player's own, or on a way by exits (MAP-658); Next's mark (MAP-502) is not held to this. On the player's own
   place, from the world map too, it shows their own floor with Follow on, and visits no place. A
   place visited is shown whole, with Follow off.
 - **MAP-500** A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
@@ -1547,8 +1567,8 @@ The web half.
   pin the level draws counts, and it lights once, from when it is first drawn.
 - **MAP-572** A way out that leads to a place the player has reached (MAP-499) is not held back for a
   name inside that place's own: "Exit to Impa's House" is drawn by name, and opens the house, though
-  Impa is not met. A label that names something else unseen stays a "?", as does a way out to a place not
-  reached. _(the maintainer, 2026-12-28, playing Majora's Mask: the town's map had no links to its buildings)_
+  Impa is not met. So is one to a place on a way by exits (MAP-658). A label that names something else unseen
+  stays a "?", as does a way out to any other place not reached. _(the maintainer, 2026-12-28, playing Majora's Mask: the town's map had no links to its buildings)_
 - **MAP-573** Next is never marked on the way back. Where Next's own pin is a way out, the map of the place it leads
   to marks no exit back to the place Next's step is in: with "Go south to the swamp" pinned to the town's south gate,
   the field beyond it marks no way back into town. Everywhere else, and on the Whole map, MAP-502 is as it was.
@@ -2182,3 +2202,26 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   place that landed before the player walked into it.
 - **MAP-656** `/local-assets/` answers 404 for any file or folder whose name begins with a dot, so the times
   (and the build record and stamps beside them) are never sent to a device.
+- **MAP-658** At "Where to go next" and "Everything", two places are joined to the player's by a **way by exits**:
+  the place of Next's step, and a place the Map was opened on (MAP-660). The way is the shortest chain of exits
+  from the player's place, by their `opensPlace`; of two as short, the one whose exits are listed first. An exit
+  its plugin holds back (its `revealWhen`, or a pin rule's, not met or not read) or says is not there
+  (`hiddenWhen`, or a pin rule's) is in no way. An exit that names only an `area` may end a way and is never passed through, for
+  the parts of such a place may not join. Each place on a way opens (MAP-499). Its name is told, reached or not,
+  at "Where to go next" and "Everything": on each exit to it and, once it is opened, on its tab. Such an exit
+  shows its own context line too, where that line names nothing unseen (SPOILERS-19). Nothing else there
+  changes: its other pins and exits stay as the level keeps them, and an exit whose words name something else
+  unseen stays "?". With no such chain nothing changes. At "Only what I've found" there is no way at all: no
+  place opens and no name is told by it. A pin rule tied to one place (`at`) is asked with the place the exit is
+  in, not the player's. _(#1586; the maintainer, playing Majora's Mask: at the ranch "the exit to overworld/other-maps did
+  not work")_
+- **MAP-659** On a map of a place on a way by exits, the exit to the next place towards Next has Next's ring and
+  words (MAP-502), and the exit to the place before it, towards the player, has the white ring of
+  `is-here-pin` and reads "<name>, the way back to you". Following the white rings ends on the player's own map.
+  The Map's "Next mark" switched off (MAP-425) takes away Next's ring alone: the ways stay open, and the
+  white rings stay. _(#1586; `tools/ui-check-way-back.mjs`, in Chromium and WebKit, at a phone and an iPad)_
+- **MAP-660** "Show on map" for any mission's pin gives the place it opens a way by exits, as Next's has. The way
+  stays while the player goes on by exits from that place, and over a reload, until they are back on their own
+  map. Only Next's own way is marked as Next's. _(#1586)_
+- **MAP-661** The card of a pin with no words of its own names the place the Map shows ("Exit in Romani Ranch."),
+  not the one the player is in. _(#1587)_
