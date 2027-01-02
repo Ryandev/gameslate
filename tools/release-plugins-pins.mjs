@@ -41,10 +41,9 @@ export const pinWordsOf = (repos, released) => [
 /* a first release's own files the tool doesn't write (RELPLUG-15) */
 export function sayHandLines(firsts, log) {
     if (firsts.length === 0) return;
-    const ids = firsts.map(repo => repo.id).join(', ');
     const names = firsts.map(repo => repo.slug.split('/')[1]).join(', ');
     log(
-        `still to write by hand: the line for ${ids} in README.md's list of plugins, and ${names} in CLAUDE.md's list of plugin repos`,
+        `still to write by hand: ${names} in CLAUDE.md's list of plugin repos (the README holds no list of plugins)`,
     );
 }
 

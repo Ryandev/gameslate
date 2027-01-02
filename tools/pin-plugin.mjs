@@ -59,7 +59,8 @@ export function lockEntry(lock, id, hintFirst = '') {
 /** `[id, repo]` from a `--first` value; throws, with `usage`, when it isn't `<id>=<owner>/<repo>`. */
 export function parseFirst(given, usage) {
     const found = FIRST_FORM.exec(given);
-    if (!found) throw new Error(`"${given}" is not <id>=<owner>/<repo>. ${usage}`);
+    const dotted = found?.[2]?.split('/').some(part => part === '.' || part === '..');
+    if (!found || dotted) throw new Error(`"${given}" is not <id>=<owner>/<repo>. ${usage}`);
     return [found[1] ?? '', found[2] ?? ''];
 }
 

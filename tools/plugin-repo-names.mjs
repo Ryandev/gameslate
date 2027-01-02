@@ -26,3 +26,14 @@ export function folderNamesOf(repoName) {
     const all = PLUGIN_REPO_PREFIXES.map(p => `${p}${plugin}`);
     return [repoName, ...all.filter(n => n !== repoName)];
 }
+
+/** `owner/name` of a git remote's url, in any form git gives (https, scp-like, ssh; `.git` or a slash at its end). */
+export function repoOfOrigin(url) {
+    const [owner = '', name = ''] = url
+        .trim()
+        .replace(/\/+$/, '')
+        .replace(/\.git$/, '')
+        .split(/[/:]/)
+        .slice(-2);
+    return `${owner}/${name}`;
+}

@@ -42,7 +42,8 @@ import {
     withFirsts,
 } from './release-plugins-pins.mjs';
 import { followReleases } from './release-plugins-site.mjs';
-import { folderNamesOf, sameRepoName } from './plugin-repo-names.mjs';
+import { folderNamesOf, repoOfOrigin, sameRepoName } from './plugin-repo-names.mjs';
+import { commitRelease } from './release-plugins-commit.mjs';
 import {
     checkMapsAgainstManifest,
     checkMapsNames,
@@ -163,7 +164,12 @@ export function findRepo(lock, id, reposDir, { exists, originOf, first }) {
     const found = names.find(n => exists(path.join(reposDir, n)));
     if (!found) throw new Error(`${id}: no folder ${names.join(' or ')} in ${reposDir}`);
     const dir = path.join(reposDir, found);
-    if (found !== name) {
+    if (first !== undefined) {
+        /* a first release pushes to the folder's own origin and then waits on the repo given: they must be one */
+        const url = originOf(dir).trim();
+        if (repoOfOrigin(url).toLowerCase() !== first.toLowerCase())
+            throw new Error(`${id}: ${dir}'s origin is ${url}, not ${first}`);
+    } else if (found !== name) {
         const url = originOf(dir).trim();
         const origin = url.replace(/\/+$/, '').split(/[/:]/).pop() ?? '';
         if (!sameRepoName(origin.replace(/\.git$/, ''), name))
@@ -393,12 +399,8 @@ async function releaseOne(
     VERSIONED_FILES.forEach((f, i) => writeFile(path.join(dir, f), bumped[i]));
     const subject = releaseSubject(version, readFile(path.join(dir, notesFile(version))));
     const message = commitMessage(subject, trailers);
-    must(
-        `${id}: the release commit`,
-        'yarn',
-        ['run', 'check-and-commit', '-m', message, ...VERSIONED_FILES, notesFile(version)],
-        dir,
-    );
+    const paths = [...VERSIONED_FILES, notesFile(version)];
+    commitRelease({ id, dir, first, paths, message }, must);
     must(`${id}: git tag`, 'git', ['tag', `v${version}`], dir);
     must(
         `${id}: git push`,

@@ -334,6 +334,11 @@ describe("RELPLUG-14: a plugin's first pin adds its entry to the lock", () => {
             expect(() => parsePins(['--first', bad, 'newest@0.1.0'])).toThrow(
                 /is not <id>=<owner>\/<repo>/,
             );
+        /* RELPLUG-13: `.` and `..` are no owner and no repo */
+        for (const bad of ['a/..', '../a', './a', 'a/.', '../..', './.'])
+            expect(() => parsePins(['--first', `newest=${bad}`, 'newest@0.1.0'])).toThrow(
+                /is not <id>=<owner>\/<repo>/,
+            );
         expect(() => parsePins(['--first'])).toThrow(/is not <id>=<owner>\/<repo>/);
         expect(() => parsePins(['--first', 'other=Owner/x', 'newest@0.1.0'])).toThrow(
             /--first names "other", which is not pinned here/,
