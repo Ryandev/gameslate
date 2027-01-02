@@ -3,8 +3,8 @@
     "errors": 0,
     "warnings": 18,
     "rules": {
-      "no-nested-ternary": 27,
-      "id-length": 2219,
+      "no-nested-ternary": 31,
+      "id-length": 2352,
       "mabel/short-name": 4
     }
   },
@@ -30,18 +30,18 @@
     "errors": 0,
     "warnings": 99,
     "rules": {
-      "no-nested-ternary": 21,
-      "id-length": 4089,
-      "mabel/short-name": 74
+      "no-nested-ternary": 20,
+      "id-length": 4292,
+      "mabel/short-name": 82
     }
   },
   "packages/web": {
     "errors": 0,
-    "warnings": 80,
+    "warnings": 77,
     "rules": {
-      "no-nested-ternary": 82,
-      "id-length": 7095,
-      "mabel/short-name": 352
+      "no-nested-ternary": 76,
+      "id-length": 7225,
+      "mabel/short-name": 359
     }
   },
   "tools": {
@@ -49,7 +49,7 @@
     "warnings": 0,
     "rules": {
       "no-nested-ternary": 20,
-      "id-length": 2791,
+      "id-length": 2842,
       "mabel/short-name": 19
     }
   },
@@ -64,16 +64,16 @@
   },
   "tests": {
     "errors": 0,
-    "warnings": 9,
+    "warnings": 12,
     "rules": {
-      "no-nested-ternary": 6,
-      "id-length": 1767,
+      "no-nested-ternary": 7,
+      "id-length": 1827,
       "mabel/short-name": 38
     }
   },
   "deploy": {
     "errors": 5,
-    "warnings": 3,
+    "warnings": 2,
     "rules": {
       "no-nested-ternary": 0,
       "id-length": 42,

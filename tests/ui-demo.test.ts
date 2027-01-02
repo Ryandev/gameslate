@@ -22,23 +22,23 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
-describe('DEMO-82: a demo over some games names games there are', () => {
-    it('DEMO-82: goes on for listed games, of any plugin, and for a demo over them all', () => {
+describe('DEMO-83: a demo over some games names games there are', () => {
+    it('DEMO-83: goes on for listed games, of any plugin, and for a demo over them all', () => {
         expect(unknownGames('first,third', plugins)).toBeUndefined();
         expect(unknownGames(undefined, plugins)).toBeUndefined();
     });
 
-    it('DEMO-82: refuses one that no plugin lists, and names the ids there are', () => {
+    it('DEMO-83: refuses one that no plugin lists, and names the ids there are', () => {
         expect(unknownGames('first,oot', plugins)).toBe(
             'MABEL_DEMO_GAMES names "oot", which no built plugin lists. The games there are: first, second, third',
         );
     });
 
-    it('DEMO-82: refuses an empty name, which runs over no game', () => {
+    it('DEMO-83: refuses an empty name, which runs over no game', () => {
         expect(unknownGames('', plugins)).toContain('names "", which');
     });
 
-    it('DEMO-82: the demo asks it before anything waits or runs', async () => {
+    it('DEMO-83: the demo asks it before anything waits or runs', async () => {
         fs.mkdirSync(path.join(root, 'packages/web/dist'), { recursive: true });
         for (const file of ['dist/mabel-demo.mjs', 'packages/web/dist/index.html'])
             fs.writeFileSync(path.join(root, file), '');

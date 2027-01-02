@@ -51,7 +51,7 @@ export function extractorGates({ where, localPlugins }) {
 
 /**
  * Why a run over the games `asked` names (MABEL_DEMO_GAMES) can't start: a name no built plugin
- * lists, with the ids there are. Undefined when every one is listed, or none was asked for (DEMO-82).
+ * lists, with the ids there are. Undefined when every one is listed, or none was asked for (DEMO-83).
  */
 export function unknownGames(asked, pluginsDir) {
     if (asked === undefined) return undefined;
@@ -68,7 +68,7 @@ export function unknownGames(asked, pluginsDir) {
 }
 
 /** Asked before anything waits for the machine: why the demo can't start over those builds (`dirs`;
- * `only`, one plugin's folder alone), or undefined (DEMO-73, DEMO-82). */
+ * `only`, one plugin's folder alone), or undefined (DEMO-73, DEMO-83). */
 export const notReady = (root, env) => (dirs, only) => {
     const plugins = path.join(root, 'dist/plugins');
     const asked = only === undefined ? dirs : dirs.filter(dir => readBuild(dir).id === only);
