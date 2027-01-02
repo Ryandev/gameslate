@@ -6,6 +6,7 @@ import {
     STEAM_INSTALLS_IN_HOME,
     type NeverReadable,
 } from '@mabelguide/sdk';
+import { askedOnce } from './folder-disk.js';
 
 /*
  * What the folder rule needs from the system it runs on (SETTINGS-40..43, WINDOWS-01..10):
@@ -79,6 +80,19 @@ function lstatOrNone(p: string): fs.Stats | undefined {
     }
 }
 
+/** `listOrNone` over the entries `entries` gives, for a look that holds them (SETTINGS-909). */
+export const listedFrom =
+    (entries: (dir: string) => readonly fs.Dirent[]) =>
+    (dir: string): string[] | null => {
+        try {
+            return entries(dir).map(entry => entry.name);
+        } catch (failure) {
+            const code = codeOf(failure);
+            if (code === 'ENOENT' || code === 'ENOTDIR') return null;
+            throw new UnreadablePath(dir, code);
+        }
+    };
+
 /** The names in folder `p` (links followed), or null when nothing, or no folder, is there;
  * throws an UnreadablePath when it can't be listed. */
 export function listOrNone(p: string): string[] | null {
@@ -94,7 +108,16 @@ export function listOrNone(p: string): string[] | null {
 /** Where `folder` (absolute) really leads on Linux: each link followed as the kernel would, `..`
  * taken from where a link leads, and the parts not made yet kept as written. Throws when a part
  * can't be read (no permission, a file in the way, too many links). */
-export function realFolder(folder: string): string {
+export const realFolder = (folder: string): string => followed(folder, lstatOrNone);
+
+/** `realFolder` for one look: each part of a path is asked of the disk once, however many folders
+ * lie below it (SETTINGS-909). */
+export function realFolderOnce(): (folder: string) => string {
+    const lstat = askedOnce(lstatOrNone);
+    return folder => followed(folder, lstat);
+}
+
+function followed(folder: string, lstat: (p: string) => fs.Stats | undefined): string {
     const pending = folder.split('/').filter(p => p !== '' && p !== '.');
     let real = '/';
     let links = 0;
@@ -104,7 +127,7 @@ export function realFolder(folder: string): string {
             continue;
         }
         const next = path.join(real, part);
-        if (!lstatOrNone(next)?.isSymbolicLink()) {
+        if (!lstat(next)?.isSymbolicLink()) {
             real = next;
             continue;
         }
