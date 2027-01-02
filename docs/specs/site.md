@@ -408,6 +408,10 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   the release's tag, as its games are, and carried in the support data (`windowsBuilds`), so a pin made on `main` after the release
   changes nothing of it. Support data with no such field (`support.json`, for a pull request's or a local build) uses the checkout's
   own list. _(#1344)_
+- **SITE-62** The same list decides the Windows mark of a game and the PC games the site says Windows reads (SITE-11): a build
+  counts when it was run and checked there and is on the release's own list (`windowsBuilds`), not main's; support data with no
+  such field uses the checkout's list. A plugin's programs, for the Proton mark, still come from its own release, else the
+  checkout's pinned manifests. _(#1344)_
 
 SITE-58 and 59 are checked in Chromium and WebKit by `node tools/ui-check-site-short.mjs`.
 SITE-41 to 46 and 48 to 51 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`,
