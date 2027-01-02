@@ -21,7 +21,7 @@ You need your own copy of each game. Mabel comes with none, and builds its maps 
 **Linux:** one line installs it.
 
 ```
-curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/v2.6.0/deploy/linux/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/v2.7.0/deploy/linux/install.sh | sh
 ```
 
 Run it again to update, or [install by hand](docs/install-linux-manual.md). On Linux, start each game through Mabel: [set `~/.local/bin/mabel run` as its launch command](docs/install-linux-manual.md), step 5.

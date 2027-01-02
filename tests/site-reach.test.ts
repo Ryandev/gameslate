@@ -154,6 +154,8 @@ describe('what needs the next Mabel', () => {
             parse(
                 renderSohPage({
                     ...kept,
+                    /* a Mabel from before plugins update by themselves, whatever the file kept here names */
+                    release: 'v2.6.0',
                     sdk: '0.60.0',
                     brings: soh,
                     plugins: soh.map(p => ({
