@@ -8,7 +8,7 @@ import { getStepStatus, spoilerKey } from '@mabelguide/sdk';
 import { useState } from 'react';
 import { useWide } from '../hooks/useWide.js';
 import type { GuideContext } from '../prompt/guide-context.js';
-import { AskAction, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
+import { AskAction, NeedsLine, PinAction, StatusMark, stepNeeds } from './GuideBits.js';
 import { PictureGrid, type PictureTile } from './PictureGrid.js';
 import { RowDetails } from './RowDetails.js';
 import { RevealButton, UnseenMark, UnseenRow, useSpoilers } from './Spoilers.js';
@@ -45,10 +45,12 @@ export function StepDetails({
     guide,
     how,
 }: StepProps & { how: boolean }) {
+    const done = getStepStatus(step, state, ctx) === 'done';
+    const needs = step.needs && stepNeeds(step.needs, done, state, ctx);
     return (
         <div className="guide-entry-body">
             {how && <p className="guide-step-text">{step.text}</p>}
-            {step.needs && <NeedsLine guide={guide} needs={step.needs} state={state} ctx={ctx} />}
+            {needs && <NeedsLine guide={guide} needs={needs} state={state} ctx={ctx} />}
             <div className="guide-acts">
                 <PinAction
                     guide={guide}

@@ -10,7 +10,7 @@
 - **MISSIONS-04** There is no "You are here" label. _(the maintainer, 2026-12-09)_
 - **MISSIONS-05** A finished step or mission shows a tick and is struck through; a step still to
   do shows a solid ring (dashed means not tracked, and nothing else). A walkthrough's step is not
-  struck through (MISSIONS-47); a mission is. _(the maintainer,
+  struck through (MISSIONS-47); a mission is. What a finished step's Needs line lists is MISSIONS-78. _(the maintainer,
   2026-12-09; solid, the maintainer, 2026-12-15)_
 - **MISSIONS-06** A step the save can't show is marked not tracked, small and quiet, never as
   missing: with the one unknown mark (ITEMS-30), never the words. _(2026-12-09; the mark in
@@ -446,3 +446,7 @@
   it (the lead names it when it is published). On a phone a timeline's heading of two words keeps to one line, and a
   sentence beside it goes under it when they don't fit; a heading too long for the page breaks
   inside its box. _(#1373, Pikmin 2's High Scores)_
+- **MISSIONS-78** A step that is finished lists, when opened, only the needed things the player holds now, each struck
+  through as before, and has no Needs line when none is left: someone who got past it another way is not told the name
+  of a thing never met. A step not done (the Next card, an open step, one ahead) lists every need, held or not
+  (SPOILERS-54, 77). Reference entries and checklists are not changed. _(the lead, 2027-01-02; #1600)_

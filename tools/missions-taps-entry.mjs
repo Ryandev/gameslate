@@ -35,7 +35,8 @@ const walkthrough = { chapters: [
         step('k6', 'Open the gate'), step('k7', 'Cross the bridge'), step('k8', 'Leave the keep'),
     ] },
 ] };
-const s = state({ flags: { k1: true, k2: false, k3: false, k4: false, k5: false, k6: false, k7: false, k8: false } });
+/* a finished step lists only the needs the player holds (MISSIONS-78): this player holds the key */
+const s = state({ inventory: ['key'], flags: { k1: true, k2: false, k3: false, k4: false, k5: false, k6: false, k7: false, k8: false } });
 const noop = () => undefined;
 const root = () => {
     document.body.innerHTML = '<div id="host"></div>';
@@ -69,7 +70,7 @@ const GREEN = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www
 window.mountWholePlace = (floor) => {
     const cut = floor === 'cut';
     window.fetch = () => Promise.resolve(new Response(FLOOR_SVG(cut ? ['near', 'far'] : ['near'])));
-    const now = state({ flags: { ...s.flags, near: true, far: false } });
+    const now = state({ inventory: ['key'], flags: { ...s.flags, near: true, far: false } });
     const drawing = { planUrl: '/floor-' + floor + '.svg', viewBox: [1000, 950] };
     const exploredWhen = { near: { flag: 'near' }, far: { flag: 'far' } };
     const place = { url: GREEN, at: null, outline: drawing, ...(cut ? { cells: { ...drawing, layer: { exploredWhen }, state: now } } : {}) };
