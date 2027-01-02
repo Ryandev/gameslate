@@ -125,7 +125,7 @@ function section(data: UpdatesResponse, plugins?: PluginView[], mayChange = true
             data={data}
             error={null}
             act={a => acts.push(a)}
-            lostChecks={0}
+            settledChecks={[]}
             plugins={plugins}
         />,
     );
@@ -172,7 +172,7 @@ describe('UpdatesSection: the page', () => {
         off.click(off.button('Check now'));
         expect(off.acts).toEqual([
             { route: 'switch', body: { on: true } },
-            { route: 'check', body: {} },
+            { route: 'check', body: {}, press: expect.any(Number) },
         ]);
         off.unmount();
         const on = section(mabel({ kind: 'up-to-date' }));
@@ -412,7 +412,7 @@ describe('UpdatesSection: Check now answers at once', () => {
         expect(s.text()).not.toContain('Checking…');
         expect(s.button('Check now')?.disabled).toBe(false);
         s.click(s.button('Check now'));
-        expect(s.acts).toEqual([{ route: 'check', body: {} }]);
+        expect(s.acts).toEqual([{ route: 'check', body: {}, press: expect.any(Number) }]);
         expect(s.text()).toContain('Checking…');
         expect(s.button('Check now')?.disabled).toBe(true);
     });
@@ -1124,7 +1124,7 @@ describe('useUpdates (UPDATES-46)', () => {
             const pc = heldPc();
             const h = renderHook(() => useUpdates());
             await pc.last(PC).answer(answer({ kind: 'up-to-date' }));
-            act(() => h.result.current.act({ route: 'check', body: {} }));
+            act(() => h.result.current.act({ route: 'check', body: {}, press: 1 }));
             act(() => {
                 window.dispatchEvent(new Event('online'));
             });
@@ -1132,7 +1132,7 @@ describe('useUpdates (UPDATES-46)', () => {
             await pc.last('POST /api/updates/check').drop();
             expect(h.result.current.error).toBeNull();
             /* one newer than the answer taken is said */
-            act(() => h.result.current.act({ route: 'check', body: {} }));
+            act(() => h.result.current.act({ route: 'check', body: {}, press: 2 }));
             await pc.last('POST /api/updates/check').drop();
             expect(h.result.current.error).toBe(UNREACHED);
             h.unmount();
@@ -1158,7 +1158,7 @@ describe('Check now with the PC held and lost (UPDATES-49)', () => {
                 data={updates.data}
                 error={updates.error}
                 act={updates.act}
-                lostChecks={updates.lostChecks}
+                settledChecks={updates.settledChecks}
                 mayChange
                 plugins={[]}
             />
@@ -1214,5 +1214,54 @@ describe('Check now with the PC held and lost (UPDATES-49)', () => {
         expect(buttonOf(page)?.disabled).toBe(false);
         expect(page.container.textContent).not.toContain('Checking…');
         warn.mockRestore();
+    });
+
+    it('UPDATES-49: a press answered with a last-checked that did not move still gives the button back', async () => {
+        const pc = heldPc();
+        const page = render(<Page />);
+        await pc.last(PC).answer(idle());
+        act(() => buttonOf(page)?.click());
+        expect(buttonOf(page)?.disabled).toBe(true);
+        await pc.last(CHECK).answer(idle());
+        expect(page.container.textContent).not.toContain('Checking…');
+        expect(buttonOf(page)?.disabled).toBe(false);
+    });
+
+    it('UPDATES-49: an older press that is lost does not give a newer press its button back', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const pc = heldPc();
+        const page = render(<Page />);
+        await pc.last(PC).answer(idle());
+        act(() => buttonOf(page)?.click());
+        const first = pc.last(CHECK);
+        /* a read brings a newer look: the first press is over for the page, its request still out */
+        act(() => {
+            window.dispatchEvent(new Event('online'));
+        });
+        await pc.last(PC).answer({ ...idle(), lastCheckAt: CHECKED_AT + 1000 });
+        expect(buttonOf(page)?.disabled).toBe(false);
+        act(() => buttonOf(page)?.click());
+        expect(buttonOf(page)?.disabled).toBe(true);
+        await first.drop();
+        expect(buttonOf(page)?.disabled).toBe(true);
+        expect(page.container.textContent).toContain('Checking…');
+        await pc.last(CHECK).drop();
+        expect(buttonOf(page)?.disabled).toBe(false);
+        warn.mockRestore();
+    });
+
+    it('UPDATES-49: a press answered after a newer read was taken gives the button back at once', async () => {
+        const pc = heldPc();
+        const page = render(<Page />);
+        await pc.last(PC).answer(idle());
+        act(() => buttonOf(page)?.click());
+        act(() => {
+            window.dispatchEvent(new Event('online'));
+        });
+        await pc.last(PC).answer(idle());
+        expect(buttonOf(page)?.disabled).toBe(true);
+        await pc.last(CHECK).answer(idle());
+        expect(page.container.textContent).not.toContain('Checking…');
+        expect(buttonOf(page)?.disabled).toBe(false);
     });
 });

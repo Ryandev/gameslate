@@ -59,7 +59,7 @@ function seen(status: UpdateStatus, on: boolean, shown: Shown = {}) {
             data={data}
             error={error}
             act={() => {}}
-            lostChecks={0}
+            settledChecks={[]}
             mayChange
             plugins={list}
         />,
