@@ -201,8 +201,8 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   the last to the first and back, and Home and End go to the first and the last. It moves the focus
   only, picks nothing, and every button stays reachable by Tab. It acts only while a button of the
   row has the focus, so the Map's own arrows stay the map's; Up and Down, a modified arrow and a
-  controller's arrows (which move the focus through the page as STEAMENTRY-03 says) are left as
-  they were. One shared handler (`packages/web/src/widgets/groupArrows.ts`). Held by
+  controller's arrows (plain arrow keys a controller sends, which this handler tells from a keyboard's by
+  `padKeys`) are left as they were: this handler does nothing with them. One shared handler (`packages/web/src/widgets/groupArrows.ts`). Held by
   `packages/web/src/widgets/groupArrows.test.tsx` (each of four groups, through its own component) and
   `packages/web/src/widgets/ChecklistSheet.test.tsx` (the filter); the controller's way is
   `packages/web/src/gamepad/arrowFocus.test.ts` and `SettingsPad.test.tsx`, unchanged. _(#1659, #1652)_
