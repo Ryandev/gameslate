@@ -127,30 +127,45 @@ export function namedNewest(requests, repos) {
 /**
  * What a check a day on did, by what GitHub named newest at that very check: an update that waited
  * installs when it is still the newest, and a release published meanwhile starts a day of its own
- * (PLUGINS-101). Nothing else moves.
+ * (PLUGINS-101). Nothing else moves, and no newer release goes unseen but one the list takes back
+ * (`withdrawn`, versions by plugin id). Every plugin is asked about but one that comes with Mabel.
  */
-export function aDayOn({ before, after, named }) {
+export function aDayOn({ before, after, named, withdrawn = {} }) {
     const found = { came: [], startedAgain: [], wrong: [] };
     for (const old of before) {
         const now = after.find(plugin => plugin.id === old.id);
-        if (now) judgeDay({ old, now, newest: named[old.id] }, found);
-        else found.wrong.push(`${old.id} is gone`);
+        const newest = named[old.id];
+        if (!now) found.wrong.push(`${old.id} is gone`);
+        else if (newest === undefined && !old.withMabel)
+            found.wrong.push(`${old.id}: GitHub wasn't asked for its newest`);
+        else judgeDay({ old, now, newest, takenBack: withdrawn[old.id] ?? [] }, found);
     }
     return found;
 }
 
-function judgeDay({ old, now, newest }, found) {
+function judgeDay({ old, now, newest, takenBack }, found) {
     const due = old.waiting?.automatic ? old.waiting.version : null;
-    if (due === null && now.version === old.version) return;
-    const told = `${old.id} ${old.version} -> ${now.version}`;
     if (now.version !== old.version) {
-        if (now.version === due && newest === due) found.came.push(told);
+        const told = `${old.id} ${old.version} -> ${now.version}`;
+        const itsDay = now.version === due && newest === due && !takenBack.includes(due);
+        if (itsDay) found.came.push(told);
         else found.wrong.push(`${told} without its day: ${due} was due, GitHub named ${newest}`);
         return;
     }
-    const waits = `${old.id} ${due} was due, GitHub named ${newest}, ${now.waiting?.version} waits`;
-    if (newest !== undefined && isOlder(due, newest) && now.waiting?.version === newest)
-        found.startedAgain.push(waits);
+    judgeStill({ old, now, newest, due }, takenBack, found);
+}
+
+/* one at the version it was: what was due, or is newest, waits unless the list takes it back */
+function judgeStill({ old, now, newest, due }, takenBack, found) {
+    const waiting = now.waiting?.version ?? 'nothing';
+    const isOut = newest !== undefined && !takenBack.includes(newest);
+    if (isOut && isOlder(now.version, newest) && waiting !== newest) {
+        found.wrong.push(`${old.id} ${now.version}: GitHub named ${newest}, yet ${waiting} waits`);
+        return;
+    }
+    if (due === null || takenBack.includes(due)) return;
+    const waits = `${old.id} ${due} was due, GitHub named ${newest}, ${waiting} waits`;
+    if (isOut && isOlder(due, newest)) found.startedAgain.push(waits);
     else found.wrong.push(waits);
 }
 

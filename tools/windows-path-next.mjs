@@ -84,6 +84,7 @@ async function pluginsNow() {
                 automatic: installed.update.automatic,
                 asks: installed.update.wants,
             },
+            withMabel: installed.updatesWithMabel !== undefined,
             problem: installed.checkError,
         }));
 }
@@ -122,8 +123,8 @@ async function pluginsFollow(places, checkout, updatedAt) {
     if (found.waits.length === 0) warn('no newer plugin adds anything to say yes to: not seen');
 }
 
-/** What the page says of each plugin with a newer version on the new Mabel's list. One that updated
- * itself gets updates, whatever it was added from (SETTINGS-312). */
+/** What the page says of each plugin with a newer version on the new Mabel's list, or running another
+ * than it was installed as. One that updated itself gets updates, whatever it was added from (SETTINGS-312). */
 async function whatIsSaid(checkout, browser) {
     const before = listedIn(checkout);
     const now = await pluginsNow();
@@ -134,7 +135,7 @@ async function whatIsSaid(checkout, browser) {
             to: now.find(plugin => plugin.id === id)?.version,
             listed: version,
         }))
-        .filter(({ from, listed }) => from !== listed);
+        .filter(({ from, to, listed }) => from !== listed || from !== to);
     const words = await wordsOfPlugins(
         browser,
         moved.map(({ name }) => name),
@@ -176,7 +177,11 @@ async function startedADayOn(places) {
 /** WINDOWS-31: a release newer than the list is seen by the first day's check, and installed by the
  * second's (PLUGINS-111), unless a newer one came out while the run went on. */
 async function twoDaysOn(places, github) {
-    const repos = listOf(process.cwd()).map(({ id, repo }) => ({ id, repo }));
+    const list = listOf(process.cwd());
+    const repos = list.map(({ id, repo }) => ({ id, repo }));
+    const withdrawn = Object.fromEntries(
+        list.map(plugin => [plugin.id, plugin.withdrawn?.versions ?? []]),
+    );
     const came = [];
     for (const day of ['a day on', 'two days on']) {
         const before = await pluginsNow();
@@ -184,7 +189,7 @@ async function twoDaysOn(places, github) {
         await pluginCheckAfter(places, startedAt);
         const asked = github.requests().filter(({ at }) => at >= startedAt);
         const named = namedNewest(asked, repos);
-        const found = aDayOn({ before, after: await pluginsNow(), named });
+        const found = aDayOn({ before, after: await pluginsNow(), named, withdrawn });
         say(`${day} (the saved times were moved): ${JSON.stringify({ ...found, named })}`);
         if (found.wrong.length > 0) throw new Error(`${day}: ${found.wrong.join('; ')}`);
         came.push(...found.came);
@@ -230,9 +235,11 @@ const pluginRequests = github => github.requests().filter(({ from }) => from ===
 
 const notesOf = version => ({ version, items: [throwaway.TEST_NOTES] });
 const UP_TO_DATE = { installed: TODAY, says: 'Up to date.', notes: notesOf(TODAY), press: [] };
+const WAS_PUT_BACK = `Mabel ${BROKEN} didn't start, so Mabel ${TODAY} was put back. It won't install by itself again.`;
 const PUT_BACK = {
     installed: TODAY,
-    says: `Mabel ${BROKEN} didn't start, so Mabel ${TODAY} was put back. It won't install by itself again.`,
+    says: WAS_PUT_BACK,
+    warnings: [WAS_PUT_BACK],
     notes: null,
     press: ['Try again'],
 };

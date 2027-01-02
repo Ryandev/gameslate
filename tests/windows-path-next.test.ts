@@ -357,6 +357,35 @@ describe('WINDOWS-31: whether plugins follow', () => {
             expect(day({ waiting: null }, '0.19.0').wrong).toHaveLength(1);
         });
 
+        it('is wrong of a newer release that was missed, or never asked about', () => {
+            const idle = { id: 'one', version: '0.18.0', waiting: null };
+            const seen = (named: Record<string, string>, over = {}) =>
+                aDayOn({ before: [{ ...idle, ...over }], after: [idle], named });
+            expect(seen({ one: '0.18.0' })).toEqual(nothing);
+            expect(seen({ one: '0.19.0' }).wrong).toEqual([
+                'one 0.18.0: GitHub named 0.19.0, yet nothing waits',
+            ]);
+            expect(seen({}).wrong).toEqual(["one: GitHub wasn't asked for its newest"]);
+            expect(seen({}, { withMabel: true })).toEqual(nothing);
+            const asks = { ...idle, waiting: waits('0.19.0', false) };
+            const missed = aDayOn({ before: [asks], after: [asks], named: { one: '0.20.0' } });
+            expect(missed.wrong).toHaveLength(1);
+        });
+
+        it('lets a release the list takes back go unseen, and no other', () => {
+            const idle = { id: 'one', version: '0.18.0', waiting: null };
+            const named = { one: '0.19.0' };
+            const day = (versions: string[]) =>
+                aDayOn({ before: [idle], after: [idle], named, withdrawn: { one: versions } });
+            expect(day(['0.19.0'])).toEqual(nothing);
+            expect(day(['0.17.0']).wrong).toHaveLength(1);
+            const due = { ...idle, waiting: waits('0.19.0', true) };
+            const withdrawn = { one: ['0.19.0'] };
+            expect(aDayOn({ before: [due], after: [idle], named, withdrawn })).toEqual(nothing);
+            const taken = [{ ...idle, version: '0.19.0' }];
+            expect(aDayOn({ before: [due], after: taken, named, withdrawn }).wrong).toHaveLength(1);
+        });
+
         it('expects nothing of one that waits for a yes, and no move that was not due', () => {
             const asks = { ...before, waiting: waits('0.18.0', false) };
             const named = { one: '0.18.0' };

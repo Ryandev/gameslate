@@ -252,19 +252,23 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   the check a day later, and installed by the one a day after that; a runner can't wait a day, so
   Mabel is quit and the times it saved are moved back 25 hours, twice. Each of those checks is
   judged by the version GitHub named newest at it: one published while the run goes on starts a day
-  of its own, and nothing installs that wasn't due. A plugin that waits for a yes stays until it is
-  given, as the page sends it, and is then at the version it was given for. After that no plugin is
-  older than on the new Mabel's list. A plugin that updated itself never says on its page that it
-  gets no updates. The run warns of a part it couldn't see: nothing to say yes to, or no release
-  newer than the list.
+  of its own, nothing installs that wasn't due, and a newer one that Mabel neither installs nor has
+  waiting fails the run, unless the list takes it back. GitHub must have been asked about every
+  plugin but those updated with Mabel alone. A plugin that waits for a yes stays until it is given,
+  as the page sends it, and is then at the version it was given for. After that no plugin is older
+  than on the new Mabel's list. No plugin that runs another version than it was installed as says on
+  its page that it gets no updates. The run warns of a part it couldn't see: nothing to say yes to,
+  or no release newer than the list.
 
 - **WINDOWS-34** The same run reads Settings → Updates in Edge at each state it can reach
-  (UPDATES-40 to 44). Switched on, after the update: "Up to date.", "What's new in 999.0.2", and
-  nothing to press but Check now. Switched off: the same. After 999.0.3 was put back: that it didn't
-  start, and Try again. Then the switch is turned off by a press on the page, and Check now finds
-  999.0.4, which is today's code again: "Mabel 999.0.4 is available.", "What's new in 999.0.4" and
-  Install, with nothing fetched yet. Install pressed, the page left open comes back by itself on
-  999.0.4 with "What's new in 999.0.4", no Install, the switch still off and nothing lost.
+  (UPDATES-40 to 45). At each, the plugins' line must say what the PC's own plugin list does, within
+  10 seconds of the rest, and no warning may stand but the one named here. Switched on, after the
+  update: "Up to date.", "What's new in 999.0.2", and no button but Check now. Switched off: the
+  same. After 999.0.3 was put back: that it didn't start, and Try again. Then the switch is turned
+  off by a press on the page, and Check now finds 999.0.4, which is today's code again: "Mabel
+  999.0.4 is available.", "What's new in 999.0.4" and Install, and it hadn't been fetched when the
+  page said so (one look). Install pressed, the page left open comes back by itself on 999.0.4 with
+  "What's new in 999.0.4", no Install, the switch still off and nothing lost.
 
   Not seen by it: the page while a game is read, an install that fails, and the yes a release may ask for.
 

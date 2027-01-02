@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { UpdatesResponse, UpdateStatus } from '@mabelguide/sdk';
+import {
+    guardNotNull,
+    type InstalledInfo,
+    type PluginView,
+    type UpdatesResponse,
+    type UpdateStatus,
+} from '@mabelguide/sdk';
 import {
     NO_UPDATES,
+    pluginsSentences,
     readUpdatesPage,
     updatesPageProblems,
     type UpdatesPageExpected,
@@ -9,7 +16,12 @@ import {
 import { stateOf } from '../settings/plugin-state.js';
 import { pluginView } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
-import { UpdatesSection } from './UpdatesSection.js';
+import {
+    PLUGINS_SWITCH_UNREAD,
+    SWITCHES_DISAGREE,
+    UNREACHED,
+    UpdatesSection,
+} from './UpdatesSection.js';
 
 /*
  * What the run on a real Windows reads of Settings → Updates (docs/specs/windows.md, WINDOWS-34), here
@@ -17,11 +29,19 @@ import { UpdatesSection } from './UpdatesSection.js';
  */
 
 const NOTES = 'A test build.';
-const PLUGINS = { lastCheckAt: null, lastSuccessAt: null, failure: null };
+const PLUGINS = { lastCheckAt: 1, lastSuccessAt: 1, failure: null };
 const PUT_BACK =
     "Mabel 2.7.0 didn't start, so Mabel 2.6.0 was put back. It won't install by itself again.";
 
-function seen(status: UpdateStatus, on: boolean, installedNotes?: string) {
+interface Shown {
+    installedNotes?: string;
+    pluginsOn?: boolean | null;
+    error?: string;
+    list?: PluginView[];
+}
+
+function seen(status: UpdateStatus, on: boolean, shown: Shown = {}) {
+    const { installedNotes, pluginsOn = on, error = null, list = [] } = shown;
     const data: UpdatesResponse = {
         updater: true,
         installed: '2.6.0',
@@ -29,13 +49,12 @@ function seen(status: UpdateStatus, on: boolean, installedNotes?: string) {
         lastCheckAt: null,
         status,
         staged: null,
-        plugins: { ...PLUGINS, on },
+        plugins: { ...PLUGINS, on: pluginsOn },
         ...(installedNotes !== undefined && { installedNotes }),
     };
-    render(
-        <UpdatesSection data={data} error={null} act={() => {}} mayChange plugins={undefined} />,
-        { attached: true },
-    );
+    render(<UpdatesSection data={data} error={error} act={() => {}} mayChange plugins={list} />, {
+        attached: true,
+    });
     return readUpdatesPage(document);
 }
 
@@ -43,14 +62,34 @@ const expected = (over: Partial<UpdatesPageExpected>): UpdatesPageExpected => ({
     on: true,
     installed: '2.6.0',
     says: 'Up to date.',
+    plugins: ['All up to date.'],
     notes: null,
     press: [],
     ...over,
 });
 
+/** An installed plugin with an update waiting, or none. */
+function plugin(id: string, update: Partial<NonNullable<InstalledInfo['update']>> | null) {
+    const plain = pluginView();
+    guardNotNull(plain.installed, 'the made-up plugin is an installed one');
+    const waiting = {
+        version: '9.0.0',
+        sha256: 'a',
+        wants: [],
+        automatic: true,
+        waitingForGame: false,
+    };
+    return {
+        ...plain,
+        id,
+        installed: { ...plain.installed, update: update && { ...waiting, ...update } },
+    };
+}
+const ASKS = { wants: [{ key: 'files:["~/New","*.iso"]', label: 'Read files' }], automatic: false };
+
 describe('WINDOWS-34: Settings → Updates as the Windows run reads it', () => {
     it('with the switch on has nothing to press, and says what is new in the version that runs', () => {
-        const page = seen({ kind: 'up-to-date' }, true, NOTES);
+        const page = seen({ kind: 'up-to-date' }, true, { installedNotes: NOTES });
         const notes = { version: '2.6.0', items: [NOTES] };
         expect(updatesPageProblems(page, expected({ notes }))).toEqual([]);
         expect(updatesPageProblems(page, expected({}))).toHaveLength(1);
@@ -72,8 +111,48 @@ describe('WINDOWS-34: Settings → Updates as the Windows run reads it', () => {
 
     it('says a version was put back, and offers to try it again', () => {
         const page = seen({ kind: 'put-back', version: '2.7.0' }, true);
-        const back = expected({ says: PUT_BACK, press: ['Try again'] });
+        const back = expected({ says: PUT_BACK, warnings: [PUT_BACK], press: ['Try again'] });
         expect(updatesPageProblems(page, back)).toEqual([]);
+        expect(updatesPageProblems(page, { ...back, warnings: [] })).toHaveLength(1);
+    });
+
+    it.each([
+        [SWITCHES_DISAGREE, { pluginsOn: false }],
+        [PLUGINS_SWITCH_UNREAD, { pluginsOn: null }],
+        [UNREACHED, { error: UNREACHED }],
+    ])('is wrong while the page warns: %s', (warning, shown) => {
+        const page = seen({ kind: 'up-to-date' }, true, shown);
+        expect(page?.warnings).toEqual([warning]);
+        expect(updatesPageProblems(page, expected({})).join()).toContain(warning);
+    });
+
+    it('is wrong with no switch, whichever way it should be', () => {
+        seen({ kind: 'up-to-date' }, false);
+        document.querySelector('[role="switch"]')?.remove();
+        const page = readUpdatesPage(document);
+        expect(page?.on).toBeNull();
+        for (const on of [true, false])
+            expect(updatesPageProblems(page, expected({ on }))).toHaveLength(1);
+    });
+
+    it.each<[string, boolean, PluginView[]]>([
+        ['All up to date.', true, [plugin('a', null)]],
+        ['1 update needs your yes.', true, [plugin('a', null), plugin('b', ASKS)]],
+        ['2 updates need your yes.', false, [plugin('a', ASKS), plugin('b', ASKS)]],
+        ['1 update installs tomorrow.', true, [plugin('a', {})]],
+        ['2 updates are available.', false, [plugin('a', {}), plugin('b', {})]],
+    ])("knows the plugins' line from the PC's own list: %s", (line, on, list) => {
+        const page = seen({ kind: 'up-to-date' }, on, { list });
+        const plugins = pluginsSentences(list, on);
+        expect(plugins).toEqual([line]);
+        expect(updatesPageProblems(page, expected({ on, plugins }))).toEqual([]);
+        expect(updatesPageProblems(page, expected({ on, plugins: ['Another.'] }))).toHaveLength(1);
+    });
+
+    it('is wrong of a page that says all is well while a plugin waits for a yes', () => {
+        const page = seen({ kind: 'up-to-date' }, true);
+        const plugins = pluginsSentences([plugin('a', ASKS)], true);
+        expect(updatesPageProblems(page, expected({ plugins }))).toHaveLength(1);
     });
 
     it('is a problem when it is not there', () => {
@@ -83,9 +162,8 @@ describe('WINDOWS-34: Settings → Updates as the Windows run reads it', () => {
 
 it("WINDOWS-31: the run looks for the words a plugin's own page has for no updates", () => {
     const plain = pluginView();
-    const installed = plain.installed;
-    expect(installed).not.toBeNull();
-    if (installed === null) return;
+    const { installed } = plain;
+    guardNotNull(installed, 'the made-up plugin is an installed one');
     expect(stateOf({ ...plain, installed: { ...installed, updates: false } }).word).toBe(
         NO_UPDATES,
     );
