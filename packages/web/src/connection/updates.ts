@@ -25,8 +25,22 @@ export const FAILURE_WORDS: Record<UpdateFailure, string> = {
     internal: 'The check failed inside Mabel.',
 };
 
-/** Windows says where to look; Linux has no such window. */
-export const INTERNAL_FAILURE_WINDOWS = `${FAILURE_WORDS.internal} Its window says why. It tries again later.`;
+/* with the switch off nothing tries again by itself (UPDATES-43) */
+const LATER = 'It tries again later.';
+const BY_HAND = 'Press Check now to try again.';
+
+/** The same on Windows, where `internal` also says where to look: Linux has no such window. */
+export function windowsFailureWords(reason: UpdateFailure, isOn: boolean): string {
+    const again = isOn ? LATER : BY_HAND;
+    switch (reason) {
+        case 'unreachable':
+            return `The check couldn't reach GitHub. ${again}`;
+        case 'disk':
+            return `${FAILURE_WORDS.disk} ${BY_HAND}`;
+        case 'internal':
+            return `${FAILURE_WORDS.internal} Its window says why. ${again}`;
+    }
+}
 
 /** The closed card's badge: only a state that wants the tester, else none. */
 export function updateBadge(status: UpdateStatus): string | undefined {

@@ -32,3 +32,12 @@ export function forgetPassedPutBack(s: UpdateState, installed: string): void {
     if (said.kind !== 'put-back' || said.version === null) return;
     if (compareVersions(said.version, installed) <= 0) s.outcome = { kind: 'not-checked' };
 }
+
+/** What no longer holds once the switch is on again: "Updates were turned off", and a version found while
+ * it was off, which the next check installs by itself. With the switch on, "available" is said only of a
+ * version held back. */
+export function saysSwitchWasOff({ outcome, holdThrough }: UpdateState): boolean {
+    if (outcome.kind === 'put-back') return outcome.version === null;
+    if (outcome.kind !== 'available') return false;
+    return holdThrough === null || compareVersions(outcome.version, holdThrough) > 0;
+}
