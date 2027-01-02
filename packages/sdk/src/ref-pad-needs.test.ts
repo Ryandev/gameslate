@@ -6,7 +6,7 @@ import {
     ReferenceEntrySchema,
     ReferenceSectionSchema,
 } from './guide.js';
-import { buttonSummary, padProblems, padUses, SEQUENCE_WORDS } from './ref-pad.js';
+import { buttonSummary, padProblems, padSets, padUses, SEQUENCE_WORDS } from './ref-pad.js';
 
 const row = (label: string, extra: object = {}) => ({
     label,
@@ -152,8 +152,7 @@ describe('PADREF-38: needs and also never make the plain use', () => {
 });
 
 describe('PADREF-25: an entry with its own pad is a set of its own (the forms)', () => {
-    it('names On foot, As a bat, As mist as sets beside the shared entries', async () => {
-        const { padSets } = await import('./ref-pad.js');
+    it('names On foot, As a bat, As mist as sets beside the shared entries', () => {
         const mk = (id: string, extra: object = {}) =>
             ReferenceEntrySchema.parse({ id, title: id, rows: [row(id)], ...extra });
         const s = ReferenceSectionSchema.parse({

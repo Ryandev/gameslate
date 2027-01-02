@@ -424,7 +424,7 @@ The report (an artifact) and the job summary name each one, with its file and li
   scheduled job tells someone when it fails, in the change that adds it. Why: this one failed every
   night for its first eight and nobody knew (#1121).
 - **Before writing tests for a fallen score, compare each mutant's status with the last green night's.** Many gone from
-  "Ignored" to "Survived" mean a test that loads modules anew (MUTATION-14), not weaker tests: 406 of the daemon's 656 new
+  "Ignored" to "Survived" mean a test that loads modules inside itself (MUTATION-14), not weaker tests: 406 of the daemon's 656 new
   survivors (#1601, 2027-01-02). Its mend shows only after a full run (`force`, or Sunday's): a saved survivor is kept until a new test covers it.
 - Spec: `docs/specs/mutation.md` (MUTATION-01 to 14).
 

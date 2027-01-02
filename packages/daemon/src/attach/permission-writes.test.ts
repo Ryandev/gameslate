@@ -1264,6 +1264,11 @@ describe('a change that held only in part is not kept (SETTINGS-289)', () => {
     }
     const twoFolders = { offeredFolders: ['~/Games/g', '~/Games/g2'] };
     const both = ['g', 'h'];
+    /* two at the first read, so that one kept and one not is told from both kept */
+    const stillToAgree = (first: string[], after: string[]) => {
+        const reads = [first];
+        return () => ({ filesAgain: new Set(reads.shift() ?? after) });
+    };
 
     it.each<[string, (now: Now) => Partial<Now>, (w: PermissionWriter) => string | null]>([
         [
@@ -1298,7 +1303,7 @@ describe('a change that held only in part is not kept (SETTINGS-289)', () => {
         ],
         [
             'the files of two games agreed, one still to agree',
-            () => ({ filesAgain: new Set(['g']) }),
+            stillToAgree(['g', 'h'], ['g']),
             writer => writer.filesAgreed(both),
         ],
         [

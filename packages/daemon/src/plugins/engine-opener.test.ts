@@ -14,7 +14,7 @@ import { sessionOn } from '@mabelguide/sources';
 import { settle } from '../testing/fake-opener.js';
 import type { LoadedPlugins } from './loader.js';
 import { createHash } from 'node:crypto';
-import { CLOSE_AFTER_MS } from './engine-opener.js';
+import { CLOSE_AFTER_MS, EnginePluginOpener } from './engine-opener.js';
 import { RETRY_FAILED_OPEN_AFTER_MS } from './open-failures.js';
 import { SessionDoor } from './plugin-opener.js';
 
@@ -253,7 +253,6 @@ describe('the collection after a close (PLUGINLOAD-13)', () => {
 
     it('PLUGINLOAD-13: a collection that fails is logged and the daemon goes on', async () => {
         const h = await started();
-        const { EnginePluginOpener } = await import('./engine-opener.js');
         const lines: string[] = [];
         const loaded = await loadRigPlugins(h.root);
         const opener = new EnginePluginOpener({

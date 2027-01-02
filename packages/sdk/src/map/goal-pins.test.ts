@@ -6,6 +6,7 @@ import type {
     KnownGoalPins,
     NextGoal as IndexNextGoal,
 } from '../index.js';
+import * as sdk from '../index.js';
 import { goalPinMarked, goalPinProblems, goalPinVisible, knownGoalPins } from './goal-pins.js';
 
 const goal: GoalRef = { locationId: 'castle_keep', pinId: 'save_room' };
@@ -191,8 +192,7 @@ describe('MAP-428: the goal-pin functions and types are in the sdk entry', () =>
         expect([ref.pinId, next.locationId, known.pinIds]).toEqual(['b', 'a', ['b']]);
     });
 
-    it('exports goalPinVisible, goalPinMarked and goalPinProblems from the index', async () => {
-        const sdk = await import('../index.js');
+    it('exports goalPinVisible, goalPinMarked and goalPinProblems from the index', () => {
         expect(sdk.goalPinVisible).toBe(goalPinVisible);
         expect(sdk.goalPinMarked).toBe(goalPinMarked);
         expect(sdk.goalPinProblems).toBe(goalPinProblems);

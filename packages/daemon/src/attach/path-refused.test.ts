@@ -71,6 +71,7 @@ vi.mock('@mabelguide/sources', async importOriginal => {
 });
 
 const { gameOnCommandLine, matchPluginForPid } = await import('./process-match.js');
+const { matchedWalk } = await import('./process-walk.js');
 
 /* An N64 ROM's start: z64 magic, then the game code "NTST" and version 2 in the header. */
 function romHead(): Uint8Array {
@@ -189,13 +190,12 @@ describe('a process whose read fails with another system code', () => {
 });
 
 describe('the launch wrapper walk over a process that fails with a system code', () => {
-    it('SETTINGS-530, 531: EIO leaves the process out of the walk unopened, and the next one is still matched', async () => {
+    it('SETTINGS-530, 531: EIO leaves the process out of the walk unopened, and the next one is still matched', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
-        const walk = await import('./process-walk.js');
         table.set(1, { exe: '/usr/bin/wrapper', args: ['wrapper'] });
         table.set(7, { exe: 'EIO', parent: 1, args: ['retroarch', ROM] });
         table.set(8, { exe: '/usr/bin/retroarch', parent: 1, args: ['retroarch', ROM] });
-        const pids = [...walk.matchedWalk(1, [game], hashes)].map(found => found.pid);
+        const pids = [...matchedWalk(1, [game], hashes)].map(found => found.pid);
         expect(pids).toEqual([1, 8]);
         expect(memoryOpened).not.toContain(7);
     });

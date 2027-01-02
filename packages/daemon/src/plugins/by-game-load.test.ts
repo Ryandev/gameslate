@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { LIVE_FILES_SDK, SDK_API } from '@mabelguide/sdk';
+import { LIVE_FILES_SDK, PluginManifestSchema, SDK_API } from '@mabelguide/sdk';
 import { loadQuickJs } from '@mabelguide/sdk/host';
 import type * as SdkHost from '@mabelguide/sdk/host';
 import { openedOrReloaded } from '../attach/open-first.js';
@@ -200,7 +200,6 @@ describe('the install check opens each game of a plugin by game', () => {
         const { dir } = writePlugin({ a: undefined, b: THROWS, c: undefined });
         const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
         const quickJs = await loadQuickJs();
-        const { PluginManifestSchema } = await import('@mabelguide/sdk');
         const runtimes = vi.spyOn(quickJs, 'newRuntime');
         const result = await inspectGamesForInstall(
             quickJs,

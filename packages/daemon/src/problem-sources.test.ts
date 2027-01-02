@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import type { ProblemRecord } from '@mabelguide/sdk';
+import { SDK_API, type ProblemRecord } from '@mabelguide/sdk';
 import {
     NetcmdNoRamError,
     NetcmdUnansweredError,
@@ -17,6 +19,12 @@ import { IMAGE_SHA1, KnownImageHashes } from './testing/known-image-hashes.js';
 import { sendState, WrapperProblems, type WrapperProblem } from './attach/launch-wrapper.js';
 import { NetcmdAttach } from './attach/netcmd-attach.js';
 import { allowingDesk } from './testing/consent.js';
+import { posixHost } from './game-folders/folder-host.js';
+import { loadPlugins } from './plugins/loader.js';
+import { problemsFor } from './problems/daemon-problems.js';
+import { ProblemLog } from './problems/problem-log.js';
+import { ProblemRoutes } from './problems/problem-routes.js';
+import { MabelDaemon } from './server.js';
 
 /* Where problem records come from besides the sandbox (docs/specs/reports.md): the RetroArch
  * reader, and a launch wrapper's link to the daemon. */
@@ -216,15 +224,11 @@ describe("a launch wrapper's records", () => {
 
 describe('records from a plugin the daemon loads', () => {
     it("REPORTS-16, REPORTS-26: a failure in its load's calls is recorded with its pinned manifest's id, version and contract, its own words beside the record", async () => {
-        const { loadPlugins } = await import('./plugins/loader.js');
-        const { posixHost } = await import('./game-folders/folder-host.js');
-        const { createHash } = await import('node:crypto');
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-load-'));
         const dir = path.join(root, 'broken');
         fs.mkdirSync(dir);
         const code = `globalThis.__gs = { describe: () => { throw new Error('C:/Users/user secret'); } };\n`;
         fs.writeFileSync(path.join(dir, 'live.js'), code);
-        const { SDK_API } = await import('@mabelguide/sdk');
         fs.writeFileSync(
             path.join(dir, 'manifest.json'),
             JSON.stringify({
@@ -273,10 +277,6 @@ describe('records from a plugin the daemon loads', () => {
 
 describe("the daemon's side of the records", () => {
     it("REPORTS-16, REPORTS-26: a wrapper's record over the IPC socket goes in the daemon's log, its plugin's words beside it", async () => {
-        const { MabelDaemon } = await import('./server.js');
-        const { ProblemLog } = await import('./problems/problem-log.js');
-        const { ProblemRoutes } = await import('./problems/problem-routes.js');
-        const net = await import('node:net');
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-ipc-'));
         const daemon = new MabelDaemon({
             port: 0,
@@ -324,8 +324,7 @@ describe("the daemon's side of the records", () => {
         ['extract-assets', 0, 'nowhere'],
     ])(
         "REPORTS-16, REPORTS-17, REPORTS-26: `%s` installs %i crash handler and sends a plugin's records, and their words, to its %s",
-        async (sub, crashes, to) => {
-            const { problemsFor } = await import('./problems/daemon-problems.js');
+        (sub, crashes, to) => {
             const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-sub-'));
             const installed: unknown[] = [];
             const problems = problemsFor(sub, { configDir: dir }, '2.3.0', log =>
@@ -424,8 +423,7 @@ describe('REPORTS-25: a failed read, from a wrapper and from the daemon', () => 
         ['poll', 1],
         ['views', 0],
         ['createSession', 0],
-    ] as const)('a fault in %s stops the reading %i times', async (call, stops) => {
-        const { problemsFor } = await import('./problems/daemon-problems.js');
+    ] as const)('a fault in %s stops the reading %i times', (call, stops) => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-call-'));
         /* the daemon: told with the record's id in its log */
         const daemonSide = problemsFor('daemon', { configDir: dir }, '2.3.0', () => {});

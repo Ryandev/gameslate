@@ -57,12 +57,13 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   plugin's game file of under 40,000 bytes weighed 49,013 on rewritten code, and stopped a part of the sdk's night
   (2027-01-01); the guest's own cap (TEMPLATE-32) would have stopped it next.
 
-- **MUTATION-14** A test loads modules anew (`vi.resetModules`) only where what it loads is small, named with its
-  reason in `tests/mutation-loads-anew.test.ts`; one that needs the whole wrapper or server anew is a file of its own,
-  which has them to itself. Why: code that runs as a file loads is left out of the score while no test runs it, and
+- **MUTATION-14** A test file imports what it tests at its top. Loading a module inside a test, anew
+  (`vi.resetModules`) or by a plain `import()`, which loads it there when the file hadn't yet, is only for a file named
+  with its reason in `tests/mutation-loads-anew.test.ts`; one that needs the whole wrapper or server anew is a file of
+  its own, which has them to itself. Why: code that runs as a file loads is left out of the score while no test runs it, and
   counts as soon as one does, with that one as its only judge. One test of a mistyped command loaded the whole wrapper
   again, 421 such mutants came into the daemon's score as survivors, and it fell from 79.58% to 78.55% with its tests no
-  weaker (#1601, 2027-01-02).
+  weaker (#1601, 2027-01-02). A plain import of the whole server in one test brought 46 more.
 
 ## Design calls made while building (2026-12-21, for the maintainer's review)
 
