@@ -174,6 +174,57 @@ describe("a new plugin's own check", () => {
         expect(vitestOn(dir, 'plugin/marks-held.test.ts').status).toBe(0);
     }, 300_000);
 
+    it("TEMPLATE-61: its check records a pack's ordered list, fails when a later version moves a fact, and passes when one is added at the end", () => {
+        const dir = installed(scaffold());
+        const live = path.join(dir, 'plugin/live.ts');
+        const original = fs.readFileSync(live, 'utf8');
+        const declare = (ids: string) =>
+            fs.writeFileSync(
+                live,
+                original.replace(
+                    'world: { unitsPerMeter: 1 },',
+                    `world: { unitsPerMeter: 1 }, orderedLists: { people: [${ids}] },`,
+                ),
+            );
+        const check = (record: boolean) =>
+            spawnSync(
+                'node',
+                [
+                    'node_modules/vitest/vitest.mjs',
+                    'run',
+                    'plugin/list-places.test.ts',
+                    '--silent=false',
+                ],
+                {
+                    cwd: dir,
+                    encoding: 'utf8',
+                    env: { ...childEnv(), ...(record ? { MABEL_RECORD_LIST_PLACES: '1' } : {}) },
+                },
+            );
+        const recorded = path.join(dir, 'plugin/list-places.json');
+        /* a repo with no list warns, and passes */
+        const bare = check(false);
+        expect(bare.status).toBe(0);
+        expect(`${bare.stdout}${bare.stderr}`).toContain('no ordered list declared by: demo-game');
+        declare("'a', 'b'");
+        expect(check(false).status).toBe(0);
+        expect(check(true).status).toBe(0);
+        expect(JSON.parse(fs.readFileSync(recorded, 'utf8'))).toEqual({
+            'demo-game': { people: ['a', 'b'] },
+        });
+        declare("'a', 'b', 'c'");
+        expect(check(false).status).toBe(0);
+        declare("'c', 'a', 'b'");
+        const moved = check(false);
+        expect(moved.status).toBe(1);
+        expect(`${moved.stdout}${moved.stderr}`).toContain('was place 0, is now place 1');
+        /* nothing is written while a fact has moved */
+        expect(check(true).status).toBe(1);
+        expect(JSON.parse(fs.readFileSync(recorded, 'utf8'))).toEqual({
+            'demo-game': { people: ['a', 'b'] },
+        });
+    }, 300_000);
+
     it('TEMPLATE-25: its check runs the pack checks on a game no list names yet, and passes once it is mended', () => {
         const dir = installed(scaffold());
         const pack = (chip: string) => `import type { GamePack } from '@mabelguide/sdk';

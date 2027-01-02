@@ -53,6 +53,12 @@ export interface GamePack extends PackData {
     describeState?: (state: GameState, context?: PackViewContext) => string[];
     /** Optional UI extras that don't fit the generic catalogue (rendered by generic widgets). */
     ui?: PackUi;
+    /**
+     * The pack's own lists that a built map asks an entry of by its place (list name → fact ids in
+     * order). A later version adds only at the end; the plugin's `list-places.test.ts` holds it
+     * against the record written at each release. Code-side only: never served to the web app.
+     */
+    orderedLists?: Record<string, readonly string[]>;
 }
 
 export interface PackUi {
