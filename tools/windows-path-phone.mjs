@@ -45,14 +45,26 @@ function ask(target, { method, path, body, cookie }) {
     });
 }
 
+const spend = (target, code) =>
+    ask(target, { method: 'POST', path: '/api/pairing/pair', body: { code, touch: true } });
+
 /** Spends a pairing link's code as the phone's browser would: the cookie it is given. */
-export async function pairPhone(target, link) {
-    const code = new URL(link).hash.replace(/^#pair=/, '');
-    const answer = await ask(target, {
-        method: 'POST',
-        path: '/api/pairing/pair',
-        body: { code, touch: true },
-    });
+export const pairPhone = (target, link) =>
+    pairWith(target, new URL(link).hash.replace(/^#pair=/, ''));
+
+/** As a phone whose player types the eight digits the computer shows (PAIRING-75), once wrong first. */
+export async function pairByDigits(target, shown) {
+    if (!/^\d{4} \d{4}$/.test(shown)) throw new Error(`the digits shown are "${shown}"`);
+    const digits = shown.replace(' ', '');
+    const wrong = `${digits.slice(0, -1)}${(Number(digits.at(-1)) + 1) % 10}`;
+    const refused = await spend(target, wrong);
+    if (refused.status < 400 || refused.cookie)
+        throw new Error(`a wrong digit was answered ${refused.status}`);
+    return pairWith(target, digits);
+}
+
+async function pairWith(target, code) {
+    const answer = await spend(target, code);
     if (answer.status !== 200 || !answer.cookie)
         throw new Error(`the phone was not paired: ${answer.status} ${answer.text}`);
     return answer.cookie;
