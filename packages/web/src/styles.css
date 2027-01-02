@@ -7469,8 +7469,10 @@ button.guide-need {
     font-size: 13px;
     font-weight: 600;
 }
-/* UPDATES-42: what's new, a row that opens like Help's; an area's name over its bullets */
-.update-lines .update-notes {
+/* UPDATES-42: what's new, a row that opens like Help's; an area's name over its bullets. The card's own rule
+ * (.unpaired-help.share-help, settings-share.css, loaded later) takes the top margin off at the same weight, so
+ * this leads with the card's two classes too */
+.update-lines .unpaired-help.update-notes {
     margin: 10px 0;
 }
 .unpaired-help .update-area {

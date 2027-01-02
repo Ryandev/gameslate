@@ -14,6 +14,7 @@ import { arg, ASSETS, bundleScene, inEachEngine, openScene, ROOT } from './ui-ch
 const SRC_CSS = path.join(ROOT, 'packages/web/src/styles.css');
 const WINDOWS = [
     { width: 360, height: 780 },
+    { width: 390, height: 844 },
     { width: 412, height: 915 },
     { width: 820, height: 1180 },
     { width: 1280, height: 720 },
@@ -21,6 +22,8 @@ const WINDOWS = [
     { width: 1920, height: 1080 },
 ];
 const TAP_PX = 44;
+/* the card's own space above and below (UPDATES-42): the Help card's rule, loaded later, took the top away */
+const CARD_MARGIN_PX = 10;
 const BULLETS_EACH = 10;
 
 /* Settings → Updates after an update, with the notes of a release as long as 2.7.0's */
@@ -96,6 +99,10 @@ const measureNotes = () => {
         headings: all('h4').map(drawn),
         bullets: all('li').map(drawn),
         overflow: document.documentElement.scrollWidth - window.innerWidth,
+        margins: (() => {
+            const card = window.getComputedStyle(document.querySelector('.update-notes'));
+            return { top: parseFloat(card.marginTop), bottom: parseFloat(card.marginBottom) };
+        })(),
     };
 };
 
@@ -104,6 +111,10 @@ function shutProblems(shut, windowHeight) {
     if (shut.open !== 'false' || shut.bullets.length > 0) out.push('the notes stand open at first');
     if (!(shut.height >= TAP_PX)) out.push(`the button is ${shut.height}px high`);
     if (!(shut.checkNow <= windowHeight)) out.push('Check now is out of view');
+    if (shut.margins.top !== CARD_MARGIN_PX || shut.margins.bottom !== CARD_MARGIN_PX)
+        out.push(
+            `the card has ${shut.margins.top}px above and ${shut.margins.bottom}px below, not ${CARD_MARGIN_PX}px`,
+        );
     return out;
 }
 
