@@ -789,6 +789,18 @@ describe('UpdatesSection: Plugins (UPDATES-45)', () => {
         expect(none.text()).not.toContain('Plugins');
     });
 
+    it('UPDATES-48: until the plugin list has arrived, or when it cannot be read, nothing is said of the plugins', () => {
+        const late = section(data(), undefined);
+        expect(late.text()).not.toContain('All up to date.');
+        expect(late.text()).not.toContain('Plugins');
+        late.unmount();
+        const arrived = section(data(), [plugin('a', 'First plugin', info({ update: pending() }))]);
+        expect(pluginLines(arrived)).toEqual(['1 update installs tomorrow.']);
+        arrived.unmount();
+        const empty = section(data(), []);
+        expect(pluginLines(empty)).toEqual(['All up to date.']);
+    });
+
     it('updates waiting install tomorrow, and a row only for what needs the player', () => {
         const s = section(data(), [
             plugin('a', 'First plugin', info({ update: pending() })),

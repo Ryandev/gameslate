@@ -685,6 +685,9 @@ have automatic updates on, but still show whats in the new version + an install 
   plugin couldn't be checked." in the warning colour with its row ("Not checked"), "All up to date." A plugin that needs
   nobody has no row. A check that failed for a reason the list does not name is the PC's own sentence for it
   (`PLUGIN_CHECK_FAILURE_WORDS`, the same sentences as the plugin's own page), never a plugin's or a server's text.
+- **UPDATES-48** The plugins' part says nothing, and has no heading, until the plugin list has arrived, and never says
+  "All up to date." while it could not be read: an empty list that is known says it, one that is not there does not
+  (a Windows run read the page as soon as it opened and said it over a plugin waiting for its yes, 2027-01-01, #1536).
 - **UPDATES-46** The page asks again every 2 s while a check runs or an update installs, so it comes back by itself;
   an answer older than one already shown is dropped (a failure too: a lost read older than an answer taken says nothing),
   and a lost answer leaves what was shown with "Mabel's update status couldn't be read." until the next one. With the
