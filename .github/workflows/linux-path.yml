@@ -1,0 +1,78 @@
+name: Linux path
+
+# Mabel updating itself on a real Linux (docs/specs/linux-install.md, LINUXINSTALL-76 to 78): systemd as
+# the first process of an Arch container, its units as released. By hand, and when a change touches what it
+# runs: never on every push. It publishes nothing and holds no secret; its signing keys are made in the
+# run, trusted by its own test builds alone, and never written down. The container is privileged, which
+# systemd needs; the machine round it is thrown away.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/linux-path.yml'
+      - 'tools/linux-path*.mjs'
+      - 'tools/windows-path-ask.mjs'
+      - 'tools/windows-path-github.mjs'
+      - 'tools/windows-path-network.mjs'
+      - 'tools/windows-path-throwaway.mjs'
+      - 'tools/windows-path-updates-page.mjs'
+      - 'tools/package-release.mjs'
+      - 'deploy/linux/**'
+      - 'deploy/mabel'
+      - 'deploy/mabel.service'
+      - 'packages/daemon/src/updates/**'
+      - 'packages/daemon/src/config/updates-start.ts'
+      - 'packages/daemon/src/cli/apply-update.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-path-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  updates:
+    name: Mabel updates itself (Arch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout mabel
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      # no --with-deps: GitHub's image has Chromium's libraries
+      - name: Install the browser that reads Mabel's page
+        run: yarn playwright install chromium
+        timeout-minutes: 5
+
+      - name: Fetch the Node that Mabel is installed with
+        run: |
+          read -r version file sha < deploy/linux/node-pin
+          curl -fsSLo "$RUNNER_TEMP/node.tar.gz" "https://nodejs.org/dist/$version/$file"
+          echo "$sha  $RUNNER_TEMP/node.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/mabel-node"
+          tar -C "$RUNNER_TEMP/mabel-node" --strip-components=1 -xzf "$RUNNER_TEMP/node.tar.gz"
+
+      - name: Stay off, update, put back, wait for a slow start, lose power, sleep
+        run: node tools/linux-path.mjs "$RUNNER_TEMP/linux-path" "$RUNNER_TEMP/mabel-node"
+
+      - name: Keep the pictures of the page
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-path
+          path: ${{ runner.temp }}/linux-path/*.png
+          if-no-files-found: ignore
+          retention-days: 14

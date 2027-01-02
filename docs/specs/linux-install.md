@@ -622,10 +622,40 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
     UPDATES-08 has the order on Windows.
   - Built for the plugins' switch and for Mabel's own, on Linux (LINUXINSTALL-74) and on Windows (UPDATES-08).
 
+### On a real systemd, for every change (the lead, 2027-01-02)
+
+- **LINUXINSTALL-76** `.github/workflows/linux-path.yml`, by hand or when a change touches what it runs (the Linux
+  installer and units, the updater, its own scripts), takes a player's Mabel through its updates on a PC that is thrown
+  away: systemd as the first process of an Arch container (ChimeraOS's and SteamOS's base), with a player who has a home
+  and a user manager of their own. Mabel goes in by the release's own installer. `mabel.service`, `mabel-update.service`
+  and `mabel-update.path` are the release's, with nothing added, and the service can't write its own program or see the
+  player's `.ssh`. The builds are today's code numbered 999, signed with keys that are only in the script's memory.
+  They differ from a release in the key, its statement, the number, and first words that trust the run's own github.com
+  and, where a step needs it, end, wait or stay silent before Mabel starts. After each step one Mabel answers, its
+  version record is right, nothing of a swap is left, the plugin the player chose at the install is
+  there, and the settings file is as it was but for the one answer the switch saves when it is pressed. The run
+  holds no secret, and keeps nothing but pictures of the page.
+- **LINUXINSTALL-77** Installed with `--no-updates`, its plugin come and a newer version out, in 200 s GitHub is asked nothing. Then
+  Check now finds it, Install installs it, and the page left open comes back by itself. One that ends at each
+  start is put back (`crashed`). Switched on by a press, one that answers after 100 s is waited for and stays; one that
+  never answers is put back (`no-answer`). Settings → Updates is read at each, in LINUXINSTALL-71's words.
+- **LINUXINSTALL-78** The power is cut with a new version's files in and its Mabel not yet answering: at the next start the
+  old one is put back by itself (`interrupted`) and the page says so. The switch then tries that version again, and
+  this time everything in the PC stands still for 200 s, longer than the installer waits for an answer, while its
+  clocks go on, as they do in a sleep: the update goes in.
+
+  Not seen by it: a real PC going to sleep, a real loss of power (the disk keeps all that was written), a game being read,
+  a Node that changes with the update, the install line itself, any Linux but Arch, and ChimeraOS's own changes to it.
+
+  First seen on 2027-01-02 (GitHub runs 53238709851 and 53246774097, 19 and 20 minutes, Arch with systemd 263): switched
+  off, nothing asked; the good one installed; the one that ends put back; the slow one waited for and installed; the
+  silent one put back; the one cut by the power put back at the next start, and installed on the next try through the
+  200 s. The page said each.
+
 ## Testing
 
 `tests/linux-install*.test.ts` run the real scripts in a temporary home folder against a fake
 release served from a local HTTP server on port 0, with `uname`, `systemctl` and `sysctl` faked on
 `PATH`, keys made for the test, and no network. It can't run a real systemd or the real daemon:
 what remains for a real PC is the runsheet in #23's PR. `tests/linux-update*.test.ts` hold the updater the same
-way; that systemd starts it, and starts it again at login after a power cut, is seen on a real PC.
+way; that systemd starts it, and starts it again at login after a power cut, is seen by LINUXINSTALL-76's run.
