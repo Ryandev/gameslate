@@ -422,7 +422,7 @@ Beside REPORTS-25, from its security review (#137):
   restart, a session's start. So a reader holds its thread for half of the time at most.
   - **The views of a launch wrapper's states rest in the same way**: Mabel's own process works them out as the states
     come. A change of place, items or flags within the rest waits for its end and then shows the latest state, so it is
-    late by the rest at most and never lost. An ordinary one still goes at once.
+    late by the rest at most, and never lost unless the game stops first. An ordinary one still goes at once.
   - **Every timer that reads goes by it** (`runTicks`, `TickPace`): the launch wrapper's, those of the daemon's own readers,
     and RetroArch's. Mabel's own read that fills in what a wrapper leaves out gives its last answer within its rest.
   - **An ordinary tick still comes every 200 ms**: its rest is over long before.

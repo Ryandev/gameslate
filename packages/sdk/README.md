@@ -97,8 +97,19 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.67.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
+`0.5.x` to `0.68.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
 
+- **0.68.0** (MAP-651, #1521): a part the plugin lists without `locations` counts as building the place
+  whose id is its own, so that place is built first while the player is in it. A part that names any
+  keeps exactly those, and an id that is no place's keeps its listed order. Nothing to change in a
+  plugin; `buildsPlace` (`@mabelguide/sdk/assets-core`) is the one rule
+- **0.68.0** (REPORTS-61, #1596): what a screen is told of a game whose reading stopped (`ReadingStopped`) may carry `retryInMs`: the
+  milliseconds until Mabel tries again, or null when it won't until the game is started again. The core sets it; a plugin has nothing to change
+- **0.68.0** (REPORTS-63 to 66, #1627): a poll has 1 s of the thread's own work (`SANDBOX_LIMITS.pollMs`), and the start and the end of a session and a pack's views 250 ms of it, no longer of the clock, so a game that keeps the PC busy stops no good
+  plugin. 3 and 2 seconds by the clock end one that hangs (`pollWallMs`, `callWallMs`). A poll past its second is never let pass, though it ended by itself, and one over 250 ms is in the log. Mabel's readers rest after each poll for as long as it worked. A late poll whose plugin may restart at once isn't told to the page. `GuestLimits` needs `callWallMs`, `PluginSandbox` takes a `worked` clock
+  beside `now`, and `onProblem` is given a fourth argument: whether the reading goes on by itself. A plugin has nothing to change
+- **0.68.0** (REPORTS-55): a plugin that reads well for two minutes in a row waits 30 seconds again after its next stall, not up to 15 minutes. Nothing to change in a plugin
+- **0.68.0** (UPDATES-40, #1316): types for the app's own Settings → Updates, so a plugin has nothing to change: Mabel's own part may carry `checkFailed`, the last check's fault, while its `status` still says that a version didn't install.
 - **0.67.0** (QUEST-103 to 106, #1487): an entry of the actor notes may carry `namedWhen`, beside or in place of `seenWhen`: while it holds, the
   enemy's name, picture, places and drops may show, with no tick, no ring and no part in the "met/listed" count. Use it where the story opens an
   entry and the game keeps no record of a meeting; `seenWhen` keeps meaning met. `actorNamed(facts, state, ctx?)` says whether either opens it, and
