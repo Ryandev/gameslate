@@ -27,6 +27,7 @@ const deps = (over: Partial<StepArtDeps> = {}): StepArtDeps => ({
     actorNotes: null,
     iconFor: () => null,
     iconSrc: () => null,
+    isHidden: () => false,
     mapOf: () => withReveal(open),
     state: state({ flags: {} }),
     level: 'left',

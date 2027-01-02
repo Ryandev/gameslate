@@ -138,6 +138,7 @@ describe('MAP-548: a step marks its place through the shared projection', () => 
         actorNotes: undefined,
         iconFor: () => null,
         iconSrc: () => null,
+        isHidden: () => false,
         mapOf: () => map,
         level: 'left',
     };

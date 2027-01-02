@@ -42,7 +42,7 @@ export interface StepArtDeps {
     level: SpoilerLevel;
     ctx?: EvaluationContext;
     /** the pack hides a pin now (MAP-381): a step's picture is cut from a pin the Map draws (ITEMS-112) */
-    isHidden?: (lm: MapLandmark) => boolean;
+    isHidden: (lm: MapLandmark) => boolean;
 }
 
 const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
@@ -51,14 +51,17 @@ const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
         : null;
 
 /* ITEMS-110, 112: the pin the Map draws, else the first of that id as before */
-function stepPin(deps: StepArtDeps, map: LocationMap, pinId: string) {
-    const drawn = drawnPinOnMap(map, pinId, {
-        isHidden: deps.isHidden ?? (() => false),
+function stepPin(deps: StepArtDeps, map: LocationMap, pin: { pinId: string; locationId?: string }) {
+    const state = deps.state ?? null;
+    const drawn = drawnPinOnMap(map, pin.pinId, {
+        isHidden: deps.isHidden,
         level: deps.level,
-        state: deps.state ?? null,
+        state,
         ctx: deps.ctx,
+        standsHere: pin.locationId !== undefined && pin.locationId === state?.locationId,
+        passOverHidingFloors: true,
     });
-    return drawn ?? findPinOnMap(map, lm => lm.id === pinId);
+    return drawn ?? findPinOnMap(map, lm => lm.id === pin.pinId);
 }
 
 /**
@@ -69,9 +72,10 @@ function stepPin(deps: StepArtDeps, map: LocationMap, pinId: string) {
 function placeOf(
     deps: StepArtDeps,
     map: LocationMap,
-    pinId: string | undefined,
+    pin: { pinId: string | undefined; locationId: string | undefined },
 ): PlacePicture | null {
-    const found = pinId === undefined ? null : stepPin(deps, map, pinId);
+    const { pinId, locationId } = pin;
+    const found = pinId === undefined ? null : stepPin(deps, map, { pinId, locationId });
     const layer = found
         ? map.layers.find(l => l.id === found.layerId)
         : map.layers.find(
@@ -146,10 +150,11 @@ export function pinPlaceOf(
     keptBack: (lm: MapLandmark, layer: MapLayer) => boolean,
 ): PlacePicture | null {
     const map = deps.mapOf(pin.locationId);
-    const found = map && findPinOnMap(map, lm => lm.id === pin.pinId);
+    const found = map && stepPin(deps, map, pin);
     const layer = found && map.layers.find(l => l.id === found.layerId);
+    /* ITEMS-113: kept back is judged on the pin the picture is cut from */
     if (!layer || keptBack(found.lm, layer)) return null;
-    return placeOf(deps, map, pin.pinId);
+    return placeOf(deps, map, pin);
 }
 
 /** The step's art, or null when it has none to draw. */
@@ -159,7 +164,7 @@ export function stepArtFor(
     locationId: string | undefined,
 ): StepArt | null {
     const map = deps.mapOf(locationId);
-    const place = map ? placeOf(deps, map, step.pinId) : null;
+    const place = map ? placeOf(deps, map, { pinId: step.pinId, locationId }) : null;
     const subjects = subjectsOf(deps, step.shows);
     return place || subjects.length > 0 ? { place, subjects } : null;
 }

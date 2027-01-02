@@ -93,7 +93,7 @@ describe('ITEMS-111: a route goes to the floor of the pin it was given', () => {
             closeNudgeCard: () => undefined,
         });
         way.plotRouteToLandmark(far);
-        expect(trails.at(-1)?.waypoints.map(w => w.layerId)).toEqual(['f2']);
+        expect(trails.at(-1)?.waypoints.map(waypoint => waypoint.layerId)).toEqual(['f2']);
     });
 });
 

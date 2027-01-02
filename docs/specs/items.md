@@ -440,10 +440,19 @@
   game whose every list is out of reach counts none. _(#1403)_
 - **ITEMS-110** A step whose id is on several pins of its place's map (each on a floor of its own, shown under its
   own condition) is pointed at the first of them the Map would draw now: not hidden (MAP-381), on a floor the
-  list names at the player's level (SPOILERS-36). One choice serves the button, the floor and the picture
-  (ITEMS-111, ITEMS-112); with none drawn, the button is absent as before and the picture is cut from the first
-  pin. _(#1535)_ Held by: `prompt/step-pins.test.ts`.
+  Map's floor list names at the player's level (SPOILERS-36), the floor the player stands on counting as named
+  (the Map keeps it listed). One choice serves the button, the floor and the picture (ITEMS-111, ITEMS-112); with
+  none drawn the button is absent, also for a lone pin on a floor the list withholds, and the picture is cut
+  from the first pin. _(#1535)_ Held by: `prompt/step-pins.test.ts`.
 - **ITEMS-111** "Show on map" on such a step routes to the floor of the pin it chose, never to the floor of another
   pin with the same id. _(#1535)_ Held by: `map/wayfinding.test.ts`.
-- **ITEMS-112** Such a step's picture is cut from the floor of the pin it chose. _(#1535)_ Held by:
+- **ITEMS-112** Such a step's picture is cut from the floor of the pin it chose, and a floor whose cells the Map
+  hides (`drawnWhen`, MAP-581) is passed over as a withheld one is. _(#1535)_ Held by:
   `prompt/step-pins.test.ts`.
+- **ITEMS-113** A row's piece of map (MISSIONS-59) follows the same choice: it is cut from the drawn pin, and
+  "kept back" (MISSIONS-61) is judged on that pin, never on another pin with the same id. _(#1535)_ Held by:
+  `prompt/step-pins.test.ts`.
+Not covered by ITEMS-110 to 113: the first-pin readers outside a step's button, floor, route and picture: the pin
+  Next's exit leads from (`map/nextMark.ts`) and the sdk's floor lookup by id; the floor the Map shows (as
+  opposed to the one the player stands on) is Map state the guide cannot see, so a floor only shown is not kept.
+  _(#1535)_

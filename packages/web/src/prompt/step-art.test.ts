@@ -19,6 +19,7 @@ const deps = (over: Partial<StepArtDeps> = {}): StepArtDeps => ({
     },
     iconFor: id => (id === 'sling' ? '/icons/sling.webp' : null),
     iconSrc: icon => (icon === 'maria' ? '/icons/maria.webp' : null),
+    isHidden: () => false,
     mapOf: () => map,
     level: 'left',
     ...over,
