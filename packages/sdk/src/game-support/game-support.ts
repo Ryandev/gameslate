@@ -314,10 +314,10 @@ const PIN_LABEL: Record<keyof GameSupport['map']['pins'], string> = {
 
 const isPinFlag = (key: string): key is keyof typeof PIN_LABEL => key in PIN_LABEL;
 
-function pinsCell(p: GameSupport['map']['pins']): string {
+function pinsCell(p: GameSupport['map']['pins'], partial: ReadonlySet<string>): string {
     const parts = Object.entries(PIN_LABEL)
         .filter(([flag]) => isPinFlag(flag) && p[flag])
-        .map(([, label]) => label);
+        .map(([flag, label]) => (partial.has(flag) ? `${label} (partial)` : label));
     return parts.length > 0 ? parts.join(', ') : '—';
 }
 
@@ -360,15 +360,20 @@ function refAiCell(panels: GameSupport['panels']): string {
 const shortBuildId = (id: string): string =>
     /^[0-9a-f]{16,}$/i.test(id) ? `${id.slice(0, 8)}…` : id;
 
+/** One game's row: its flags, and the pin flags its record marks `partial` (SUPPORT-67). */
+export interface SupportTableEntry {
+    support: GameSupport;
+    readmeRelPath: string;
+    partialPins?: ReadonlySet<string>;
+}
+
 /** Renders a standard Markdown support table from a list of per-game support entries. */
-export function renderSupportTable(
-    entries: ReadonlyArray<{ support: GameSupport; readmeRelPath: string }>,
-): string {
+export function renderSupportTable(entries: ReadonlyArray<SupportTableEntry>): string {
     const header = [
         '| Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |',
         '|---|---|---|---|---|---|---|---|',
     ];
-    const rows = entries.map(({ support: s, readmeRelPath }) => {
+    const rows = entries.map(({ support: s, readmeRelPath, partialPins = new Set() }) => {
         const builds = s.builds
             .map(b => `\`${shortBuildId(b.id)}\` (${VERIFY_BADGE[b.verification]})`)
             .join(', ');
@@ -379,7 +384,7 @@ export function renderSupportTable(
                 : s.map.status === 'puzzle_panel'
                   ? 'puzzle (n/a)'
                   : `_${s.map.status}_`;
-        return `| [${markdownText(s.title)}](${readmeRelPath}) | ${builds} | ${mapCol} | ${mapControlsCell(s.map)} | ${liveMapCell(s.map)} | ${pinsCell(s.map.pins)} | ${invMissionsCell(s.panels)} | ${refAiCell(s.panels)} |`;
+        return `| [${markdownText(s.title)}](${readmeRelPath}) | ${builds} | ${mapCol} | ${mapControlsCell(s.map)} | ${liveMapCell(s.map)} | ${pinsCell(s.map.pins, partialPins)} | ${invMissionsCell(s.panels)} | ${refAiCell(s.panels)} |`;
     });
     return [...header, ...rows].join('\n');
 }
@@ -387,7 +392,7 @@ export function renderSupportTable(
 /** Replaces the region between SUPPORT_TABLE_START and SUPPORT_TABLE_END in a top-level README. */
 export function spliceSupportTable(
     readmeMarkdown: string,
-    entries: ReadonlyArray<{ support: GameSupport; readmeRelPath: string }>,
+    entries: ReadonlyArray<SupportTableEntry>,
 ): string {
     const startIdx = readmeMarkdown.indexOf(SUPPORT_TABLE_START);
     const endIdx = readmeMarkdown.indexOf(SUPPORT_TABLE_END);

@@ -1,6 +1,7 @@
 import { guard } from '../guard.js';
 import { renderSupportTable } from './game-support.js';
 import { supportFromFile, type SupportFile } from './support-file.js';
+import { partialPinFlags } from './support-legacy.js';
 import {
     supportGroupCount,
     supportGroups,
@@ -63,7 +64,9 @@ export function renderGameSupportBlock(file: SupportFile, today?: string): strin
     return [
         GAME_SUPPORT_START,
         '',
-        renderSupportTable([{ support, readmeRelPath: 'README.md' }]),
+        renderSupportTable([
+            { support, readmeRelPath: 'README.md', partialPins: partialPinFlags(file) },
+        ]),
         ...starsLines(file, today),
         ...testedLines(file),
         ...linkLines(file),

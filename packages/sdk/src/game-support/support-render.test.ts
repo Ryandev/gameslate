@@ -14,6 +14,7 @@ import {
     spliceGameSupportBlock,
     stripSupportFrontmatter,
 } from './support-render.js';
+import { LEGACY_FLAGS, partialPinFlags } from './support-legacy.js';
 import { supportEntryText, supportGroups } from './support-stars.js';
 import { parseSupportYaml } from './yaml.js';
 import { SAMPLE_BODY, SAMPLE_README, SAMPLE_YAML } from './testing/sample-game.js';
@@ -128,5 +129,48 @@ describe('SUPPORT-26: a partial whose note is still to be filled in', () => {
             .flatMap(g => g.entries)
             .find(e => e.id === 'items.carried');
         expect(entry && supportEntryText(entry)).toBe('Items carried: partial, to be filled in');
+    });
+
+    it('SUPPORT-67: every pin flag of the old list is the id its partial is read from', () => {
+        const pinRows = LEGACY_FLAGS.filter(row => row.flag.startsWith('map.pins.'));
+        expect(pinRows).toHaveLength(7);
+        for (const row of pinRows) {
+            const flags = partialPinFlags({ features: { [row.id]: { state: 'partial' } } });
+            expect([...flags], row.id).toEqual([row.flag.slice('map.pins.'.length)]);
+        }
+    });
+
+    it('SUPPORT-67: reads a partial pin feature as partial and a yes as the bare word', () => {
+        const file = base();
+        const marked = (routes: 'yes' | 'partial'): SupportFile =>
+            parseSupportFile(
+                JSON.stringify({
+                    ...file,
+                    features: {
+                        ...file.features,
+                        'map.routes': {
+                            state: routes,
+                            note: 'A straight line only',
+                            seen: 'a test',
+                        },
+                    },
+                }),
+            );
+        const pinsCell = (made: SupportFile): string | undefined =>
+            renderSupportTable([
+                {
+                    support: supportFromFile(made),
+                    readmeRelPath: 'README.md',
+                    partialPins: partialPinFlags(made),
+                },
+            ])
+                .split('\n')[2]
+                ?.split('|')[6]
+                ?.trim();
+        expect(pinsCell(marked('yes'))).toContain('wayfind');
+        expect(pinsCell(marked('yes'))).not.toContain('(partial)');
+        expect(pinsCell(marked('partial'))).toContain('wayfind (partial)');
+        expect(renderGameSupportBlock(marked('partial'))).toContain('wayfind (partial)');
+        expect(renderGameSupportBlock(marked('yes'))).not.toContain('wayfind (partial)');
     });
 });

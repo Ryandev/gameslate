@@ -35,10 +35,17 @@ const run = (cmd, args) =>
 function byState(states) {
     const ids = FEATURE_LIST.map(f => f.id).filter(id => states.has(id));
     const of = state => ids.filter(id => states.get(id)[0] === state);
+    /* a `no` with a note keeps it (SITE-64); the field is there only when one is, so a file with none reads as before */
+    const noNotes = Object.fromEntries(
+        of('no')
+            .filter(id => states.get(id)[1] !== '')
+            .map(id => [id, states.get(id)[1]]),
+    );
     return {
         yes: of('yes'),
         partial: Object.fromEntries(of('partial').map(id => [id, states.get(id)[1]])),
         no: of('no'),
+        ...(Object.keys(noNotes).length > 0 ? { noNotes } : {}),
         na: of('na'),
     };
 }

@@ -303,3 +303,7 @@ and the step stay the maintainer's.
   named their place in a link, and a tap opened nothing)_
 - _SUPPORT-53 (not built: #1372) A plugin's release runs `support --maps` on the games it releases, and a mark higher than
   the code finds stops it._
+- **SUPPORT-67** In a README's support table, a pin feature the record marks `partial` reads `<word> (partial)` in the Pins & Wayfind
+  cell (`wayfind (partial)`), as an inventory's items already read `items (partial)`; a `yes` reads the bare word, as before. The top
+  README's table and a game's block say the same. _(2027-01-02, #1608: a game whose routes are a straight line printed `wayfind`,
+  for `flagsFromStates` makes `yes` and `partial` alike the flag the cell prints)_

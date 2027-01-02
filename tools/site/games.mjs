@@ -171,11 +171,13 @@ const buildRow = (build, runsIn) => {
 
 /* what the sdk's rules want of a game: an id the record says nothing of counts neither way */
 const recordOf = game => {
-    const { yes, partial, no } = game.features;
+    const { yes, partial, no, noNotes = {} } = game.features;
     const stateOf = id => {
         if (yes.includes(id)) return { state: 'yes' };
         if (id in partial) return { state: 'partial', note: partial[id] };
-        return { state: no.includes(id) ? 'no' : 'na' };
+        if (no.includes(id))
+            return { state: 'no', ...(id in noNotes ? { note: noNotes[id] } : {}) };
+        return { state: 'na' };
     };
     return {
         features: Object.fromEntries(FEATURE_LIST.map(f => [f.id, stateOf(f.id)])),

@@ -427,3 +427,9 @@ SITE-41 to 46 and 48 to 51 are checked in Chromium and WebKit, at 360, 390 and 4
 SITE-50 and 51 at 820 and 1440 px too; the
 demo page's check runs it at 390 px, with the Back of SITE-45 held 300 ms and each next page 600 at 390 and 820 px, so
 that a check which moves on before the Back lands fails every time.
+
+- **SITE-64** A `no` feature with a note in the game's record keeps it in the site's games list (`noNotes`, beside `no`; a list with none
+  reads as before) and in the page's data, as a `partial`'s does; a `no` with none has no note. A list whose `noNotes` is not a map of text stops the build as SITE-60
+  says. _(2027-01-02, #1608)_
+- _SITE-65 (not built: #1608, the maintainer sees a picture first) A game's page shows a `no`'s note as it shows a `partial`'s, and a
+  `no` with none stays the words "not yet"._

@@ -198,6 +198,24 @@ describe('the release the site offers', () => {
             }),
             /plugins\.0\.games\.0\.features/,
         ],
+        [
+            'a "no" whose notes are no map of text (SITE-64)',
+            list => ({
+                ...list,
+                plugins: [
+                    {
+                        ...list.plugins[0],
+                        games: [
+                            {
+                                ...list.plugins[0]?.games[0],
+                                features: { yes: [], partial: {}, no: [], noNotes: { a: 3 } },
+                            },
+                        ],
+                    },
+                ],
+            }),
+            /plugins\.0\.games\.0\.features\.noNotes/,
+        ],
         ['plugins that are no list', l => ({ ...l, plugins: 'x' }), /plugins/],
         [
             'a build with no id',

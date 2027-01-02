@@ -133,6 +133,24 @@ describe('the support data the games are made of', () => {
         expect(() => supportOfJson('{"gameId":"demo"}')).toThrow();
     });
 
+    it('SITE-64: keeps the note of a "no" beside the list of them, and only a note that is there', () => {
+        const file = sampleFile();
+        const record = {
+            ...file,
+            features: {
+                ...file.features,
+                'map.rotate': { state: 'no', note: 'Waits for the 3D view' },
+                'map.tilt3d': { state: 'no' },
+            },
+        };
+        const game = supportOfJson(JSON.stringify(record));
+        expect(game.features.no).toEqual(expect.arrayContaining(['map.rotate', 'map.tilt3d']));
+        expect(game.features.noNotes).toEqual({ 'map.rotate': 'Waits for the 3D view' });
+        /* a record with no such note writes no such field, so the file is as it was */
+        const plain = supportOfJson(JSON.stringify(file));
+        expect('noNotes' in plain.features).toBe(false);
+    });
+
     it('SITE-19: a pinned plugin that yields no game stops the refresh, naming it', () => {
         const record = JSON.stringify(sampleFile());
         const pin = (id: string) => ({ id, repo: `someone/${id}`, version: '1.2.3' });

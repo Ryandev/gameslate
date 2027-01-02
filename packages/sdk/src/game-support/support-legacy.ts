@@ -149,3 +149,30 @@ function itemsWord(state: FeatureValue | undefined): 'full' | 'partial' | 'none'
     if (state === 'yes') return 'full';
     return state === 'partial' ? 'partial' : 'none';
 }
+
+export type PinFlag = keyof GameSupport['map']['pins'];
+
+/* the id each pin flag is, as in the rows above; a test holds the two lists together */
+const PIN_FEATURE_IDS: Record<PinFlag, string> = {
+    exits: 'map.exits',
+    collectiblesOrItems: 'map.items',
+    objectives: 'missions.showOnMap',
+    pointsOfInterest: 'map.pointsOfInterest',
+    autoHideCollected: 'map.clearsFound',
+    customNotes: 'map.notes',
+    wayfinding: 'map.routes',
+};
+
+const isPinFlag = (key: string): key is PinFlag => key in PIN_FEATURE_IDS;
+
+/** The pin flags whose feature the record marks `partial`: `flagsFromStates` makes them true like a
+ * `yes`, and the README's table says which is which (SUPPORT-67). */
+export function partialPinFlags(file: {
+    features: Readonly<Record<string, { state: FeatureValue }>>;
+}): ReadonlySet<PinFlag> {
+    const flags = new Set<PinFlag>();
+    for (const [flag, id] of Object.entries(PIN_FEATURE_IDS)) {
+        if (isPinFlag(flag) && file.features[id]?.state === 'partial') flags.add(flag);
+    }
+    return flags;
+}
