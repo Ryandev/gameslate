@@ -62,7 +62,7 @@ from can see your PC's internet address, as with any download.
 - **Mabel's own updates (Windows and Linux).** From Mabel 2.7.0 they are on until you turn them off in
   Settings → Updates; before that Windows had them off, and Linux had none. An https GET of 4 small release files
   (up to 6 on Linux) on `github.com/mabelguide/mabelguide`, about once a day while the switch is on, or when you choose
-  Check now or Install now, then, when there is a newer one, the release itself (Windows' zip or Linux's
+  Check now or Install, then, when there is a newer one, the release itself (Windows' zip or Linux's
   `.tar.gz`); the first request is always to that address.
   On Linux it also fetches Node from nodejs.org when the release asks for another one than is installed.
   Redirects are followed only to `github.com` under `/<owner>/<repo>/releases/` (so an update
@@ -96,18 +96,19 @@ talks to your PC. Two things can leave, and you start both:
 - **Windows:** from Mabel 2.7.0, Mabel updates itself until you turn that off in Settings → Updates. Up to
   2.6.0 it was off at first, and a PC where it was off keeps it off. While it is on, Mabel
   looks once a day, installs only a build whose signature checks out, never while a game is being
-  read (unless you press Install now), and goes back to the old one if the new one doesn't start. The
+  read (unless you press Install), and goes back to the old one if the new one doesn't start. The
   Windows installer itself is not signed yet.
 - **Linux, from Mabel 2.7.0:** the same, on until you turn it off in Settings → Updates. Mabel
   itself can't write its own program: it only asks, and a small separate step outside its box fetches the
   release, checks its signature before it opens it, and swaps it in, never while a game is being read (unless
-  you press Install now). The old one comes back if the new one doesn't answer, or if the PC goes off half-way.
+  you press Install). The old one comes back if the new one doesn't answer, or if the PC goes off half-way.
 - **Linux, installed with 2.6.0 or older:** Mabel doesn't update itself yet. Run the install line once
   more, and from then on it does. An install by hand doesn't update itself: running the line over it changes that.
 - **The Linux install line** installs the latest release, and still works as an update. It checks the
   release's signature before it opens the download, and then every file in it. A download you unpack by hand has a checksum beside it to check.
 - **Plugins:** every plugin Mabel downloads is checked against a fingerprint before it is used. With
-  Settings → Updates on, a newer version installs by itself, about a day after Mabel first saw it, when it asks for
+  Settings → Updates on, a newer version installs by itself, about a day after Mabel first saw it (at once when it came with
+  a new Mabel, or at the first check after you installed the plugin yourself), when it asks for
   nothing new and none of the plugin's games is running; one that asks for more waits for your yes. On Windows, a
   plugin that reads PC games there gets its newer version with a new Mabel.
 

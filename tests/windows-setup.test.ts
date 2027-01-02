@@ -301,7 +301,8 @@ describe('the launcher and the README', () => {
             /tells GitHub this laptop's internet address/,
             /rename app to app-broken and update\\previous to app/,
             /puts the build before it back by\s+itself/,
-            /didn't start, so the version before\s+it was put back\./,
+            /* the sentence Settings shows, by its own test (updates-page-words) */
+            /"Mabel <version> didn't start, so Mabel <the one\s+before> was put back\. It won't install by itself again\."/,
             /user name/,
             /group is "Mabel"/,
         ])
