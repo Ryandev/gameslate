@@ -146,3 +146,8 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   letters are. In a plugin by game it names the game whose file it is, and says that the others aren't touched (#1249).
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.
+- **TEMPLATE-43** (#1507) `@mabelguide/sdk/testing` exports `equippedMarkProblems(catalogue, samples)`: for each sample state (a name and a
+  `GameState`) whose `equipped` names an item that a slot grid draws, it gives a line naming the sample, the item and the grid. Today
+  only Items' "Gear" list marks the equipped item, and it leaves out what a slot grid shows (ITEMS-16), so the mark is drawn
+  nowhere for that item. An equipped item no slot grid draws (a plain Gear list) and a state with nothing equipped give no line. The rule
+  names the page, not the pack: it changes when a slot grid draws the mark itself.
