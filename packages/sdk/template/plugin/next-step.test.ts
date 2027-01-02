@@ -1,5 +1,7 @@
-import type { Condition } from '@mabelguide/sdk';
-import { playAsNext, unseenRows } from '@mabelguide/sdk/testing';
+import fs from 'node:fs';
+import path from 'node:path';
+import { GameManifestSchema, type Condition } from '@mabelguide/sdk';
+import { labelsNamingUnseen, playAsNext, storySamples, unseenRows } from '@mabelguide/sdk/testing';
 import { describe, expect, it } from 'vitest';
 import plugin from './live.js';
 
@@ -96,5 +98,43 @@ it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
     '%s: no row stays Not seen yet once everything is done',
     (_id, catalogue) => {
         expect(unseenRows(catalogue)).toEqual([]);
+    },
+);
+
+/*
+ * Places a pack's choices stand for that its committed registry has no name for (the towns of a map
+ * built on the player's PC), by pack id: the place's id and its name, as the registry would have it.
+ * Without a name the check has no place to hold a label against, and refuses the pack.
+ */
+const PLACES_GIVEN: Record<string, Record<string, { name: string }>> = {};
+
+/*
+ * Names a choice or a tab may say from the start, by pack id: the name, and why ("the manual's first
+ * page names it"). Each one is a reviewed exception, never a way to quiet the check.
+ */
+const ALLOWED_NAMES: Record<string, Record<string, string>> = {};
+
+/** The game's places, where its registry is committed: none for maps built on the player's PC. */
+function placesOf(id: string) {
+    const file = path.join(import.meta.dirname, 'registry/games', id, 'manifest.json');
+    const committed = fs.existsSync(file)
+        ? GameManifestSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).locations
+        : {};
+    return { ...committed, ...PLACES_GIVEN[id] };
+}
+
+/*
+ * A choice above a list in Ref ("Arl to Besk", over the enemies) and a tab of Ref are drawn as the pack
+ * wrote them, at every spoiler level, so none may name a town or a person before the story does. Ask
+ * it of your real saves too, with the places they have not visited: the steps played here set only
+ * what they ask for. A name the manual or the opening gives goes in `allowedNames`.
+ */
+it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
+    '%s: no choice above a list, and no tab of Ref, names what is still to come',
+    (id, catalogue) => {
+        const samples = storySamples(catalogue, placesOf(id));
+        expect(samples.length).toBeGreaterThan(0);
+        const allowedNames = Object.keys(ALLOWED_NAMES[id] ?? {});
+        expect(labelsNamingUnseen(catalogue, samples, { allowedNames }).problems).toEqual([]);
     },
 );
