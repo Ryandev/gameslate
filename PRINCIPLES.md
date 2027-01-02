@@ -93,20 +93,19 @@ or keys in notes.
 - It does go online for these, and only these:
   - **Plugins you install.** The zip, from GitHub for the plugins we list
     ([SETTINGS-91](docs/specs/settings.md)), or from the address you typed for one you add by
-    address; and, for those, later checks for a newer version at that address.
+    address.
   - **Files a plugin pins.** A plugin can name files to fetch for building maps. Mabel fetches
     them and refuses any that don't match the fingerprint the plugin gave.
   - **A guide site you save.** The PC asks that site once whether it can be shown inside
     Mabel, and keeps its small icon ([GUIDES-10 and 12](docs/specs/guides.md)).
-  - **Mabel's own updates** (the Windows tester build): only the release files on
-    GitHub, with a signature check ([UPDATES-10](docs/specs/updates.md)).
-  - **Each installed plugin's own page, once a day.** A plugin of ours is asked for its newest
-    `manifest.json` at its repository on GitHub, a plugin you added by address at that address;
-    a GET with no query, cookie or body, a minute after Mabel starts (when the last check was over
-    a day ago) and every 24 hours after, and a newer zip only when one is found
-    ([PLUGINS-97, 98 and 100](docs/specs/plugins-separate.md)). The same switch as below turns it off.
-    Nothing else goes with it. Mabel asks for no signed list of plugins any more
-    ([PLUGINS-107](docs/specs/plugins-separate.md)).
+  - **Updates,** on from the first start, with one switch to turn them off (Settings → Updates).
+    About once a day, Mabel asks GitHub for its own newest release, and for each plugin's newest
+    version at its page on GitHub, or at the address you added it by. It downloads only what is newer.
+    Mabel's own release is checked against our signing key, a plugin against the fingerprint published
+    with it. On Linux, a new Mabel may also fetch a newer Node from nodejs.org, checked against the
+    signed release ([UPDATES-10](docs/specs/updates.md),
+    [LINUXINSTALL-60 and 73](docs/specs/linux-install.md),
+    [PLUGINS-97, 98 and 100](docs/specs/plugins-separate.md)).
 - These requests tell GitHub, or the site, your address and that you asked. They carry nothing
   about your games.
 - Held in part by a test: [PRINCIPLES-05](docs/specs/principles.md) fails when the code gains a

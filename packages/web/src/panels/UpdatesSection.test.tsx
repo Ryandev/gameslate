@@ -17,6 +17,7 @@ import { renderHook } from '../testing/renderHook.js';
 import { heldPc } from '../testing/heldPc.js';
 import { REFUSAL_WORDS, updateBadge } from '../connection/updates.js';
 import { mabelPart } from '../connection/updates-mabel.js';
+import { parseNotes, plainText } from '../../../../tools/release-notes.mjs';
 import { UNPAIRED_NOTE } from './pairing-notes.js';
 import {
     PLUGINS_SWITCH_UNREAD,
@@ -136,6 +137,15 @@ const lines = (r: { container: HTMLElement }) =>
     [...r.container.querySelectorAll('.update-lines > p')].map(p => p.textContent);
 
 afterEach(() => vi.unstubAllGlobals());
+
+/* the notes: their button, and what stands under it, each with the element it is drawn as */
+type Drawn = { container: HTMLElement };
+const notesButton = (drawn: Drawn) =>
+    drawn.container.querySelector<HTMLButtonElement>('.update-notes button') ?? undefined;
+const drawnNotes = (drawn: Drawn) =>
+    [...drawn.container.querySelectorAll('.unpaired-answer :is(p, h4, li)')].map(
+        part => `${part.tagName} ${part.textContent}`,
+    );
 
 describe('UpdatesSection: the page', () => {
     it('UPDATES-40: one switch, Mabel whole, then Plugins, then Last checked, then Check now', () => {
@@ -257,25 +267,13 @@ describe('UpdatesSection: the page', () => {
     });
 
     it('UPDATES-19: notes show as text, a bullet mark is dropped, and no link or markup is made', () => {
+        const evil = '<a href="https://evil.example">Click</a><img src=x onerror=alert(1)>';
         const s = section(
-            mabel(
-                found(
-                    '2.7.0',
-                    '- <a href="https://evil.example">Click</a><img src=x onerror=alert(1)>\n\n* Second',
-                ),
-                {
-                    on: false,
-                },
-            ),
+            mabel(found('2.7.0', `${evil}\n\n${evil}:\n- ${evil}\n* Second`), { on: false }),
         );
+        s.click(notesButton(s));
         expect(s.container.querySelector('a, img')).toBeNull();
-        const items = [...s.container.querySelectorAll('.update-notes li')].map(
-            li => li.textContent,
-        );
-        expect(items).toEqual([
-            '<a href="https://evil.example">Click</a><img src=x onerror=alert(1)>',
-            'Second',
-        ]);
+        expect(drawnNotes(s)).toEqual([`P ${evil}`, `H4 ${evil}`, `LI ${evil}`, 'LI Second']);
     });
 
     it('UPDATES-19: every refusal and failure has its own words, and says nothing was installed', () => {
@@ -422,9 +420,7 @@ describe('UpdatesSection: the switch off (UPDATES-42)', () => {
     it('Check now found one: available, what is new, Install, and Install asks', () => {
         const s = section(mabel(found(), { on: false }));
         expect(lines(s)).toContain('Mabel 2.7.0 is available.');
-        expect(s.container.querySelector('.update-notes span')?.textContent).toBe(
-            "What's new in 2.7.0",
-        );
+        s.click(notesButton(s));
         expect(s.text()).toContain('Fixes the Map opening on the wrong floor.');
         expect(s.text()).toContain('Pairing a second phone no longer asks twice.');
         s.click(s.button('Install'));
@@ -771,12 +767,84 @@ describe('UpdatesSection: after an update (UPDATES-44)', () => {
                 mabel({ kind: 'up-to-date' }, { installed: '2.7.0', on, installedNotes: NOTES }),
             );
             expect(lines(s).slice(0, 2)).toEqual(['Mabel 2.7.0', 'Up to date.']);
-            expect(s.container.querySelector('.update-notes span')?.textContent).toBe(
-                "What's new in 2.7.0",
-            );
+            expect(notesButton(s)?.textContent).toBe("What's new in 2.7.0");
             expect(s.text()).not.toContain('It was');
             s.unmount();
         }
+    });
+
+    /* what a tag's message is made by (tools/release-page.mjs tag-message), from a release's own notes */
+    const RELEASED = plainText(parseNotes(fs.readFileSync('release-notes/2.7.0.md', 'utf8')));
+    it.each([
+        [
+            'after an update',
+            mabel({ kind: 'up-to-date' }, { installed: '2.7.0', installedNotes: RELEASED }),
+        ],
+        ['one available, the switch off', mabel(found('2.7.0', RELEASED), { on: false })],
+    ])(
+        'UPDATES-42, UPDATES-44: the notes are shut until their button is pressed, %s, and shut again by it',
+        (_when, data) => {
+            const s = section(data);
+            const button = notesButton(s);
+            expect(button?.getAttribute('aria-expanded')).toBe('false');
+            expect(drawnNotes(s)).toEqual([]);
+            expect(s.text()).not.toContain('Do this first');
+            s.click(button);
+            expect(button?.getAttribute('aria-expanded')).toBe('true');
+            const opened = s.container.querySelector('.unpaired-answer');
+            expect(opened?.id).toBe(button?.getAttribute('aria-controls'));
+            const drawn = drawnNotes(s);
+            expect(drawn[0]).toBe('P Mabel and its plugins keep themselves up to date.');
+            expect(drawn[1]).toMatch(/^P Do this first: /);
+            /* every line of the message, in its order, each once; an area's name without its colon */
+            const message = RELEASED.split('\n').filter(line => line !== '');
+            expect(drawn.slice(2)).toEqual(
+                message
+                    .slice(2)
+                    .map(line =>
+                        line.startsWith('- ') ? `LI ${line.slice(2)}` : `H4 ${line.slice(0, -1)}`,
+                    ),
+            );
+            expect(drawn.filter(line => line.startsWith('H4')).length).toBeGreaterThan(5);
+            s.click(button);
+            expect(drawnNotes(s)).toEqual([]);
+            expect(s.acts).toEqual([]);
+        },
+    );
+
+    it('UPDATES-44: a text of another form is shown line by line, and none is dropped', () => {
+        const text = 'Same.\r\nSame.\n  :\n- \n-dash\nA: b\n- one\nAfter\n- two';
+        const s = section(mabel({ kind: 'up-to-date' }, { installedNotes: text }));
+        s.click(notesButton(s));
+        expect(drawnNotes(s)).toEqual([
+            'P Same.',
+            'P Same.',
+            'P :',
+            'P -',
+            'P -dash',
+            'P A: b',
+            'LI one',
+            'P After',
+            'LI two',
+        ]);
+    });
+
+    it('UPDATES-44: stay open while the page asks the PC again, and a newer version starts shut', () => {
+        const at = (installed: string) => (
+            <UpdatesSection
+                mayChange
+                data={mabel({ kind: 'up-to-date' }, { installed, installedNotes: NOTES })}
+                error={null}
+                act={() => undefined}
+                plugins={[]}
+            />
+        );
+        const r = render(at('2.7.0'));
+        r.click(notesButton(r));
+        r.rerender(at('2.7.0'));
+        expect(drawnNotes(r)).toHaveLength(2);
+        r.rerender(at('2.8.0'));
+        expect(drawnNotes(r)).toEqual([]);
     });
 
     it('Linux: the updater’s "installed" for the version that runs is "Up to date." with its notes', () => {

@@ -12,6 +12,7 @@ import {
     type UpdaterView,
 } from '@mabelguide/sdk';
 import { FAILURE_WORDS, REFUSAL_WORDS, updateBadge, windowsFailureWords } from './updates.js';
+import { notesBlocks, type NotesBlock } from './update-notes.js';
 
 export interface Sentence {
     text: string;
@@ -31,7 +32,7 @@ export interface Primary {
 
 export interface MabelPart {
     sentences: Sentence[];
-    notes: { version: string; items: string[] } | null;
+    notes: { version: string; blocks: NotesBlock[] } | null;
     asks: readonly PluginAsk[];
     primary: Primary | null;
     /** the install line to run, with Copy (repair) */
@@ -39,14 +40,6 @@ export interface MabelPart {
     /** a check or an install is running: Check now waits */
     working: boolean;
     badge: string | undefined;
-}
-
-/** The release notes as bullets: lines of plain text, a leading bullet mark dropped. */
-export function bulletsOf(notes: string): string[] {
-    return notes
-        .split('\n')
-        .map(line => line.trim().replace(/^[-*•]\s+/, ''))
-        .filter(line => line !== '');
 }
 
 /** The install line of LINUXINSTALL-53, naming a release's tag; it installs the latest release whichever tag it names. */
@@ -86,14 +79,14 @@ function notesOf(view: UpdaterView, version: string): string {
 /* the switch off: the player reads what is new before deciding; on, never (UPDATES-41) */
 function notesShown(view: UpdaterView, version: string) {
     if (view.on) return null;
-    const items = bulletsOf(notesOf(view, version));
-    return items.length === 0 ? null : { version, items };
+    const blocks = notesBlocks(notesOf(view, version));
+    return blocks.length === 0 ? null : { version, blocks };
 }
 
 /** What is new in the version that runs: kept from the look that found it (UPDATES-44). */
 function installedNotes(view: UpdaterView) {
-    const items = bulletsOf(view.installedNotes ?? '');
-    return items.length === 0 ? null : { version: view.installed, items };
+    const blocks = notesBlocks(view.installedNotes ?? '');
+    return blocks.length === 0 ? null : { version: view.installed, blocks };
 }
 
 const install = (

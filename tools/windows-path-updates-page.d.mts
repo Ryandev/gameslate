@@ -29,6 +29,7 @@ export function saysNoUpdates(
     plugin: { name: string; from: string | undefined; to: string | undefined },
     words: string,
 ): string[];
+export const SHUT_NOTES: string;
 export function readUpdatesPage(doc: Document): UpdatesPageSeen | null;
 export interface VersionAhead {
     installed: string;

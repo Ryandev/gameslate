@@ -2,6 +2,7 @@
  * set up a game (SHELL-58, 59, 71, 76) and where to ask when stuck (SHELL-78). */
 import { useState } from 'react';
 import { DISCORD_URL } from '../settings/appConfig.js';
+import { MABEL_COMMAND } from '../settings/mabel-command.js';
 import { IconExternal } from '../icons.js';
 import { ChoiceRows } from '../panels/ChoiceRows.js';
 import { CopyButton } from '../panels/CopyButton.js';
@@ -11,7 +12,7 @@ import { useSetupAsk } from './SetupAsk.js';
 
 /** Steam's launch options for a game Mabel reads (SHELL-71): the daemon's `STEAM_LAUNCH_OPTION`
  * and docs/install-linux-manual.md say the same, and tests/steam-launch-option.test.ts holds them. */
-export const STEAM_LAUNCH_LINE = '~/.local/bin/mabel run -- %command%';
+export const STEAM_LAUNCH_LINE = `${MABEL_COMMAND} run -- %command%`;
 
 /* FIRSTRUN-31: where no Windows program is listed, what does work there; null elsewhere */
 const emulatorStep = (read: PcRead | undefined): string | null =>
@@ -20,7 +21,7 @@ const emulatorStep = (read: PcRead | undefined): string | null =>
         : null;
 
 /** What goes before a game's own command in a terminal (SHELL-84), for one that isn't in Steam. */
-export const OUTSIDE_STEAM_LINE = '~/.local/bin/mabel run --';
+export const OUTSIDE_STEAM_LINE = `${MABEL_COMMAND} run --`;
 
 type System = 'windows' | 'linux';
 

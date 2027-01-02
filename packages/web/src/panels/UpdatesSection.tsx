@@ -20,6 +20,7 @@ import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { CopyButton } from './CopyButton.js';
 import { OptionToggle } from './PanelChrome.js';
 import { InstalledRow } from './PluginRows.js';
+import { UpdateNotes } from './UpdateNotes.js';
 import { UNPAIRED_NOTE } from './pairing-notes.js';
 
 export type UpdateAction =
@@ -294,15 +295,11 @@ function MabelLines(props: {
             <Lines sentences={part.sentences} />
             {part.asks.length > 0 && <PluginAsks plugins={part.asks} />}
             {part.notes && (
-                <div className="update-notes">
-                    <span>What's new in {part.notes.version}</span>
-                    {/* plain text from the signed release, never markup (UPDATES-19) */}
-                    <ul>
-                        {part.notes.items.map(item => (
-                            <li key={item}>{item}</li>
-                        ))}
-                    </ul>
-                </div>
+                <UpdateNotes
+                    key={part.notes.version}
+                    version={part.notes.version}
+                    blocks={part.notes.blocks}
+                />
             )}
             {primary && props.mayChange && (
                 <div className="update-primary">

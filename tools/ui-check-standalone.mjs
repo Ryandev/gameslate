@@ -40,6 +40,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-now-card.mjs',
     'ui-check-header-signs.mjs',
     'ui-check-help.mjs',
+    'ui-check-update-notes.mjs',
     'ui-check-settings-shell.mjs',
     'ui-check-settings-popup.mjs',
     'ui-check-missions-pictures.mjs',

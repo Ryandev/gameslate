@@ -7,17 +7,17 @@ export const Whole = (props: { children: ReactNode }) => (
 );
 
 /** One question and, while it is open, its answer (PAIRING-134, SETTINGS-846): the unpaired page's
- * help and Settings' are drawn alike. */
+ * help and Settings' are drawn alike, and so is what's new in Settings → Updates (UPDATES-42). */
 export function HelpEntry(props: {
     question: string;
     open: boolean;
     onToggle: () => void;
     /** the heading level under the page's own title */
-    level: 2 | 4;
+    level: 2 | 3 | 4;
     children: ReactNode;
 }) {
     const answerId = useId();
-    const Heading = props.level === 2 ? 'h2' : 'h4';
+    const Heading = `h${props.level}` as const;
     return (
         <section>
             <Heading>

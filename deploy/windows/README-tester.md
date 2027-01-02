@@ -118,13 +118,13 @@ Updates
 -------
 - Updates are on unless you turn them off: Settings, Updates. While they are on, Mabel checks
   Mabel's own releases on GitHub once a day and installs a new build only when its
-  signature checks out, never while a game is being read (or at once, when you tap Install
-  now). Each check tells GitHub this laptop's internet address. A plugin update that asks to
+  signature checks out, never while a game is being read (or at once, when you tap
+  Install). Each check tells GitHub this laptop's internet address. A plugin update that asks to
   read more waits for your yes.
 - An update replaces the app folder in Mabel's folder only. The build before it is kept in
   update\previous. If the new build doesn't start, Mabel puts the build before it back by
-  itself, and Settings, Updates says "Mabel <version> didn't start, so the version before
-  it was put back." That version won't install by itself again; Install now tries it again.
+  itself, and Settings, Updates says "Mabel <version> didn't start, so Mabel <the one
+  before> was put back. It won't install by itself again." Try again tries it once more.
   Mabel.log says what happened.
 - To go back from an update that starts but doesn't work for you: turn Updates off, quit
   Mabel, rename app to app-broken and update\previous to app.

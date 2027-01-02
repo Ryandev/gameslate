@@ -3,10 +3,16 @@
 These are the manual steps for a Linux PC (x86-64), moved here from the README when it was
 rewritten for players (#313). The one-line install does all of this for you: in a terminal on the
 PC, run
-`curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/v2.6.0/deploy/linux/install.sh | sh`
+`curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/v2.7.0/deploy/linux/install.sh | sh`
 (it installs the latest release, and checks it before it runs anything:
-`docs/specs/linux-install.md`). These steps are for doing it by hand. The phone must be
-on the same network.
+`docs/specs/linux-install.md`). From Mabel 2.7.0 such an install keeps itself and its plugins up to
+date; one of 2.6.0 or older needs the line run once more first. Settings → Updates turns that off. To have it off
+from the start, end the line with `| sh -s -- --no-updates` in place of `| sh`. That also turns it off when it was
+on before, and Settings → Updates turns it on again.
+
+These steps are for doing it by hand, and an install by hand doesn't update Mabel itself: do them again for a
+newer release, or run the line, which goes in over it. Its plugins do update: for those to start off too, make an
+empty file, `~/.local/share/mabel/updates-start-off`, before the first start. The phone must be on the same network.
 
 1. Download `mabel-<version>.tar.gz` from the
    [releases](https://github.com/mabelguide/mabelguide/releases), check it against the `.sha256`
@@ -25,7 +31,7 @@ on the same network.
    `bin/ngc-mabel`, `bin/dreamcast-mabel`, `bin/ps3-mabel`,
    `bin/xbox360-mabel`) into `~/.local/bin`.
 4. Start it: `~/.local/bin/mabel daemon`. At first it answers only this PC
-   (`http://localhost:4310/`): to open it on your phone, run `mabel connect` (it opens that page with a
+   (`http://localhost:4310/`): to open it on your phone, run `~/.local/bin/mabel connect` (it opens that page with a
    code to scan), or turn on "Let other devices on this network connect" in its Settings → Share
    with another device, in a browser on this PC.
    `~/.local/bin/mabel status` then prints the link to open on your phone (`http://mabel-<pc>.local:4310/`),

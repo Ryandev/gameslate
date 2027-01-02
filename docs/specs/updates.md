@@ -666,8 +666,13 @@ have automatic updates on, but still show whats in the new version + an install 
   available." with **Try again**, never Install (the lead, 2027-01-02, #1544). A version found while the
   switch was off is no longer said once it is on: the next check installs it.
 - **UPDATES-42** **Switch off: the player decides.** Check now finding one says "Mabel 2.7.0 is available.", then
-  "What's new in 2.7.0" (its notes, each line a bullet, as plain text, UPDATES-19; none when empty), then
-  **Install**. Pressed, the sentence says where it is ("Mabel 2.7.0 is installing. This page comes back by itself."
+  "What's new in 2.7.0" (none when the notes are empty), then **Install**. What's new is a button that opens and shuts
+  the notes under it, a row like Help's (SETTINGS-846) and shut at first wherever it stands (UPDATES-44), so Install,
+  the plugins' part and Check now are in reach. Opened, they are plain text (UPDATES-19) in the form of the tag's message
+  (RELPAGE-11): its first line and "Do this first: …" are paragraphs, a line that is a name and a colon is a small
+  heading, without the colon, and "- " begins a bullet; any other line is a paragraph, so none is ever dropped. _(a walk of 2.7.0 on a
+  fresh Linux install, 2027-01-02: some 55 lines stood open, the headings among them drawn as bullets, over
+  "Needs your yes" and Check now)_ Pressed, the sentence says where it is ("Mabel 2.7.0 is installing. This page comes back by itself."
   with Install greyed; while the updater has not taken it yet, "Asking the updater…" beside the greyed Install).
   Where the switch went off while the updater fetched it (`switched-off`: nothing was installed), the page says
   just "Mabel 2.7.0 is available." with Install, and no sentence of its own.
@@ -692,7 +697,9 @@ have automatic updates on, but still show whats in the new version + an install 
   again." in place of its last sentence (the same for a failure inside Mabel); "The update couldn't be
   written to the disk. Press Check now to try again."
 - **UPDATES-44** After an update, under "Mabel 2.7.0" and "Up to date.", "What's new in 2.7.0" stands with
-  `installedNotes` (UPDATES-39), with the switch on or off, as plain text; with none the heading is left out.
+  `installedNotes` (UPDATES-39), with the switch on or off, the same button, shut at first (UPDATES-42); with none it is left
+  out. Shut, it asks nothing of a player who has just installed Mabel: the page can't tell them from one who updated,
+  and "Do this first" is for the latter (the same walk). It stays open while the page asks the PC again.
   "It was 2.6.0" is not said.
 - **UPDATES-45** **Plugins.** A line for what the PC sends: "2 updates install tomorrow." (switch on, each waiting a
   day, PLUGINS-101), "1 update needs your yes." with the plugin's row ("Needs your yes"), "N updates are available.", "1
