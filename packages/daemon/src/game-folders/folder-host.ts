@@ -80,13 +80,14 @@ function lstatOrNone(p: string): fs.Stats | undefined {
     }
 }
 
-/** `listOrNone` over the entries `entries` gives, for a look that holds them (SETTINGS-909). */
-export const listedFrom =
+/** `listOrNone` (the Windows rule lists through it too) over the entries `entries` gives, for a look that holds them (SETTINGS-909). */
+export const namesFromEntries =
     (entries: (dir: string) => readonly fs.Dirent[]) =>
     (dir: string): string[] | null => {
         try {
             return entries(dir).map(entry => entry.name);
         } catch (failure) {
+            // Reported: anything but "nothing there" is thrown as UnreadablePath.
             const code = codeOf(failure);
             if (code === 'ENOENT' || code === 'ENOTDIR') return null;
             throw new UnreadablePath(dir, code);

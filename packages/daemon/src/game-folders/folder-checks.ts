@@ -8,7 +8,7 @@ import {
     type Owner,
 } from './agreed-folders.js';
 import { askedOnce, diskOnce } from './folder-disk.js';
-import { listedFrom, listOrNone, realFolder, realFolderOnce } from './folder-host.js';
+import { namesFromEntries, listOrNone, realFolder, realFolderOnce } from './folder-host.js';
 import { resolvedFolder, type PcGameFolders } from './game-folders.js';
 import { judgeOffered, readableInputs, type ReadableInputs } from './input-folders.js';
 
@@ -124,7 +124,7 @@ function held(pc: PcGameFolders): Pick<PcGameFolders, 'disk' | 'host'> {
             : (folder: string) => pc.host.realFolder(folder);
     const names =
         pc.host.list === listOrNone
-            ? listedFrom(dir => disk.entries(dir))
+            ? namesFromEntries(dir => disk.entries(dir))
             : (folder: string) => pc.host.list(folder);
     return {
         disk,

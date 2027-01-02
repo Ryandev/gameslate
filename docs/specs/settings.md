@@ -2628,7 +2628,7 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   at all (the lead, #1305: that loss is accepted). _(#1134)_
 - **SETTINGS-909** One look follows each part of a path once and reads each folder once: two
   folders under the same parent ask the disk about the parent's parts once between them, and a
-  folder listed for a name and read for its entries is read once, not once by each. _(#1134: each
+  folder listed for a name and read for its entries is read once, not once by each (the Windows rule lists through the same call, so it too). _(#1134: each
   game folder was read twice, and every folder asked again about the parts above it)_
 - _SETTINGS-892 (not built: Windows, where a look already running notices the player's own folders moved, needs the stamp to ask Windows for them, `listing-looks.ts` `stamp`, #1134 item 3) A look under way on Windows is not given to a request made after the player's own folders moved._
 
