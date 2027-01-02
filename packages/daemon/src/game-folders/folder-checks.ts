@@ -8,6 +8,7 @@ import {
     type Owner,
 } from './agreed-folders.js';
 import { askedOnce, diskOnce } from './folder-disk.js';
+import { namesFromEntries, listOrNone, realFolder, realFolderOnce } from './folder-host.js';
 import { resolvedFolder, type PcGameFolders } from './game-folders.js';
 import { judgeOffered, readableInputs, type ReadableInputs } from './input-folders.js';
 
@@ -110,10 +111,27 @@ export const lookEveryTime = (pc: PcGameFolders): FolderChecksAt => ({
  * one go; whatever decides something later asks the disk afresh. */
 export const seenOnce = (pc: PcGameFolders): PcGameFolders => ({
     ...pc,
-    disk: diskOnce(pc.disk),
-    host: {
-        ...pc.host,
-        realFolder: askedOnce(folder => pc.host.realFolder(folder)),
-        list: askedOnce(folder => pc.host.list(folder)),
-    },
+    ...held(pc),
 });
+
+/* the disk and host of one look: a system that follows and lists with the plain disk is asked
+ * once for each part of a path and each folder's entries, for both to share (SETTINGS-909) */
+function held(pc: PcGameFolders): Pick<PcGameFolders, 'disk' | 'host'> {
+    const disk = diskOnce(pc.disk);
+    const follow =
+        pc.host.realFolder === realFolder
+            ? realFolderOnce()
+            : (folder: string) => pc.host.realFolder(folder);
+    const names =
+        pc.host.list === listOrNone
+            ? namesFromEntries(dir => disk.entries(dir))
+            : (folder: string) => pc.host.list(folder);
+    return {
+        disk,
+        host: {
+            ...pc.host,
+            realFolder: askedOnce(folder => follow(folder)),
+            list: askedOnce(folder => names(folder)),
+        },
+    };
+}
