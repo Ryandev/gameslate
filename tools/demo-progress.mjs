@@ -292,7 +292,7 @@ export function writeProgress(root, text) {
  * The demo's progress for its `parts`, by what the environment says: on the PC written down for the
  * runner, elsewhere kept nowhere. Says what this run keeps, or why nothing.
  */
-export function progressHere(root, parts, webkit) {
+export function progressHere(root, parts, webkit, signals) {
     const kept = readKept();
     const progress = demoProgress({
         parts: parts.map(({ name }) => name),
@@ -302,7 +302,10 @@ export function progressHere(root, parts, webkit) {
         write: text => kept && writeProgress(root, text),
         say: line => kept && console.log(line),
     });
-    if (kept)
+    /* with the run's `signals` (DEMO-86) the daemons are stopped before this record is closed, and the code is the
+     * same 143; on its own, as before */
+    if (kept && signals !== undefined) signals.add(() => progress.stop());
+    else if (kept)
         process.on('SIGTERM', () => {
             progress.stop();
             process.exit(143);

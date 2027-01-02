@@ -33,6 +33,7 @@ import {
 import { doomFrame } from './demo-frame-doom.mjs';
 import { wwFrame } from './demo-frame-wind-waker.mjs';
 import { SOH_FLAG_SETS } from './demo-save-soh.mjs';
+import { stopOnSignals } from './stop-on-signals.mjs';
 
 /* SIGUSR2 holds the demo at one moment (HOLD_T: in the Water Temple the arrow stands clear of
  * every pin, so no label hides behind it) until the next SIGUSR2, so the approved
@@ -98,14 +99,9 @@ const cleanup = () => {
         /* Best effort: a leftover temp dir is harmless. */
     }
 };
-process.on('SIGINT', () => {
-    cleanup();
-    process.exit(0);
-});
-process.on('SIGTERM', () => {
-    cleanup();
-    process.exit(0);
-});
+/* killed: the daemon and the temporary home go, and the code is the shell's for the signal, never 0 (DEMO-87) */
+const signals = stopOnSignals();
+signals.add(cleanup);
 
 /* Room for a loaded machine: the daemon opens every plugin before it listens, 9 s of a 12 s start
  * with twelve of them on a quiet laptop, and three demos of one run passed 30 s (2026-12-29). */

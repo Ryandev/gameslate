@@ -31,6 +31,7 @@ import {
     parseSmapsRollup,
     summaryTable,
 } from './measure-daemon-lib.mjs';
+import { stopOnSignals } from './stop-on-signals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROBE = path.join(ROOT, 'tools/measure-daemon-probe.mjs');
@@ -194,10 +195,21 @@ function report({ opts, ids, games, samples, errors }) {
         });
 }
 
+/* SIGTERM to the child this tool started, and the wait for it to end; nothing when it already has */
+async function stopped(child) {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    const ended = new Promise(resolve => child.once('exit', resolve));
+    child.kill('SIGTERM');
+    await ended;
+}
+
 async function main() {
     const opts = options(process.argv.slice(2));
     if (opts.each) return eachPlugin(opts.bundle, opts.nodeArgs);
+    /* killed, it stops the daemon it started and removes its folder, and ends with the shell's code (DEMO-88) */
+    const signals = stopOnSignals();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-measure-'));
+    signals.add(() => fs.rmSync(home, { recursive: true, force: true }));
     const config = path.join(home, '.config/mabel');
     fs.mkdirSync(config, { recursive: true, mode: 0o700 });
     const { dir, ids, games } = pluginsFolder(home, opts.plugins);
@@ -216,6 +228,8 @@ async function main() {
             stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
         },
     );
+    const stopChild = () => stopped(child);
+    signals.add(stopChild);
     let errors = '';
     child.stderr.on('data', text => (errors = (errors + text).slice(-4000)));
     const samples = [];
@@ -261,11 +275,9 @@ async function main() {
             }
         }
     } finally {
-        if (child.exitCode === null) {
-            child.kill('SIGTERM');
-            await new Promise(resolve => child.once('exit', resolve));
-        }
+        await stopChild();
         fs.rmSync(home, { recursive: true, force: true });
+        signals.remove();
     }
     report({ opts, ids, games, samples, errors });
 }

@@ -386,6 +386,7 @@ export function gameParts(
         expect,
         startDaemon = startOpenDaemon,
         pagesOf = pagesIn,
+        signals,
     },
 ) {
     return plugins.flatMap(({ id: plugin, games }) => {
@@ -402,15 +403,31 @@ export function gameParts(
                     ['webkit', safari],
                 ]);
                 const fresh = async () => {
-                    const demo = await startDaemon({ root, plugin, port: await nextPort() });
+                    /* a tool killed while this daemon is starting or up stops it and removes its folder (DEMO-86) */
+                    let drop = () => {};
+                    const demo = await startDaemon({
+                        root,
+                        plugin,
+                        port: await nextPort(),
+                        onStarting: stop => {
+                            drop = signals?.add(stop) ?? drop;
+                        },
+                    });
+                    const stopped = {
+                        ...demo,
+                        async stop() {
+                            drop();
+                            await demo.stop();
+                        },
+                    };
                     try {
                         await pages.claim(demo.url);
                     } catch (err) {
-                        await demo.stop();
+                        await stopped.stop();
                         throw err;
                     }
                     /* each problem of Mabel's list is told once, with the game it came in */
-                    return { demo, toldOf: new Set() };
+                    return { demo: stopped, toldOf: new Set() };
                 };
                 try {
                     await openInTurn(mine, { plugin, fresh, pages, expect });

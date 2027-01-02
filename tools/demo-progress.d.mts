@@ -57,5 +57,6 @@ export function progressHere(
     root: string,
     parts: readonly DemoPart[],
     webkit: WebkitUse,
+    signals?: { add(stop: () => Promise<void> | void): () => void },
 ): DemoProgress;
 export function writeProgress(root: string, text: string): void;

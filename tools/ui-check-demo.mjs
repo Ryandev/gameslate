@@ -85,6 +85,7 @@ import { progressHere, watchWebkit } from './demo-progress.mjs';
 import { reach, reachedBy } from './demo-reach.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { watchPage } from './demo-page-errors.mjs';
+import { stopOnSignals } from './stop-on-signals.mjs';
 import { gameParts, openedLines, pluginsToOpen, TWICE } from './ui-check-every-game.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
 import { checkNoGuide } from './ui-check-missions-no-guide.mjs';
@@ -432,14 +433,16 @@ async function checkShellPart(browser, demo, at) {
 }
 
 /* the run's own plugins' games (#1552); a run over some games is asked about those alone */
+const signals = stopOnSignals();
+const every = { root: ROOT, launch, chromium, safari: safari.raw, nextPort, expect, signals };
 const toOpen = process.env.MABEL_DEMO_GAMES ? [] : pluginsToOpen(ROOT);
 const everyPart = [
     part(SHELL_PART, games[0], checkShellPart),
     ...games.map(game => part(game, game, checkGamePart)),
-    ...gameParts(toOpen, { root: ROOT, launch, chromium, safari: safari.raw, nextPort, expect }),
+    ...gameParts(toOpen, every),
 ];
 /* on the PC, what a run that the connection cuts off leaves to the next (REMOTE-36); nothing here */
-const progress = progressHere(ROOT, everyPart, webkitUse);
+const progress = progressHere(ROOT, everyPart, webkitUse, signals);
 const parts = everyPart.filter(p => !progress.kept.includes(p.name)).map(progress.part);
 const atOnce = partsAtOnce();
 console.log(`ui:demo: ${parts.length} parts, ${atOnce} at once`);

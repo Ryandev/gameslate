@@ -340,6 +340,18 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-85** A demo over some games (`MABEL_DEMO_GAMES`) stops at once, before it waits for the machine,
   when it names one no built plugin lists, naming it and the ids there are. _(2027-01-01: `oot` for
   `ship-of-harkinian` failed 20 minutes later, in checks that had nothing to do with it)_
+- **DEMO-86** **`yarn ui:demo`, ended by SIGINT (Ctrl-C), SIGTERM or SIGHUP, leaves none of the daemons its game parts
+  started** (#1620): each is stopped, its port freed and its temporary folder removed, and the run ends with the shell's
+  code for the signal (130, 143, 129), never 0. It uses `tools/stop-on-signals.mjs`, as `pack-show` does (PACKSHOW-22),
+  and the record a run on the gaming PC keeps (REMOTE-36) is closed after the daemons, with the same 143. A run not
+  signalled does what it did. A test runs a stand-in tool that makes the same calls (`gameParts` with the real
+  `startOpenDaemon`), kills it with each signal, and holds that no daemon, open port or folder is left.
+- **DEMO-87** **`yarn demo`, ended by SIGINT, SIGTERM or SIGHUP, stops its daemon and removes its temporary folder**
+  and ends with 130, 143 or 129 (it ended with 0 on SIGINT and SIGTERM, and did nothing on SIGHUP). A test runs the
+  real script over a stand-in daemon and kills it with each signal.
+- **DEMO-88** **`tools/measure-daemon.mjs`, ended by SIGINT, SIGTERM or SIGHUP, stops the daemon it started and removes
+  its temporary folder**, and ends with 130, 143 or 129. A test runs the real tool over a stand-in bundle and kills it
+  with each signal.
 - **DEMO-74** A ui-check never goes on in silence past a click or an opened page that failed; a wait
   may, where the next line judges what it waited for. _(#914: a renamed button cost every run two
   minutes and hid that the check no longer ran)_ What a press brings is waited for by what shows it has
