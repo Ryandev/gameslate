@@ -33,6 +33,7 @@ const FILE_NAME = /\b[A-Za-z][\w-]+\.(?:ts|tsx|mjs|cjs|json|md|yml|yaml)\b/i;
 /** The prefixes of `docs/specs`' criterion ids (a test holds this list to the specs): a game's name
  * with a number (DK64-2, PS-2) is not one. */
 export const SPEC_PREFIXES = [
+    'ACHIEVE',
     'ASSETS',
     'AUDIT',
     'BRAND',

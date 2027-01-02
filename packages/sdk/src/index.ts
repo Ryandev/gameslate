@@ -14,6 +14,8 @@ export * from './map/room-things.js';
 export * from './logic.js';
 export * from './condition.js';
 export * from './catalogue/catalogue.js';
+export * from './catalogue/achievements.js';
+export * from './catalogue/achievement-changes.js';
 export * from './catalogue/resolve-named-conditions.js';
 export * from './count-repeats.js';
 export * from './counter-opens.js';

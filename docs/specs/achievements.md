@@ -1,9 +1,10 @@
 # Achievements: what a game's list asks, from the save alone (#1172)
 
-Spec only: nothing here is built. Each criterion is in italics with "(not built)" after its id, as
+Built so far: ACHIEVE-01 to ACHIEVE-07, the list's format in the sdk (no screen yet). Every other
+criterion is in italics with "(not built)" after its id, as
 [README.md](README.md) asks; building it makes it bold, with its test, in the same pull request. Ids
-are `ACHIEVE-01` onward (take the next with `yarn spec:next-id ACHIEVE`). The first bold one also
-puts `ACHIEVE` into `SPEC_PREFIXES`.
+are `ACHIEVE-01` onward (take the next with `yarn spec:next-id ACHIEVE`). `ACHIEVE` is in
+`SPEC_PREFIXES`.
 
 **Agreed by the maintainer, 2026-12-31** ("achievements look ok. Perhaps we just need to split the
 achievements in the list from the ones we can track for the user & the ones we cannot"), from a
@@ -39,12 +40,14 @@ done or passed, makes an achievement unreachable in that playthrough.
 
 ## The contract (`packages/sdk/src/catalogue/`, a new `achievements.ts`)
 
-- _ACHIEVE-01 (not built: #1172) A pack's catalogue may hold `achievements`: a list. Each has an
-  `id` (the catalogue's id rule), a `title` and a `description` (plain text, ACHIEVE-21). Absent or
-  empty, the pack has no list: no tab (ACHIEVE-08) and nothing else changes; a pack with no list
+- **ACHIEVE-01** A pack's catalogue may hold `achievements`: an object with `entries` (the list),
+  beside the list's own `credit`, `offWhen` and `offWhy`. Each entry has an
+  `id` (the catalogue's id rule, up to 100 characters), a `title` and a `description` (plain text,
+  ACHIEVE-21). `achievements` absent, or its `entries` empty (a bare `[]` is read as that),
+  means the pack has no list: no tab (ACHIEVE-08) and nothing else changes; a pack with no list
   validates exactly as before. Held by: an sdk catalogue test, `achievements.test.ts` beside the
-  schema._
-- _ACHIEVE-02 (not built: #1172) Each achievement may also hold: `follow`, how the save shows it
+  schema.
+- **ACHIEVE-02** Each achievement may also hold: `follow`, how the save shows it
   (ACHIEVE-03); `place`, a map pin and its map (ACHIEVE-29); `enemy`, the id of the Ref entry (the enemy's page) it is
   about; `easyToMiss`, a yes/no (absent is no); `safe`, a yes/no that its words hide nothing (absent is
   no, ACHIEVE-18); `closesAfter`, the id of the walkthrough step after which the chance closes
@@ -53,33 +56,40 @@ done or passed, makes an achievement unreachable in that playthrough.
   (ACHIEVE-34); and `note` (ACHIEVE-35). The list itself may hold `offWhen` and `offWhy`
   (ACHIEVE-37) beside `credit`. No other field is allowed: a field the contract
   doesn't name fails the pack check, so a trigger, a badge picture or an address can't come in
-  beside the words. Held by: the same test (an unknown field fails the strict schema)._
-- _ACHIEVE-03 (not built: #1172) `follow` is what makes an achievement followable: it holds the
+  beside the words. Held by: the same test (an unknown field fails the strict schema: on an achievement, a thing of a
+  list, a place, `closes`, the credit and the list). An id of any kind (`id`, `enemy`, `closesAfter`,
+  a counter, a place's `pinId` and `locationId`) is the id rule and up to 100 characters, so a URL or
+  a megabyte of text is refused.
+- **ACHIEVE-03** `follow` is what makes an achievement followable: it holds the
   items, marks or counters the pack already reads that show it met, written as the pack's own
   conditions (the missions' `Condition`, evaluated by the sdk's `evaluate`), in one of the three
   shapes of ACHIEVE-30, and names what is left in the player's words, each thing still to get
   resolved from the save. Absent means "Mabel can't follow it" (ACHIEVE-12), and then `whyNot` is
   required (ACHIEVE-34). An empty `follow`, or one of no shape of ACHIEVE-30, fails the pack check. Held by: the same test, and a
-  table test of `evaluate` over the links._
-- _ACHIEVE-04 (not built: #1172) The list may carry one `credit`: who the words come from
-  (`RetroAchievements`, only where the list was taken from them) and the date taken
-  (`YYYY-MM-DD`). A list taken from RetroAchievements without both fails the pack check; a list we
-  wrote ourselves carries none. The credit shows on the tab (ACHIEVE-08) as plain text, and in the
-  plugin's credits (SETTINGS-53). Held by: the same test, and a web test of the credit line._
-- _ACHIEVE-05 (not built: #1172) The `follow` links are written from the achievement's description
+  table test of `evaluate` over the conditions `followConditions` gives for each of the three
+  shapes (a `number`'s is its counter at or above its target).
+- **ACHIEVE-04** The list may carry one `credit`: who the words come from
+  (`from`: `RetroAchievements`, only where the list was taken from them) and the date taken
+  (`date`: `YYYY-MM-DD`, a real day). A list taken from RetroAchievements without both fails the pack check; a list we
+  wrote ourselves carries none. Held by: the same test. _(Its showing on the tab, as plain text,
+  and in the plugin's credits, SETTINGS-53, is not built: a web test of the credit line, under
+  ACHIEVE-08.)_
+- **ACHIEVE-05** The `follow` links are written from the achievement's description
   and our own data, never from RetroAchievements' conditions: nobody working on a list fetches or
   opens those, nor the code notes (`data-licensing.md`, "Achievement lists: a clean room"). A link names the pack's ids, never an address. Badge pictures are never in a list (no field takes one: ACHIEVE-02). Held by: the
-  strict schema (ACHIEVE-02), a line in the `review-data-licensing` lens, and that rule._
-- _ACHIEVE-06 (not built: #1172) When a list changes, the release check compares only ids,
+  strict schema (ACHIEVE-02), a line in the `review-data-licensing` lens, and that rule.
+- **ACHIEVE-06** When a list changes, the release check compares only ids,
   titles, descriptions and the credit's date against the version released before, and names each
   that was added, removed or reworded. A change to a link, a place or a flag is checked by the
   pack's own tests, not by this comparison, so a "refreshed" list can't carry anything else along.
-  Held by: a tool test over two made-up lists, one with a link changed alone reporting nothing._
-- _ACHIEVE-07 (not built: #1172) The pack check reports an achievement whose `follow` names an
-  item, mark or counter the pack doesn't have, a `place` of the wrong shape (ACHIEVE-29) or, where the pin is in the pack's own registry, not a pin of it,
-  an `enemy` that is not a Ref entry, a `closesAfter` that is not a walkthrough step, and two
+  Held by: a test of the comparison (`compareAchievementLists`) over two made-up lists, one with a link changed alone reporting nothing.
+- **ACHIEVE-07** The pack check reports an achievement whose `follow` names an
+  item, mark or counter the pack doesn't have, a `place` of the wrong shape (ACHIEVE-29) or, where the pin is in the pack's own registry, not a pin of it
+  (the pack's own test passes its maps' pins to `achievementPlaceProblems`, as for a mission's,
+  MISSIONS-57),
+  an `enemy` that is not a Ref entry (the item guide's entries are not Ref entries), a `closesAfter` that is not a walkthrough step, and two
   achievements with one id. Held by: the pack check's test, one case per refusal, on made-up
-  packs._
+  packs.
 
 ## The tab (`packages/web/src/panels/MissionsPanel.tsx`)
 
@@ -235,7 +245,7 @@ or a link. The number in brackets is the lead's item.
 - _ACHIEVE-21 (not built: #1172) The list's text is the plugin's, so hostile: it is drawn as plain
   text, never as markup or a link, under the shown-text rules of the plugin credits (SETTINGS-53):
   a title up to 120 characters, a description up to 320, each trimmed, not empty, with no control,
-  bidi or zero-width character. The pack check refuses a list that breaks them; the web re-checks
+  bidi or zero-width character, no line or paragraph separator and no lone surrogate. The pack check refuses a list that breaks them; the web re-checks
   one achievement at a time, so a bad row is left out and the rest still show. The list's text
   never goes into a problem report (REPORTS-), and a pin or enemy link is checked against the
   catalogue before it opens anything (ACHIEVE-07). Held by: a table test of each refused character,

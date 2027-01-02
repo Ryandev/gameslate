@@ -3,6 +3,7 @@ import type { Condition } from '../condition.js';
 import { collectReferences } from '../condition.js';
 import { guideConditionSites, guideSections } from '../guide.js';
 import { rowPinSites } from '../row-pins.js';
+import { achievementSites } from './achievements.js';
 
 /* Every place a catalogue holds a condition, labelled for the pack check's messages. */
 
@@ -93,6 +94,7 @@ export function conditionSites(cat: Catalogue): Site[] {
         ...revealSites(cat),
         ...manualSites(cat),
         ...slotSites(cat),
+        ...achievementSites(cat.achievements),
         ...Object.entries(cat.conditions ?? {}).map(([name, cond]): Site => [
             `condition ${name}`,
             cond,
