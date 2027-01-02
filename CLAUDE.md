@@ -112,6 +112,8 @@ When you produce wrong output and the user catches it, don't just apologise. Fin
 cause, then propose a permanent fix: a rule in `.claude/rules/`, a test, or a doc. Ask whether
 to commit it now. Every failure should leave the project better.
 
+The steps, and the slips so far with their guards, are `.claude/rules/self-improvement.md`: "I should have" is a request for a guard, written the same turn.
+
 The same holds for every bug or slip you or an agent find, not only those the maintainer
 catches: a review finding, a check that passed on broken code, a stale premise, a wrong claim
 relayed. Ask why it happened and whether that kind can be stopped from recurring, cheapest

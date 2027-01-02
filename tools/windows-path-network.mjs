@@ -7,7 +7,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GITHUB_HERE, LATEST_FILE } from './windows-path-github.mjs';
+import { GITHUB_HERE, LATEST_FILE, requestsIn } from './windows-path-github.mjs';
 import { waitFor } from './windows-path-mabel.mjs';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
@@ -101,12 +101,9 @@ export async function githubHere(folder) {
     return {
         releases,
         authority,
-        requests: () =>
-            fs
-                .readFileSync(log, 'utf8')
-                .split('\n')
-                .filter(line => line !== '')
-                .map(line => JSON.parse(line)),
+        requests: () => requestsIn(fs.readFileSync(log, 'utf8')),
+        /* with each answer, for whoever reads a failed run */
+        lastNotes: count => fs.readFileSync(log, 'utf8').trim().split('\n').slice(-count),
         release: version => fs.writeFileSync(path.join(releases, LATEST_FILE), version),
         stop: () => {
             server.kill();

@@ -193,14 +193,19 @@ const TYPES = {
 };
 /* below a folder, as GitHub Pages serves it: at the root an address one folder too high still finds its file */
 const BELOW = '/mabel';
-/** A built site on a port of its own, at `siteUrl`. */
-export function serveFolder(root) {
+/** A built site on a port of its own, at `siteUrl`: below a folder, or at the root with `below` ''. */
+export function serveFolder(root, below = BELOW) {
     const server = http.createServer((req, res) => {
         const asked = new URL(req.url ?? '/', 'http://x').pathname;
-        const rel = asked.startsWith(`${BELOW}/`) ? asked.slice(BELOW.length) : 'outside the site';
+        const rel = asked.startsWith(`${below}/`) ? asked.slice(below.length) : 'outside the site';
         const file = path.join(root, rel.endsWith('/') ? `${rel}index.html` : rel);
         if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
             res.writeHead(404).end();
+            return;
+        }
+        /* as Pages answers a folder's address without its last stroke */
+        if (fs.statSync(file).isDirectory()) {
+            res.writeHead(301, { location: `${asked}/` }).end();
             return;
         }
         const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
@@ -209,20 +214,25 @@ export function serveFolder(root) {
     return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-export const siteUrl = server => `http://127.0.0.1:${server.address().port}${BELOW}/`;
+export const siteUrl = (server, below = BELOW) =>
+    `http://127.0.0.1:${server.address().port}${below}/`;
 
-/* over a folder: every game page that has pictures */
+/** Every game page of a built site that has pictures. Beside their folders is a file, `/games` itself (SITE-59). */
+export const gamesWithPictures = folder =>
+    fs
+        .readdirSync(path.join(folder, 'games'), { withFileTypes: true })
+        .filter(entry => entry.isDirectory())
+        .map(entry => `games/${entry.name}/`)
+        .filter(at =>
+            /class="gal"/.test(fs.readFileSync(path.join(folder, at, 'index.html'), 'utf8')),
+        );
+
 async function main(folder) {
     const failures = [];
     const expect = (ok, said) => {
         if (!ok) failures.push(said);
     };
-    const games = fs
-        .readdirSync(path.join(folder, 'games'))
-        .map(g => `games/${g}/`)
-        .filter(g =>
-            /class="gal"/.test(fs.readFileSync(path.join(folder, g, 'index.html'), 'utf8')),
-        );
+    const games = gamesWithPictures(folder);
     const server = await serveFolder(folder);
     const base = siteUrl(server);
     try {

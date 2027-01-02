@@ -78,6 +78,11 @@ describe('PLUGINS-102: the Windows PC games keep a plugin at this Mabel’s pin'
         expect(cardOf(installer)?.updatesWithMabel).toBeUndefined();
     });
 
+    it('PLUGINS-102: the card of a plugin from the index says so, so the page shows no Update automatically', async () => {
+        const { reopen } = await installedAt(LINUX);
+        expect(cardOf(reopen())?.fromIndex).toBe(true);
+    });
+
     it('PLUGINS-102: on Windows a newer pin installs by itself when it asks for nothing new, with no request to the link', async () => {
         const { rig, publish, reopen } = await installedAt(WINDOWS);
         publish('1.1.0');

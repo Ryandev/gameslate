@@ -249,33 +249,50 @@ times_restarted() {
   restarts="$(service_says NRestarts)"
   case "$restarts" in '' | *[!0-9]*) echo 0 ;; *) echo "$restarts" ;; esac
 }
-# keeps_ending <times restarted before the wait>: no Mabel will answer, however long it is waited for. It
-# stays down, or it has ended twice: systemd starts one that ended again 3 s later, and one end may be chance
+# keeps_ending <times restarted before the wait>: one look at whether no Mabel will answer, however long it is
+# waited for; ENDING says how. It stays down, or it has ended twice: systemd starts one that ended again 3 s
+# later, and one end may be chance. Its auto-restart-queued is an end it has already counted
 keeps_ending() {
+  ENDING=''
   ended_before=$(($(times_restarted) - $1))
   case "$(service_says ActiveState) $(service_says SubState)" in
-    "failed "* | "inactive "*) return 0 ;;
-    *" auto-restart"*) ended_before=$((ended_before + 1)) ;;
+    "failed "* | "inactive "*) ENDING="ended, and systemd left it down" ;;
+    *" auto-restart") ended_before=$((ended_before + 1)) ;;
   esac
-  [ "$ended_before" -ge 2 ]
+  if [ -z "$ENDING" ] && [ "$ended_before" -ge 2 ]; then ENDING="ended by itself each time it was started"; fi
+  [ -n "$ENDING" ]
 }
+# far more than one round of the wait takes: the question's 12 s, the second between two, and what systemd is asked
+ROUND_SECONDS=30
 # wait_for_answer: fails when no Mabel answers, with NO_ANSWER saying why, and FELL set when it was not the time.
-# Asked once more after the time is up: a PC that slept meanwhile has used all of it
+# A round that took longer than ROUND_SECONDS was a PC that slept: the clock counts that, and Mabel gets it back.
+# What is over the limit is given back, not all of it, so that rounds that are only slow still come to an end.
+# An end is believed at the second look in a row that says so: for a moment while systemd starts Mabel again, one
+# end reads as two, or as left down
 wait_for_answer() {
   FELL=''
   NO_ANSWER="didn't answer within $WAIT_SECONDS seconds"
-  wait_until=$(($(seconds_up) + WAIT_SECONDS))
   restarted_before="$(times_restarted)"
+  seen_ending=''
+  this_round="$(seconds_up)"
+  wait_until=$((this_round + WAIT_SECONDS))
   while :; do
+    last_round="$this_round"
+    this_round="$(seconds_up)"
+    slept=$((this_round - last_round - ROUND_SECONDS))
+    [ "$slept" -le 0 ] || wait_until=$((wait_until + slept))
     last_try=''
-    [ "$(seconds_up)" -lt "$wait_until" ] || last_try=yes
+    [ "$this_round" -lt "$wait_until" ] || last_try=yes
     if mabel_answers; then return 0; fi
-    if keeps_ending "$restarted_before"; then
+    if ! keeps_ending "$restarted_before"; then seen_ending=''
+    elif [ -z "$seen_ending" ]; then seen_ending=yes
+    else
       FELL=yes
-      NO_ANSWER="ended by itself each time it was started"
+      NO_ANSWER="$ENDING"
       return 1
     fi
-    [ -z "$last_try" ] || return 1
+    # an end first seen at the last question gets its second look too
+    [ -z "$last_try" ] || [ -n "$seen_ending" ] || return 1
     sleep 1
   done
 }

@@ -80,6 +80,21 @@ describe('Mabel itself, by identity', () => {
         expect(match(process.pid)).toEqual({ refused: true });
     });
 
+    it('SETTINGS-104: a wrapper whose Node folder an update moved meanwhile is refused', () => {
+        for (const exe of [
+            '/home/user/.local/share/mabel/.old-12/node/bin/node',
+            '/home/user/.local/share/mabel/.old-12/node/bin/node (deleted)',
+        ]) {
+            const script = process.argv[1] ?? '?';
+            const args = ['node', '--max-semi-space-size=4', script, 'run', '--', 'emu', 'g.z64'];
+            table.set(904, { exe, args });
+            expect(match(904), exe).toEqual({ refused: true });
+            /* the same Node running something else is no Mabel */
+            table.set(905, { exe, args: [...args.slice(0, 2), '/x/other.mjs', ...args.slice(2)] });
+            expect(match(905).plugin, exe).toBe(game);
+        }
+    });
+
     it('SETTINGS-104: a game whose program is somewhere else is still matched', () => {
         table.set(903, { exe: '/usr/lib/wine/wine64-preloader', args: ['wine', 'game.exe'] });
         expect(match(903).plugin).toBe(game);

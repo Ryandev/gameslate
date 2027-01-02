@@ -3,6 +3,7 @@ import {
     evaluate,
     type ActorFacts,
     type ActorFilter,
+    type ActorFilterChoice,
     type GameState,
 } from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
@@ -25,6 +26,24 @@ export function drawnFilters(
 ): ActorFilter[] {
     const drawn = filters.filter(f => entries.some(e => (e.filters?.[f.id]?.length ?? 0) > 0));
     return [...drawn.filter(isPlaces), ...drawn.filter(f => !isPlaces(f))];
+}
+
+/**
+ * The filters without the choices whose every entry is absent until it may be named (QUEST-108): such a
+ * chip would tell of it, tapped or held by where the player stands. One nobody in the file has stays.
+ */
+export function withoutAbsentChoices(
+    filters: readonly ActorFilter[],
+    { inFile, present }: Record<'inFile' | 'present', readonly Pick<ActorFacts, 'filters'>[]>,
+): ActorFilter[] {
+    return filters.map(f => {
+        const has = (c: ActorFilterChoice) => (e: Pick<ActorFacts, 'filters'>) =>
+            e.filters?.[f.id]?.includes(c.id) === true;
+        return {
+            ...f,
+            choices: f.choices.filter(c => present.some(has(c)) || !inFile.some(has(c))),
+        };
+    });
 }
 
 /** Places come before the other kinds in the one row: All, the places, Bosses (QUEST-23). */

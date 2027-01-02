@@ -569,7 +569,8 @@ describe('a mark whose old install cannot be read', () => {
     });
 });
 
-describe('a slow start is not a failed one', () => {
+/* whole installs, each asking Mabel many times: room for a loaded machine, not a budget */
+describe('a slow start is not a failed one', { timeout: 120_000 }, () => {
     /* a clock that only the installer's own sleeps move, five seconds each: nothing is sat through */
     const START = 1000;
     const clockOf = (pc: Pc) => {
@@ -601,35 +602,27 @@ describe('a slow start is not a failed one', () => {
     const ended = (restarts: number) =>
         `ActiveState=activating\nSubState=auto-restart\nNRestarts=${restarts}\n`;
 
-    it(
-        'LINUXINSTALL-11, 57: one that needs 90 s to answer is installed',
-        { timeout: 120_000 },
-        async () => {
-            const { pc } = await readyToUpdate();
-            const clock = clockOf(pc);
-            const slow = build('1.4.0', { daemon: clock.answersAfter(90) });
-            const run = await pc.run(clock.env, [], updateLine(slow, unpackedNode(slow)));
-            expect(run.code, run.err).toBe(0);
-            expect(installed(pc)).toBe('1.4.0');
-            expect(clock.waited()).toBe(90);
-        },
-    );
+    it('LINUXINSTALL-11, 57: one that needs 90 s to answer is installed', async () => {
+        const { pc } = await readyToUpdate();
+        const clock = clockOf(pc);
+        const slow = build('1.4.0', { daemon: clock.answersAfter(90) });
+        const run = await pc.run(clock.env, [], updateLine(slow, unpackedNode(slow)));
+        expect(run.code, run.err).toBe(0);
+        expect(installed(pc)).toBe('1.4.0');
+        expect(clock.waited()).toBe(90);
+    });
 
-    it(
-        'LINUXINSTALL-57: one that runs and never answers is put back after 180 s, with code 16',
-        { timeout: 120_000 },
-        async () => {
-            const { pc } = await readyToUpdate();
-            const old = liveFiles(pc);
-            const clock = clockOf(pc);
-            const hangs = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
-            const run = await pc.run(clock.env, [], updateLine(hangs, unpackedNode(hangs)));
-            expect(run.code, run.err).toBe(16);
-            expect(run.err).toContain("didn't answer within 180 seconds");
-            expect(clock.waited()).toBe(180);
-            expect(liveFiles(pc)).toEqual(old);
-        },
-    );
+    it('LINUXINSTALL-57: one that runs and never answers is put back after 180 s, with code 16', async () => {
+        const { pc } = await readyToUpdate();
+        const old = liveFiles(pc);
+        const clock = clockOf(pc);
+        const hangs = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
+        const run = await pc.run(clock.env, [], updateLine(hangs, unpackedNode(hangs)));
+        expect(run.code, run.err).toBe(16);
+        expect(run.err).toContain("didn't answer within 180 seconds");
+        expect(clock.waited()).toBe(180);
+        expect(liveFiles(pc)).toEqual(old);
+    });
 
     it('LINUXINSTALL-57: one that ends each time it is started is put back long before, with code 15', async () => {
         const { pc } = await readyToUpdate();
@@ -640,11 +633,12 @@ describe('a slow start is not a failed one', () => {
         const run = await pc.run(clock.env, [], updateLine(crashes, unpackedNode(crashes)));
         expect(run.code, run.err).toBe(15);
         expect(run.err).toContain('ended by itself each time it was started');
-        expect(clock.waited()).toBe(15);
+        /* the third sleep is the second end, and the look after a fourth says so again */
+        expect(clock.waited()).toBe(20);
         expect(liveFiles(pc)).toEqual(old);
     });
 
-    it('LINUXINSTALL-57: one that systemd leaves down is put back at once', async () => {
+    it('LINUXINSTALL-57: one that systemd leaves down is put back at the second look, and it says so', async () => {
         const { pc } = await readyToUpdate();
         const clock = clockOf(pc);
         write(
@@ -654,17 +648,105 @@ describe('a slow start is not a failed one', () => {
         const down = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
         const run = await pc.run(clock.env, [], updateLine(down, unpackedNode(down)));
         expect(run.code, run.err).toBe(15);
-        expect(clock.waited()).toBe(0);
+        expect(run.err).toContain('ended, and systemd left it down');
+        expect(run.err).not.toContain('each time it was started');
+        expect(clock.waited()).toBe(5);
     });
 
-    it('LINUXINSTALL-57: one that ended once and answers on its second start is installed', async () => {
+    const state = (active: string, sub: string, restarts: number) =>
+        `ActiveState=${active}\nSubState=${sub}\nNRestarts=${restarts}\n`;
+    it.each([
+        ['', [ended(0), runs(1)]],
+        [', as its restart is queued', [ended(0), state('activating', 'auto-restart-queued', 1)]],
+        [
+            ', read as ended twice for a moment (systemd before 254)',
+            [ended(0), ended(1), state('activating', 'start', 1), runs(1)],
+        ],
+        [
+            ', read as down for a moment (systemd before 254)',
+            [ended(0), state('inactive', 'dead', 1), runs(1)],
+        ],
+    ])(
+        'LINUXINSTALL-57: one that ended once and answers on its second start is installed%s',
+        async (_when, states) => {
+            const { pc } = await readyToUpdate();
+            const clock = clockOf(pc);
+            serviceAfterSleeps(pc, states);
+            const second = build('1.4.0', { daemon: clock.answersAfter(30) });
+            const run = await pc.run(clock.env, [], updateLine(second, unpackedNode(second)));
+            expect(run.code, run.err).toBe(0);
+            expect(installed(pc)).toBe('1.4.0');
+        },
+    );
+
+    it('LINUXINSTALL-57: the restarts counted before this start are not ends of the new one', async () => {
         const { pc } = await readyToUpdate();
         const clock = clockOf(pc);
-        serviceAfterSleeps(pc, [ended(0), runs(1)]);
-        const second = build('1.4.0', { daemon: clock.answersAfter(20) });
+        write(path.join(pc.state, 'service-state'), runs(6));
+        serviceAfterSleeps(pc, [ended(6), runs(7)]);
+        const second = build('1.4.0', { daemon: clock.answersAfter(30) });
         const run = await pc.run(clock.env, [], updateLine(second, unpackedNode(second)));
         expect(run.code, run.err).toBe(0);
         expect(installed(pc)).toBe('1.4.0');
+    });
+
+    it('LINUXINSTALL-57: rounds that are only slow, 40 s each, still come to an end', async () => {
+        const { pc } = await readyToUpdate();
+        const clock = clockOf(pc);
+        /* 10 s of each round are given back: were it all 40, the wait would go on until this answers */
+        const late = build('1.4.0', { daemon: clock.answersAfter(600) });
+        const env = { ...clock.env, FAKE_SLEEP_IS: '40' };
+        const run = await pc.run(env, [], updateLine(late, unpackedNode(late)));
+        expect(run.code, run.err).toBe(16);
+        expect(clock.waited()).toBe(240);
+    });
+
+    /* the last question is asked after the 36th sleep of 5 s */
+    it.each([
+        ['and still there at a second look is an end', [state('failed', 'failed', 0)], 15],
+        ['and gone at a second look is none', [state('inactive', 'dead', 1), runs(1)], 16],
+    ])(
+        'LINUXINSTALL-57: an end first seen at the last question, %s',
+        async (_what, states, code) => {
+            const { pc } = await readyToUpdate();
+            const clock = clockOf(pc);
+            serviceAfterSleeps(pc, [...Array.from({ length: 35 }, () => runs(0)), ...states]);
+            const silent = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
+            const run = await pc.run(clock.env, [], updateLine(silent, unpackedNode(silent)));
+            expect(run.code, run.err).toBe(code);
+            expect(clock.waited()).toBe(185);
+        },
+    );
+
+    describe('on a PC that is put to sleep 30 s into the wait', () => {
+        const HOUR_S = 3600;
+        const sleepsAnHour = (pc: Pc) =>
+            write(
+                path.join(pc.state, 'on-sleep'),
+                `if [ "$up" -eq ${START + 25} ]; then echo "$((up + 5 + ${HOUR_S}))" > "$FAKE_STATE/uptime"; fi\n`,
+            );
+
+        it('LINUXINSTALL-11, 57: one that needs 30 s more once awake is installed', async () => {
+            const { pc } = await readyToUpdate();
+            const clock = clockOf(pc);
+            sleepsAnHour(pc);
+            const slow = build('1.4.0', { daemon: clock.answersAfter(HOUR_S + 60) });
+            const run = await pc.run(clock.env, [], updateLine(slow, unpackedNode(slow)));
+            expect(run.code, run.err).toBe(0);
+            expect(installed(pc)).toBe('1.4.0');
+        });
+
+        it('LINUXINSTALL-57: one that never answers is still put back', async () => {
+            const { pc } = await readyToUpdate();
+            const clock = clockOf(pc);
+            sleepsAnHour(pc);
+            const hangs = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
+            const run = await pc.run(clock.env, [], updateLine(hangs, unpackedNode(hangs)));
+            expect(run.code, run.err).toBe(16);
+            /* awake for its 180 s, less at most the one round the sleep fell in */
+            expect(clock.waited()).toBeLessThanOrEqual(HOUR_S + 180);
+            expect(clock.waited()).toBeGreaterThanOrEqual(HOUR_S + 150);
+        });
     });
 
     it('LINUXINSTALL-11: by hand, a first install that keeps ending says so, and where the log is', async () => {

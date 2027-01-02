@@ -62,7 +62,8 @@ Each is the maintainer's to overturn; the reasons are here so it is cheap to.
   (DEMO-08). It does not limit navigation (`top.location`, `window.open`), and Pages can't send
   `frame-ancestors`, so anyone may frame the page: both are accepted, since the page holds nothing
   to steal (see the next call).
-- **The shared github.io origin is accepted, with nothing stored on it.** A project site lives at
+- **The shared github.io origin was accepted, with nothing stored on it.** _(Since 2027-01-01 the site has a domain of its
+  own, SITE-57, which ends the sharing; what follows holds for the address before it.)_ A project site lives at
   `<owner>.github.io/mabel/`, an origin shared with every other Pages site of the account (and
   the root user site): `localStorage`, IndexedDB, and the CSP's `'self'` are shared with them, and
   the root site could register a service worker over the demo. The page therefore stores nothing

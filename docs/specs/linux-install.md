@@ -137,7 +137,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   The installer waits up to `MABEL_WAIT_SECONDS` (180) for `mabel status` to answer, and
   fails saying where to read the log when it doesn't. Mabel loads every plugin before it answers, which takes
   a slow PC about a minute. It waits no longer for a Mabel that can't answer: one that systemd leaves down, or
-  that has ended twice since it was started (systemd starts one that ended again after 3 s). (the lead, 2027-01-01)
+  that has ended twice since it was started (systemd starts one that ended again after 3 s), seen so at two looks
+  in a row. Of the time the PC sleeps, all but the first 30 s isn't counted. (the lead, 2027-01-01)
 - **LINUXINSTALL-12** It prints `mabel status`'s own links and, under them, a QR code for the
   "If that doesn't open" link: the PC's IP address, never a `.local` name, which Android doesn't
   resolve (`pairing.md`, PAIRING-36). The code is Settings' own encoder (`packages/web/src/qr.ts`,
@@ -445,11 +446,11 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   |---|---|---|
   | 0 | the release is installed and answers, even if its mark couldn't be removed | what was stopped half-way is put right, and a Mabel answers |
   | 10 | nothing was changed | there was nothing to put right |
-  | 11 | the old install is put back, and answers: the new one didn't go in | never |
+  | 11 | the old install is put back, and answers: the new one didn't go in or couldn't be started | never |
   | 12 | the old install couldn't be fully put back, now or by an earlier run (LINUXINSTALL-72) | the same |
   | 13 | another install is running | the same |
   | 14 | the files are right, the old install's or the same release's, and no Mabel answers | the same; a first install that was stopped is taken away, so none does |
-  | 15 | as 11, but the new Mabel was in and ended each time it was started (LINUXINSTALL-11) | never |
+  | 15 | as 11, but the new Mabel was in and ended each time it was started, or systemd left it down (LINUXINSTALL-11) | never |
   | 16 | as 11, but the new Mabel was in, ran and didn't answer in time | never |
 
   Mabel is asked on the port its service is set to (`MABEL_PORT` in an
@@ -525,10 +526,10 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | `game-running` | `version` | the switch's update waits: a game is being read |
   | `switched-off` | `version` | the switch was turned off while its update was fetched, or can't be read; nothing was installed |
   | `held` | `version` | it failed before, or was stopped twice, so the switch leaves it; a tap tries it |
-  | `put-back` | `version`, `why` | the old install is back. `failed`: the new one didn't go in; `crashed`: it ended each time it was started; `no-answer`: it ran and didn't answer in 180 s; `interrupted`: the PC stopped half-way |
+  | `put-back` | `version`, `why` | the old install is back. `failed`: the new one didn't go in or couldn't be started; `crashed`: it ended each time it was started, or systemd left it down; `no-answer`: it ran and didn't answer in 180 s; `interrupted`: the PC stopped half-way |
   | `half-installed` | `version` | the old install couldn't be fully put back: the next login tries again, and LINUXINSTALL-72's file says what to run |
   | `refused` | `reason`: UPDATES-19's list | a check failed; nothing was installed |
-  | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (Mabel doesn't answer: the switch asked whether a game is read, or the old install is back and silent, and then the switch doesn't try that version again), `internal` | it couldn't finish; nothing was installed |
+  | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (Mabel didn't say whether a game is read), `silent` (the old install is back and doesn't answer, code 14: the switch doesn't try that version again), `internal` | it couldn't finish; nothing was installed |
   | `off` | `reason`: `no-key`, `record-unreadable`, `not-a-release` (LINUXINSTALL-69) | this install can't update itself |
 
   A `working` left by a stop is closed by the unit at the next login or the next request, and so is an
@@ -556,9 +557,25 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 - **LINUXINSTALL-70** The installer puts the two units in place with the same care as
   `mabel.service` (LINUXINSTALL-33), and enables them once the new Mabel has answered. If that fails the
   install stands, and it says that this PC won't update itself. The uninstall commands take them away.
-- _LINUXINSTALL-71 (not built: the page, #1316) Settings → Updates on Linux shows LINUXINSTALL-74's answer in the
-  core's words: an update that waits for a game says it installs once the player stops playing, and a request that
-  wasn't picked up says "The updater on this PC didn't start". (the lead, 2027-01-01)_
+- **LINUXINSTALL-71** Settings → Updates on Linux (UPDATES-40 to 47) words `linux.result` and `linux.request`
+  with `status`, in the core's words, nothing shown that a download said:
+  - `request` `after-game` with the switch on (also the minute after a game): "Mabel 2.7.0 installs once you stop
+    playing." No notes, no Install. `waiting`: "Asking the updater…" (beside a greyed Install with the switch off).
+    `not-picked-up`: "The updater didn't start." and Try again.
+  - `working`: "Mabel 2.7.0 is installing. This page comes back by itself." (`checking`: "Checking…").
+    `game-running` and `failed` with `no-answer`, switch on: the installs-once sentence. `switched-off`: with the
+    switch off "Mabel 2.7.0 is available." and Install. `held`: "Mabel 2.7.0 didn't start, so Mabel 2.6.0 was put back. It
+    won't install by itself again." `put-back`: "Mabel 2.7.0 didn't install. You still have 2.6.0." (`interrupted`:
+    "Mabel 2.7.0 didn't finish installing. You still have 2.6.0."; `crashed`: the `held` sentence; `no-answer`: "Mabel
+    2.7.0 started but didn't answer in time, so Mabel 2.6.0 was put back. It won't install by itself again."), each with Try
+    again; `failed` with `silent`, either way the switch is: "Mabel didn't answer after the update, so the old one was put
+    back. It won't install by itself again." and Try again, never the installs-once sentence. A `failed` or `refused`
+    word counts only while it is newer than the last check and was made by the version that runs: after a check
+    since, or an install made by hand, it is gone, and what the check found (Install, or "Up to date.") shows. A `failed`
+    one with a version found has Try again; `half-installed`: "Mabel
+    2.7.0 only installed in part. Run the install line again to repair it." with Copy. `refused`, `failed`, `off`: one
+    sentence each; `installed` for the version that runs is "Up to date." with its notes (LINUXINSTALL-75).
+  - No Windows words: `update\state.json` and "its window says why" are never said. (the lead, 2027-01-01)
 - **LINUXINSTALL-74** On an install that updates itself (it has the version record of LINUXINSTALL-69
   and `mabel-update.path`), `GET /api/updates` answers as on Windows, and adds `linux`. Any other Linux
   install answers that it has no updater.
@@ -567,7 +584,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
     `waiting`, asked for and not taken yet; or `not-picked-up`, still not taken 30 s later. All but
     `none` say since when.
   - The updater takes one request at a time, so one made during a run is `waiting` while the result says `working`,
-    and for 30 s after that run's last word. A `working` older than 70 minutes, longer than any step takes, was cut off and no longer counts.
+    and for 30 s after that run's last word. A `working` older than 70 minutes, longer than any step takes, was cut off and no longer counts: `GET /api/updates` leaves it out (`linux.result` null), so the page never decides its age.
   - Mabel looks a minute after its start and then once a day, as on Windows (UPDATES-09), with LINUXINSTALL-60's checks,
     and downloads no release itself. With the switch on, a newer release is asked for with `update-when-idle`,
     at once when no game is read, else once the game ends; Check now does the same. One the updater holds isn't

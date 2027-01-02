@@ -69,6 +69,12 @@ export function applyJobEvent(status: JobStatus, e: JobEvent): void {
     /* only this asset: another one with the same label may still be building */
     const at = status.building?.indexOf(e.label) ?? -1;
     if (at >= 0) status.building?.splice(at, 1);
+    if (e.kind === 'putOff') {
+        /* tried again later: nothing the player need know, and the part that finished last is not what it is
+         * doing now (ASSETS-75) */
+        delete status.current;
+        return;
+    }
     status.done = e.done;
     status.current = e.label;
     if (e.kind === 'built') status.built++;

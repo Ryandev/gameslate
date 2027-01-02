@@ -76,6 +76,26 @@ function handOn(address, request, response) {
     });
 }
 
+/** The requests among a log's lines, each written as it came in, answered yet or not. */
+export const requestsIn = log =>
+    log
+        .split('\n')
+        .filter(line => line !== '')
+        .map(line => JSON.parse(line))
+        .filter(({ from }) => from === 'here' || from === 'GitHub');
+
+/** Answers one request. It is noted before it is answered: read any later, "no request" would also be
+ * true of one still waiting for the real GitHub. */
+export const answerWith =
+    ({ releases, note, askGitHub }) =>
+    async (request, response) => {
+        const { pathname } = new URL(request.url, 'https://github.com');
+        const own = ownReleaseFile(releases, pathname);
+        note({ at: Date.now(), from: own === null ? 'GitHub' : 'here', pathname });
+        const status = own === null ? await askGitHub(request, response) : sendFile(own, response);
+        note({ at: Date.now(), from: 'answer', status, pathname });
+    };
+
 async function main([releases, certificates, logFile]) {
     /* asked of the name server itself, which the hosts file doesn't change */
     const [address] = await dns.resolve4('github.com');
@@ -85,17 +105,11 @@ async function main([releases, certificates, logFile]) {
             key: fs.readFileSync(path.join(certificates, 'github.key')),
             cert: fs.readFileSync(path.join(certificates, 'github.pem')),
         },
-        (request, response) => {
-            const { pathname } = new URL(request.url, 'https://github.com');
-            const own = ownReleaseFile(releases, pathname);
-            const answered =
-                own === null
-                    ? handOn(address, request, response)
-                    : Promise.resolve(sendFile(own, response));
-            void answered.then(status =>
-                note({ at: Date.now(), from: own === null ? 'GitHub' : 'here', status, pathname }),
-            );
-        },
+        answerWith({
+            releases,
+            note,
+            askGitHub: (request, response) => handOn(address, request, response),
+        }),
     );
     const listen = () => server.listen(HTTPS_PORT, GITHUB_HERE);
     let refused = 0;

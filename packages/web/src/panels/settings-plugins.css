@@ -103,13 +103,16 @@
     border-top: 1px solid var(--border);
 }
 .plugin-fact dt {
+    flex: none;
     font-weight: 600;
 }
 .plugin-fact dd {
+    min-width: 0;
     margin: 0;
     color: var(--muted);
     text-align: right;
-    overflow-wrap: anywhere;
+    /* a long address breaks after its slashes (<wbr>), and only then, if one piece is too long, inside it */
+    overflow-wrap: break-word;
 }
 .plugin-games {
     margin: 0;

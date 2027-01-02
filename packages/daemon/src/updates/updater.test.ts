@@ -15,6 +15,7 @@ import {
 } from '../testing/tester-release.js';
 import { KeptNotes } from './kept-notes.js';
 import { sha256Hex } from './signed-files.js';
+import { updateStatementRecord, type StatementRecord } from './statement-record.js';
 import { FIRST_STATE, writeUpdateState } from './update-state.js';
 import { CHECK_EVERY_MS, FIRST_CHECK_AFTER_MS, RETRY_FAILED_AFTER_MS, Updater } from './updater.js';
 
@@ -32,7 +33,12 @@ const isZip = (url: string) => url.endsWith('-windows.zip?sig=x');
 /* The tester's folder with build 2.3.0 running, a fake GitHub, and an
  * updater over them; `publish` signs and serves a release with throwaway keys. */
 function setup(
-    opts: { installed?: string; rootKey?: 'none'; floor?: { serial: number; sha256: string } } = {},
+    opts: {
+        installed?: string;
+        rootKey?: 'none';
+        floor?: { serial: number; sha256: string };
+        record?: StatementRecord;
+    } = {},
 ) {
     const updateDir = path.join(appDir, 'update');
     fs.mkdirSync(path.join(appDir, 'app'), { recursive: true });
@@ -58,6 +64,7 @@ function setup(
             notes: new KeptNotes(appDir),
             rootKey: opts.rootKey === 'none' ? null : root.publicKey,
             floor,
+            ...(opts.record ? { record: opts.record } : {}),
             fetch: net.fetch,
             fetchZip: url => {
                 zipFetches.push(url);
@@ -680,6 +687,24 @@ describe('Updater: versions and statements', () => {
         expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
     });
 
+    it('PLUGINS-107: the updater reads the shared record, and raises it with the statement it verified', async () => {
+        const record = updateStatementRecord(
+            path.join(appDir, 'shared'),
+            path.join(appDir, 'update'),
+        );
+        record.raise({ serial: 5, sha256: 'a'.repeat(64) });
+        const s = setup({ record });
+        s.publish(testerRelease('2.4.0'), { statement: statementFile(3, s.release.publicKey) });
+        const updater = s.makeOff();
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+        expect(record.current()?.serial).toBe(5);
+        s.publish(testerRelease('2.4.0'), { statement: statementFile(6, s.release.publicKey) });
+        await updater.checkNow();
+        expect(updater.view().status.kind).toBe('available');
+        expect(record.current()?.serial).toBe(6);
+    });
+
     it('UPDATES-13: an expired statement is refused', async () => {
         const s = setup();
         s.publish(testerRelease('2.4.0'), {
@@ -912,6 +937,7 @@ describe('Updater: installing', () => {
         expect(again.view().status).toEqual({ kind: 'install-failed', version: '2.4.0' });
         s.clock.now += CHECK_EVERY_MS;
         await again.tick();
+        expect(again.view().status).toEqual({ kind: 'install-failed', version: '2.4.0' });
         expect(s.restarts).toHaveLength(1);
         await again.installNow();
         expect(s.restarts).toHaveLength(2);
@@ -951,6 +977,133 @@ describe('Updater: installing', () => {
         s.clock.now += CHECK_EVERY_MS;
         await back.tick();
         expect(back.view().status).toMatchObject({ kind: 'ready', version: '2.4.1' });
+    });
+});
+
+describe('Updater: an install that failed stays said (UPDATES-43)', () => {
+    const FAILED = { kind: 'install-failed', version: '2.4.0' };
+
+    /* Mabel.cmd couldn't move app aside, so it started the version before, the build still waiting */
+    async function afterFailedInstall(on: boolean) {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'));
+        const updater = s.make();
+        updater.setOn(on);
+        await updater.installNow();
+        expect(s.restarts).toHaveLength(1);
+        return { s, again: s.make() };
+    }
+
+    it.each([true, false])(
+        'UPDATES-43: with the switch %s, the first check, half an hour and Check now leave it said, and hand nothing over',
+        async on => {
+            const { s, again } = await afterFailedInstall(on);
+            expect(again.view()).toMatchObject({ on, status: FAILED });
+            await checkAfterStart(s, again);
+            expect(again.view().status).toEqual(FAILED);
+            for (let minute = 0; minute < 30; minute += 1) {
+                s.clock.now += 60_000;
+                await again.tick();
+            }
+            expect(again.view().status).toEqual(FAILED);
+            const before = s.net.requests.length;
+            await again.checkNow();
+            expect(s.net.requests.length).toBeGreaterThan(before);
+            expect(again.view().status).toEqual(FAILED);
+            expect(s.restarts).toHaveLength(1);
+            /* and after another start */
+            expect(s.make().view().status).toEqual(FAILED);
+        },
+    );
+
+    it('UPDATES-43: a check that could not reach GitHub leaves it said too, and is tried again in an hour', async () => {
+        const { s, again } = await afterFailedInstall(true);
+        s.routes.clear();
+        await checkAfterStart(s, again);
+        expect(again.view()).toMatchObject({ status: FAILED, checkFailed: 'unreachable' });
+        const before = s.net.requests.length;
+        s.clock.now += RETRY_FAILED_AFTER_MS;
+        await again.tick();
+        expect(s.net.requests.length).toBeGreaterThan(before);
+        expect(again.view().status).toEqual(FAILED);
+    });
+
+    it('UPDATES-43: that release taken back leaves it said; a refusal is said in its place', async () => {
+        const { s, again } = await afterFailedInstall(true);
+        for (const version of ['2.3.5', '2.3.0']) {
+            s.publish(testerRelease(version));
+            await again.checkNow();
+            expect(again.view().status, version).toEqual(FAILED);
+        }
+        s.publish(testerRelease('2.2.9'));
+        await again.checkNow();
+        /* nothing tries that build by itself, so the page isn't told of one that waits for a game */
+        expect(again.view()).toMatchObject({
+            status: { kind: 'refused', reason: 'older-version' },
+            staged: null,
+        });
+        for (let minute = 0; minute < 30; minute += 1) {
+            s.clock.now += 60_000;
+            await again.tick();
+        }
+        expect(s.restarts).toHaveLength(1);
+        s.publish(testerRelease('2.4.0'));
+        await again.checkNow();
+        expect(again.view().status).toEqual(FAILED);
+    });
+
+    it('UPDATES-43: with the switch on a newer version replaces it, and installs by itself', async () => {
+        const { s, again } = await afterFailedInstall(true);
+        s.publish(testerRelease('2.4.1'));
+        s.game.read = true;
+        await checkAfterStart(s, again);
+        expect(again.view().status).toMatchObject({ kind: 'ready', version: '2.4.1' });
+        s.game.read = false;
+        await again.tick();
+        expect(s.restarts).toHaveLength(2);
+    });
+
+    it('UPDATES-43: with the switch off a newer version is offered, and Install installs that one', async () => {
+        const { s, again } = await afterFailedInstall(false);
+        s.publish(testerRelease('2.4.1'));
+        await again.checkNow();
+        expect(again.view().status).toMatchObject({ kind: 'available', version: '2.4.1' });
+        /* not fetched: the older one isn't installed in its place */
+        const { routes } = s;
+        const kept = new Map(routes);
+        routes.clear();
+        await again.installNow();
+        expect(s.restarts).toHaveLength(1);
+        expect(again.view().status).toEqual({ kind: 'failed', reason: 'unreachable' });
+        await again.checkNow();
+        expect(again.view().status).toEqual(FAILED);
+        for (const [url, route] of kept) routes.set(url, route);
+        await again.checkNow();
+        await again.installNow();
+        expect(s.restarts).toHaveLength(2);
+        expect(again.view().staged?.version).toBe('2.4.1');
+    });
+
+    it('UPDATES-43: Try again clears it while that build goes in, and the version that then runs says nothing of it', async () => {
+        const { s, again } = await afterFailedInstall(true);
+        await checkAfterStart(s, again);
+        await again.installNow();
+        expect(s.restarts).toHaveLength(2);
+        expect(again.view().status).toMatchObject({ kind: 'ready', version: '2.4.0' });
+        /* the launcher put it in place */
+        fs.rmSync(path.join(s.updateDir, 'next'), { recursive: true });
+        const installed = s.make(null, '2.4.0');
+        expect(installed.view()).toMatchObject({ status: { kind: 'up-to-date' }, staged: null });
+        await checkAfterStart(s, installed);
+        expect(installed.view().status).toEqual({ kind: 'up-to-date' });
+    });
+
+    it('UPDATES-43: the switch turned off discards that build, and says so', async () => {
+        const { s, again } = await afterFailedInstall(true);
+        await checkAfterStart(s, again);
+        again.setOn(false);
+        expect(again.view().status).toEqual({ kind: 'discarded', version: '2.4.0' });
+        expect(s.staged()).toBe(false);
     });
 });
 
@@ -1133,6 +1286,11 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
         expect(back.view().status).toEqual({ kind: 'put-back', version: '2.4.0' });
         expect(s.staged()).toBe(false);
         expect(s.restarts).toHaveLength(1);
+        for (let minute = 0; minute < 30; minute += 1) {
+            s.clock.now += 60_000;
+            await back.tick();
+        }
+        expect(back.view().status).toEqual({ kind: 'put-back', version: '2.4.0' });
         /* a later start still holds it, though the note is gone */
         const later = s.make();
         await checkAfterStart(s, later);
@@ -1302,7 +1460,7 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
         }
     });
 
-    it('UPDATES-26: the daily check finding that version, an older one or the installed one keeps it said; a look, or a failed check, replaces it', async () => {
+    it('UPDATES-26: the daily check finding that version, an older one or the installed one keeps it said, and so does a look with the switch off', async () => {
         const s = setup();
         recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
         const back = s.make();
@@ -1312,9 +1470,6 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
             await back.checkNow();
             expect(back.view().status, version).toEqual(putBack);
         }
-        s.routes.clear();
-        await back.checkNow();
-        expect(back.view().status).toMatchObject({ kind: 'failed' });
 
         const t = setup();
         recordWithNote(t, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
@@ -1322,7 +1477,91 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
         off.setOn(false);
         t.publish(testerRelease('2.4.0'));
         await off.checkNow();
-        expect(off.view().status).toMatchObject({ kind: 'available', version: '2.4.0' });
+        expect(off.view().status).toEqual(putBack);
+        /* switched on again it is still said, never "available" with nothing to press */
+        off.setOn(true);
+        await checkAfterStart(t, off);
+        expect(off.view().status).toEqual(putBack);
+        t.publish(testerRelease('2.4.1'));
+        off.setOn(false);
+        await off.checkNow();
+        expect(off.view().status).toMatchObject({ kind: 'available', version: '2.4.1' });
+    });
+
+    it.each([true, false])(
+        'UPDATES-26: a check that cannot reach GitHub leaves it said, with the failure beside it, and tries again in an hour (switch on: %s)',
+        async on => {
+            const s = setup();
+            recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+            const back = s.make();
+            const putBack = { kind: 'put-back', version: '2.4.0' };
+            if (!on) back.setOn(false);
+            expect(back.view()).not.toHaveProperty('checkFailed');
+            s.routes.clear();
+            await back.checkNow();
+            expect(back.view()).toMatchObject({ status: putBack, checkFailed: 'unreachable' });
+            /* a start meanwhile, still offline */
+            const later = s.make();
+            expect(later.view().status).toEqual(putBack);
+            s.clock.now += FIRST_CHECK_AFTER_MS;
+            await later.tick();
+            expect(later.view().status).toEqual(putBack);
+            /* back online: the hourly try where the switch is on, Check now where it is off */
+            s.publish(testerRelease('2.4.0'));
+            const before = later.view().lastCheckAt;
+            s.clock.now += RETRY_FAILED_AFTER_MS;
+            await later.tick();
+            expect(later.view().lastCheckAt !== before).toBe(on);
+            await later.checkNow();
+            expect(later.view().status).toEqual(putBack);
+            expect(later.view()).not.toHaveProperty('checkFailed');
+            expect(s.staged()).toBe(false);
+            await later.installNow();
+            expect(s.staged()).toBe(true);
+        },
+    );
+
+    it('UPDATES-26: a refusal is said in its place, until the next good check says it again', async () => {
+        const s = setup();
+        recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+        const back = s.make();
+        s.publish(testerRelease('2.2.0'));
+        await back.checkNow();
+        expect(back.view().status).toEqual({ kind: 'refused', reason: 'older-version' });
+        s.publish(testerRelease('2.4.0'));
+        await back.checkNow();
+        expect(back.view().status).toEqual({ kind: 'put-back', version: '2.4.0' });
+    });
+
+    it('UPDATES-26: Try again offline says why nothing came, and Try again stays', async () => {
+        const s = setup();
+        recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+        const back = s.make();
+        s.routes.clear();
+        await back.installNow();
+        expect(back.view()).toMatchObject({
+            status: { kind: 'put-back', version: '2.4.0' },
+            checkFailed: 'unreachable',
+        });
+        expect(s.restarts).toEqual([]);
+    });
+
+    it('UPDATES-26: that version or a newer one installed by hand clears it, offline too', () => {
+        const s = setup();
+        recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+        expect(s.make().view().status.kind).toBe('put-back');
+        const byHand = new Updater({
+            updateDir: s.updateDir,
+            installed: '2.4.1',
+            rootKey: s.root.publicKey,
+            floor: null,
+            fetch: s.net.fetch,
+            fetchZip: s.net.fetch,
+            now: () => s.clock.now,
+            isGameRead: () => false,
+            restart: () => s.restarts.push(0),
+        });
+        expect(byHand.view().status).toEqual({ kind: 'not-checked' });
     });
 
     it('UPDATES-25: with no version to name, a build left in update/next goes too, and turning the switch on again clears the words', () => {
