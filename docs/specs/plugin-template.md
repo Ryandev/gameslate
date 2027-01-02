@@ -147,7 +147,7 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.
 - **TEMPLATE-43** (#1507) `@mabelguide/sdk/testing` exports `equippedMarkProblems(catalogue, samples)`: for each sample state (a name and a
-  `GameState`) whose `equipped` names an item that a slot grid draws, it gives a line naming the sample, the item and the grid. Today
-  only Items' "Gear" list marks the equipped item, and it leaves out what a slot grid shows (ITEMS-16), so the mark is drawn
-  nowhere for that item. An equipped item no slot grid draws (a plain Gear list) and a state with nothing equipped give no line. The rule
-  names the page, not the pack: it changes when a slot grid draws the mark itself.
+  `GameState`) whose `equipped` names an item that no page marks, it gives a line naming the sample and the item. A slot grid rims
+  the item in use (ITEMS-114) and Items' "Gear" list, which lists the state's inventory, tags it, so an item is unmarked only when
+  no slot grid holds it and the inventory doesn't list it. A state with nothing equipped, or the field left out, gives no line. The
+  rule names the page, not the pack. _(first built as "a slot grid draws it, so nothing marks it", before the grid drew the rim)_

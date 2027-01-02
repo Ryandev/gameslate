@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { PackTheme } from './theme.js';
+import { PackThemeSchema, type PackTheme } from './theme.js';
 import {
     cielab,
+    equippedRimColour,
     contrast,
     deltaE,
     isDoneGreen,
@@ -211,6 +212,66 @@ describe("THEME-08: an item's slot and the picture on it", () => {
         expect(themeProblems({ ...doom64, colors: { ...doom64.colors, ...slot } })).toEqual(
             problems,
         );
+    });
+});
+
+describe('THEME-10, THEME-11: the rim round the item in use', () => {
+    /* NAVY's gold accent stands clear of its dark surface, and is the same gold as its pages */
+    const plain: PackTheme = { ...NAVY, frame: 'plain' };
+    const withColours = (
+        theme: PackTheme,
+        colors: NonNullable<PackTheme['colors']>,
+    ): PackTheme => ({
+        ...theme,
+        colors: { ...theme.colors, ...colors },
+    });
+
+    it('THEME-10: takes the theme’s own rim colour, else its accent', () => {
+        expect(equippedRimColour(withColours(plain, { equippedRim: '#ff5a5a' }))).toBe('#ff5a5a');
+        expect(equippedRimColour(plain)).toBe('#ffd23f');
+    });
+
+    it('THEME-10: a theme that sets nothing to measure with is left to the app’s stock accent', () => {
+        expect(equippedRimColour({})).toBeUndefined();
+        expect(equippedRimColour({ colors: { ink: '#ffffff' } })).toBeUndefined();
+    });
+
+    it('THEME-10: the field is a #rrggbb colour of a theme', () => {
+        expect(PackThemeSchema.safeParse({ colors: { equippedRim: '#ff5a5a' } }).success).toBe(
+            true,
+        );
+        expect(PackThemeSchema.safeParse({ colors: { equippedRim: 'gold' } }).success).toBe(false);
+    });
+
+    it('THEME-11: a gold accent on a gold page falls to the theme’s text colour', () => {
+        expect(equippedRimColour(NAVY)).toBe(NAVY.colors?.ink);
+    });
+
+    it('THEME-11: a set rim that fails falls to the text colour too, as the app draws it', () => {
+        expect(equippedRimColour(withColours(NAVY, { equippedRim: '#ffd23f' }))).toBe(
+            NAVY.colors?.ink,
+        );
+    });
+
+    it('THEME-11: a theme with its own slots measures against them and falls to their ink', () => {
+        /* a light slot: the gold accent is 1.5:1 on it */
+        const light = withColours(plain, { slotBg: '#f3e9c8', slotInk: '#2a2416' });
+        expect(equippedRimColour(light)).toBe('#2a2416');
+        /* the same rim on a dark slot but a light card fails against the card */
+        const lightCard = withColours(plain, { surface: '#f3e9c8' });
+        expect(equippedRimColour(lightCard)).toBe(plain.colors?.ink);
+    });
+
+    it('THEME-11: a gold rim on a gold card is refused, and one that stands clear is not', () => {
+        expect(themeProblems(withColours(NAVY, { equippedRim: '#ffd23f' }))).toEqual([
+            'equippedRim #ffd23f on pageTop: 1.00:1 (3:1 wanted)',
+            expect.stringMatching(/^equippedRim #ffd23f on pageBottom: 1\.\d\d:1 \(3:1 wanted\)$/),
+        ]);
+        expect(themeProblems(withColours(plain, { equippedRim: '#ff5a5a' }))).toEqual([]);
+    });
+
+    it('THEME-11: an accent that fails, with no rim set, is drawn in text, not refused', () => {
+        expect(themeProblems(NAVY)).toEqual([]);
     });
 });
 

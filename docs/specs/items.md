@@ -438,3 +438,9 @@
   opened them; seven more lists in other pinned plugins were reported)_
 - **ITEMS-104** A game's `missions.collectibles` mark counts only lists that can be opened (ITEMS-103): a
   game whose every list is out of reach counts none. _(#1403)_
+- **ITEMS-114** (#1507) A slot grid draws the item in use (the state's `equipped`) with a rim round its
+  slot in the game's rim colour (THEME-10, THEME-11), with no "Eq" tag and no new visible word: the
+  name or picture stays in the middle of the slot. A screen reader reads the slot as "<name>, in
+  use". A slot of another item, and a state with nothing equipped or the field left out, draw no
+  rim. _(the maintainer, 2027-01-02: "a rim around the thing in use, no EQ tag"; found in Paper
+  Mario: The Thousand-Year Door, where no partner was marked, 2027-01-01)_

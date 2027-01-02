@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render } from './testing/render.js';
-import { themeVariables, useApplyTheme, useBarColour } from './theme.js';
+import { themeStyle, themeVariables, useApplyTheme, useBarColour } from './theme.js';
 import { slotMutedInk, TAB_PLATE_TINT, type PackTheme } from '@mabelguide/sdk';
 
 describe('themeVariables', () => {
@@ -30,6 +30,47 @@ describe('themeVariables', () => {
         ],
     ])('%s', (_, colors, want) => {
         expect(themeVariables(colors)).toEqual(want);
+    });
+});
+
+describe('THEME-10, THEME-11: the rim round the item in use', () => {
+    const rimOf = (theme: PackTheme) =>
+        themeStyle(theme).find(([name]) => name === '--equipped-rim')?.[1];
+    const darkCard = { surface: '#1a2244', accent: '#ffd23f', ink: '#f2f2f2' };
+
+    it('sets nothing from the field itself: the one variable is chosen by the sdk', () => {
+        expect(themeVariables({ equippedRim: '#ff5a5a' })).toEqual([]);
+    });
+
+    it('THEME-10: draws the theme’s rim, else its accent, as the variable the slot reads', () => {
+        const plain = { frame: 'plain' } as const;
+        expect(rimOf({ ...plain, colors: { ...darkCard, equippedRim: '#ff5a5a' } })).toBe(
+            '#ff5a5a',
+        );
+        expect(rimOf({ ...plain, colors: darkCard })).toBe('#ffd23f');
+    });
+
+    it('THEME-11: a rim that is lost on the page falls to the text colour', () => {
+        const page = {
+            frame: 'page',
+            colors: { ...darkCard, pageTop: '#ffd23f', pageBottom: '#c99a12' },
+        } as const;
+        expect(rimOf(page)).toBe('#f2f2f2');
+    });
+
+    it('THEME-10: a theme with nothing to measure leaves the stock accent, in the stylesheet', () => {
+        expect(rimOf({})).toBeUndefined();
+        const css = fs.readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8');
+        expect(css).toMatch(/--equipped-rim:\s*var\(--accent\)/);
+    });
+
+    it('ITEMS-114: the rim is drawn round the slot, outside and in, in that variable, with no tag', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const rule = /\.mm-mask-grid \.mm-mask-slot\.is-in-use\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(rule).toMatch(/box-shadow:[^;]*0 0 0 2px var\(--equipped-rim\)/);
+        expect(rule).toMatch(/inset 0 0 0 2px var\(--equipped-rim\)/);
     });
 });
 

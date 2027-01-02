@@ -68,6 +68,8 @@
     --slot-ink: var(--ink);
     --slot-ink-strong: var(--ink-strong);
     --slot-muted: var(--muted);
+    /* the rim round the item in use on a slot grid: a game's theme sets it, chosen to be seen (THEME-11) */
+    --equipped-rim: var(--accent);
 
     --radius-xs: 5px;
     --radius-sm: 7px;
@@ -3600,6 +3602,15 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
 
 .mm-mask-slot:hover {
     border-color: var(--border-strong);
+}
+
+/* ITEMS-114: the item in use is rimmed, half inside its slot and half on the card behind it, so the
+ * rim is seen against both; its name stays where it was. The grid in the selector outranks the
+ * shadows a page frame, a missing slot and a selected one give the slot */
+.mm-mask-grid .mm-mask-slot.is-in-use {
+    box-shadow:
+        inset 0 0 0 2px var(--equipped-rim),
+        0 0 0 2px var(--equipped-rim);
 }
 
 .mm-mask-slot.is-transform {

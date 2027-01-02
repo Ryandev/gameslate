@@ -1,4 +1,10 @@
-import { guard, slotMutedInk, type PackTheme, type ThemeColour } from '@mabelguide/sdk';
+import {
+    equippedRimColour,
+    guard,
+    slotMutedInk,
+    type PackTheme,
+    type ThemeColour,
+} from '@mabelguide/sdk';
 import { useEffect } from 'react';
 
 /* the shell's CSS variables each theme colour sets (styles.css :root); the tints derived from
@@ -27,6 +33,8 @@ const VARIABLES: Record<ThemeColour, readonly string[]> = {
     /* a held slot and a missing one share the theme's slot colour: it is set for the pictures */
     slotBg: ['--slot-bg', '--slot-bg-subtle'],
     slotInk: ['--slot-ink', '--slot-ink-strong'],
+    /* no variable of its own: the sdk chooses what is drawn (equippedRimColour, THEME-11) */
+    equippedRim: [],
 };
 
 /* each bundled heading font's stack (public/fonts/fonts.css), with the shared serif behind it */
@@ -52,6 +60,8 @@ export function themeVariables(colors: PackTheme['colors']): Array<[string, stri
 /** Every CSS variable a theme sets: its colours, and its heading font. */
 export function themeStyle(theme: PackTheme | undefined): Array<[string, string]> {
     const vars = themeVariables(theme?.colors);
+    const rim = theme && equippedRimColour(theme);
+    if (rim) vars.push(['--equipped-rim', rim]);
     const font = theme?.headingFont;
     /* headings, and the section labels and chapter titles that keep the shared fonts otherwise */
     if (font) {

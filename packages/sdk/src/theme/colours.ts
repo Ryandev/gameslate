@@ -57,6 +57,8 @@ export const TAB_PLATE_LIFT = { min: 1.08, max: 1.35 } as const;
 export const SLOT_MUTED_SHARE = 0.3;
 /** An item's picture against its slot (THEME-08): WCAG's 3:1 for what isn't text. */
 export const MIN_ICON_CONTRAST = 3;
+/** The rim round the item in use against the slot and the card behind it (THEME-11): 3:1, as for a picture. */
+export const MIN_RIM_CONTRAST = 3;
 
 /* the app's done greens sit at a CIELAB hue of 139-143; yellows (Mario Party's pale one, 101) don't */
 const DONE_GREEN_HUE = { min: 115, max: 170 } as const;
@@ -183,6 +185,55 @@ function slotProblems(theme: PackTheme, problems: string[]): void {
     }
 }
 
+/* what the rim on a slot is seen against (THEME-11): the slot, and the card behind it, which is a
+ * page frame's gradient (unset is a page, as plateProblem reads it) or the surface. A colour the
+ * theme doesn't set isn't measured: the app's stock one is out of the plugin's sight. */
+function rimGrounds(theme: PackTheme): Array<[string, string]> {
+    const colors = theme.colors ?? {};
+    const slot: Array<[string, string | undefined]> =
+        colors.slotBg === undefined ? [['surface', colors.surface]] : [['slotBg', colors.slotBg]];
+    const card: Array<[string, string | undefined]> =
+        (theme.frame ?? 'page') === 'page'
+            ? [
+                  ['pageTop', colors.pageTop],
+                  ['pageBottom', colors.pageBottom],
+              ]
+            : [['surface', colors.surface]];
+    return [...slot, ...card].flatMap(([name, value]) =>
+        value === undefined ? [] : [[name, value] satisfies [string, string]],
+    );
+}
+
+function rimSeen(rim: string, grounds: ReadonlyArray<readonly [string, string]>): boolean {
+    return grounds.every(([, ground]) => contrast(rim, ground) >= MIN_RIM_CONTRAST);
+}
+
+/**
+ * The colour the app draws the rim round the item in use in (THEME-10, THEME-11): the theme's
+ * `equippedRim`, else its accent, while that is seen (3:1) against the slot and the card behind it,
+ * else the theme's own text colour (the slot's ink when the theme has its own slot colours).
+ * Undefined when the theme sets no colour to choose from, and the app's stock accent is drawn.
+ */
+export function equippedRimColour(theme: PackTheme): string | undefined {
+    const colors = theme.colors ?? {};
+    const wanted = colors.equippedRim ?? colors.accent;
+    if (wanted === undefined) return undefined;
+    if (rimSeen(wanted, rimGrounds(theme))) return wanted;
+    return colors.slotBg === undefined ? colors.ink : colors.slotInk;
+}
+
+/* THEME-11: a rim a theme sets itself is seen, or named; the accent that fails is no fault, the app
+ * draws the text colour instead */
+function rimProblems(theme: PackTheme, problems: string[]): void {
+    const rim = theme.colors?.equippedRim;
+    if (rim === undefined) return;
+    for (const [name, ground] of rimGrounds(theme)) {
+        const ratio = contrast(rim, ground);
+        if (ratio < MIN_RIM_CONTRAST)
+            problems.push(`equippedRim ${rim} on ${name}: ${ratio.toFixed(2)}:1 (3:1 wanted)`);
+    }
+}
+
 /* SHELL-16: the current tab's plate, neither lost on the bar nor brighter than its icon. Why: Doom's
  * first theme (idtech1 0.7.0, 2026-12-12) passed every rule here and failed the core's UI check at
  * 1.04:1, a dim page's top tinting the plate barely off a bar 3% lighter than the base */
@@ -224,6 +275,7 @@ export function themeProblems(theme: PackTheme): string[] {
     }
     plateProblem(theme, problems);
     slotProblems(theme, problems);
+    rimProblems(theme, problems);
     return [...new Set(problems)];
 }
 
