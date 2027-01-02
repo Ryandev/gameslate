@@ -562,6 +562,24 @@ describe('UpdatesSection: a version that did not install (UPDATES-43, UPDATES-26
         },
     );
 
+    it.each(['put-back', 'install-failed'] as const)(
+        'UPDATES-26, 43: a check that could not finish has its own line under "%s", and Try again stays',
+        kind => {
+            for (const on of [true, false]) {
+                const s = section(
+                    mabel({ kind, version: '2.7.0' }, { on, checkFailed: 'unreachable' }),
+                );
+                const warnings = [...s.container.querySelectorAll('.update-warning')];
+                const [first, second, ...rest] = warnings.map(line => line.textContent);
+                expect(first).toContain('Mabel 2.7.0 didn');
+                expect(second).toBe("The check couldn't reach GitHub. It tries again later.");
+                expect(rest).toEqual([]);
+                expect(s.button('Try again')).toBeDefined();
+                s.unmount();
+            }
+        },
+    );
+
     it('LINUXINSTALL-71: a failed or refused word is forgotten after a later check, or for another version, and Install is back', () => {
         const words: LinuxOutcome[] = [
             { kind: 'failed', reason: 'unreachable' },

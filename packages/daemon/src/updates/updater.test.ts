@@ -1020,7 +1020,7 @@ describe('Updater: an install that failed stays said (UPDATES-43)', () => {
         const { s, again } = await afterFailedInstall(true);
         s.routes.clear();
         await checkAfterStart(s, again);
-        expect(again.view().status).toEqual(FAILED);
+        expect(again.view()).toMatchObject({ status: FAILED, checkFailed: 'unreachable' });
         const before = s.net.requests.length;
         s.clock.now += RETRY_FAILED_AFTER_MS;
         await again.tick();
@@ -1037,7 +1037,19 @@ describe('Updater: an install that failed stays said (UPDATES-43)', () => {
         }
         s.publish(testerRelease('2.2.9'));
         await again.checkNow();
-        expect(again.view().status).toEqual({ kind: 'refused', reason: 'older-version' });
+        /* nothing tries that build by itself, so the page isn't told of one that waits for a game */
+        expect(again.view()).toMatchObject({
+            status: { kind: 'refused', reason: 'older-version' },
+            staged: null,
+        });
+        for (let minute = 0; minute < 30; minute += 1) {
+            s.clock.now += 60_000;
+            await again.tick();
+        }
+        expect(s.restarts).toHaveLength(1);
+        s.publish(testerRelease('2.4.0'));
+        await again.checkNow();
+        expect(again.view().status).toEqual(FAILED);
     });
 
     it('UPDATES-43: with the switch on a newer version replaces it, and installs by itself', async () => {
@@ -1062,6 +1074,8 @@ describe('Updater: an install that failed stays said (UPDATES-43)', () => {
         routes.clear();
         await again.installNow();
         expect(s.restarts).toHaveLength(1);
+        expect(again.view().status).toEqual({ kind: 'failed', reason: 'unreachable' });
+        await again.checkNow();
         expect(again.view().status).toEqual(FAILED);
         for (const [url, route] of kept) routes.set(url, route);
         await again.checkNow();
@@ -1446,7 +1460,7 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
         }
     });
 
-    it('UPDATES-26: the daily check finding that version, an older one or the installed one keeps it said; a look, or a failed check, replaces it', async () => {
+    it('UPDATES-26: the daily check finding that version, an older one or the installed one keeps it said, and so does a look with the switch off', async () => {
         const s = setup();
         recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
         const back = s.make();
@@ -1456,9 +1470,6 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
             await back.checkNow();
             expect(back.view().status, version).toEqual(putBack);
         }
-        s.routes.clear();
-        await back.checkNow();
-        expect(back.view().status).toMatchObject({ kind: 'failed' });
 
         const t = setup();
         recordWithNote(t, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
@@ -1466,7 +1477,91 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
         off.setOn(false);
         t.publish(testerRelease('2.4.0'));
         await off.checkNow();
-        expect(off.view().status).toMatchObject({ kind: 'available', version: '2.4.0' });
+        expect(off.view().status).toEqual(putBack);
+        /* switched on again it is still said, never "available" with nothing to press */
+        off.setOn(true);
+        await checkAfterStart(t, off);
+        expect(off.view().status).toEqual(putBack);
+        t.publish(testerRelease('2.4.1'));
+        off.setOn(false);
+        await off.checkNow();
+        expect(off.view().status).toMatchObject({ kind: 'available', version: '2.4.1' });
+    });
+
+    it.each([true, false])(
+        'UPDATES-26: a check that cannot reach GitHub leaves it said, with the failure beside it, and tries again in an hour (switch on: %s)',
+        async on => {
+            const s = setup();
+            recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+            const back = s.make();
+            const putBack = { kind: 'put-back', version: '2.4.0' };
+            if (!on) back.setOn(false);
+            expect(back.view()).not.toHaveProperty('checkFailed');
+            s.routes.clear();
+            await back.checkNow();
+            expect(back.view()).toMatchObject({ status: putBack, checkFailed: 'unreachable' });
+            /* a start meanwhile, still offline */
+            const later = s.make();
+            expect(later.view().status).toEqual(putBack);
+            s.clock.now += FIRST_CHECK_AFTER_MS;
+            await later.tick();
+            expect(later.view().status).toEqual(putBack);
+            /* back online: the hourly try where the switch is on, Check now where it is off */
+            s.publish(testerRelease('2.4.0'));
+            const before = later.view().lastCheckAt;
+            s.clock.now += RETRY_FAILED_AFTER_MS;
+            await later.tick();
+            expect(later.view().lastCheckAt !== before).toBe(on);
+            await later.checkNow();
+            expect(later.view().status).toEqual(putBack);
+            expect(later.view()).not.toHaveProperty('checkFailed');
+            expect(s.staged()).toBe(false);
+            await later.installNow();
+            expect(s.staged()).toBe(true);
+        },
+    );
+
+    it('UPDATES-26: a refusal is said in its place, until the next good check says it again', async () => {
+        const s = setup();
+        recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+        const back = s.make();
+        s.publish(testerRelease('2.2.0'));
+        await back.checkNow();
+        expect(back.view().status).toEqual({ kind: 'refused', reason: 'older-version' });
+        s.publish(testerRelease('2.4.0'));
+        await back.checkNow();
+        expect(back.view().status).toEqual({ kind: 'put-back', version: '2.4.0' });
+    });
+
+    it('UPDATES-26: Try again offline says why nothing came, and Try again stays', async () => {
+        const s = setup();
+        recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+        const back = s.make();
+        s.routes.clear();
+        await back.installNow();
+        expect(back.view()).toMatchObject({
+            status: { kind: 'put-back', version: '2.4.0' },
+            checkFailed: 'unreachable',
+        });
+        expect(s.restarts).toEqual([]);
+    });
+
+    it('UPDATES-26: that version or a newer one installed by hand clears it, offline too', () => {
+        const s = setup();
+        recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+        expect(s.make().view().status.kind).toBe('put-back');
+        const byHand = new Updater({
+            updateDir: s.updateDir,
+            installed: '2.4.1',
+            rootKey: s.root.publicKey,
+            floor: null,
+            fetch: s.net.fetch,
+            fetchZip: s.net.fetch,
+            now: () => s.clock.now,
+            isGameRead: () => false,
+            restart: () => s.restarts.push(0),
+        });
+        expect(byHand.view().status).toEqual({ kind: 'not-checked' });
     });
 
     it('UPDATES-25: with no version to name, a build left in update/next goes too, and turning the switch on again clears the words', () => {
