@@ -13,7 +13,7 @@ import { ProblemRoutes } from '../packages/daemon/src/problems/problem-routes.js
 import { buildPlugin } from '../packages/sdk/build/build-plugin.mjs';
 import { problemsAt } from '../tools/demo-open-daemon.mjs';
 import { reachedBy } from '../tools/demo-reach.mjs';
-import { gameParts, openedLines } from '../tools/ui-check-every-game.mjs';
+import { gameParts, openedLines, TWICE } from '../tools/ui-check-every-game.mjs';
 
 /*
  * The demo's part over a made-up plugin whose first game never ends, in a real daemon with the real
@@ -166,7 +166,7 @@ async function openedOf(id: string, views: Record<string, string>) {
         }),
     });
     for (const part of parts) await part.run();
-    const { lines } = openedLines([plugin], reachedBy('every-game'));
+    const { lines } = openedLines([plugin], reachedBy('every-game'), reachedBy(TWICE));
     return { failures, lines, started };
 }
 
@@ -178,7 +178,7 @@ describe('a game whose code is past its time', { timeout: ROOM_MS }, () => {
         const { failures, lines } = await openedOf('looping', { loops: LOOP });
         expect(failures).toHaveLength(1);
         expect(failures[0]).toContain('loops: past its time twice, the second time by itself');
-        expect(lines).toEqual(['ui:demo: looping 0.1.0: 0 of 1 games opened']);
+        expect(lines).toEqual(['ui:demo: looping 0.1.0: 0 of 1 games opened, 1 twice: loops']);
     });
 
     it('DEMO-83: the games after it are each judged on their own code, over a Mabel that never ran over', async () => {
@@ -193,7 +193,7 @@ describe('a game whose code is past its time', { timeout: ROOM_MS }, () => {
         expect(failures.join('\n')).toMatch(/throws-one: Mabel listed: .*no first/);
         expect(failures.join('\n')).toMatch(/throws-two: Mabel listed: .*no second/);
         expect(failures.filter(text => text.startsWith('fine'))).toEqual([]);
-        expect(lines).toEqual(['ui:demo: mixed 0.1.0: 1 of 4 games opened']);
+        expect(lines).toEqual(['ui:demo: mixed 0.1.0: 1 of 4 games opened, 1 twice: loops']);
         expect(started).toBe(3);
     });
 

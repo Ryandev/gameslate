@@ -85,7 +85,7 @@ import { progressHere, watchWebkit } from './demo-progress.mjs';
 import { reach, reachedBy } from './demo-reach.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { watchPage } from './demo-page-errors.mjs';
-import { gameParts, openedLines, pluginsToOpen } from './ui-check-every-game.mjs';
+import { gameParts, openedLines, pluginsToOpen, TWICE } from './ui-check-every-game.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
 import { checkNoGuide } from './ui-check-missions-no-guide.mjs';
 import { untilSo } from './ui-check-still.mjs';
@@ -460,7 +460,7 @@ if (!process.env.MABEL_DEMO_GAMES)
             failures.push(`ui-check-marks reached no ${what} in any demo game`);
 /* what a part would have met is not missing while a part has no whole pass: that part decides */
 if (progress.everyPartPassed()) failures.slice(ofParts).forEach(progress.failedAfter);
-const opened = openedLines(toOpen, reachedBy('every-game'));
+const opened = openedLines(toOpen, reachedBy('every-game'), reachedBy(TWICE));
 for (const line of opened.lines) console.log(line);
 if (progress.everyPartPassed()) {
     failures.push(...opened.failures);

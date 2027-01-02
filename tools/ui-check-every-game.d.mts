@@ -6,6 +6,7 @@ export interface OpenedPlugin {
     games: Array<{ id: string }>;
 }
 export const OPEN_ENV: string;
+export const TWICE: string;
 export function pluginsToOpen(
     root: string,
     options?: {
@@ -30,6 +31,7 @@ export function gameParts(
 export function openedLines(
     plugins: OpenedPlugin[],
     reached: ReadonlySet<string>,
+    again: ReadonlySet<string>,
 ): { lines: string[]; failures: string[] };
 export function faultsIn(
     game: string,

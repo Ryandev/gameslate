@@ -331,7 +331,8 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   and the run says so. _(the lead, 2027-01-02: a run over a plugin of 21 games passed 10,429 checks and had opened
   none of them)_
 - **DEMO-84** The run says for each of those plugins how many of its games were opened, of how many, and one
-  none of whose games was opened fails it. It names each game's tabs. A game counts as opened once its views came.
+  none of whose games was opened fails it. It names each game's tabs. A game counts as opened once its views came. One opened
+  twice, as it ran past its time, is named in its plugin's line, in a run that passes too.
 - **DEMO-73** A demo on a checkout that isn't built stops at once, before it waits for the machine,
   naming what is missing and `yarn build`: the demo's daemon, the web app, or a pinned plugin whose
   folder isn't there or isn't its pinned release. One sent to the PC, which builds its own, needs only

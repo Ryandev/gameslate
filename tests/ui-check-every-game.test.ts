@@ -109,12 +109,22 @@ describe('what the run says it opened', () => {
     ];
 
     it('DEMO-84: a line for each plugin, and one with no game opened fails', () => {
-        const { lines, failures } = openedLines(plugins, new Set(['one/g0', 'one/g2']));
+        const { lines, failures } = openedLines(plugins, new Set(['one/g0', 'one/g2']), new Set());
         expect(lines).toEqual([
             'ui:demo: one 1.2.0: 2 of 3 games opened',
             'ui:demo: two 0.1.0: 0 of 2 games opened',
         ]);
         expect(failures).toEqual(['[two 0.1.0] none of its 2 games was opened']);
+    });
+
+    it('DEMO-84: a game opened twice is named in its plugin’s line, in a run that passes too', () => {
+        const all = new Set(['one/g0', 'one/g1', 'one/g2', 'two/g0', 'two/g1']);
+        const { lines, failures } = openedLines(plugins, all, new Set(['one/g1', 'one/g2']));
+        expect(lines).toEqual([
+            'ui:demo: one 1.2.0: 3 of 3 games opened, 2 twice: g1, g2',
+            'ui:demo: two 0.1.0: 2 of 2 games opened',
+        ]);
+        expect(failures).toEqual([]);
     });
 
     it('DEMO-83: every game is in one part, and each part has its own name', () => {

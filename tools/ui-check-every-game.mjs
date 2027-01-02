@@ -326,6 +326,9 @@ async function lookAtGame({ demo, toldOf }, pages, game) {
     return { found, late, isOpened, line: `${game}: ${first?.tabs.join(', ')}${notes}` };
 }
 
+/* the games opened again, beside those opened (`every-game`): a green run names them too (DEMO-84) */
+export const TWICE = 'every-game-twice';
+
 /* a first look isn't judged, but a fault that comes and goes leaves its trace */
 function sayFaultsIn(found) {
     for (const [where, ok, text] of found)
@@ -350,6 +353,7 @@ async function openInTurn(games, { plugin, fresh, pages, expect }) {
                     `ui:demo: ${game}: past its time, opened again by itself: ${textsOf(looked.late)}`,
                 );
                 sayFaultsIn(looked.found);
+                reach(TWICE, `${plugin}/${game}`);
                 await stop();
                 looked = await look(game);
                 expect(
@@ -418,16 +422,21 @@ export function gameParts(
     });
 }
 
-/** What the run says of each plugin, and the failure of one none of whose games was opened. */
-export function openedLines(plugins, reached) {
+/** What the run says of each plugin, its games in `reached` opened and those in `again` opened a second time, and
+ * the failure of one none of whose games was opened. */
+export function openedLines(plugins, reached, again) {
     const counts = plugins.map(({ id, version, games }) => ({
         name: `${id} ${version}`,
         of: games.length,
         opened: games.filter(game => reached.has(`${id}/${game.id}`)).length,
+        twice: games.map(game => game.id).filter(game => again.has(`${id}/${game}`)),
     }));
+    const twiceOf = twice =>
+        twice.length === 0 ? '' : `, ${twice.length} twice: ${twice.join(', ')}`;
     return {
         lines: counts.map(
-            count => `ui:demo: ${count.name}: ${count.opened} of ${count.of} games opened`,
+            ({ name, opened, of, twice }) =>
+                `ui:demo: ${name}: ${opened} of ${of} games opened${twiceOf(twice)}`,
         ),
         failures: counts
             .filter(count => count.opened === 0)
