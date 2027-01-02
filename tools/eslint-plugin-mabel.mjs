@@ -360,6 +360,61 @@ const noSpreadCall = {
     },
 };
 
+/** The pattern a destructured name stands in, from its innermost part out to the whole of it. */
+const PATTERN_PARTS = new Set([
+    'Property',
+    'ObjectPattern',
+    'ArrayPattern',
+    'AssignmentPattern',
+    'RestElement',
+]);
+const wholePattern = node => {
+    let whole = node;
+    while (PATTERN_PARTS.has(whole.parent.type)) whole = whole.parent;
+    return whole;
+};
+
+/* `({ a } = b)` and `for ({ a } of b)` fill a name made elsewhere, which is reported there */
+const fillsAnExistingName = pattern =>
+    pattern.parent.type === 'AssignmentExpression' ||
+    (['ForOfStatement', 'ForInStatement'].includes(pattern.parent.type) &&
+        pattern.parent.left === pattern);
+
+/**
+ * The one-letter names ESLint's `id-length` lets through (#1440): `const { a } = b`, which its
+ * `properties: 'never'` takes for a data field, and a constructor's `private a: string`. Names that
+ * hold no value, a type's parameters (`(a: string) => void`, `<T>`), and a name imported as it is
+ * (`import { z }`) are left alone on purpose.
+ */
+const shortName = {
+    meta: {
+        type: 'suggestion',
+        schema: [
+            {
+                type: 'object',
+                properties: { exceptions: { type: 'array', items: { type: 'string' } } },
+                additionalProperties: false,
+            },
+        ],
+        messages: {
+            short: "Name '{{ name }}' for what it is: `const { s: seconds } = time`, `private seconds: number` (.claude/rules/code-quality.md).",
+        },
+    },
+    create(context) {
+        const exceptions = context.options[0]?.exceptions ?? [];
+        const check = node => {
+            if ([...node.name].length > 1 || exceptions.includes(node.name)) return;
+            context.report({ node, messageId: 'short', data: { name: node.name } });
+        };
+        return {
+            'ObjectPattern > Property[shorthand=true] > Identifier.value'(node) {
+                if (!fillsAnExistingName(wholePattern(node))) check(node);
+            },
+            'TSParameterProperty > Identifier.parameter': check,
+        };
+    },
+};
+
 /**
  * `require('debug')`, `import('debug')` and their subpaths (`debug/src/browser`), in code a plugin's
  * bundle reaches (SDKREACH-04). `no-restricted-imports` covers only the static `import` forms, so
@@ -409,5 +464,6 @@ export default {
         'no-ignored-result': makeNoIgnoredResult(ts),
         'no-spread-call': noSpreadCall,
         'no-debug-module': noDebugModule,
+        'short-name': shortName,
     },
 };
