@@ -1,6 +1,7 @@
 import {
     evaluate,
     findPinRevealWhen,
+    isPinHidden,
     type GameManifest,
     type GameState,
     type MapLandmark,
@@ -42,9 +43,16 @@ export interface WayMaps {
 }
 
 /* an exit the plugin still holds back, or says is not there now, is no step of a way (MAP-658) */
-function standsNow(exit: MapLandmark, { state, pinRules }: WayMaps): boolean {
-    const reveal = findPinRevealWhen({ ...exit, kind: 'exit' }, pinRules, state);
+function standsNow(
+    exit: MapLandmark,
+    { state, pinRules, placeId }: WayMaps & { placeId: string },
+): boolean {
+    /* a rule of one place (`at`) is asked with the exit's place, which needn't be the player's */
+    const rulesAt = { ...state, locationId: placeId };
+    const asExit = { ...exit, kind: 'exit' } as const;
+    const reveal = findPinRevealWhen(asExit, pinRules, rulesAt);
     return (
+        !isPinHidden(asExit, pinRules, rulesAt) &&
         (reveal === undefined || evaluate(reveal, state) === 'met') &&
         (exit.hiddenWhen === undefined || evaluate(exit.hiddenWhen, state) === 'unmet')
     );
@@ -72,7 +80,12 @@ export function wayToPlace(
         if (reachedBy.has(to)) break;
         for (const exit of exits.get(placeId) ?? []) {
             const beyond = leadsOnTo(exit, to);
-            if (beyond === undefined || reachedBy.has(beyond) || !standsNow(exit, maps)) continue;
+            if (
+                beyond === undefined ||
+                reachedBy.has(beyond) ||
+                !standsNow(exit, { ...maps, placeId })
+            )
+                continue;
             reachedBy.set(beyond, placeId);
             places.push(beyond);
         }

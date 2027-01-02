@@ -2170,11 +2170,14 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   the place of Next's step, and a place the Map was opened on (MAP-660). The way is the shortest chain of exits
   from the player's place, by their `opensPlace`; of two as short, the one whose exits are listed first. An exit
   its plugin holds back (its `revealWhen`, or a pin rule's, not met or not read) or says is not there
-  (`hiddenWhen`) is in no way. An exit that names only an `area` may end a way and is never passed through, for
-  the parts of such a place may not join. Each place on a way opens (MAP-499), and each exit to one is drawn by
-  its name, reached or not. Nothing else there changes: its other pins and exits stay as the level keeps them, and
-  an exit whose words name something else unseen stays "?". With no such chain nothing changes, nor at "Only what
-  I've found". _(#1586; the maintainer, playing Majora's Mask: at the ranch "the exit to overworld/other-maps did
+  (`hiddenWhen`, or a pin rule's) is in no way. An exit that names only an `area` may end a way and is never passed through, for
+  the parts of such a place may not join. Each place on a way opens (MAP-499). Its name is told, reached or not,
+  at "Where to go next" and "Everything": on each exit to it and, once it is opened, on its tab. Such an exit
+  shows its own context line too, where that line names nothing unseen (SPOILERS-19). Nothing else there
+  changes: its other pins and exits stay as the level keeps them, and an exit whose words name something else
+  unseen stays "?". With no such chain nothing changes. At "Only what I've found" there is no way at all: no
+  place opens and no name is told by it. A pin rule tied to one place (`at`) is asked with the place the exit is
+  in, not the player's. _(#1586; the maintainer, playing Majora's Mask: at the ranch "the exit to overworld/other-maps did
   not work")_
 - **MAP-659** On a map of a place on a way by exits, the exit to the next place towards Next has Next's ring and
   words (MAP-502), and the exit to the place before it, towards the player, has the white ring of

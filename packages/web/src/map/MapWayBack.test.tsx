@@ -1,6 +1,8 @@
 import type { GameManifest, MapLandmark } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pin } from '../testing/fixtures.js';
+import { packData, pin, state } from '../testing/fixtures.js';
+import { pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
+import { withNextGoal } from './nextMark.js';
 import { render } from '../testing/render.js';
 import { WAY_MANIFEST, WayMap, type PinAsked, type WayMapOptions } from '../testing/wayMap.js';
 
@@ -130,6 +132,30 @@ describe('MAP-658, MAP-659: from a place not reached, tap by tap back to the pla
         const map = open({ level: 'all', manifest: withPin('field', back) });
         expect(map.look('Exit to Long Road')).toMatchObject({ gold: true });
         expect(map.look('Side path')).toMatchObject({ gold: false });
+    });
+
+    it('shows the context line of an exit on the way, where it names nothing unseen', () => {
+        const gameState = state({ locationId: 'field', flags: {} });
+        const contextOf = (context: string, markedWay: boolean) => {
+            const args = { level: 'left', reveals: [], state: gameState, here: 'field' } as const;
+            const places = { manifest: WAY_MANIFEST, visited: new Set<string>() };
+            const shown = markedWay ? { locationId: 'ranch' } : undefined;
+            const scope = withNextGoal({ ...args, ...places }, packData(), true, shown);
+            const gate = pin('gate', { kind: 'exit', opensPlace: 'road', area: 'road', context });
+            const asked = {
+                scope,
+                state: gameState,
+                pinRules: [],
+                manualDoneForGame: undefined,
+                pinCategories: undefined,
+            };
+            return pinSpoilerView(gate, 'field', asked) === 'shown'
+                ? pinAsShown(gate, 'field', asked).context
+                : 'held back';
+        };
+        expect(contextOf('Jump the fence.', true)).toBe('Jump the fence.');
+        expect(contextOf('Leads on to Race Track.', true)).toBeUndefined();
+        expect(contextOf('Jump the fence.', false)).toBe('held back');
     });
 
     it('leaves an exit off the way as it was: "?" and no map', () => {

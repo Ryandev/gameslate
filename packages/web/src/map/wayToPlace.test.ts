@@ -21,7 +21,7 @@ const way = (
     { flags = {}, pinRules = [] }: { flags?: Record<string, boolean>; pinRules?: PinRule[] } = {},
 ) =>
     wayToPlace(
-        { manifest: mapsOf(places), state: state({ flags }), pinRules },
+        { manifest: mapsOf(places), state: state({ locationId: 'field', flags }), pinRules },
         { from: 'field', to: 'ranch' },
     );
 
@@ -86,6 +86,29 @@ describe('MAP-658: the way from the player to a place', () => {
         const places = { field: [exit('ranch')], ranch: [] };
         expect(way(places, { pinRules, flags: { found: false } })).toEqual([]);
         expect(way(places, { pinRules, flags: { found: true } })).toEqual(['field', 'ranch']);
+    });
+
+    it.each([
+        ['half way, not met, bars the exit there', 'road', { found: false }, 0],
+        ['half way, met, lets it through', 'road', { found: true }, 3],
+        ["of the player's own place bars no exit of another", 'field', { found: false }, 3],
+    ] as const)('a pin rule %s', (_case, at, flags, steps) => {
+        const pinRules = [
+            { id: 'gate', match: { at, ids: ['to_ranch'] }, revealWhen: { flag: 'found' } },
+        ] as unknown as PinRule[];
+        const places = { field: [exit('road')], road: [exit('ranch')], ranch: [] };
+        expect(way(places, { pinRules, flags })).toHaveLength(steps);
+    });
+
+    it('leaves out an exit a pin rule of its place says is not there, and only in that place', () => {
+        const shutAt = (at: string) =>
+            [
+                { id: 'shut', match: { at, ids: ['to_ranch'] }, hiddenWhen: { flag: 'shut' } },
+            ] as unknown as PinRule[];
+        const places = { field: [exit('road')], road: [exit('ranch')], ranch: [] };
+        expect(way(places, { pinRules: shutAt('road'), flags: { shut: true } })).toEqual([]);
+        expect(way(places, { pinRules: shutAt('road'), flags: { shut: false } })).toHaveLength(3);
+        expect(way(places, { pinRules: shutAt('field'), flags: { shut: true } })).toHaveLength(3);
     });
 
     it('may end at an exit that names only an area, and never goes on through one', () => {
