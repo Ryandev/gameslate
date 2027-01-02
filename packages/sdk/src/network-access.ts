@@ -42,14 +42,17 @@ export function authorityText(check: AuthorityCheck): string {
     return `Mabel's certificate: SHA-256 ${check.fingerprint}, valid until ${check.validUntil}`;
 }
 
-/** What to run when Mabel's certificate must be remade (PAIRING-35). */
-export const CERTIFICATE_RESET_ADVICE =
-    'Make a new one with `mabel certificate reset` on this PC; every device then installs it again.';
+/** What to run when Mabel's certificate must be remade (PAIRING-35). `command` is Mabel's command as the
+ * system the text is said on has it (`Os.mabelCommand`): Linux's folder isn't on the PATH and Windows has
+ * no `mabel` at all (LINUXINSTALL-80). */
+export function certificateResetAdvice(command: string): string {
+    return `Make a new one with \`${command} certificate reset\` on this PC; every device then installs it again.`;
+}
 
 /** What `mabel status` and the start-up lines say when Mabel's certificate ends
  * before a new server certificate would (PAIRING-35), naming the command that remakes it. */
-export function authorityEndingText(check: AuthorityCheck): string {
-    return `Mabel's certificate ends on ${check.validUntil}, sooner than a new server certificate would: after that day no device can open the secure app. ${CERTIFICATE_RESET_ADVICE}`;
+export function authorityEndingText(check: AuthorityCheck, command: string): string {
+    return `Mabel's certificate ends on ${check.validUntil}, sooner than a new server certificate would: after that day no device can open the secure app. ${certificateResetAdvice(command)}`;
 }
 
 /** GET /api/network, and the answer to POST /api/network: whether other devices on the network

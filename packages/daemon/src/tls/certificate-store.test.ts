@@ -30,6 +30,7 @@ function storeAt(clock: { ms: number }, configDir?: string) {
         configDir: dir,
         systemHostname: 'chimeraos',
         now: () => clock.ms,
+        command: () => '~/.local/bin/mabel',
     });
     return { store, dir };
 }
@@ -289,7 +290,7 @@ describe("Remaking Mabel's certificate (PAIRING-35)", () => {
             fs.rmSync(path.join(dir, 'tls', 'server.pem'));
             fs.mkdirSync(path.join(dir, 'tls', 'server.pem', 'blocked'), { recursive: true });
             expect(() => store.resetAuthority(IDENTITY)).toThrow(
-                /only partly replaced .*Run `mabel certificate reset` again/,
+                /only partly replaced .*Run `~\/\.local\/bin\/mabel certificate reset` again/,
             );
             expect(tlsFiles(dir).filter(f => f.endsWith('.new'))).toEqual([]);
         },
@@ -362,7 +363,9 @@ describe("When Mabel's certificate ends before a new server certificate would (P
             expect(read(dir, 'server.pem')).toBe(cut);
             /* once it has ended, it is never kept: the minute check fails, naming the command */
             clock.ms = serverOf(store).validToDate.getTime() + 1000;
-            expect(() => store.prepare(moved)).toThrow(/`mabel certificate reset`/);
+            expect(() => store.prepare(moved)).toThrow(
+                /`~\/\.local\/bin\/mabel certificate reset`/,
+            );
         },
         KEYGEN_TIMEOUT_MS,
     );
@@ -375,7 +378,7 @@ describe("When Mabel's certificate ends before a new server certificate would (P
             store.prepare(IDENTITY);
             clock.ms = AUTHORITY_ENDS_MS - DAY_MS / 2;
             expect(() => store.prepare({ ...IDENTITY, ipAddresses: ['192.168.1.251'] })).toThrow(
-                /ends on \d{4}-\d{2}-\d{2}, too soon .*`mabel certificate reset`/,
+                /ends on \d{4}-\d{2}-\d{2}, too soon .*`~\/\.local\/bin\/mabel certificate reset`/,
             );
         },
         KEYGEN_TIMEOUT_MS,

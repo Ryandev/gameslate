@@ -33,6 +33,7 @@ function serviceWith(names: { now: PcNames | Error }, limits?: ServerLimits) {
             configDir: dir,
             systemHostname: 'chimeraos',
             now: () => Date.UTC(2026, 11, 18, 12),
+            command: () => '~/.local/bin/mabel',
         }),
         mdnsFqdn: MDNS,
         names: () => {
@@ -216,6 +217,7 @@ describe('the https service', () => {
                     configDir: dir,
                     systemHostname: 'chimeraos',
                     now: () => Date.UTC(2026, 11, 18, 12),
+                    command: () => '~/.local/bin/mabel',
                 }),
                 mdnsFqdn: MDNS,
                 names: () =>

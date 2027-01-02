@@ -15,7 +15,7 @@ import {
  * and says what each device must do about it.
  */
 
-export const CERTIFICATE_USAGE = `Usage: mabel certificate reset [--yes]
+export const certificateUsage = (command: string) => `Usage: ${command} certificate reset [--yes]
   certificate reset make a new Mabel's certificate and delete the old one's key (asks first
                     unless --yes); every device then installs the new one`;
 
@@ -30,7 +30,7 @@ export async function runCertificate(
 ): Promise<number> {
     const [sub, ...rest] = args;
     if (sub === 'reset' && rest.every(a => a === '--yes')) return reset(port, rest.length > 0, io);
-    io.say(CERTIFICATE_USAGE);
+    io.say(certificateUsage(io.command));
     return 2;
 }
 
@@ -56,7 +56,7 @@ async function reset(port: number, yes: boolean, io: CertificateCliIo): Promise<
     if (!read.success) {
         /* another version's answer: the reset may well have happened */
         io.say(
-            `Mabel answered on port ${port}, but not in a form this version reads: it may have made a new certificate. \`mabel status\` shows the one in use.`,
+            `Mabel answered on port ${port}, but not in a form this version reads: it may have made a new certificate. \`${io.command} status\` shows the one in use.`,
         );
         return 1;
     }

@@ -1,4 +1,4 @@
-import { RUN_USAGE, startGame } from '../attach/start-game.js';
+import { runUsage, startGame } from '../attach/start-game.js';
 import type { DaemonPaths } from '../config/daemon-paths.js';
 import { oldNodeLine } from './node-floor.js';
 
@@ -41,11 +41,15 @@ function sayOnce(e: unknown): void {
  * started, is waited for. Whether Mabel reads it isn't known: the rest of the start may have gone on. The game's
  * exit code; null for another command.
  */
-export async function runAfterFailure(args: readonly string[], e: unknown): Promise<number | null> {
+export async function runAfterFailure(
+    args: readonly string[],
+    e: unknown,
+    mabelCommand: () => string,
+): Promise<number | null> {
     if (args[0] !== 'run') return null;
     const [command, ...rest] = gameOf(args);
     if (command === undefined) {
-        console.error(RUN_USAGE);
+        console.error(runUsage(mabelCommand()));
         return 2;
     }
     sayOnce(e);

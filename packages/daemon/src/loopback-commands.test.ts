@@ -27,15 +27,21 @@ describe('the commands that ask the running Mabel', () => {
             appDir: undefined,
             configDir: '/nowhere',
             say: (line: string) => lines.push(line),
+            command: '~/.local/bin/mabel',
         };
         expect(await runLoopbackCommand('certificate', ['bogus'], 4310, terminal)).toBe(2);
-        expect(lines[0]).toMatch(/^Usage: mabel certificate reset \[--yes\]/);
+        expect(lines[0]).toMatch(/^Usage: ~\/\.local\/bin\/mabel certificate reset \[--yes\]/);
     });
 
     it.each([['daemon'], ['run'], ['extract-assets'], ['drive']] as const)(
         '%s is not: it runs here',
         async sub => {
-            const terminal = { appDir: undefined, configDir: '/nowhere', say: () => undefined };
+            const terminal = {
+                appDir: undefined,
+                configDir: '/nowhere',
+                say: () => undefined,
+                command: '~/.local/bin/mabel',
+            };
             expect(await runLoopbackCommand(sub, [], 4310, terminal)).toBeNull();
         },
     );
@@ -104,6 +110,7 @@ describe('mabel pairing reset opens the PC’s page (PAIRING-65)', () => {
             appDir: undefined,
             configDir: dir,
             say: (l: string) => void lines.push(l),
+            command: '~/.local/bin/mabel',
             host,
         };
         return {
@@ -200,6 +207,7 @@ describe('mabel connect (FIRSTRUN-05)', () => {
             appDir: undefined,
             configDir: dir,
             say: line => lines.push(line),
+            command: '~/.local/bin/mabel',
             host: { env, desktop, open, uid: process.getuid?.() },
         });
         return { exit, lines, open };
@@ -243,6 +251,7 @@ describe('mabel connect (FIRSTRUN-05)', () => {
             appDir: undefined,
             configDir: dir,
             say: line => lines.push(line),
+            command: '~/.local/bin/mabel',
             host: { env: { DISPLAY: ':0' }, desktop, open: () => Promise.resolve(true), uid: 1000 },
         });
         expect(exit).toBe(1);

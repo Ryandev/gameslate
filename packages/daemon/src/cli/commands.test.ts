@@ -1,7 +1,17 @@
 import { osFor } from '@mabelguide/sources';
 import { describe, expect, it } from 'vitest';
 import { SECURITY_NOTICE, type NetworkAccessResponse, type PairingView } from '@mabelguide/sdk';
-import { commandOf, pageFor, pageToOpen, startupNotices, statusLines, USAGE } from './commands.js';
+import {
+    commandOf,
+    pageFor,
+    pageToOpen,
+    startupNotices,
+    statusLines,
+    usageFor,
+} from './commands.js';
+
+/* what Linux says (LINUXINSTALL-80); the Windows one is held in cli/mabel-command.test.ts */
+const COMMAND = '~/.local/bin/mabel';
 
 describe('mabel <command>', () => {
     it.each([
@@ -14,23 +24,32 @@ describe('mabel <command>', () => {
         [['extract-assets', 'doom'], 'extract-assets'],
         [['drive', 'peek'], 'drive'],
     ])('%j runs %s', (args, command) => {
-        expect(commandOf(args)).toBe(command);
+        expect(commandOf(args, COMMAND)).toBe(command);
     });
 
     it('an unknown command exits 2 with the usage, and never starts a daemon', () => {
-        expect(commandOf(['stauts'])).toEqual({
+        expect(commandOf(['stauts'], COMMAND)).toEqual({
             exit: 2,
-            message: `Unknown command "stauts".\n${USAGE}`,
+            message: `Unknown command "stauts".\n${usageFor(COMMAND)}`,
         });
     });
 
+    it('LINUXINSTALL-80: the usage names the command it was given, and no bare `mabel`', () => {
+        expect(usageFor(COMMAND)).toContain(`Usage: ${COMMAND} [command]`);
+        expect(usageFor(COMMAND)).toContain(`(${COMMAND} drive --help)`);
+        expect(usageFor('"C:\\Mabel\\app\\Mabel.exe"')).toContain(
+            'Usage: "C:\\Mabel\\app\\Mabel.exe" [command]',
+        );
+        expect(usageFor(COMMAND)).not.toMatch(/(?<![\w/.@-])mabel\s+[a-z[-]/);
+    });
+
     it('PAIRING-18: the old `pair` names `mabel pairing` and `mabel pairing reset`', () => {
-        const result = commandOf(['pair']);
+        const result = commandOf(['pair'], COMMAND);
         expect(result).toMatchObject({ exit: 2 });
         expect(typeof result === 'string' ? '' : result.message).toBe(
-            '`mabel pairing` adds a device, and `mabel pairing reset` removes them all.',
+            `\`${COMMAND} pairing\` adds a device, and \`${COMMAND} pairing reset\` removes them all.`,
         );
-        expect(commandOf(['pairing'])).toBe('pairing');
+        expect(commandOf(['pairing'], COMMAND)).toBe('pairing');
     });
 });
 
@@ -74,7 +93,7 @@ const PC: PairingView = {
 
 describe('the lines printed by status and at start', () => {
     it("NETWORK-12: while other devices can't connect, this computer's link and where the switch is, no phone link", () => {
-        const lines = statusLines(OFF, PC, 4310).join('\n');
+        const lines = statusLines(OFF, PC, 4310, COMMAND).join('\n');
         expect(lines).toContain('Open on this computer: http://localhost:4310/');
         expect(lines).toContain('Settings → Share with another device');
         expect(lines).not.toContain('chimeraos.local');
@@ -82,15 +101,20 @@ describe('the lines printed by status and at start', () => {
     });
 
     it("PAIRING-20: the landing link, the address under it, the secure app, Mabel's certificate and the devices", () => {
-        expect(statusLines(ON, PC, 4310).slice(0, 5)).toEqual([
+        expect(statusLines(ON, PC, 4310, COMMAND).slice(0, 5)).toEqual([
             '  Set up a phone or tablet: http://chimeraos.local:4310/',
             "  If that doesn't open: http://192.168.1.250:4310/",
             '  The secure app: https://chimeraos.local:4310/',
             `  Mabel's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-13`,
             "  Primary device: this PC's own browser",
         ]);
-        expect(statusLines(ON, PC, 4310)[5]).toBe('  2 paired, 1 pairing code waiting.');
-        const none = statusLines({ ...ON, addressLink: null }, { ...PC, pending: [] }, 4310);
+        expect(statusLines(ON, PC, 4310, COMMAND)[5]).toBe('  2 paired, 1 pairing code waiting.');
+        const none = statusLines(
+            { ...ON, addressLink: null },
+            { ...PC, pending: [] },
+            4310,
+            COMMAND,
+        );
         expect(none.join('\n')).not.toContain("If that doesn't open");
         expect(none).toContain('  2 paired, 0 pairing codes waiting.');
     });
@@ -100,17 +124,21 @@ describe('the lines printed by status and at start', () => {
         const word =
             'No primary device yet: the first device to open Mabel becomes it. Open http://localhost:4310/.';
         /* in both cases: with other devices let in, and without */
-        expect(statusLines(ON, none, 4310)).toContain(`  ${word}`);
-        expect(statusLines(OFF, none, 4310)).toContain(`  ${word}`);
-        expect(statusLines(ON, PC, 4310)).toContain("  Primary device: this PC's own browser");
-        expect(statusLines(OFF, PC, 4310)).toContain("  Primary device: this PC's own browser");
+        expect(statusLines(ON, none, 4310, COMMAND)).toContain(`  ${word}`);
+        expect(statusLines(OFF, none, 4310, COMMAND)).toContain(`  ${word}`);
+        expect(statusLines(ON, PC, 4310, COMMAND)).toContain(
+            "  Primary device: this PC's own browser",
+        );
+        expect(statusLines(OFF, PC, 4310, COMMAND)).toContain(
+            "  Primary device: this PC's own browser",
+        );
         const phone: PairingView = {
             ...PC,
             main: 'device',
             devices: [device('a'), device('b', true)],
         };
-        expect(statusLines(ON, phone, 4310)).toContain('  Primary device: iPad · Safari');
-        const lines = statusLines(ON, phone, 4310).join('\n');
+        expect(statusLines(ON, phone, 4310, COMMAND)).toContain('  Primary device: iPad · Safari');
+        const lines = statusLines(ON, phone, 4310, COMMAND).join('\n');
         expect(lines).not.toContain('manages devices');
         expect(lines).not.toContain('No primary device');
     });
@@ -122,17 +150,17 @@ describe('the lines printed by status and at start', () => {
             devices: [{ ...device('b', true), givenName: 'Joshua’s iPad' }],
         };
         for (const network of [ON, OFF]) {
-            const lines = statusLines(network, named, 4310);
+            const lines = statusLines(network, named, 4310, COMMAND);
             expect(lines).toContain('  Primary device: iPad · Safari');
             expect(lines.join('\n')).not.toContain('Joshua');
         }
     });
 
     it('PAIRING-20: refuses an answer meant for another device, which carries no fingerprint', () => {
-        expect(() => statusLines({ ...ON, authority: null }, PC, 4310)).toThrow(
+        expect(() => statusLines({ ...ON, authority: null }, PC, 4310, COMMAND)).toThrow(
             'Mabel didn’t take this as the PC itself.',
         );
-        expect(() => statusLines(ON, { asker: 'unpaired', hasMain: true }, 4310)).toThrow(
+        expect(() => statusLines(ON, { asker: 'unpaired', hasMain: true }, 4310, COMMAND)).toThrow(
             'Mabel didn’t take this as the PC itself.',
         );
     });
@@ -140,25 +168,27 @@ describe('the lines printed by status and at start', () => {
     it("PAIRING-39: says a failed minute check in the PC's words, and nothing while checks pass", () => {
         const words =
             "Mabel couldn't check this PC's secure address just now, so it keeps using https://chimeraos.local:4310/. It tries again every minute.";
-        expect(statusLines({ ...ON, checkProblem: words }, PC, 4310)).toContain(`  ${words}`);
-        expect(statusLines(ON, PC, 4310).join('\n')).not.toContain("couldn't check");
+        expect(statusLines({ ...ON, checkProblem: words }, PC, 4310, COMMAND)).toContain(
+            `  ${words}`,
+        );
+        expect(statusLines(ON, PC, 4310, COMMAND).join('\n')).not.toContain("couldn't check");
     });
 
     it("PAIRING-35: say when Mabel's certificate ends before a new server certificate would, naming the command, and nothing while it doesn't", () => {
         const ending = { ...ON, authority: { ...AUTHORITY_CHECK, endsEarly: true } };
-        const lines = statusLines(ending, PC, 4310);
+        const lines = statusLines(ending, PC, 4310, COMMAND);
         const line =
-            "  Mabel's certificate ends on 2046-12-13, sooner than a new server certificate would: after that day no device can open the secure app. Make a new one with `mabel certificate reset` on this PC; every device then installs it again.";
+            "  Mabel's certificate ends on 2046-12-13, sooner than a new server certificate would: after that day no device can open the secure app. Make a new one with `~/.local/bin/mabel certificate reset` on this PC; every device then installs it again.";
         /* under the certificate's own line */
         expect(lines.indexOf(line)).toBe(
             lines.indexOf(`  Mabel's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-13`) +
                 1,
         );
-        expect(statusLines(ON, PC, 4310).join('\n')).not.toContain('certificate reset');
+        expect(statusLines(ON, PC, 4310, COMMAND).join('\n')).not.toContain('certificate reset');
     });
 
     it('PAIRING-21: come with what the connection protects and what it does not', () => {
-        const lines = statusLines(ON, PC, 4310);
+        const lines = statusLines(ON, PC, 4310, COMMAND);
         expect(lines.at(-1)).toBe(`  ${SECURITY_NOTICE}`);
         /* the spec's words, written out: the one constant feeds Settings and these lines */
         expect(SECURITY_NOTICE).toBe(

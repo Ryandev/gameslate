@@ -205,7 +205,11 @@ describe('a device claims, over https (PAIRING-59)', () => {
             'mabel status',
             async () => {
                 const lines: string[] = [];
-                await runStatus(s.port, { fetch, say: l => void lines.push(l) });
+                await runStatus(s.port, {
+                    fetch,
+                    say: l => void lines.push(l),
+                    command: '~/.local/bin/mabel',
+                });
                 return { status: 200, headers: {}, body: lines.join('\n') };
             },
         ],
@@ -217,6 +221,7 @@ describe('a device claims, over https (PAIRING-59)', () => {
                     fetch,
                     ask: () => Promise.resolve('n'),
                     say: l => void lines.push(l),
+                    command: '~/.local/bin/mabel',
                     afterReset: () => Promise.resolve(),
                 });
                 return { status: 200, headers: {}, body: lines.join('\n') };
@@ -493,7 +498,8 @@ describe('the primary device, as a phone (PAIRING-59, 60, 63, 64)', () => {
     it('PAIRING-64: the PC’s own view names the primary device, and `mabel status` prints it', async () => {
         expect(await mainSeenByPc(s)).toBe('device');
         const lines: string[] = [];
-        expect(await runStatus(s.port, { fetch, say: l => void lines.push(l) })).toBe(0);
+        const io = { fetch, say: (l: string) => void lines.push(l), command: '~/.local/bin/mabel' };
+        expect(await runStatus(s.port, io)).toBe(0);
         expect(lines).toContain('  Primary device: iPad · Safari');
         expect(lines.join('\n')).not.toContain('No primary device yet');
     });
@@ -541,7 +547,8 @@ describe('the primary device, as the PC’s own page (PAIRING-59, 60, 64)', () =
 
     it("PAIRING-64: the PC's own page is the primary device in `mabel status`", async () => {
         const lines: string[] = [];
-        expect(await runStatus(s.port, { fetch, say: l => void lines.push(l) })).toBe(0);
+        const io = { fetch, say: (l: string) => void lines.push(l), command: '~/.local/bin/mabel' };
+        expect(await runStatus(s.port, io)).toBe(0);
         expect(lines).toContain("  Primary device: this PC's own browser");
     });
 
@@ -573,11 +580,13 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
             main: 'none',
         });
         const said: string[] = [];
-        await runStatus(s.port, { fetch, say: l => void said.push(l) });
+        const command = '~/.local/bin/mabel';
+        await runStatus(s.port, { fetch, say: l => void said.push(l), command });
         await runPairing([], s.port, {
             fetch,
             ask: () => Promise.resolve('n'),
             say: l => void said.push(l),
+            command,
             afterReset: () => Promise.resolve(),
         });
         expect(said.join('\n')).toContain('No primary device yet');
@@ -770,6 +779,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
                     fetch,
                     ask: () => Promise.resolve('y'),
                     say: () => undefined,
+                    command: '~/.local/bin/mabel',
                     afterReset: () => Promise.resolve(),
                 }),
         ],

@@ -1,13 +1,18 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { osFor } from '@mabelguide/sources';
+import { MABEL_COMMAND } from '../packages/web/src/settings/mabel-command.js';
 import { OUTSIDE_STEAM_LINE, STEAM_LAUNCH_LINE } from '../packages/web/src/banners/NoGameSteps.js';
 
 /* where a player copies a line from: the app, the installer, the site and the guides to both */
 const COPIED_FROM = [
-    'packages/web/src/**/*.tsx',
-    'packages/web/src/**/*.ts',
-    'packages/daemon/src/attach/direct-attach.ts',
+    /* a pathspec's `*` crosses folders; a double star between folders needs one and skips the top files */
+    'packages/web/src/*.tsx',
+    'packages/web/src/*.ts',
+    /* what the PC prints on a terminal: usage texts, hints and errors, said on Linux or on Windows (LINUXINSTALL-80) */
+    'packages/daemon/src/*.ts',
+    'packages/sdk/src/*.ts',
     /* the page a factory reset opens, which the PC draws itself */
     'packages/daemon/src/pairing/reset-page.ts',
     'deploy/linux/*.sh',
@@ -20,8 +25,9 @@ const COPIED_FROM = [
 ];
 /* a code comment is read by nobody who plays */
 /* any command at all, whatever follows its name (#1618 listed four, and a page showed a fifth); only the
- * installer's own "the mabel command" is no line to type. The product's name has its capital. */
-const BARE_COMMAND = /(?<![\w/.@-])mabel(?=\s+(?!command\b)[\w<{$%-])/g;
+ * installer's own "the mabel command" is no line to type, and `mabel run:` is the label the launch wrapper
+ * puts before what it says, which nobody copies. The product's name has its capital. */
+const BARE_COMMAND = /(?<![\w/.@-])mabel(?=\s+(?!command\b|run:)[\w<{$%-])/g;
 const bareCommandsIn = (text: string) =>
     [...text.matchAll(BARE_COMMAND)]
         .map(({ index }) => text.slice(text.lastIndexOf('\n', index) + 1).split('\n')[0] ?? '')
@@ -59,6 +65,10 @@ describe('the Steam launch option', () => {
         );
         expect(files.length).toBeGreaterThan(5);
         expect(short).toEqual([]);
+    });
+
+    it('LINUXINSTALL-80: the page’s command and the one the PC says on Linux are the same', () => {
+        expect(MABEL_COMMAND).toBe(osFor('linux').mabelCommand());
     });
 
     it.each([

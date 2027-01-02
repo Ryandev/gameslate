@@ -246,6 +246,10 @@ export interface Os {
     /** whether `filePath` names the file `name`, in the OS's own rules: Windows ignores letter case and
      * splits a path on both separators; Linux compares exactly, on a slash (SETTINGS-120) */
     isFileNamed(filePath: string, name: string): boolean;
+    /** Mabel's command as this system's player types it in a terminal, as copied: its folder isn't on a
+     * fresh install's PATH, so Linux says the install's full path and Windows the program it runs as,
+     * quoted (LINUXINSTALL-80) */
+    mabelCommand(): string;
     /** how the daemon reads the game disc the player named (WINMEM-12) */
     ownReader: 'process-memory' | 'network-commands';
     /** reading PC games by their own program: Windows only, and only after the player's yes */

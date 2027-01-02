@@ -213,6 +213,7 @@ describe('mabel certificate reset, against the running Mabel (PAIRING-35)', () =
                 fetch,
                 ask: () => Promise.reject(new Error('--yes asks nothing')),
                 say: line => lines.push(line),
+                command: '~/.local/bin/mabel',
             });
             expect(exit, lines.join('\n')).toBe(0);
             const after = tlsFiles();
@@ -313,6 +314,7 @@ describe('a reset that fails (PAIRING-35)', () => {
                 fetch,
                 ask: () => Promise.reject(new Error('--yes asks nothing')),
                 say: line => lines.push(line),
+                command: '~/.local/bin/mabel',
             });
             expect(exit).toBe(1);
             expect(lines).toEqual([

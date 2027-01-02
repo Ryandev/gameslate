@@ -32,6 +32,7 @@ function io(answer: { status: number; body: unknown } | null, typed = '') {
             return Promise.resolve(typed);
         },
         say: line => lines.push(line),
+        command: '~/.local/bin/mabel',
     };
     return { deps, lines, asked, fetch };
 }
@@ -128,7 +129,7 @@ describe('mabel certificate reset', () => {
         const t = io({ status: 200, body: { ...MADE, made: olderMade } });
         expect(await runCertificate(['reset', '--yes'], 4310, t.deps)).toBe(1);
         expect(t.lines).toEqual([
-            'Mabel answered on port 4310, but not in a form this version reads: it may have made a new certificate. `mabel status` shows the one in use.',
+            'Mabel answered on port 4310, but not in a form this version reads: it may have made a new certificate. `~/.local/bin/mabel status` shows the one in use.',
         ]);
     });
 
@@ -137,7 +138,9 @@ describe('mabel certificate reset', () => {
         async args => {
             const t = io({ status: 200, body: MADE });
             expect(await runCertificate(args, 4310, t.deps)).toBe(2);
-            expect(t.lines[0]).toMatch(/^Usage: mabel certificate reset \[--yes\]/);
+            expect(t.lines[0]).toMatch(
+                /^Usage: ~\/\.local\/bin\/mabel certificate reset \[--yes\]/,
+            );
             expect(t.fetch).not.toHaveBeenCalled();
         },
     );

@@ -32,6 +32,9 @@ export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = proce
         refusalText: windowsRefusalText,
         isFileNamed: (filePath, name) =>
             path.win32.basename(filePath).toLowerCase() === name.toLowerCase(),
+        /* the install has no `mabel` on the PATH: the program is app\Mabel.exe in the install folder, which is
+         * this very process, and a folder with a space needs its quotes */
+        mabelCommand: () => `"${process.execPath}"`,
         ownReader: 'process-memory',
         games: {
             programs: pid => programOpener(k32())(pid),

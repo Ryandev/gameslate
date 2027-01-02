@@ -4,6 +4,9 @@ import { FACTORY_RESET_DONE } from './factory-reset-words.js';
 
 /* `mabel pairing` against a stand-in for the running Mabel (PAIRING-10, 18). */
 
+/* what Linux says (LINUXINSTALL-80); the Windows one is held in cli/mabel-command.test.ts */
+const COMMAND = '~/.local/bin/mabel';
+
 const CODE = {
     id: 'c1',
     link: 'https://chimeraos.local:4310/#pair=AAAAAAAAAAAAAAAAAAAAAA',
@@ -32,6 +35,7 @@ function io(answers: Record<string, { status: number; body: unknown }>, typed = 
             return Promise.resolve(typed);
         },
         say: line => lines.push(line),
+        command: COMMAND,
         afterReset,
     };
     return { deps, lines, asked, fetch, afterReset };
@@ -129,7 +133,7 @@ describe('mabel pairing', () => {
     it('anything else prints the usage and exits 2', async () => {
         const t = io({});
         expect(await runPairing(['bogus'], 4310, t.deps)).toBe(2);
-        expect(t.lines[0]).toMatch(/^Usage: mabel pairing/);
+        expect(t.lines[0]).toMatch(/^Usage: ~\/\.local\/bin\/mabel pairing/);
     });
 
     describe('the primary device (PAIRING-79)', () => {
@@ -171,7 +175,7 @@ describe('mabel pairing', () => {
             expect(await runPairing(['main'], 4310, t.deps)).toBe(0);
             expect(t.lines[0]).toBe('2 paired devices:');
             expect(t.lines.at(-1)).toBe(
-                'Make one the primary device with: mabel pairing main <id>',
+                'Make one the primary device with: ~/.local/bin/mabel pairing main <id>',
             );
             expect(t.fetch).toHaveBeenCalledTimes(1);
         });
@@ -260,7 +264,7 @@ describe('mabel pairing', () => {
             const none = io({ '/api/pairing': { status: 200, body: view('device') } }, 'y');
             expect(await runPairing(['main', 'cccccccccccccccc'], 4310, none.deps)).toBe(1);
             expect(none.lines).toEqual([
-                "No paired device has the id cccccccccccccccc: see 'mabel pairing list'.",
+                "No paired device has the id cccccccccccccccc: see '~/.local/bin/mabel pairing list'.",
             ]);
             const refused = io(
                 {

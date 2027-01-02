@@ -2,7 +2,7 @@ import { X509Certificate, createPrivateKey } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
-import { CERTIFICATE_RESET_ADVICE, guard, type AuthorityCheck } from '@mabelguide/sdk';
+import { certificateResetAdvice, guard, type AuthorityCheck } from '@mabelguide/sdk';
 import {
     MAX_VALID_DAYS,
     NOT_BEFORE_SKEW_MS,
@@ -55,6 +55,9 @@ export interface CertificateFiles {
     systemHostname: string;
     /** Milliseconds since the epoch (the wall clock: certificates hold dates). */
     now: () => number;
+    /** Mabel's command as this system has it (`Os.mabelCommand`), named in the errors that say what to run
+     * (LINUXINSTALL-80). Asked only when one is said. */
+    command: () => string;
 }
 
 /** `Mabel on <pc> <date made>` (PAIRING-01): the host name with anything PAIRING-28 refuses
@@ -110,7 +113,12 @@ export class CertificateStore {
             this.server = kept;
             return 'kept';
         }
-        this.server = signServer(authority, identity, nowMs, lifetime.days);
+        this.server = signServer(
+            authority,
+            identity,
+            { nowMs, days: lifetime.days },
+            this.files.command,
+        );
         this.writeFiles(serverFiles(this.server));
         debug('made a server certificate for %o', identity);
         return 'made';
@@ -140,7 +148,12 @@ export class CertificateStore {
         const server =
             identity === null
                 ? null
-                : signServer(authority, identity, nowMs, serverLifetime(authority, nowMs).days);
+                : signServer(
+                      authority,
+                      identity,
+                      { nowMs, days: serverLifetime(authority, nowMs).days },
+                      this.files.command,
+                  );
         try {
             /* the old server certificate, signed by the key being replaced, goes before
              * anything new is written: left behind, a device still trusting the old
@@ -277,7 +290,7 @@ export class CertificateStore {
             for (const file of written.slice(moved)) fs.rmSync(newFileOf(file), { force: true });
             if (moved === 0) throw e;
             throw new ResetPartlyDone(
-                `${PRODUCT_NAME}'s certificates in ${this.dir} are only partly replaced (${errorText(e)}). Run \`mabel certificate reset\` again.`,
+                `${PRODUCT_NAME}'s certificates in ${this.dir} are only partly replaced (${errorText(e)}). Run \`${this.files.command()} certificate reset\` again.`,
             );
         }
     }
@@ -322,13 +335,13 @@ function serverLifetime(
 function signServer(
     authority: MadeCertificate,
     identity: ServerIdentity,
-    nowMs: number,
-    days: number,
+    { nowMs, days }: { nowMs: number; days: number },
+    command: () => string,
 ): MadeCertificate {
     if (days < 1) {
         const ends = new X509Certificate(authority.certificatePem).validToDate;
         throw new Error(
-            `${PRODUCT_NAME}'s certificate ends on ${ends.toISOString().slice(0, 10)}, too soon to sign a server certificate. ${CERTIFICATE_RESET_ADVICE}`,
+            `${PRODUCT_NAME}'s certificate ends on ${ends.toISOString().slice(0, 10)}, too soon to sign a server certificate. ${certificateResetAdvice(command())}`,
         );
     }
     return signServerCertificate({

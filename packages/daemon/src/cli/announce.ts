@@ -18,7 +18,7 @@ export function announceStart(
     const { port, daemon, plugins, firstRun } = start;
     say(`${PRODUCT_NAME} daemon listening on port ${port}`);
     const { network, pairing } = daemon.standing();
-    const links = statusLines(network, pairing, port);
+    const links = statusLines(network, pairing, port, currentOs().mabelCommand());
     for (const line of [...links, ...startupNotices(process.env)]) say(line);
     say(
         `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,

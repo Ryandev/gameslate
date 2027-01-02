@@ -56,11 +56,13 @@ export async function runLoopbackCommand(
         /** Mabel's settings folder, whose owner the install's page opening checks (PAIRING-58) */
         configDir: string;
         say: (line: string) => void;
+        /** Mabel's command as this system has it (`Os.mabelCommand`), for what the commands print */
+        command: string;
         /** this computer's screen, opener and account: a test's own, else the real ones */
         host?: Host;
     },
 ): Promise<number | null> {
-    const { appDir, configDir, say, host } = terminal;
+    const { appDir, configDir, say, host, command } = terminal;
     const opening = (): InstallOpenIo => ({
         fetch,
         say,
@@ -79,14 +81,15 @@ export async function runLoopbackCommand(
                 fetch,
                 ask,
                 say,
+                command,
                 /* a Factory reset started here opens the PC's page as the install does (PAIRING-65) */
                 afterReset: async () =>
                     void (await runInstallOpen(port, opening(), { justReset: true })),
             });
         case 'certificate':
-            return runCertificate(rest, port, { fetch, ask, say });
+            return runCertificate(rest, port, { fetch, ask, say, command });
         case 'status':
-            return runStatus(port, { fetch, say });
+            return runStatus(port, { fetch, say, command });
         case 'installer-offer':
             /* asks no daemon: the installer's build runs it from the unpacked bundle (PLUGINS-84) */
             say(offerJson().trimEnd());

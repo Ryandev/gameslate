@@ -615,6 +615,7 @@ function fakeOs(
         dirs: osFor('win32').dirs,
         refusalText: (exe, refusal) => osFor('win32').refusalText(exe, refusal),
         isFileNamed: (file, name) => osFor('win32').isFileNamed(file, name),
+        mabelCommand: () => osFor('win32').mabelCommand(),
         ownReader: 'process-memory',
         games: {
             programs: pid => program(pid),

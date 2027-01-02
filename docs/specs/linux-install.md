@@ -660,6 +660,13 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   newcomer who typed the installer's own line got "command not found". The line for a game outside Steam is the same
   in all of them. _(#1618, 2027-01-02)_
 
+- **LINUXINSTALL-80** What the PC itself prints on a terminal (the usage texts of `mabel`, `mabel pairing` and `mabel
+  certificate`, the hints after them, the notice that Mabel's certificate needs remaking and the error of a half-done
+  reset) names Mabel's command as the system it is said on has it: `~/.local/bin/mabel …` on Linux, and on Windows the
+  program the install runs, quoted, where there is no `mabel` at all. The text takes the command from the system
+  (`Os.mabelCommand`) and a text shared between systems is given it, never naming the Linux folder itself. _(#1621,
+  2027-01-02)_
+
 ## Testing
 
 `tests/linux-install*.test.ts` run the real scripts in a temporary home folder against a fake

@@ -7,14 +7,16 @@ import { recordCrash } from '../problems/crash-record.js';
 import { DAEMON_BUNDLE, daemonProblems } from '../problems/daemon-problems.js';
 import { isListingLookWorker, runListingLookWorker } from '../plugins/listing-thread.js';
 import { isTrayWorker, runTrayWorker } from '../tray/worker.js';
-import type { Os } from '@mabelguide/sources';
+import { currentOs, type Os } from '@mabelguide/sources';
 import { main } from './cli.js';
 import type { DevWindows } from './dev-windows.js';
 import { runAfterFailure } from './unread-run.js';
 
 /* a player's game always starts, whatever of Mabel failed (PLUGINLOAD-42); any other command ends with it */
 async function endAfter(err: unknown): Promise<void> {
-    const game = await runAfterFailure(process.argv.slice(2), err);
+    const game = await runAfterFailure(process.argv.slice(2), err, () =>
+        currentOs().mabelCommand(),
+    );
     if (game === null) {
         if (daemonProblems.log)
             recordCrash(daemonProblems.log, err, 'uncaught-exception', DAEMON_BUNDLE);

@@ -21,6 +21,8 @@ export interface PairingCliIo {
     /** asks a yes/no question on the terminal; resolves the answer as typed */
     ask: (question: string) => Promise<string>;
     say: (line: string) => void;
+    /** Mabel's command as this system has it (`Os.mabelCommand`), named in what is printed (LINUXINSTALL-80) */
+    command: string;
 }
 
 /** What `mabel pairing` needs besides the terminal. */
@@ -30,7 +32,9 @@ export interface PairingRunIo extends PairingCliIo {
     afterReset: () => Promise<void>;
 }
 
-export const PAIRING_USAGE = `Usage: mabel pairing [reset [--yes] | list | main [<id> [--yes]]]
+export const pairingUsage = (
+    command: string,
+) => `Usage: ${command} pairing [reset [--yes] | list | main [<id> [--yes]]]
   pairing           add a device: prints a link that pairs it, once, for 15 minutes
   pairing reset     Factory reset: remove every device, the primary one too, and every pending code
                     (asks first unless --yes)
@@ -53,7 +57,7 @@ export async function runPairing(
     const [id, ...flags] = rest;
     if (sub === 'main' && id !== undefined && flags.every(a => a === '--yes'))
         return makeMain(port, id, flags.length > 0, io);
-    io.say(PAIRING_USAGE);
+    io.say(pairingUsage(io.command));
     return 2;
 }
 
@@ -183,7 +187,7 @@ async function list(port: number, io: PairingCliIo, choosing: boolean): Promise<
                 `  ${d.id}  ${called(d)}  last seen ${seenAt(d.lastSeen)}${d.main ? '  primary device' : ''}`,
             );
         if (choosing && devices.length > 0)
-            io.say('Make one the primary device with: mabel pairing main <id>');
+            io.say(`Make one the primary device with: ${io.command} pairing main <id>`);
         return 0;
     } catch (e) {
         /* Recovered: the failure is shown to the person running the command and the command
@@ -210,7 +214,7 @@ async function makeMain(port: number, id: string, yes: boolean, io: PairingCliIo
         const view = await pcViewOf(port, io);
         const chosen = view.devices.find(d => d.id === id);
         if (chosen === undefined) {
-            io.say(`No paired device has the id ${id}: see 'mabel pairing list'.`);
+            io.say(`No paired device has the id ${id}: see '${io.command} pairing list'.`);
             return 1;
         }
         if (chosen.main) {

@@ -112,6 +112,7 @@ export function daemonHttps(
             configDir: opts.configDir,
             systemHostname: os.hostname(),
             now: wallClockMs,
+            command: () => currentOs().mabelCommand(),
         }),
         mdnsFqdn: daemon.mdnsFqdn,
         names,
