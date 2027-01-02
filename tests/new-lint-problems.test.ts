@@ -1,5 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import {
+    existsSync,
+    mkdtempSync,
+    readFileSync,
+    realpathSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { ESLint } from 'eslint';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +20,7 @@ import {
     eslintLintText,
     lintFirst,
     lintRefusal,
+    renamedFiles,
     type LintResult,
     type LintRun,
     type Problem,
@@ -290,7 +300,7 @@ describe('check-and-commit’s own lint of the named files', () => {
         ]);
         expect(newLintProblems({ paths: [FILE] }, spawn)).toContain(`${FILE}:11  id-length`);
         expect(
-            calls.some(call => call.startsWith('git diff ') && call.endsWith(` HEAD -- ${FILE}`)),
+            calls.some(call => call.startsWith('git diff -M ') && call.endsWith(' HEAD --')),
         ).toBe(true);
     });
 
@@ -497,5 +507,168 @@ describe('ESLint as run here', () => {
                 },
             ],
         });
+    });
+});
+
+describe('a renamed file, as a diff -M says it', () => {
+    const RENAMED = [
+        'diff --git a/old.ts b/b.ts',
+        'similarity index 90%',
+        'rename from old.ts',
+        'rename to b.ts',
+        '--- a/old.ts',
+        '+++ b/b.ts',
+        '@@ -10 +10 @@',
+        '-x',
+        '+y',
+        'diff --git a/same.ts b/moved.ts',
+        'similarity index 100%',
+        'rename from same.ts',
+        'rename to moved.ts',
+        '',
+    ].join('\n');
+
+    it('REMOTE-48: the renames in a diff are read, new path to old, pure ones too', () => {
+        expect(renamedFiles(RENAMED)).toEqual(
+            new Map([
+                ['b.ts', 'old.ts'],
+                ['moved.ts', 'same.ts'],
+            ]),
+        );
+    });
+
+    it('REMOTE-48: a pure rename is not a new file, so an old problem in it goes through', () => {
+        const message = refusal([problem('moved.ts', 4)], {
+            paths: ['moved.ts'],
+            diff: RENAMED,
+            isNew: true,
+        });
+        expect(message).toBeUndefined();
+    });
+
+    it('REMOTE-48: a renamed file’s too-long function is measured against HEAD’s copy under its old name', () => {
+        const asked: string[][] = [];
+        const lintHead = (file: string, headPath: string): LintResult => {
+            asked.push([file, headPath]);
+            return { kind: 'linted', problems: [{ ...tooLong('max-lines', 431), file: 'b.ts' }] };
+        };
+        const message = lintRefusal({
+            ...quiet,
+            paths: ['b.ts'],
+            lint: linter([{ ...tooLong('max-lines', 432, 10), file: 'b.ts' }]).lint,
+            readDiff: () => read(RENAMED),
+            isNewFile: () => true,
+            lintHead,
+        });
+        expect(asked).toEqual([['b.ts', 'old.ts']]);
+        expect(message).toBeUndefined();
+    });
+});
+
+describe('a renamed file, in a real repo through real git and ESLint', () => {
+    const require = createRequire(import.meta.url);
+    const ESLINT_BIN = path.join(
+        path.dirname(require.resolve('eslint/package.json')),
+        'bin',
+        'eslint.js',
+    );
+    const OLD_WARNING = 'var old = 1;';
+    const BODY = ['const a = 1;', 'const b = 2;', 'const c = 3;', OLD_WARNING, 'const d = 4;'];
+
+    /* Git's own variables name a repo, a work tree and an index: inside a commit hook of a linked worktree they name the
+     * developer's repo, and a scratch repo that inherited them would commit there. None reaches a scratch repo. */
+    const withoutGitVariables = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv =>
+        Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith('GIT_')));
+
+    /* `yarn eslint` run as this repo's own ESLint, so a scratch repo needs no install */
+    const spawn = (cmd: string, args: readonly string[], options: { env?: NodeJS.ProcessEnv }) => {
+        const clean = { ...options, env: withoutGitVariables(options.env) };
+        return cmd === 'yarn'
+            ? spawnSync(process.execPath, [ESLINT_BIN, ...args.slice(1)], clean)
+            : spawnSync(cmd, [...args], clean);
+    };
+
+    function scratchRepo(): string {
+        const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'mabel-test-rename-')));
+        const git = (...args: string[]) => {
+            const run = spawnSync('git', ['-C', dir, ...args], {
+                encoding: 'utf8',
+                env: {
+                    ...withoutGitVariables(),
+                    GIT_AUTHOR_NAME: 'test',
+                    GIT_AUTHOR_EMAIL: 'test@example.com',
+                    GIT_COMMITTER_NAME: 'test',
+                    GIT_COMMITTER_EMAIL: 'test@example.com',
+                },
+            });
+            expect(run.status, run.stderr).toBe(0);
+        };
+        git('init', '-q');
+        writeFileSync(
+            path.join(dir, 'eslint.config.mjs'),
+            "export default [{ rules: { 'no-var': 'warn' } }];\n",
+        );
+        writeFileSync(path.join(dir, 'old-name.mjs'), `${BODY.join('\n')}\n`);
+        git('add', '.');
+        git('commit', '-q', '-m', 'first');
+        git('mv', 'old-name.mjs', 'new-name.mjs');
+        return dir;
+    }
+
+    it('REMOTE-48: a file renamed with an old warning in it goes through', () => {
+        const cwd = scratchRepo();
+        try {
+            /* the committer names the new path, and usually the old one as well */
+            expect(newLintProblems({ paths: ['new-name.mjs'], cwd }, spawn)).toBeUndefined();
+            expect(
+                newLintProblems({ paths: ['old-name.mjs', 'new-name.mjs'], cwd }, spawn),
+            ).toBeUndefined();
+        } finally {
+            rmSync(cwd, { recursive: true, force: true });
+        }
+    });
+
+    it('REMOTE-48: a renamed file with a new warning on a changed line is refused, by its new path', () => {
+        const cwd = scratchRepo();
+        try {
+            writeFileSync(
+                path.join(cwd, 'new-name.mjs'),
+                `${[...BODY, 'var fresh = 5;'].join('\n')}\n`,
+            );
+            const message = newLintProblems({ paths: ['new-name.mjs'], cwd }, spawn);
+            expect(message).toContain('new-name.mjs:6  no-var');
+            expect(message).not.toContain('new-name.mjs:4');
+        } finally {
+            rmSync(cwd, { recursive: true, force: true });
+        }
+    });
+    it('REMOTE-48: git variables naming another repo (a commit hook of a linked worktree) reach no scratch repo, and that repo is left untouched', () => {
+        const other = realpathSync(mkdtempSync(path.join(tmpdir(), 'mabel-test-other-')));
+        const inOther = (...args: string[]) =>
+            spawnSync('git', ['-C', other, ...args], {
+                encoding: 'utf8',
+                env: withoutGitVariables(),
+            });
+        expect(inOther('init', '-q').status).toBe(0);
+        const saved = { dir: process.env.GIT_DIR, tree: process.env.GIT_WORK_TREE };
+        process.env.GIT_DIR = path.join(other, '.git');
+        process.env.GIT_WORK_TREE = other;
+        let cwd = '';
+        try {
+            cwd = scratchRepo();
+            expect(newLintProblems({ paths: ['new-name.mjs'], cwd }, spawn)).toBeUndefined();
+        } finally {
+            const restore = (name: string, value: string | undefined) => {
+                if (value === undefined) delete process.env[name];
+                else process.env[name] = value;
+            };
+            restore('GIT_DIR', saved.dir);
+            restore('GIT_WORK_TREE', saved.tree);
+            if (cwd) rmSync(cwd, { recursive: true, force: true });
+        }
+        /* no commit, and nothing staged or added, in the repo the variables named */
+        expect(inOther('rev-parse', '--verify', '-q', 'HEAD').status).not.toBe(0);
+        expect(inOther('status', '--porcelain').stdout).toBe('');
+        rmSync(other, { recursive: true, force: true });
     });
 });
