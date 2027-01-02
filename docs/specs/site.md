@@ -412,6 +412,15 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   counts when it was run and checked there and is on the release's own list (`windowsBuilds`), not main's; support data with no
   such field uses the checkout's list. A plugin's programs, for the Proton mark, still come from its own release, else the
   checkout's pinned manifests. _(#1344)_
+- **SITE-63** The programs a game is built from, which say what system it runs on (SITE-48), are the release's own: the plugins' list
+  the core ships (`known-plugins.json`) is read from the release's tag, as its games are, and the builds in it (each with its id and
+  name, and its kind when it has one) are carried in the support data (`manifestBuilds`), so a plugin pinned on `main` after the
+  release changes nothing of it. A program the plugin's own release brought (SITE-52) comes first; these are looked at only for a
+  build it doesn't name. Support data with no such field (`support.json`, for a pull request's or a local build) uses the checkout's
+  own list. A list at the tag that is not a list of plugins whose games' builds each have an id and a name is not read:
+  `released.mjs` stops, nothing is published, with one line that names the release (SITE-60). A tag with no such file (an older
+  release) doesn't stop the build, as in SITE-60: it brings no builds, and the site keeps building from the newest release. Both
+  v2.5.0 and v2.6.0 hold the file. _(#1344)_
 
 SITE-58 and 59 are checked in Chromium and WebKit by `node tools/ui-check-site-short.mjs`.
 SITE-41 to 46 and 48 to 51 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`,
