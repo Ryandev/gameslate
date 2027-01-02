@@ -146,3 +146,26 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   letters are. In a plugin by game it names the game whose file it is, and says that the others aren't touched (#1249).
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.
+- **TEMPLATE-44** (#1428) The sdk's build marks each top-level `const X = <call>` of its compiled files (`lib/`) as pure, as
+  `const X = /* @__PURE__ */ (() => <call>)()`, so a plugin's bundler drops a schema the plugin never uses, and with it the zod it
+  is built from (about 129 KB). The mark is on a call with no arguments, so the bundler need not judge what the call is given. The
+  step runs in `prepack` after `tsc`, with no source file moved and no name changed.
+- **TEMPLATE-45** Bundling a plugin that imports one function of the sdk's index carries no zod, for every function the index
+  exports, except those in a named list, each with why it needs zod when it runs (it parses with a schema or builds one). The test
+  reads the names from the built index and asserts the list is exactly the set that still carries zod: a name freed is taken off
+  the list, a name newly carrying zod fails.
+- **TEMPLATE-46** A schema that is used loses nothing by the mark: the built and marked output and the unmarked build give the same
+  verdict and the same issues (code, path, message) for a table of good and bad inputs through ConditionSchema,
+  PackConditionSchema, CatalogueSchema, GameManifestSchema and PluginVersionSchema, with the refinements among the failures.
+- **TEMPLATE-47** The step is idempotent (a second run changes nothing). It marks only a top-level initialiser whose calls are
+  zod's, this package's own or a built-in's. It leaves alone, and reports, one with a `new`, an `await`, a call made at once
+  (an IIFE), or a call on a name imported from another package or from `node:` (whatever the name, even one a builder of this
+  package is also called); a call on a list (`parts.push(z.number())`); an initialiser that holds no call; and a file
+  the package lists in `sideEffects`. A call inside a function is not judged: it runs later.
+  Only a list written out directly (an array literal of schemas, or a call spelled out in the file) is recognised: a list
+  built any other way (a name bound elsewhere, a spread of one, a call that returns a list) is taken for a schema, so a push onto
+  it at the top of a file may be marked and then dropped: don't write one. The sdk's tests run on the built and marked `lib/` (`yarn workspace @mabelguide/sdk test:lib`,
+  a step of CI's `checks` job); a file missing from `lib/` fails that run.
+- **TEMPLATE-48** A plugin built with `buildPlugin` from the sdk's published `lib/` (not its `src/`) is the same plugin with the
+  step and without it: the same built manifest but for the hash of its code, and a `live.js` that holds no zod when the plugin
+  imports no function that needs it.
