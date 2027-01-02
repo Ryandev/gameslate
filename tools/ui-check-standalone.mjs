@@ -37,6 +37,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-ask-hidden.mjs',
     'ui-check-settings-list.mjs',
     'ui-check-now-card.mjs',
+    'ui-check-header-signs.mjs',
     'ui-check-help.mjs',
     'ui-check-settings-shell.mjs',
     'ui-check-settings-popup.mjs',
