@@ -390,6 +390,33 @@ describe('PluginSandbox', () => {
         ]);
     });
 
+    it.each([
+        ['starts the waits over', 'every poll good', -1, 30_000],
+        ['leaves the next wait as it was', 'one poll thrown halfway', 60, 240_000],
+    ])('REPORTS-55: two minutes of reading %s with %s', (_what, _how, throwAt, next) => {
+        const { clock, control, open } = stalling();
+        const waitOf = (session: ReturnType<typeof open>): number =>
+            session?.switchedOff?.()?.retryInMs ?? 0;
+        /* four stalls, each waited out: the next wait is 4 minutes */
+        for (let stall = 0; stall < 4; stall++) {
+            control.mode = 'stall';
+            const session = open();
+            session?.poll();
+            clock.ms += waitOf(session);
+        }
+        const session = open();
+        for (let second = 0; second <= 121; second++) {
+            control.mode = second === throwAt ? 'throw' : 'ok';
+            expect(session?.poll()?.locationId).toBe(second === throwAt ? undefined : 'ok');
+            clock.ms += 1000;
+        }
+        control.mode = 'stall';
+        session?.poll();
+        const wait = waitOf(session);
+        expect(wait).toBeGreaterThan(next - 1000);
+        expect(wait).toBeLessThanOrEqual(next);
+    });
+
     it('REPORTS-54: a dead session polled on and closed logs nothing and records nothing', () => {
         const { control, lines, problems, open } = stalling();
         const session = open();

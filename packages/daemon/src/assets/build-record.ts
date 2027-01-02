@@ -23,7 +23,7 @@ import { MANIFEST } from './writer.js';
  * can say when the installed plugin's code is another (SETTINGS-45, MAP-17).
  */
 
-const RECORD_FILE = '.last-build.json';
+export const RECORD_FILE = '.last-build.json';
 
 /** A plugin's asset code: its plugin, and `sha256`, its identity (`assetCodeHash`). */
 const AssetCodeSchema = MapsBuilderSchema.extend({ sha256: Sha256Schema });

@@ -17,6 +17,7 @@ import type { Camera3DAngles, MapView3D } from '../map/map-projection.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { useLatest } from './useLatest.js';
+import { MIN_ZOOM } from './mapZoomGestures.js';
 import { useMapCamera, type MapCamera } from './useMapCamera.js';
 import { TOP_DOWN, useMapAngles, useMapTurn } from './useMapTurn.js';
 import { useCentreOnWorld } from './useCentreOnWorld.js';
@@ -233,7 +234,7 @@ export function useTiltOf(
 
 /** The camera follows a new spotlight or trail (their seq), reading everything else as it is now. */
 export function useFocusOnArrival(
-    opts: Pick<MapPanelProps, 'customPinsForLocation' | 'spotlight' | 'activeTrail'> & {
+    opts: Pick<MapPanelProps, 'customPinsForLocation' | 'spotlight' | 'activeTrail' | 'viewing'> & {
         activeLayer: MapLayer;
         layers: readonly MapLayer[];
         centerCameraOnWorld: (focus: FocusPoint, minZoom: number) => void;
@@ -250,15 +251,17 @@ export function useFocusOnArrival(
 
     /* Centre on a spotlight from another screen when it arrives */
     useEffect(() => {
-        const { activeLayer, layers, customPinsForLocation, centerCameraOnWorld, spotlight } =
+        const { activeLayer, layers, customPinsForLocation, centerCameraOnWorld } =
             focusRef.current;
+        const { spotlight, viewing } = focusRef.current;
         const focus = spotlight?.target
             ? spotlightFocus(spotlight.target, activeLayer, layers, {
                   customPins: customPinsForLocation,
                   held: lm => !goalPinVisible(lm, goalRef.current),
               })
             : null;
-        if (focus) centerCameraOnWorld(focus, SPOTLIGHT_ZOOM);
+        /* another place opens whole, its ways out on the screen with the pin (MAP-310) */
+        if (focus) centerCameraOnWorld(focus, viewing ? MIN_ZOOM : SPOTLIGHT_ZOOM);
     }, [spotlight?.seq, focusRef, goalRef]);
 
     /* Centre on the destination of a route or nudge this screen asked for; one another screen set

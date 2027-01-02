@@ -40,12 +40,19 @@ export interface SpoilerScope {
     nextGoal?: NextGoal | null;
     /** the place Next's own pin leads to, when that pin is a way out (MAP-573) */
     nextLeadsTo?: string | undefined;
+    /** the places from the player's to Next's step's, both included (MAP-658); none with its mark off */
+    wayToNext?: readonly string[];
+    /** the places from the player's to the one the Map shows, both included (MAP-658) */
+    wayBack?: readonly string[];
+    /** every place on a way by exits: it opens, and the exits to it carry its name (MAP-658) */
+    onTheWay?: ReadonlySet<string>;
     /** location ids this device has seen the player in (SPOILERS-12) */
     visited: ReadonlySet<string>;
     /** the place the player is in now (`playerPlaceOf`), always visited */
     here: string | undefined;
     isRevealed: (key: string) => boolean;
-    /** what a reached place is called (MAP-572): none for one not reached, or a scope with no manifest */
+    /** what a reached place, or one on the way (MAP-658), is called (MAP-572): none for another, or a
+     * scope with no manifest */
     reachedName?: (placeId: string) => string | undefined;
     /** whether a text names something unseen at this level (SPOILERS-07) */
     namesUnseen: (text: string) => boolean;

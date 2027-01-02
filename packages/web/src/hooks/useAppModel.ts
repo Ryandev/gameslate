@@ -51,6 +51,7 @@ import {
     withReveal,
 } from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
+import { placeShownOf, type ViewedArea } from './useViewedArea.js';
 
 /* Games without a pack have no pin rules: pins keep their registry-only status. */
 const NO_PIN_RULES: readonly PinRule[] = [];
@@ -65,13 +66,20 @@ function usePack(gameId: string | null, registrySyncTick: number) {
     return { packLoad, pack, pinRules, pinCategories };
 }
 
+/** What the scope reads beside the player's choices and the live game. */
+export interface ScopeSources {
+    pack: ReturnType<typeof usePack>['pack'];
+    manifest: ReturnType<typeof useRegistryData>['manifest'];
+    /** the place the Map shows: the ways to it open (MAP-658) */
+    shell: { viewedArea: ViewedArea | null };
+}
+
 /** The game's spoiler scope and its Reveal (docs/specs/spoilers.md): read by every page, the map
  * and the chat. */
 export function useSpoilerScope(
     prefs: ReturnType<typeof useDevicePrefs>,
     live: ReturnType<typeof useLiveSession>,
-    pack: ReturnType<typeof usePack>['pack'],
-    manifest: ReturnType<typeof useRegistryData>['manifest'],
+    { pack, manifest, shell }: ScopeSources,
 ): Spoilers {
     const { gameId, gameState, playerPlace: here } = live;
     const visited = useVisitedAreas(gameId, here, live.events);
@@ -85,10 +93,16 @@ export function useSpoilerScope(
           : 'found';
     const reveals = gameId ? revealsFor(spoilers, gameId) : NO_REVEALS;
     const next = prefs.mapOptions.showNextMark !== false;
+    const shown = placeShownOf(shell.viewedArea, { gameId, here });
     const scope = useMemo(
         () =>
-            withNextGoal({ level, reveals, state: gameState, manifest, visited, here }, pack, next),
-        [level, reveals, pack, gameState, manifest, visited, here, next],
+            withNextGoal(
+                { level, reveals, state: gameState, manifest, visited, here },
+                pack,
+                next,
+                shown,
+            ),
+        [level, reveals, pack, gameState, manifest, visited, here, next, shown],
     );
     const reveal = (key: string) => {
         if (gameId) updateSpoilers(prev => withReveal(prev, gameId, key));
@@ -129,7 +143,7 @@ function useCore() {
     const loc = useLocationInfo(manifest, gameState, pack?.title);
     const locMap = loc.locMeta?.map;
     const pins = useMapPins(live, flashToast, text => holdsKey(prefs.llmSettings, text));
-    const spoilers = useSpoilerScope(prefs, live, pack, manifest);
+    const spoilers = useSpoilerScope(prefs, live, { pack, manifest, shell });
 
     const localNotesFile = pack?.catalogue.pinNotes?.file;
     const notesLoad = useCheckNotes(gameId, localNotesFile, registrySyncTick);
@@ -263,6 +277,9 @@ export function useMapAssistants({
     flashToast,
     live,
     gameState,
+    gameId,
+    shell,
+    manifest,
     pack,
     pinRules,
     nav,
@@ -281,6 +298,7 @@ export function useMapAssistants({
         manualDoneForGame: pins.manualDoneForGame,
         pinCategories: pack?.catalogue.pinCategories,
     };
+    const viewed = placeShownOf(shell.viewedArea, { gameId, here: gameState?.locationId });
     const way = wayfinding({
         gameState,
         positionRef: live.positionRef,
@@ -312,7 +330,8 @@ export function useMapAssistants({
             /* unknown until the pack loads: a category's card cut is unknown too */
             pinCategories: pack ? (pack.catalogue.pinCategories ?? []) : undefined,
             checkNotes,
-            locName: loc.locMeta?.name,
+            /* the place the Map shows, which needn't be the player's (MAP-661) */
+            locName: (viewed && manifest?.locations[viewed.locationId]?.name) ?? loc.locMeta?.name,
             activeObjectives: loc.activeObjectives,
             /* hints only: withheld unless the variant is known to be plain */
             shuffled: gameState ? variantShuffling(gameState, pack?.catalogue) !== 'plain' : false,
