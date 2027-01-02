@@ -11,6 +11,8 @@ import { ActorSection } from '../widgets/ActorSection.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { PackPending } from '../widgets/PackPending.js';
 import { ManualRef, offeredSections } from '../manual/ManualRef.js';
+import { ActorsWaitBlock } from '../manual/ActorsWaitNote.js';
+import type { ActorsWait } from '../manual/actorsWait.js';
 
 interface ReferencePanelProps extends PanelChromeProps {
     /** the line that says the pictures need a rebuild (MAP-101), or nothing */
@@ -27,11 +29,15 @@ interface ReferencePanelProps extends PanelChromeProps {
     actorNotes: ActorNotes | null;
     /** each actor's picture, once built (QUEST-11) */
     actorPictureSrc: ActorPictureSrc;
+    /** what the actor list waits on while the maps are not built or being built (REFMAN-53) */
+    actorsWait?: ActorsWait | null;
     /** the enemy an item's "Dropped by" name asked to open (ITEMS-94) */
     enemyFocus?: EnemyFocus | null;
     /** the ask is applied: the app drops it */
     onEnemyApplied?: () => void;
 }
+
+const actorCountOf = (notes: ActorNotes | null): number => (notes ? Object.keys(notes).length : 0);
 
 /** Quick Reference: the pack's catalogue reference sections, as accordions. */
 export function ReferencePanel(props: ReferencePanelProps) {
@@ -53,7 +59,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
     const manual = offeredSections(
         pack,
         gameState,
-        props.actorNotes ? Object.keys(props.actorNotes).length : 0,
+        { count: actorCountOf(props.actorNotes), wait: props.actorsWait },
         scope.level === 'all',
     );
     if (manual.length > 0)
@@ -69,6 +75,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
                         guide={props.guide}
                         actorNotes={props.actorNotes}
                         actorPictureSrc={props.actorPictureSrc}
+                        actorsWait={props.actorsWait}
                         enemyFocus={props.enemyFocus ?? null}
                         onEnemyApplied={props.onEnemyApplied}
                     />
@@ -87,6 +94,11 @@ export function ReferencePanel(props: ReferencePanelProps) {
                     isOpen={sec => refOpen[`${pack.id}:${sec.id}`] ?? Boolean(sec.defaultOpen)}
                     onToggle={(sec, open) => props.onToggleSection(`${pack.id}:${sec.id}`, open)}
                     guide={props.guide}
+                />
+                <ActorsWaitBlock
+                    title={actorRef?.title}
+                    built={props.actorNotes !== null}
+                    wait={props.actorsWait}
                 />
                 {actorRef && props.actorNotes && (
                     <ActorSection

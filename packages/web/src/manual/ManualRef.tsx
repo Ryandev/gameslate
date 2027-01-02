@@ -13,6 +13,7 @@ import type { GuideContext } from '../prompt/guide-context.js';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import type { EnemyFocus } from '../hooks/useEnemyFocus.js';
 import { ManualBar } from './ManualBar.js';
+import type { ActorsWait } from './actorsWait.js';
 import { drawPage, hasPage } from './pages.js';
 
 /** The sections the bar offers now: the pack's listed ones (REFMAN-04) that have a page (REFMAN-26)
@@ -20,9 +21,10 @@ import { drawPage, hasPage } from './pages.js';
 export function offeredSections(
     pack: PackData,
     state: GameState | null,
-    actorCount: number,
+    actors: { count: number; wait?: ActorsWait | null | undefined },
     showsAll = false,
 ): ManualSection[] {
+    const { count: actorCount, wait: actorsWait } = actors;
     const { manual, reference } = pack.catalogue;
     if (!manual) return [];
     const ctx = state ? createEvaluationContext(pack.catalogue, state) : {};
@@ -30,6 +32,7 @@ export function offeredSections(
     return listedManualSections(manual, reference, {
         shown: e => drawn.has(e),
         actorCount,
+        actorsAwaitMaps: actorsWait ? pack.catalogue.actorNotes?.reference?.id : undefined,
         whenHolds: c => !c || !state || evaluate(c, state, ctx) !== 'unmet',
     })
         .filter(hasPage)
@@ -79,6 +82,8 @@ export function ManualRef(props: {
     /** the pack's actor facts and each one's picture, for the bestiary (REFMAN-33) */
     actorNotes: ActorNotes | null;
     actorPictureSrc: ActorPictureSrc;
+    /** what the actor list waits on while the maps are not built (REFMAN-53) */
+    actorsWait?: ActorsWait | null;
     /** the enemy an item's "Dropped by" name asked to open: the bestiary page comes to the front */
     enemyFocus?: EnemyFocus | null;
     /** the ask is applied: the app drops it */
@@ -128,6 +133,7 @@ export function ManualRef(props: {
                     ctx,
                     guide,
                     actors,
+                    actorsWait: props.actorsWait ?? null,
                 })}
             </div>
         </div>

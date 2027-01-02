@@ -131,6 +131,14 @@ bar; each kind is its own small component, registered by `kind`.
 - **REFMAN-52** An Enemies page with no enemy to list, because the maps were built before the pack had
   the list, says to build them again from the cog, never a title over nothing. _(found
   on Zelda's new page over the maps every player has, 2026-12-26)_
+- **REFMAN-53** A pack whose Enemies page lists what the built maps hold (`actorNotes.reference`)
+  still offers that page while its maps are not built, with REFMAN-52's sentence, in the manual and
+  in the old look (the old look draws the same sentence where the list would be). A list that is
+  built but has nobody to show yet keeps "No enemies yet."; a game whose building is not known, or
+  whose maps the PC does not build, is offered nothing. _(#1580)_
+- **REFMAN-54** While the PC builds that game's maps, the page says so in the cog's own words (its
+  "Building maps for <game>" line and the count under it), in place of REFMAN-52's sentence, in both
+  looks. _(#1580)_
 - **REFMAN-34** `obstacles` (Castle): a card each in the section's order with its name, what it is,
   what it needs (`needsText` in words, `needs` item by item, an owned one ticked) and "Open to you"
   when REFMAN-11 says so. An entry held back (REFMAN-15) is a "?" and its `area`, never its name or

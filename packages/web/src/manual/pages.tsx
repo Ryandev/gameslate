@@ -10,6 +10,7 @@ import type { GuideContext } from '../prompt/guide-context.js';
 import type { EnemyFocus } from '../hooks/useEnemyFocus.js';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import type { ActorNotesReference } from '@mabelguide/sdk';
+import type { ActorsWait } from './actorsWait.js';
 import { BestiaryPage } from './BestiaryPage.js';
 import { ControlsPage } from './ControlsPage.js';
 import { ItemsPage } from './ItemsPage.js';
@@ -34,6 +35,8 @@ export interface PageProps {
     guide: GuideContext;
     /** the pack's actor facts and the section that lists them, once built; null before */
     actors: ActorsProps | null;
+    /** what the actor list waits on while the maps are not built: none, or a line (REFMAN-53) */
+    actorsWait?: ActorsWait | null;
 }
 
 /** What the bestiary page draws from: the actor list of #533 and each one's picture. */

@@ -13,6 +13,8 @@ import { MissionsPanel } from './MissionsPanel.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { rebuildNoticeFor } from './RebuildNotice.js';
 import { ReferencePanel } from './ReferencePanel.js';
+import { actorsWaitOf } from '../manual/actorsWait.js';
+import { useMapsJob } from '../hooks/useMapsJob.js';
 
 /** One of the five panels, with what it needs of the app model. */
 export function PanelInFront(props: {
@@ -104,9 +106,20 @@ function MissionsSlot({ app, chrome }: { app: AppModel; chrome: PanelChromeProps
 
 function ReferenceSlot({ app, chrome }: { app: AppModel; chrome: PanelChromeProps }) {
     const { prefs, gameState, pack } = app;
+    const waits = pack?.catalogue.actorNotes?.reference !== undefined && app.actorNotes === null;
+    const job = useMapsJob(app.gameId, waits && pack?.buildsAssets === true);
+    const actorsWait = pack
+        ? actorsWaitOf({
+              pack,
+              actorNotes: app.actorNotes,
+              extraction: app.localAssets.extraction,
+              job,
+          })
+        : null;
     return (
         <ReferencePanel
             {...chrome}
+            actorsWait={actorsWait}
             rebuildNotice={rebuildNoticeFor(app)}
             pack={pack}
             packLoading={app.packLoad.loading}

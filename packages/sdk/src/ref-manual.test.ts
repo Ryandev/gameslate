@@ -118,6 +118,12 @@ describe('REFMAN-04: a section with nothing shown is not listed', () => {
             ),
         ).toEqual(['r']);
     });
+    it('REFMAN-53: an empty bestiary is listed while its own actor list awaits the maps', () => {
+        const none = { ...shownAll, shown: () => false, actorCount: 0 };
+        expect(ids({ ...none, actorsAwaitMaps: 'enemies' })).toContain('en');
+        expect(ids({ ...none, actorsAwaitMaps: 'other' })).not.toContain('en');
+        expect(ids(none)).not.toContain('en');
+    });
     it('a Reference section whose when is unmet counts as empty', () => {
         const gated = [sec('lore', [e('a')], { when: { has: 'q' } })];
         const none = { ...shownAll, whenHolds: (w: Condition | undefined) => w === undefined };

@@ -234,6 +234,9 @@ export function manualSectionRevealed(
 export interface ManualShown {
     shown: (entry: ReferenceEntry) => boolean;
     actorCount: number;
+    /** the id of the actor list whose maps are not built (or being built), so it has no actors
+     * yet: its bestiary page is still listed, for it says why (REFMAN-53) */
+    actorsAwaitMaps?: string | undefined;
     /** a section's own `when` (met or unknown is shown), the manual section's included */
     whenHolds: (when: Condition | undefined) => boolean;
 }
@@ -254,7 +257,7 @@ export function listedManualSections(
     return manual.sections.filter(s => {
         if (!now.whenHolds(s.when)) return false;
         if (s.kind === 'onScreen') return s.callouts.length > 0;
-        if (s.kind === 'bestiary') return now.actorCount > 0;
+        if (s.kind === 'bestiary') return now.actorCount > 0 || now.actorsAwaitMaps === s.ref;
         return count(s.ref) + (s.kind === 'story' && s.soFar ? count(s.soFar) : 0) > 0;
     });
 }
