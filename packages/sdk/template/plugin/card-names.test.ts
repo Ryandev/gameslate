@@ -119,10 +119,13 @@ export function cardNames(
                 'iu',
             );
             if (!name.test(left)) continue;
-            left = left.replace(new RegExp(name.source, 'giu'), '\n');
             /* two things with the same title (a card and the guardian it summons): the card names itself */
-            if (other.label.toLowerCase() === ownTitle) continue;
-            if (holdsNameBack(other, cards, bought)) found.push(`${card.id} names ${id}`);
+            const isOwn = other.label.toLowerCase() === ownTitle;
+            const reported = !isOwn && holdsNameBack(other, cards, bought);
+            if (reported) found.push(`${card.id} names ${id}`);
+            /* only a title that is reported itself, or is the card's own, takes its words out: a longer title
+             * nothing is said of ("a Dream Nail Shard" with no gate) hides nothing held back inside it */
+            if (reported || isOwn) left = left.replace(new RegExp(name.source, 'giu'), '\n');
         }
     }
     return found;
@@ -262,6 +265,34 @@ describe('the words of an item card', () => {
                     withGuardian('Needs the Doomtrain Card. Later it calls Doomtrain.'),
                 ).sort(),
             ).toEqual(['flower-card names guardian', 'flower-card names guardian-card']);
+        });
+    });
+
+    describe('TEMPLATE-52: a longer title takes its words out only when it is reported itself or is the card’s own', () => {
+        const base = make({});
+        const trade = (extra: Record<string, unknown>) => ({
+            ...base,
+            items: [...base.items, { id: 'shard', label: 'Dream Nail Shard', ...extra }],
+            itemGuide: [
+                {
+                    id: 'flower-card',
+                    title: 'Delicate Flower',
+                    item: 'flower',
+                    summary: 'Trade a Dream Nail Shard.',
+                },
+            ],
+        });
+
+        it('a longer title with no gate hides nothing held back inside it', () => {
+            expect(cardNames(trade({}))).toEqual(['flower-card names nail']);
+        });
+
+        it('nor does a longer title of something counted', () => {
+            expect(cardNames(trade({ count: 'shards' }))).toEqual(['flower-card names nail']);
+        });
+
+        it('a longer title that is itself reported takes its words out: one hit, not two', () => {
+            expect(cardNames(trade({ revealWhen: gate }))).toEqual(['flower-card names shard']);
         });
     });
 
