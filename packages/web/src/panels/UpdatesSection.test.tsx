@@ -125,6 +125,7 @@ function section(data: UpdatesResponse, plugins?: PluginView[], mayChange = true
             data={data}
             error={null}
             act={a => acts.push(a)}
+            lostChecks={0}
             plugins={plugins}
         />,
     );
@@ -1143,5 +1144,75 @@ describe('useUpdates (UPDATES-46)', () => {
 
     it('UPDATES-46, UPDATES-47: the words when it cannot be read say no "PC"', () => {
         expect(UNREACHED).toBe("Mabel's update status couldn't be read.");
+    });
+});
+
+describe('Check now with the PC held and lost (UPDATES-49)', () => {
+    const PC = 'GET /api/updates';
+    const CHECK = 'POST /api/updates/check';
+    function Page() {
+        const updates = useUpdates();
+        if (updates.data === null) return null;
+        return (
+            <UpdatesSection
+                data={updates.data}
+                error={updates.error}
+                act={updates.act}
+                lostChecks={updates.lostChecks}
+                mayChange
+                plugins={[]}
+            />
+        );
+    }
+    const idle = () => linux({ kind: 'up-to-date' }, undefined, {});
+    const buttonOf = (page: { container: HTMLElement }) =>
+        [...page.container.querySelectorAll('button')].find(
+            button => button.textContent === 'Check now',
+        );
+
+    it('UPDATES-49: a press whose request is lost gives the button back and says so', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const pc = heldPc();
+        const page = render(<Page />);
+        await pc.last(PC).answer(idle());
+        act(() => buttonOf(page)?.click());
+        expect(page.container.textContent).toContain('Checking…');
+        expect(buttonOf(page)?.disabled).toBe(true);
+        await pc.last(CHECK).drop();
+        expect(page.container.textContent).not.toContain('Checking…');
+        expect(buttonOf(page)?.disabled).toBe(false);
+        expect(page.container.querySelector('.update-warning')?.textContent).toBe(UNREACHED);
+        warn.mockRestore();
+    });
+
+    it('UPDATES-49: a press the PC took, answered late, still says Checking… and stays grey', async () => {
+        const pc = heldPc();
+        const page = render(<Page />);
+        await pc.last(PC).answer(idle());
+        act(() => buttonOf(page)?.click());
+        expect(pc.count(CHECK)).toBe(1);
+        expect(page.container.textContent).toContain('Checking…');
+        expect(buttonOf(page)?.disabled).toBe(true);
+        expect(page.container.textContent).not.toContain(UNREACHED);
+        /* the PC's answer, with a look newer than the one shown */
+        await pc.last(CHECK).answer({ ...idle(), lastCheckAt: CHECKED_AT + 1000 });
+        expect(page.container.textContent).not.toContain('Checking…');
+        expect(buttonOf(page)?.disabled).toBe(false);
+    });
+
+    it('UPDATES-49: a lost press older than a read already taken still gives the button back', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const pc = heldPc();
+        const page = render(<Page />);
+        await pc.last(PC).answer(idle());
+        act(() => buttonOf(page)?.click());
+        act(() => {
+            window.dispatchEvent(new Event('online'));
+        });
+        await pc.last(PC).answer(idle());
+        await pc.last(CHECK).drop();
+        expect(buttonOf(page)?.disabled).toBe(false);
+        expect(page.container.textContent).not.toContain('Checking…');
+        warn.mockRestore();
     });
 });

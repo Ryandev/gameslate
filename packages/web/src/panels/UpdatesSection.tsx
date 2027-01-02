@@ -44,9 +44,12 @@ export function useUpdates(enabled = true): {
     data: UpdatesResponse | null;
     error: string | null;
     act: (action: UpdateAction) => void;
+    /** how many Check now presses never reached the PC (UPDATES-49) */
+    lostChecks: number;
 } {
     const [data, setData] = useState<UpdatesResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [lostChecks, setLostChecks] = useState(0);
     const issued = useRef(0);
     const taken = useRef(0);
     /* when the reads began to fail without one answered between, ms since the epoch */
@@ -109,18 +112,21 @@ export function useUpdates(enabled = true): {
         (action: UpdateAction) => {
             issued.current += 1;
             const seq = issued.current;
-            /* the chain below ends in fail, which says so */
+            /* the chain ends in fail, which says so; a lost Check now also gives its button back (UPDATES-49) */
             void fetch(`/api/updates/${action.route}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(action.body),
             })
                 .then(r => take(seq, r))
-                .catch((e: unknown) => fail(seq, e));
+                .catch((cause: unknown) => {
+                    fail(seq, cause);
+                    if (action.route === 'check') setLostChecks(count => count + 1);
+                });
         },
         [take, fail],
     );
-    return { data, error, act };
+    return { data, error, act, lostChecks };
 }
 
 const when = (ms: number) =>
@@ -172,14 +178,16 @@ function switchNote(data: UpdatesResponse, on: boolean | null): string | null {
 function useAskingCheck(
     lastCheckAt: number,
     isWorking: boolean,
+    lostChecks: number,
 ): { saysChecking: boolean; isGrey: boolean; press: () => void } {
-    const [pressedAt, setPressedAt] = useState<number | null>(null);
-    const isAsking = pressedAt === lastCheckAt;
+    const [pressed, setPressed] = useState<{ at: number; lost: number } | null>(null);
+    /* a press that was lost gives the button back (UPDATES-49) */
+    const isAsking = pressed !== null && pressed.at === lastCheckAt && pressed.lost === lostChecks;
     return {
         /* a working updater says "Checking…" itself */
         saysChecking: isAsking && !isWorking,
         isGrey: isAsking || isWorking,
-        press: () => setPressedAt(lastCheckAt),
+        press: () => setPressed({ at: lastCheckAt, lost: lostChecks }),
     };
 }
 
@@ -187,6 +195,8 @@ export function UpdatesSection(props: {
     data: UpdatesResponse;
     error: string | null;
     act: (action: UpdateAction) => void;
+    /** Check now presses lost so far (UPDATES-49) */
+    lostChecks: number;
     /** the PC or a paired device (PAIRING-16); undefined while the PC hasn't said */
     mayChange: boolean | undefined;
     /** the plugins the PC lists: their rows and counts (UPDATES-45) */
@@ -202,7 +212,7 @@ export function UpdatesSection(props: {
         data.updater ? (data.lastCheckAt ?? 0) : 0,
         data.plugins.lastCheckAt ?? 0,
     );
-    const asking = useAskingCheck(lastCheckAt, mabel?.working === true);
+    const asking = useAskingCheck(lastCheckAt, mabel?.working === true, props.lostChecks);
     return (
         <div className="settings-section updates-section">
             {props.mayChange === false && <p className="plugin-job-note">{UNPAIRED_NOTE}</p>}

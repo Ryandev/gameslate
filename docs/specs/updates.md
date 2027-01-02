@@ -708,6 +708,11 @@ have automatic updates on, but still show whats in the new version + an install 
   page open it also asks every 30 s and again when the link returns, and while an update installs a lost answer is
   held for 10 minutes before the page says it couldn't be read. When the plugins' switch and Mabel's disagree, or the
   plugins' can't be read, the page says so in one line.
+- **UPDATES-49** **Check now gives the button back when the press is lost.** A press whose request fails (the link
+  dropped as it was sent) leaves the button pressable again, drops "Checking…", and the page says
+  "Mabel's update status couldn't be read." (UPDATES-46's sentence, and its rule that a failure older than an answer
+  already taken says nothing; the button is given back either way). A
+  press the PC took, whose answer is late, still says "Checking…" and keeps the button grey (#1603, left from #1518's review).
 - **UPDATES-47** No sentence on the page says "PC" (a Steam Deck's owner does not think of one), and on Linux none says
   `update\state.json` or that Mabel's window says why. The words Linux has for what the updater did are
   LINUXINSTALL-71's.
