@@ -224,9 +224,10 @@ hand by someone who built none of them (#1320):
   entries counts as a person or as one that waits. An entry titled "How to play ..." on any other page is
   an entry like the rest.
 - **SUPPORT-58** `ref.moveButtons` reads the controls pages too. With no moves page in the manual, the controls pages' entries are all it
-  has and it is `partial` at most, never `yes` (the lead, 2027-01-02): `no` when no entry names buttons. With a moves page, every entry of the controls pages counts in the total beside the
-  moves pages' entries, and those that name buttons (a sequence or a row with buttons) count as moves with buttons;
-  a controls entry with no buttons counts against, like a moves entry with none.
+  has and it is `partial` at most, never `yes` (the lead, 2027-01-02): `no` when no entry names buttons. Where a game has a moves page, the
+  moves are what is counted (a moves entry with no buttons counts against), and from the controls pages only the entries that name
+  buttons (a sequence or a row with buttons), each a move with its buttons; a controls entry with no buttons is not counted, for plain
+  text on the controls page is no fault of the moves (the lead's ruling, 2027-01-02: moves 8 of 8 and a controls page of 7 of 16 is a `yes`).
 - **SUPPORT-59** `items.counts` counts the vitals bars: a health or magic counter is shown by the Inventory's
   bar whether or not a layout draws it, when the bar would draw it: it has a `max`, a number above 0 or the id
   of a counter of the catalogue (`vitalsFor` draws no bar without a maximum). Whether the state reports it is
@@ -242,7 +243,8 @@ hand by someone who built none of them (#1320):
   each by the ids the record answers, with the reason.
 - **SUPPORT-65** `map.people` and `map.peoplePictures` count two people's pins at one spot of one floor as
   one person when one's `hiddenWhen` is the `{ not }` of the other's (a seller's plain word before you meet
-  them, their name after): the first in the list names both. Two people side by side, or at one spot with
+  them, their name after): the name shown after the meeting (the pin whose `hiddenWhen` is the `{ not }`) names both, so two sellers who
+  are both "Shop" before it stay two. Two people side by side, or at one spot with
   conditions that don't shut each other out, stay two (#1584). The counts of items and ship parts are not
   looked at by this rule.
 - _SUPPORT-61a (not built: #1320, needs a design of what a game's total is) One entry or a short list is

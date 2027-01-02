@@ -169,15 +169,28 @@ describe('SUPPORT-58: ref.moveButtons reads the controls page too, where there i
         expect(count({ reference: none, manual: only })['ref.moveButtons']).toBe('no');
     });
 
-    it('SUPPORT-58: controls entries with no buttons count against, like moves with none', () => {
-        /* 16 of 20 is a yes at the edge; one more entry with no buttons makes it 16 of 21 */
-        const without = [section('moves', bare('m', 4)), section('controls', pressed('c', 16))];
-        expect(count({ reference: without, manual })['ref.moveButtons']).toBe('yes');
-        const extra = [
+    it('SUPPORT-58: a controls entry with no buttons is not counted, a moves entry with none is', () => {
+        /* 16 of 20 is a yes at the edge; plain text on the controls page leaves it there */
+        const loose = [
             section('moves', bare('m', 4)),
+            section('controls', [...pressed('c', 16), ...bare('x', 9)]),
+        ];
+        expect(count({ reference: loose, manual })['ref.moveButtons']).toBe('yes');
+        /* one more move with no buttons makes it 16 of 21 */
+        const moreMoves = [
+            section('moves', bare('m', 5)),
             section('controls', [...pressed('c', 16), entry('loose')]),
         ];
-        expect(count({ reference: extra, manual })['ref.moveButtons']).toBe('partial');
+        expect(count({ reference: moreMoves, manual })['ref.moveButtons']).toBe('partial');
+    });
+
+    it('SUPPORT-58: every move with its buttons is a yes, though most of the controls page is text', () => {
+        /* Symphony of the Night's shape: moves 8 of 8, controls page 7 of 16 */
+        const reference = [
+            section('moves', pressed('m', 8)),
+            section('controls', [...pressed('c', 7), ...bare('x', 9)]),
+        ];
+        expect(count({ reference, manual })['ref.moveButtons']).toBe('yes');
     });
 
     it('SUPPORT-58: a moves entry that names the same entry as the controls page counts once', () => {

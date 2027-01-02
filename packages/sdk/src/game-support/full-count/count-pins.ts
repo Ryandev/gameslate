@@ -61,7 +61,8 @@ const shutOutBy = (first: Condition, second: Condition): boolean =>
     ('not' in second && sameCondition(second.not, first));
 
 /* What a person is counted under. Two pins at one spot, one hidden when the other shows (a seller's
-   "Shop" before you meet them, their name after), are one person: the first in the list names both. */
+   "Shop" before you meet them, their name after), are one person, counted under the name shown after the meeting (the pin whose `hiddenWhen` is the
+   `not`), so two sellers who are both "Shop" before it stay two. */
 function personName(placed: PlacedPin, all: readonly PlacedPin[]): string {
     const { hiddenWhen } = placed.pin;
     if (hiddenWhen === undefined) return placed.pin.label;
@@ -73,7 +74,8 @@ function personName(placed: PlacedPin, all: readonly PlacedPin[]): string {
             shutOutBy(hiddenWhen, other.pin.hiddenWhen),
     );
     if (twin === undefined) return placed.pin.label;
-    return all.indexOf(twin) < all.indexOf(placed) ? twin.pin.label : placed.pin.label;
+    /* the name shown after the meeting is the pin that shows once the other is shut out: the `not` */
+    return 'not' in hiddenWhen ? placed.pin.label : twin.pin.label;
 }
 
 /* a category whose pins are marked with one of these is of things to take, not of doors or levers */

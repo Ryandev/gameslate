@@ -311,15 +311,16 @@ function controllerPicture(cat: Catalogue): CountedMark {
 const namesButtons = ({ sequence, rows }: ReferenceEntry): boolean =>
     (sequence?.length ?? 0) > 0 || (rows ?? []).some(row => (row.buttons?.length ?? 0) > 0);
 
-/* The moves pages, and with them the controls pages' entries: an entry that names buttons is a move
- * with its buttons, one that names none counts against (SUPPORT-58). With no moves page the controls
- * entries alone are a half at most, never a yes. */
+/* Where a game has a moves page, the moves are what is counted, and from the controls pages only the
+ * entries that name buttons, each a move with its buttons; plain text there is not counted against
+ * (SUPPORT-58). With no moves page the controls entries are all there is, each counted, and it is a
+ * half at most, never a yes. */
 function moveButtons(cat: Catalogue): CountedMark {
     const moves = sectionsOfKind(cat, 'moves').flatMap(page => page.section.entries);
     const controls = sectionsOfKind(cat, 'controls')
         .flatMap(page => page.section.entries)
         .filter(entry => !moves.includes(entry));
-    const entries = [...moves, ...controls];
+    const entries = moves.length === 0 ? controls : [...moves, ...controls.filter(namesButtons)];
     const share = markForShare(entries.filter(namesButtons).length, entries.length);
     return moves.length === 0 && share === 'yes' ? 'partial' : share;
 }

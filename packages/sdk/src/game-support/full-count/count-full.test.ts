@@ -106,6 +106,24 @@ describe('the count of the full list', () => {
             expect(found).toEqual({ have: 3, listed: 3, missing: [] });
         });
 
+        it('two sellers, each a Shop before the meeting, stay two, whichever pin is listed first', () => {
+            const second = { flag: 'met2' };
+            const found = peopleWith([
+                seller('m1', 'Shop', met),
+                seller('m2', 'Gareth', { not: met }),
+                { ...seller('m3', 'Shop', second), world: [9, 0, 5] },
+                { ...seller('m4', 'Hanna', { not: second }), world: [9, 0, 5] },
+            ]);
+            expect(found).toEqual({ have: 4, listed: 4, missing: [] });
+            const named = peopleWith([
+                { ...seller('n2', 'Gareth', { not: met }), world: [5, 0, 5] },
+                seller('n1', 'Shop', met),
+                { ...seller('n4', 'Hanna', { not: second }), world: [9, 0, 5] },
+                { ...seller('n3', 'Shop', second), world: [9, 0, 5] },
+            ]);
+            expect(named?.listed).toBe(4);
+        });
+
         it('two people at one spot whose conditions do not shut each other out stay two', () => {
             const found = peopleWith([
                 seller('m1', 'Shop', { flag: 'a' }),
