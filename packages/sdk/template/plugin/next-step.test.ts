@@ -1,5 +1,7 @@
-import type { Condition } from '@mabelguide/sdk';
-import { playAsNext, unseenRows } from '@mabelguide/sdk/testing';
+import fs from 'node:fs';
+import path from 'node:path';
+import { GameManifestSchema, type Condition } from '@mabelguide/sdk';
+import { labelsNamingUnseen, playAsNext, storySamples, unseenRows } from '@mabelguide/sdk/testing';
 import { describe, expect, it } from 'vitest';
 import plugin from './live.js';
 
@@ -96,5 +98,26 @@ it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
     '%s: no row stays Not seen yet once everything is done',
     (_id, catalogue) => {
         expect(unseenRows(catalogue)).toEqual([]);
+    },
+);
+
+/** The game's places, where its registry is committed: none for maps built on the player's PC. */
+function placesOf(id: string) {
+    const file = path.join(import.meta.dirname, 'registry/games', id, 'manifest.json');
+    if (!fs.existsSync(file)) return {};
+    return GameManifestSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).locations;
+}
+
+/*
+ * A choice above a list in Ref ("Arl to Besk", over the enemies) and a tab of Ref are drawn as the pack
+ * wrote them, at every spoiler level, so none may name a town or a person before the story does. Ask
+ * it of your real saves too, with the places they have not visited: the steps played here set only
+ * what they ask for. A name the manual or the opening gives goes in `allowedNames`.
+ */
+it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
+    '%s: no choice above a list, and no tab of Ref, names what is still to come',
+    (id, catalogue) => {
+        const samples = storySamples(catalogue, placesOf(id));
+        expect(labelsNamingUnseen(catalogue, samples).problems).toEqual([]);
     },
 );

@@ -325,6 +325,12 @@ Read before you read the game's actor list, or put enemies or people on a map or
   TimeSplitters 2's names were one to three places out from character 59 on (2026-12-25).
 - **A Ref section in the catalogue takes `filters` too (`minSdk` 0.35.0):** one list with a "Bosses"
   choice, not two sections. A choice that would name something unmet takes `revealWhen` (QUEST-63).
+- **A choice's label is drawn as it stands, at every spoiler level:** the app holds back a tip or a step that
+  names something unseen, never a choice or a tab of Ref. "Costa del Sol to Rocket Town" stood over the enemies of
+  Final Fantasy VII from the first town, long before the second (2027-01-02). One choice, one place, offered once
+  it is reached; for several, a word that names none ("The west"). `labelsNamingUnseen` (`@mabelguide/sdk/testing`)
+  asks it of `storySamples` and of your saves: when the maps are built on the player's PC, give it the pack's own
+  table of place names and when each is reached, or it knows of no town.
 - **A Ref list's `filters` are in the file the player builds:** the release says to build again. A list
   built before them has none, and one opened on the player's area showed nothing (QUEST-24, 2026-12-24).
 - **One mark for each thing the player fights.** A boss's parts, shots and helpers often share his actor id, told apart by the

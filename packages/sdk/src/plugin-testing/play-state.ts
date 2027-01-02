@@ -9,7 +9,7 @@ import type { GameState } from '../types.js';
 
 export interface Play {
     /** the walk this play is for, named when a condition can't be made */
-    walk: 'playAsNext' | 'playOutOfOrder' | 'unseenRows';
+    walk: 'playAsNext' | 'playOutOfOrder' | 'storySamples' | 'unseenRows';
     state: GameState;
     missions: ReadonlyMap<string, Condition>;
 }

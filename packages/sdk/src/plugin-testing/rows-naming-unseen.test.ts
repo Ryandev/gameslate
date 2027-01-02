@@ -75,6 +75,31 @@ describe('TEMPLATE-38: rowsNamingUnseen', () => {
         expect(rowsNamingUnseen(cat, [{ name: 'visited', state: story }]).problems).toEqual([]);
     });
 
+    it('looks at no row of an entry the level still holds back: a "?" opens on none', () => {
+        const held = (revealWhen: { ref: string }): Catalogue => {
+            const cat = pack();
+            const [section] = cat.reference;
+            const [entry] = section?.entries ?? [];
+            if (!section || !entry) throw new Error('no entry');
+            const conditions = { met: { flag: 'met' } };
+            return {
+                ...cat,
+                conditions,
+                reference: [{ ...section, entries: [{ ...entry, revealWhen }] }],
+            };
+        };
+        const cat = held({ ref: 'met' });
+        const sampleAt = (met: boolean) => ({
+            name: 'x',
+            state: at(cat, draft => {
+                draft.flags = { ...draft.flags, story: true, met };
+            }),
+            unvisitedAreas: ['Kippo Village'],
+        });
+        expect(rowsNamingUnseen(cat, [sampleAt(false)]).rows).toBe(0);
+        expect(rowsNamingUnseen(cat, [sampleAt(true)]).problems).toHaveLength(1);
+    });
+
     it('judges at the level given: the last level holds nothing back', () => {
         const cat = pack();
         const state = at(cat, draft => {

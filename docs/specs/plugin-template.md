@@ -152,5 +152,17 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   many drawn rows it looked at and a sentence that says when it found none, so an empty list is never read as a pass on nothing. Held by:
   `plugin-testing/rows-naming-unseen.test.ts`. _(#1426: a pack opened Secret of Mana's shop rows by a story step and named places the player
   had not been to; the screen drew them and the chat held them back)_
+  A row of an entry the level still draws as a "?" is not drawn, so it isn't looked at; a catalogue's `{ ref }`s are written out first; and a
+  sample may give `visitedAreas`, whose longer names excuse a held-back name inside them (SPOILERS-87).
+- **TEMPLATE-39** (#1426) `@mabelguide/sdk/testing` exports `labelsNamingUnseen(catalogue, samples, { level?, allowedNames? })`, the sister of
+  TEMPLATE-38 over the same samples: it names each choice above a list in Ref (the list of enemies and a section's own) and each tab of Ref that the app
+  draws in that state and whose label names something held back in it. A Ref entry counts by its title before the comma too ("Orrin, the twin" is
+  Orrin). `allowedNames` are the names the game's manual or opening gives. It says how many labels it looked at, and when there were none. The
+  template asks it of every listed pack (`next-step.test.ts`) and every game not listed yet (`unlisted-games.test.ts`, unless a test of the game's
+  own does). _(the lead session, 2027-01-02: two choices of Final Fantasy VII named a town long before it is reached)_
+- **TEMPLATE-40** (#1426) `@mabelguide/sdk/testing` exports `storySamples(catalogue, places?)`, sample states for a pack with no saves to hand: the
+  walkthrough played as Next shows it, one state before each step, in the step's place, with what being there marks (the place's `reachedWhen` and its
+  choice's `revealWhen`, where that is one flag or bit). `places` are the registry's locations: one is visited once a step stood in it or its
+  `reachedWhen` holds; with none, once the choice that is its whole name is offered. Each declared variant is played. A step that stays next is refused, since nothing after it would be looked at.
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.

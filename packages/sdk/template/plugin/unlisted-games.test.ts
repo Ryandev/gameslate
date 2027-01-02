@@ -2,7 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { checkCatalogue, PackDataSchema, spoilerProblems, themeProblems } from '@mabelguide/sdk';
+import {
+    checkCatalogue,
+    GameManifestSchema,
+    PackDataSchema,
+    spoilerProblems,
+    themeProblems,
+} from '@mabelguide/sdk';
+import { labelsNamingUnseen, storySamples } from '@mabelguide/sdk/testing';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import plugin from './live.js';
@@ -25,12 +32,29 @@ const testsIn = (dir: string): string =>
         .map(file => fs.readFileSync(path.join(dir, file), 'utf8'))
         .join('\n');
 
-function problemsOf(candidate: unknown, ownTests: string): string[] {
+/** The game's places, where its registry is committed: none for maps built on the player's PC. */
+function placesOf(folder: string, id: string) {
+    const file = path.join(folder, 'registry/games', id, 'manifest.json');
+    if (!fs.existsSync(file)) return {};
+    return GameManifestSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).locations;
+}
+
+function problemsOf(candidate: unknown, ownTests: string, folder: string): string[] {
     const { success, data: pack, error } = PackDataSchema.safeParse(candidate);
     if (!success) return [error.message];
     const givenAway = ownTests.includes('spoilerProblems(') ? [] : spoilerProblems(pack.catalogue);
+    const misfits = checkCatalogue(pack.catalogue);
+    /* a choice above a list and a tab of Ref, over the story as the steps tell it: one that doesn't fit can't be played */
+    const labels =
+        misfits.length || ownTests.includes('labelsNamingUnseen(')
+            ? []
+            : labelsNamingUnseen(
+                  pack.catalogue,
+                  storySamples(pack.catalogue, placesOf(folder, pack.id)),
+              ).problems;
     return [
-        ...checkCatalogue(pack.catalogue),
+        ...misfits,
+        ...labels,
         ...givenAway,
         ...(givenAway.length ? [ON_PURPOSE] : []),
         /* one with no theme yet is told by theme.test.ts, once it is listed */
@@ -66,7 +90,7 @@ export async function unlistedProblems(folder: string, listed: readonly string[]
         if (packs.length === 0) problems.push(`${name}: its pack.ts exports no pack`);
         for (const { id, value } of packs)
             if (!listed.includes(id))
-                problems.push(...problemsOf(value, testsIn(dir)).map(p => `${id}: ${p}`));
+                problems.push(...problemsOf(value, testsIn(dir), folder).map(p => `${id}: ${p}`));
     }
     return problems;
 }
@@ -101,6 +125,31 @@ describe('a game not listed yet', () => {
         expect(await told(pack())).toContain('next: chip c: "Orrin?" names reference o');
         const own = "spoilerProblems(next.catalogue, { allowedNames: ['Orrin'] })";
         expect(await told(pack(), [], own)).toBe('');
+    });
+
+    it('is told of a choice above a list that names a place still to come', async () => {
+        const source = pack().replace(
+            'chips: [',
+            `actorNotes: { file: 'a.json', reference: { id: 'e', title: 'Enemies', filters: [
+                { id: 'f', label: 'Where', choices: [{ id: 'west', label: 'Arl to Besk' }] },
+            ] } }, chips: [`,
+        );
+        const manifest = {
+            schemaVersion: 1,
+            gameId: 'next',
+            requiresStateSchema: 2,
+            capabilities: [],
+            items: {},
+            title: 'Next',
+            locations: { besk: { name: 'Besk' } },
+        };
+        const files = {
+            'plugin/next-game/pack.ts': source,
+            'plugin/registry/games/next/manifest.json': JSON.stringify(manifest),
+        };
+        expect(await toldIn(files, [])).toContain(
+            'next: a new game: choice e/f/west "Arl to Besk" names "Besk"',
+        );
     });
 
     it('is told of a theme nobody can read, and of a pack that isn’t one', async () => {
