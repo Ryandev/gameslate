@@ -326,6 +326,12 @@ async function lookAtGame({ demo, toldOf }, pages, game) {
     return { found, late, isOpened, line: `${game}: ${first?.tabs.join(', ')}${notes}` };
 }
 
+/* a first look isn't judged, but a fault that comes and goes leaves its trace */
+function sayFaultsIn(found) {
+    for (const [where, ok, text] of found)
+        if (!ok) console.log(`ui:demo: ${where}: found the first time: ${text}`);
+}
+
 /* Opens `games` one after another. Code past its time switches the whole plugin off for a while, so the next
  * games would be judged on pages it drew nothing for: that game is looked at again over a daemon of its own,
  * where a second time fails it, and the next ones never get a daemon whose plugin ran over. */
@@ -343,6 +349,7 @@ async function openInTurn(games, { plugin, fresh, pages, expect }) {
                 console.log(
                     `ui:demo: ${game}: past its time, opened again by itself: ${textsOf(looked.late)}`,
                 );
+                sayFaultsIn(looked.found);
                 await stop();
                 looked = await look(game);
                 expect(

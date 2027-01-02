@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { MabelDaemon } from '@mabelguide/daemon';
 import type { GameState } from '@mabelguide/sdk';
@@ -195,5 +195,47 @@ describe('a game whose code is past its time', { timeout: ROOM_MS }, () => {
         expect(failures.filter(text => text.startsWith('fine'))).toEqual([]);
         expect(lines).toEqual(['ui:demo: mixed 0.1.0: 1 of 4 games opened']);
         expect(started).toBe(3);
+    });
+
+    it('DEMO-83: what the first look found is said, though only the second counts', async () => {
+        const said = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        const looks = [
+            [
+                { id: 1, kind: 'over-time', text: 'slow' },
+                { id: 2, kind: 'threw', text: 'no hall' },
+            ],
+            [],
+        ];
+        const failures: string[] = [];
+        const [part] = gameParts([{ id: 'passing', version: '0.1.0', games: [{ id: 'once' }] }], {
+            launch: () => Promise.resolve({ raw: null, close: () => Promise.resolve() }),
+            nextPort: () => Promise.resolve(0),
+            expect: (where: string, ok: boolean, text: string) => {
+                if (!ok) failures.push(`${where}: ${text}`);
+            },
+            startDaemon: () =>
+                Promise.resolve({
+                    url: '',
+                    play: () => Promise.resolve({ catalogue: { reference: [] } }),
+                    problems: () => Promise.resolve(looks.shift()),
+                    stop: () => Promise.resolve(),
+                }),
+            pagesOf: () => ({
+                claim: () => Promise.resolve(),
+                open: () =>
+                    Promise.resolve([
+                        { where: 'once', tabs: ['Map', 'Inventory', 'Missions'], hasViews: true },
+                    ]),
+            }),
+        });
+        try {
+            await part?.run();
+            expect(said.mock.calls.flat()).toContain(
+                'ui:demo: once: found the first time: Mabel listed: no hall',
+            );
+        } finally {
+            said.mockRestore();
+        }
+        expect(failures).toEqual([]);
     });
 });
