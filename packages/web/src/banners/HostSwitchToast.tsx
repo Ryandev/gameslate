@@ -1,4 +1,5 @@
 import type { HostSwitchState } from '../hooks/useHostSwitch.js';
+import { IconClose } from '../icons.js';
 
 /**
  * The offer to move to the .local name, and how the check went: at the top, over the bar's tabs,
@@ -28,7 +29,7 @@ export function HostSwitchToast({
             aria-label="Dismiss"
             onClick={onDismiss}
         >
-            ×
+            <IconClose size={18} />
         </button>
     );
     switch (state.kind) {

@@ -94,16 +94,22 @@ function numberedName(props: {
     return `${props.next ? 'Next: ' : ''}${exit}${props.label}, ${state}`;
 }
 
+/* what the white ring says: the player is there (MAP-504), or an exit leads back to them (MAP-659) */
+function ringWords({ here, back }: { here?: boolean; back?: boolean }): string {
+    if (back) return ', the way back to you';
+    return here ? ', you are here' : '';
+}
+
 /** A pin's name for a screen reader, where it is more than its text: a numbered pin's (MAP-515),
- * and the pin of the place the player is in, which says so (MAP-504), in both cases together. */
+ * and the pin of the place the player is in, or the way back there, which says so (MAP-504, MAP-659). */
 function pinAriaLabel(
-    props: Parameters<typeof numberedName>[0] & { here?: boolean },
+    props: Parameters<typeof numberedName>[0] & { here?: boolean; back?: boolean },
     numbered: boolean,
 ): string | undefined {
-    const here = props.here ? ', you are here' : '';
-    if (numbered) return `${numberedName(props)}${here}`;
-    return props.here
-        ? `${props.next ? nextLabel(props.label, props.next) : props.label}${here}`
+    const where = ringWords(props);
+    if (numbered) return `${numberedName(props)}${where}`;
+    return where
+        ? `${props.next ? nextLabel(props.label, props.next) : props.label}${where}`
         : undefined;
 }
 
@@ -175,6 +181,7 @@ function pinButtonClasses(
         isOpen?: boolean;
         next?: NextPin;
         here?: boolean;
+        back?: boolean;
         lit?: boolean;
         opens?: boolean;
         glyph?: { role: PinRole } | null;
@@ -182,7 +189,7 @@ function pinButtonClasses(
     hasToken: boolean,
 ): string {
     const { kind, glyph } = props;
-    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here ? ' is-here-pin' : ''}${props.lit ? ' is-lit-exit' : ''}${props.opens ? ` ${OPENS_MAP_CLASS}` : ''}`;
+    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here || props.back ? ' is-here-pin' : ''}${props.lit ? ' is-lit-exit' : ''}${props.opens ? ` ${OPENS_MAP_CLASS}` : ''}`;
 }
 
 /** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
@@ -203,6 +210,8 @@ export function MapPinButton(props: {
     next?: NextPin;
     /** the pin stands for the place the player is in (MAP-504): "you are here" */
     here?: boolean;
+    /** the exit towards the player's own place, seen from another (MAP-659): "the way back to you" */
+    back?: boolean;
     /** the exit back to the place just left, lit for a moment (MAP-519) */
     lit?: boolean;
     /** where a tap goes elsewhere (an exit that opens its map): what a long press opens */
