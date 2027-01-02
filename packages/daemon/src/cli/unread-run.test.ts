@@ -97,9 +97,11 @@ describe('mabel run when Mabel itself fails', { timeout: 30_000 }, () => {
         expect(said).toEqual(['mabel run: Mabel stopped reading this game: no such thing']);
     });
 
-    it('PLUGINLOAD-42: no game named, or another command: the failure stands', async () => {
+    it('PLUGINLOAD-42: no game named says how it is used; another command’s failure stands', async () => {
         const { runAfterFailure } = await fresh();
-        expect(await runAfterFailure(['run', '--'], broken)).toBeNull();
+        expect(await runAfterFailure(['run', '--'], broken)).toBe(2);
+        expect(said).toEqual(['Usage: mabel run -- <executable> [args...]']);
+        said.length = 0;
         expect(await runAfterFailure(['extract-assets', 'x'], broken)).toBeNull();
         expect(said).toEqual([]);
     });
