@@ -37,7 +37,7 @@ export const USAGE = `Usage: mabel [command]
   pairing list|main list the paired devices, or make one the primary device
   certificate reset make a new Mabel's certificate: every device then installs it again
   run -- <game>     run a game under the launch wrapper
-  extract-assets <game> [--input <file> ... | --input-dir <folder>] [--out-dir <folder>]
+  extract-assets <game> [--input <file> ... | --input-dir <folder>] [--part <id> ...] [--out-dir <folder>]
   drive <command>   drive an emulator for verification (mabel drive --help)
   installer-offer   print the plugins the Windows installer offers, as JSON (the installer's build reads it)
   apply-update      install the update Mabel asked for (mabel-update.service runs it on Linux)`;

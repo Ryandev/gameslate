@@ -130,6 +130,40 @@ describe('parseExtractArgs', () => {
         });
         expect(parseExtractArgs([], ['*'])).toMatch(/usage/);
     });
+
+    it('ASSETS-80: --part names the parts to build, and the build is partial', () => {
+        /* on its own: the inputs are the folder the plugin offers */
+        expect(parseExtractArgs(['--part', 'a', '--part', 'b'], ['*'])).toEqual({
+            inputs: [],
+            pick: 'folder',
+            partial: true,
+            outDir: undefined,
+            onlyParts: ['a', 'b'],
+        });
+        expect(
+            parseExtractArgs(['--input', '/x/Game.z64', '--part', 'a'], ['*.z64']),
+        ).toMatchObject({ pick: 'files', partial: true, onlyParts: ['a'] });
+        expect(parseExtractArgs(['--input', '/x/Game.z64'], ['*.z64'])).not.toHaveProperty(
+            'onlyParts',
+        );
+    });
+
+    it('ASSETS-80: --part with a folder given is partial, though that folder alone is not', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cli-'));
+        try {
+            fs.writeFileSync(path.join(dir, 'a.bin'), '');
+            expect(parseExtractArgs(['--input-dir', dir, '--part', 'a'], ['*.bin'])).toMatchObject({
+                pick: 'folder',
+                partial: true,
+                onlyParts: ['a'],
+            });
+            expect(parseExtractArgs(['--input-dir', dir], ['*.bin'])).toMatchObject({
+                partial: false,
+            });
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
 });
 
 describe('extractInputs', () => {
@@ -168,6 +202,20 @@ describe('extractInputs', () => {
             });
             fs.rmSync(path.join(home, 'Games', 'full'), { recursive: true });
             expect(extractInputs(game, [], pc)).toMatchObject({ partial: true });
+            fs.mkdirSync(path.join(home, 'Games', 'full'), { recursive: true });
+            fs.writeFileSync(path.join(home, 'Games', 'full', 'a.wad'), '');
+            /* ASSETS-80: the parts asked for go on, and make the offered folder's build partial */
+            expect(extractInputs(game, ['--part', 'a'], pc)).toMatchObject({
+                partial: true,
+                onlyParts: ['a'],
+            });
+            expect(
+                extractInputs(
+                    game,
+                    ['--input-dir', path.join(home, 'Games', 'full'), '--part', 'a'],
+                    pc,
+                ),
+            ).toMatchObject({ partial: true, onlyParts: ['a'] });
         } finally {
             fs.rmSync(home, { recursive: true, force: true });
         }

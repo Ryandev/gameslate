@@ -124,14 +124,21 @@ function readEarlierRecord(outDir: string): BuildRecord | null {
  * earlier record's (SETTINGS-46). */
 export function recordRun(
     outDir: string,
-    run: { outcome: 'done' | 'failed' | 'cancelled'; built: number; replacedAll: boolean },
+    run: {
+        outcome: 'done' | 'failed' | 'cancelled';
+        built: number;
+        replacedAll: boolean;
+        /** false for a run of only some of the parts (`--part`) that leaves others unbuilt: it
+         * sets no first time either (ASSETS-80) */
+        coversGame?: boolean;
+    },
     code: AssetCode,
     now: Date,
 ): void {
     const earlier = readEarlierRecord(outDir);
     const earlierAt = earlier?.builtAt ?? null;
     const done = run.outcome === 'done';
-    const whole = done && (run.built > 0 || earlierAt === null);
+    const whole = done && run.coversGame !== false && (run.built > 0 || earlierAt === null);
     const builtWith = done && run.replacedAll ? builderOf(code) : earlier?.builtWith;
     const record: BuildRecord = {
         schemaVersion: 1,
