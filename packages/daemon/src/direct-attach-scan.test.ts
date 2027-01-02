@@ -192,10 +192,32 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+/* a game started without Mabel is said once two looks in a row find it (SETTINGS-915) */
+function lookTwice(direct: { pollTick: () => void }): void {
+    direct.pollTick();
+    vi.advanceTimersByTime(2000);
+    direct.pollTick();
+}
+
 describe('a game running outside a launch wrapper', () => {
-    it('is never opened, and the player is told how to launch it through Mabel', () => {
+    it('SETTINGS-915: is said at the second look in a row, and counted anew once a game has streamed', () => {
+        const game = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        const look = () => {
+            vi.advanceTimersByTime(2000);
+            game.direct.pollTick();
+            return game.notices.length;
+        };
+        expect(look()).toBe(0);
+        game.daemon.active = 'oot';
+        expect(look()).toBe(0);
+        game.daemon.active = null;
+        expect(look()).toBe(0);
+        expect(look()).toBe(1);
+    });
+
+    it('SETTINGS-910: is never opened, and the player is told how to launch it through Mabel', () => {
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
-        direct.pollTick();
+        lookTwice(direct);
         expect(opened).toEqual([]);
         expect(notices).toEqual([
             'Launch Ocarina of Time through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command%',
@@ -228,7 +250,7 @@ describe('a game running outside a launch wrapper', () => {
         matchOf = pid => (pid === 50 ? { refused: true, refusedProgram: 'steam.exe' } : { plugin });
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
         tree[60] = [1, 600];
-        direct.pollTick();
+        lookTwice(direct);
         expect(notices[0]).toMatch(/^Launch Ocarina of Time through Mabel/);
     });
 
@@ -270,14 +292,14 @@ describe('a game running outside a launch wrapper', () => {
     it('names the N64 launcher for an emulated game', () => {
         match = { plugin, console: { platform: n64Platform } };
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
-        direct.pollTick();
+        lookTwice(direct);
         expect(notices[0]).toMatch(/use ~\/\.local\/bin\/n64-mabel\)$/);
     });
 
     it('names the PS1 launcher for an emulated PlayStation game', () => {
         match = { plugin, console: { platform: psxPlatform } };
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
-        direct.pollTick();
+        lookTwice(direct);
         expect(notices[0]).toMatch(
             /\(for ChimeraOS's PS1 launcher, use ~\/\.local\/bin\/ps1-mabel\)$/,
         );
@@ -335,18 +357,18 @@ describe('a game running outside a launch wrapper', () => {
             wrappers: [wrapper],
             pids: ['40', '50'],
         });
-        direct.pollTick();
+        lookTwice(direct);
         expect(opened).toEqual([]);
         expect(notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time through Mabel/)]);
     });
 
     it("leaves a connected wrapper's own game, and its reports, to the wrapper", () => {
         const { direct, notices } = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
-        direct.pollTick();
+        lookTwice(direct);
         match = { unsupportedDetail: 'x.exe (buildId 1 not in table)' };
         vi.advanceTimersByTime(2000);
         setup({ bridge: true, wrappers: [wrapper], pids: ['50'] });
-        direct.pollTick();
+        lookTwice(direct);
         expect(notices).toEqual([]);
     });
 
@@ -354,26 +376,26 @@ describe('a game running outside a launch wrapper', () => {
         matchOf = pid => (pid === 45 ? { unsupportedDetail: 'x.exe (buildId 1)' } : { plugin });
         tree[45] = [1, 450];
         const s = setup({ bridge: false, wrappers: [], pids: ['45', '50'] });
-        s.direct.pollTick();
+        lookTwice(s.direct);
         expect(s.notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time/)]);
     });
 
     it('clears its own notice once the game is relaunched through a wrapper', () => {
         const s = setup({ bridge: false, wrappers: [], pids: ['50'] });
-        s.direct.pollTick();
+        lookTwice(s.direct);
         s.daemon.bridge = true;
         s.daemon.wrappers = [wrapper];
         s.daemon.pids = ['40'];
         vi.advanceTimersByTime(2000);
-        s.direct.pollTick();
+        lookTwice(s.direct);
         vi.advanceTimersByTime(2000);
-        s.direct.pollTick();
+        lookTwice(s.direct);
         expect(s.notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time/), null]);
     });
 
     it("isn't claimed while a wrapper that never introduced itself may have launched it", () => {
         const s = setup({ bridge: true, wrappers: [], pids: ['50'], unintroduced: true });
-        s.direct.pollTick();
+        lookTwice(s.direct);
         expect(s.notices).toEqual([]);
     });
 
@@ -393,7 +415,7 @@ describe('a game running outside a launch wrapper', () => {
             pids: ['50'],
             active: 'oot',
         });
-        direct.pollTick();
+        lookTwice(direct);
         expect(notices).toEqual([]);
     });
 
@@ -413,7 +435,7 @@ describe('a process whose path the system refuses (SETTINGS-530 to 535)', () => 
     it('SETTINGS-532, 533: a game its command line names is told how to launch it, and never opened', () => {
         commandLineGame = pid => (pid === 50 ? { plugin } : null);
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
-        direct.pollTick();
+        lookTwice(direct);
         expect(opened).toEqual([]);
         expect(notices).toEqual([
             'Launch Ocarina of Time through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command%',
@@ -424,7 +446,7 @@ describe('a process whose path the system refuses (SETTINGS-530 to 535)', () => 
         commandLineGame = pid =>
             pid === 50 ? { plugin, launcherHint: n64Platform.launcherHint } : null;
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
-        direct.pollTick();
+        lookTwice(direct);
         expect(notices).toEqual([
             `Launch Ocarina of Time through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command% (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-mabel)`,
         ]);
@@ -448,11 +470,11 @@ describe('a process whose path the system refuses (SETTINGS-530 to 535)', () => 
         commandLineGame = pid => (pid === 60 ? { plugin } : null);
         tree[60] = [1, 600];
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
-        direct.pollTick();
+        lookTwice(direct);
         expect(opened).toEqual([]);
         expect(notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time through/)]);
         const alone = setup({ bridge: false, wrappers: [], pids: ['50'] });
-        alone.direct.pollTick();
+        lookTwice(alone.direct);
         expect(alone.notices).toEqual([]);
     });
 
@@ -474,7 +496,7 @@ describe('a process whose read fails with another system code (SETTINGS-530, 531
 
     it('SETTINGS-530: says nothing, though its command line names a game', () => {
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
-        direct.pollTick();
+        lookTwice(direct);
         expect(notices).toEqual([]);
         expect(opened).toEqual([]);
     });
@@ -483,7 +505,7 @@ describe('a process whose read fails with another system code (SETTINGS-530, 531
         tree[60] = [1, 600];
         matchOf = pid => (pid === 60 ? { plugin } : {});
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
-        direct.pollTick();
+        lookTwice(direct);
         expect(notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time through/)]);
     });
 

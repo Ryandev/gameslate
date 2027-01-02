@@ -12,8 +12,7 @@ import { replaceFile } from '../config/replace-file.js';
  * it's done gets the answer. Each is kept by the file's path, size, modification time and status
  * change time (ctime, which nothing but the kernel sets: a file copied over with its mtime kept
  * still differs), in memory and in a file, so a relaunch (a new launch wrapper process) doesn't
- * hash a 700 MB disc again. Reasons a screen shows name the file by its own name; the journal gets
- * the full path.
+ * hash a 700 MB disc again. A screen and the journal name the file by its own name, never its path.
  */
 
 export type ImageSha1 =
@@ -205,7 +204,8 @@ export class ImageHashes {
         } catch (e) {
             /* Recovered: a sha1 that could not be saved is logged; it is hashed again next time,
              * so nothing is lost */
-            this.opts.log(`[images] ${filePath}'s sha1 wasn't saved: ${messageOf(e)}`);
+            const base = path.basename(filePath).replace(/\p{Cc}/gu, '?');
+            this.opts.log(`[images] ${base}'s sha1 wasn't saved: ${messageOf(e)}`);
         }
     }
 }

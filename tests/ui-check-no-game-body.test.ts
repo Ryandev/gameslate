@@ -11,13 +11,13 @@ const base: BodyMeasure = {
     connectCards: 1,
     questions: 3,
     open: 1,
-    pressed: 'Show Linux Steps',
-    launchLines: 1,
+    pressed: 'Linux',
+    launchLines: 2,
 };
 const windows: BodyMeasure = {
     ...base,
     pcOs: 'windows',
-    pressed: 'Show Windows Steps',
+    pressed: 'Windows',
     launchLines: 0,
 };
 
@@ -32,8 +32,8 @@ describe('bodyProblem', () => {
     });
 
     it('SHELL-71: fails a launch line shown twice, or missing from the Linux steps', () => {
-        expect(bodyProblem({ ...base, launchLines: 2 })).toMatch(/2 launch lines.*not 1/);
-        expect(bodyProblem({ ...base, launchLines: 0 })).toMatch(/0 launch lines.*not 1/);
+        expect(bodyProblem({ ...base, launchLines: 3 })).toMatch(/3 launch lines.*not 2/);
+        expect(bodyProblem({ ...base, launchLines: 0 })).toMatch(/0 launch lines.*not 2/);
     });
 
     it('SHELL-71: fails a launch line among the Windows steps', () => {
@@ -41,12 +41,8 @@ describe('bodyProblem', () => {
     });
 
     it('SHELL-76: fails steps that start on the other system than the PC runs', () => {
-        expect(bodyProblem({ ...base, pressed: 'Show Windows Steps', launchLines: 0 })).toMatch(
-            /SHELL-76/,
-        );
-        expect(bodyProblem({ ...windows, pressed: 'Show Linux Steps', launchLines: 1 })).toMatch(
-            /SHELL-76/,
-        );
+        expect(bodyProblem({ ...base, pressed: 'Windows', launchLines: 0 })).toMatch(/SHELL-76/);
+        expect(bodyProblem({ ...windows, pressed: 'Linux', launchLines: 1 })).toMatch(/SHELL-76/);
         expect(bodyProblem({ ...base, pressed: null })).toMatch(/SHELL-76/);
     });
 
@@ -109,7 +105,7 @@ describe('settledBody', () => {
                     Promise.resolve(
                         now >= settleAt
                             ? { ...windows, pcOs: os }
-                            : { ...windows, pcOs: os, pressed: 'Show Linux Steps', launchLines: 1 },
+                            : { ...windows, pcOs: os, pressed: 'Linux', launchLines: 1 },
                     ),
             },
         };
