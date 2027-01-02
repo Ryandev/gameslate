@@ -99,7 +99,8 @@ jobs:
         run: |
           title="site: it can't follow the plugins' releases"
           # only the Actions bot's own issue is ever edited or closed
-          number="$(gh issue list --state open --app github-actions --limit 200 --json number,title --jq "[.[] | select(.title == \"$title\") | .number][0] // empty")"
+          # found by its author in the answer: `--app` finds none of them (MUTATION-08)
+          number="$(gh issue list --state open --limit 1000 --json number,title,author --jq "[.[] | select(.title == \"$title\" and .author.login == \"app/github-actions\") | .number][0] // empty")"
           fine=false
           if [ "$LOOK" = success ]; then
             if [ "$BEHIND" = false ]; then fine=true

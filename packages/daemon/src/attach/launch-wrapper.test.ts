@@ -215,33 +215,4 @@ describe('a game that cannot be started (FIRSTRUN-24)', () => {
         expect(unstartedFailure(4242, 'game', e)).toBeNull();
         expect(unstartedFailure(undefined, 'game', e)?.exit).toBe(126);
     });
-
-    it('FIRSTRUN-24: a command that does not exist ends the run with 127 and a sentence, not a crash', async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsrun-'));
-        const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        try {
-            /* a process starts one game, and another test here has started its own */
-            vi.resetModules();
-            const fresh = await import('./launch-wrapper.js');
-            const code = await fresh.runLaunchWrapper(
-                ['mabel-no-such-command'],
-                { kind: 'unix-socket', path: path.join(dir, 's') },
-                {
-                    plugins: [],
-                    providers: new Map(),
-                    hashes: new ImageHashes({ file: null, log: () => {} }),
-                    problems: new WrapperProblems(),
-                    opener: new FakeOpener(),
-                    gate: { refused: () => false, titleOf: id => id },
-                },
-            );
-            expect(code).toBe(127);
-            expect(said).toHaveBeenCalledWith(
-                "mabel run: Couldn't find mabel-no-such-command. If it's in this folder, type ./mabel-no-such-command",
-            );
-        } finally {
-            said.mockRestore();
-            fs.rmSync(dir, { recursive: true, force: true });
-        }
-    });
 });

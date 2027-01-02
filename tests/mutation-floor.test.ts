@@ -15,6 +15,7 @@ import {
     wholeReport,
 } from '../tools/mutation-floor.mjs';
 import { PARTS, partName, partOf, partsToRun } from '../tools/mutation-scopes.mjs';
+import { ACTIONS_BOT, runWithGh } from './fake-gh.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -374,48 +375,13 @@ describe('the nightly workflow', () => {
         expect(issue?.if).toContain("(inputs.scope == '' || inputs.scope == 'all')");
     });
 
-    /* the issue job's script, taken out of the workflow and run with a `gh` that logs its
-     * arguments and answers the list with the open issues given */
+    /* the issue job's script, taken out of the workflow, with the open issues given */
     const script = step(issue, 'Open, update or close the issue')?.run ?? '';
-    const night = (mutateResult: string, scoreResult: string, open: object[]) => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-mutation-issue-'));
-        fs.writeFileSync(
-            path.join(dir, 'gh'),
-            `#!${process.execPath}
-const fs = require('node:fs');
-const args = process.argv.slice(2);
-if (args[1] === 'list') {
-    const jq = args[args.indexOf('--jq') + 1];
-    const r = require('node:child_process').spawnSync('jq', ['-r', jq], { input: process.env.OPEN, encoding: 'utf8' });
-    process.stdout.write(r.stdout);
-    process.stderr.write(r.stderr);
-    process.exit(r.status);
-}
-fs.appendFileSync('calls', JSON.stringify(args) + '\\n');
-`,
-            { mode: 0o755 },
-        );
-        const r = spawnSync('bash', ['-e', '-c', script], {
-            cwd: dir,
-            encoding: 'utf8',
-            env: {
-                ...process.env,
-                PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`,
-                OPEN: JSON.stringify(open),
-                MUTATE: mutateResult,
-                SCORE: scoreResult,
-                RUN_URL: 'https://example.test/run/1',
-            },
-        });
-        expect(r.stderr).toBe('');
-        expect(r.status).toBe(0);
-        const calls = path.join(dir, 'calls');
-        if (!fs.existsSync(calls)) return [];
-        const lines = fs.readFileSync(calls, 'utf8').trim().split('\n');
-        return lines.map(l => z.array(z.string()).parse(JSON.parse(l)));
-    };
-    const ours = { number: 7, title: 'mutation: the nightly run is red' };
-    const other = { number: 5, title: 'audit: something else' };
+    const night = (MUTATE: string, SCORE: string, open: object[]) =>
+        runWithGh(script, { MUTATE, SCORE, RUN_URL: 'https://example.test/run/1' }, open).calls;
+    const title = 'mutation: the nightly run is red';
+    const ours = { number: 7, title, author: ACTIONS_BOT };
+    const other = { number: 5, title: 'audit: something else', author: ACTIONS_BOT };
 
     it('MUTATION-08: a red night opens one issue, and the next updates it', () => {
         for (const [ran, scored] of [
@@ -439,6 +405,27 @@ fs.appendFileSync('calls', JSON.stringify(args) + '\\n');
         expect(closed).toHaveLength(1);
         expect(closed[0]?.slice(0, 3)).toEqual(['issue', 'close', '7']);
         expect(night('success', 'success', [other])).toEqual([]);
+    });
+
+    it('MUTATION-08: with two open, left from before, a red night updates one and a green one closes both', () => {
+        const second = { ...ours, number: 11 };
+        const does = (calls: string[][]) => calls.map(call => call.slice(0, 3));
+        expect(does(night('success', 'failure', [second, ours]))).toEqual([
+            ['issue', 'edit', '11'],
+        ]);
+        expect(does(night('success', 'success', [second, other, ours]))).toEqual([
+            ['issue', 'close', '11'],
+            ['issue', 'close', '7'],
+        ]);
+    });
+
+    it('MUTATION-08: an issue a person opened under that title is never edited or closed', () => {
+        const byAPerson = { number: 9, title, author: { login: 'someone', is_bot: false } };
+        expect(night('success', 'failure', [byAPerson])[0]?.slice(0, 2)).toEqual([
+            'issue',
+            'create',
+        ]);
+        expect(night('success', 'success', [byAPerson])).toEqual([]);
     });
 });
 

@@ -172,10 +172,12 @@ jobs:
         run: |
           title='mutation: the nightly run is red'
           # only the Actions bot's own issue is ever edited or closed
-          number="$(gh issue list --state open --app github-actions --limit 200 --json number,title --jq "[.[] | select(.title == \"$title\") | .number][0] // empty")"
+          # found by its author in the answer: `--app` finds none of them, so each red night opened one more
+          numbers="$(gh issue list --state open --limit 1000 --json number,title,author --jq ".[] | select(.title == \"$title\" and .author.login == \"app/github-actions\") | .number")"
+          number="${numbers%%[!0-9]*}"
           if [ "$MUTATE" = success ] && [ "$SCORE" = success ]; then
             [ -n "$number" ] || { echo "green, and no issue is open"; exit 0; }
-            gh issue close "$number" --comment "Green again: $RUN_URL"
+            for open in $numbers; do gh issue close "$open" --comment "Green again: $RUN_URL"; done
             exit 0
           fi
           body="$(printf '%s\n' \

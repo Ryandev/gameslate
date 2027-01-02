@@ -31,7 +31,9 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   scope, it has no score and the run fails: that night tested nothing. Each part's verdicts are saved for the next
   night, which re-runs only the mutants whose code or tests changed.
 - **MUTATION-08** A red night opens one issue, "mutation: the nightly run is red", or updates it,
-  and the next green one closes it. Only whole runs on `main` do. Why (#1121): the run failed every
+  and the next green one closes every one that is open. Only whole runs on `main` do. Only the Actions bot's own
+  issues count, known by their author in gh's answer: `gh issue list --app` found none of them, so each red night
+  opened another (#1461 and #1601, 2027-01-02). Why (#1121): the run failed every
   night from its first, 2026-12-22, to 2026-12-29, and nobody was told.
 - **MUTATION-09** A test file that can't pass on code Stryker has rewritten is left out of the
   mutation run by name, with its reason (`LEFT_OUT` in `vitest.mutation.config.ts`), and still
@@ -54,6 +56,13 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   `packages/sdk/src/host/testing/size-cap.ts`); everything else it checks of the file it checks there too. Why: a
   plugin's game file of under 40,000 bytes weighed 49,013 on rewritten code, and stopped a part of the sdk's night
   (2027-01-01); the guest's own cap (TEMPLATE-32) would have stopped it next.
+
+- **MUTATION-14** A test loads modules anew (`vi.resetModules`) only where what it loads is small, named with its
+  reason in `tests/mutation-loads-anew.test.ts`; one that needs the whole wrapper or server anew is a file of its own,
+  which has them to itself. Why: code that runs as a file loads is left out of the score while no test runs it, and
+  counts as soon as one does, with that one as its only judge. One test of a mistyped command loaded the whole wrapper
+  again, 421 such mutants came into the daemon's score as survivors, and it fell from 79.58% to 78.55% with its tests no
+  weaker (#1601, 2027-01-02).
 
 ## Design calls made while building (2026-12-21, for the maintainer's review)
 

@@ -1,10 +1,9 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import { ACTIONS_BOT, runWithGh as run } from './fake-gh.js';
 
 /* The hourly look that has the site made again when a plugin is out (docs/specs/site.md, SITE-54, 55). */
 const text = fs.readFileSync(
@@ -34,56 +33,6 @@ const Workflow = z.object({
 });
 const wf = Workflow.parse(parse(text));
 const { look, start, tell } = wf.jobs;
-
-/* a job's script with a `gh` that logs what it was asked and answers a list with `LIST`, through its --jq */
-function run(script: string, env: Record<string, string>, list: object[]) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-site-follow-'));
-    try {
-        fs.writeFileSync(
-            path.join(dir, 'gh'),
-            `#!${process.execPath}
-const fs = require('node:fs');
-const args = process.argv.slice(2);
-if (args[1] === 'list') {
-    const jq = args[args.indexOf('--jq') + 1];
-    /* a field that isn't asked for isn't there */
-    const fields = args[args.indexOf('--json') + 1].split(',');
-    const list = JSON.parse(process.env.LIST).map(o => Object.fromEntries(fields.map(f => [f, o[f]])));
-    const r = require('node:child_process').spawnSync('jq', ['-r', jq], { input: JSON.stringify(list), encoding: 'utf8' });
-    process.stdout.write(r.stdout);
-    process.stderr.write(r.stderr);
-    process.exit(r.status);
-}
-fs.appendFileSync('calls', JSON.stringify(args) + '\\n');
-`,
-            { mode: 0o755 },
-        );
-        const r = spawnSync('bash', ['-e', '-c', script], {
-            cwd: dir,
-            encoding: 'utf8',
-            env: {
-                ...process.env,
-                ...env,
-                PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`,
-                LIST: JSON.stringify(list),
-                GITHUB_OUTPUT: path.join(dir, 'output'),
-            },
-        });
-        expect(r.stderr).toBe('');
-        expect(r.status).toBe(0);
-        const read = (name: string) => {
-            const file = path.join(dir, name);
-            return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '';
-        };
-        const calls = read('calls').split('\n').filter(Boolean);
-        return {
-            calls: calls.map(l => z.array(z.string()).parse(JSON.parse(l))),
-            output: read('output'),
-        };
-    } finally {
-        fs.rmSync(dir, { recursive: true, force: true });
-    }
-}
 
 describe('the hourly look for a plugin’s release', () => {
     it('SITE-54: can be started, and has an hourly timer under that; from main only, and holds no secret', () => {
@@ -149,8 +98,9 @@ describe('the hourly look for a plugin’s release', () => {
 
     describe('telling us', () => {
         const title = "site: it can't follow the plugins' releases";
-        const ours = { number: 7, title };
-        const other = { number: 5, title: 'audit: something else' };
+        const ours = { number: 7, title, author: ACTIONS_BOT };
+        const other = { number: 5, title: 'audit: something else', author: ACTIONS_BOT };
+        const byAPerson = { number: 9, title, author: { login: 'someone', is_bot: false } };
         const tells = (env: Record<string, string>, open: object[]) =>
             run(
                 tell.steps[0].run ?? '',
@@ -177,6 +127,14 @@ describe('the hourly look for a plugin’s release', () => {
             expect(tells(env, [other, ours]).map(c => c.slice(0, 3))).toEqual([
                 ['issue', 'edit', '7'],
             ]);
+        });
+
+        it('SITE-55: an issue a person opened under the same title is neither edited nor closed', () => {
+            expect(tells({ LAST: 'failure' }, [byAPerson]).map(call => call.slice(0, 2))).toEqual([
+                ['issue', 'create'],
+            ]);
+            const fine = { BEHIND: 'false', START: 'skipped', LAST: '' };
+            expect(tells(fine, [byAPerson])).toEqual([]);
         });
 
         it('SITE-55: a refused release is named until it fits, with the site up to date or being made', () => {
