@@ -490,5 +490,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
   twelve (2026-12-31).
 - **What can be missed goes in Side Quests with `failed`,** not on Ref cards: hidden before its time, open, then ticked or missed. Two "While you can" cards read
   "Not seen yet" for good (Breath of Fire IV, 2026-12-31).
+- **Write each line with its source open beside you, never from memory and compare after.** Keep a table (thing, line, what bears it out), and cut
+  what nothing bears out. Of 94 "what it does" lines written from memory four were wrong and several had no source, with every test and the
+  overlap check green; the game's own state machines settled most in minutes (Hollow Knight, 2027-01-02). The table quotes no guide.
 - **A review or a brief never repeats a facts-only source's words.** It names the place by its id or coordinates and the file to check. Five sentences came in through a
   finding that quoted them. Run `overlap` on each text commit before its review (Breath of Fire IV, 2026-12-31).
