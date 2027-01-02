@@ -1,0 +1,29 @@
+interface Ticket {
+    number: number;
+    title: string;
+    body: string | null;
+    comments: { author?: { login?: string } | null; createdAt?: string; body?: string | null }[];
+}
+interface GhRan {
+    status: number | null;
+    stdout: string;
+    stderr: string;
+    missing: boolean;
+}
+
+export const HEADER: string;
+export const USAGE: string;
+
+/** The brief's ticket text: the header, title, body and every comment. */
+export function briefTextOf(ticket: Ticket): string;
+
+/** The command: returns the exit code. Everything it touches is passed in. */
+export function runAgentBrief(
+    argv: string[],
+    deps: {
+        run: (ghArgs: string[]) => GhRan;
+        writeNew: (file: string, text: string) => { kind: 'written' | 'exists' };
+        print: (line: string) => void;
+        printError: (line: string) => void;
+    },
+): number;
