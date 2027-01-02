@@ -1323,6 +1323,13 @@ PAIRING-21):
   maker). "Continue to the secure app" stays first, and the page says Mabel works without the
   certificate, but the browser then can't check it's really the player's PC. _(#1347; the maintainer met it, 2026-12-31.
   Not yet read on a real Android phone.)_
+- **PAIRING-149** The offline check of the landing page's first moments judges the first frame
+  that has a body (something drawn inside it), never a frame drawn before the page's body is read:
+  that frame has the right dark background and shows neither the checking line nor the steps,
+  whatever the page does next. The first frame with a body must show the checking line and not the
+  steps; a page that shows the steps first, or shows neither, still fails. A run with no frame that
+  has a body fails and says so. _(#1644: the check failed once on a loaded laptop with a first
+  frame of the right background and nothing shown.)_
 - **PAIRING-22** The device secret, pairing codes and both certificates' private
   keys never appear in the journal, `Mabel.log`, a problem report or any answer but their
   own: a code only in Add a device's answer to the PC, a secret only in the answer that sets the

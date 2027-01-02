@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import esbuild from 'esbuild';
 import { channels } from './css-colour.mjs';
+import { firstFrameFault, framesThatDrewMore } from './ui-check-landing-frames.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOST = 'chimeraos.local:4310';
@@ -53,7 +54,9 @@ function recordFrames() {
             return el !== null && window.getComputedStyle(el).display !== 'none';
         };
         const bg = window.getComputedStyle(document.documentElement).backgroundColor;
-        window.landingFrame({ checking: shows('.check'), steps: shows('main'), bg });
+        /* a frame drawn before the body is read has none: the check judges the first that has */
+        const body = document.body !== null && document.body.childElementCount > 0;
+        window.landingFrame({ checking: shows('.check'), steps: shows('main'), bg, body });
         window.requestAnimationFrame(look);
     };
     window.requestAnimationFrame(look);
@@ -169,16 +172,8 @@ async function checkHang(browser, engine, { mod, html, expect, outDir, label, is
                 path: path.join(outDir, `demo-landing-${engine}-checking.png`),
             });
         await page.locator('main').waitFor({ timeout: mod.CHECK_FOR_MS + ROOM_MS });
-        const first = frames[0];
-        expect(label('hang'), first !== undefined, 'no frame recorded');
-        if (first !== undefined) {
-            expect(label('hang'), isDark(first.bg), `first frame's background was ${first.bg}`);
-            expect(
-                label('hang'),
-                first.checking && !first.steps,
-                `first frame showed ${JSON.stringify(first)}`,
-            );
-        }
+        const fault = firstFrameFault(frames, isDark);
+        expect(label('hang'), fault === null, fault ?? '');
         const why = await page.locator('html').getAttribute('data-checked');
         expect(label('hang'), why === 'timed out', `steps shown because "${why}"`);
         expect(label('hang'), !(await shows(page)).checking, 'checking line stayed');
@@ -204,7 +199,7 @@ async function checkLoad(browser, { mod, html, expect, label, isDark }) {
         await page.waitForURL(url => url.protocol === 'https:', { timeout: ROOM_MS });
         expect(label('load'), went[0] === SECURE, `went to ${went[0]}`);
         expect(label('load'), frames.length > 0, 'no frame recorded before it went on');
-        const drawn = frames.filter(f => f.steps || !f.checking || !isDark(f.bg));
+        const drawn = framesThatDrewMore(frames, isDark);
         expect(label('load'), drawn.length === 0, `drew ${JSON.stringify(drawn[0])}`);
     } finally {
         await ctx.close();
