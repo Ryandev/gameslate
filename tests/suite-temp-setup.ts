@@ -28,6 +28,22 @@ export function clearStaleSuiteFolders(parent: string, nowMs: number): string[] 
     return cleared;
 }
 
+/*
+ * Windows refuses to remove a file a process still holds open, for a moment after that process ends (EPERM,
+ * EBUSY): try again a few times. A folder still held after that is left for the next run, which clears it
+ * once it is a day old (REMOTE-44), and one line says so: a run that passed does not fail on its own cleanup.
+ */
+export function removeRunFolder(folder: string): void {
+    try {
+        fs.rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    } catch (error) {
+        /* Recovered: the next run clears the marked folder once it is a day old; a line says which one stayed. */
+        console.warn(
+            `the suite's temporary folder ${folder} could not be removed yet: ${String(error)}`,
+        );
+    }
+}
+
 export default function setup(): () => void {
     const parent = os.tmpdir();
     clearStaleSuiteFolders(parent, Date.now());
@@ -40,7 +56,7 @@ export default function setup(): () => void {
     process.env.TEMP = marked;
     process.env.TMP = marked;
     return () => {
-        fs.rmSync(marked, { recursive: true, force: true });
+        removeRunFolder(marked);
         for (const [key, value] of Object.entries(before))
             if (value === undefined) delete process.env[key];
             else process.env[key] = value;

@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { clearStaleSuiteFolders, SUITE_TEMP_MARK } from './suite-temp-setup.js';
+import { describe, expect, it, vi } from 'vitest';
+import { clearStaleSuiteFolders, removeRunFolder, SUITE_TEMP_MARK } from './suite-temp-setup.js';
 
 /* REMOTE-43 to REMOTE-45 (docs/specs/remote-check.md): the run's one temporary folder (#1548) */
 
@@ -110,6 +110,24 @@ describe("the run's temporary folder", () => {
         execFileSync('git', ['add', 'tracked.test.ts'], { cwd: dir, env: outsideGit });
         expect(fixedPlaceMkdtemps(testFiles(dir, outsideGit))).toEqual(['new.test.ts:1']);
         fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('REMOTE-43: a folder Windows still holds open is retried, then left for the next run with a line, never a failed run', () => {
+        const spy = vi.spyOn(fs, 'rmSync').mockImplementation(() => {
+            throw Object.assign(new Error('EPERM: held open'), { code: 'EPERM' });
+        });
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            expect(() => removeRunFolder('/nowhere/gs-suite-1-2')).not.toThrow();
+            expect(spy).toHaveBeenCalledWith(
+                '/nowhere/gs-suite-1-2',
+                expect.objectContaining({ maxRetries: 20 }),
+            );
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('/nowhere/gs-suite-1-2'));
+        } finally {
+            spy.mockRestore();
+            warn.mockRestore();
+        }
     });
 
     it('finds no test file that makes a folder in a fixed place', () => {
