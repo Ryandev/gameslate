@@ -320,6 +320,12 @@
 - **MAP-54** While a build's parts land, the PC says `assets:updated` for a game at most once per 500 ms: the first announcement goes out at once (the player's place draws as soon as its part is stored), those that follow within the window become one, sent when the window ends, so none is lost and the last one always goes. A game's window does not hold back another game's. _(#164, from the review of #163: a Freedoom 1 build of 38 parts made a screen reload its map data up to 38 times)_
 - **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo builds only the places it is asked for (DEMO-51, DEMO-52). A part that names no places is told by its own id (MAP-651); a place no part builds, and a game that isn't being read, keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in was left in its listed order until MAP-651.)_
 - **MAP-52** A place's map is listed as its part lands, not when the whole build ends: the writer writes the locations index (`manifest.json`) and the asset index (`assets-manifest.json`) after each part it stores, merged into what an earlier run left, and the run's end is still the final, complete write (it drops what no current part built). The PC says `assets:updated` for each part that wrote a place, while the job still runs, so the Map draws the player's place while the rest build, and a place whose part isn't stored yet keeps MAP-45's words for that place only. The browser demo does the same: the Worker tells the page each part's files as it stores it (`extractToStore`'s `onStored`) and the page answers them and says `assets:updated`; a build that then fails takes them back (DEMO-21). _(#133, 4: both places; each part's announcement is not coalesced, so a Freedoom 1 build of 38 parts makes a screen reload its map data up to 38 times)_
+- **MAP-663** A page that is open draws the maps a command in a terminal builds (`mabel extract-assets`), with no
+  reload. The command is a process of its own, so Mabel looks at the live game's built files every 2 seconds and
+  says `assets:updated` when another process changed them: as parts land, when the run ends, and when the maps are
+  deleted by hand. Maps built while the game was stopped are told when it is started again. While its own build
+  of the game runs it doesn't look: that build says so itself. _(#1619, 2027-01-02: a newcomer's page
+  still said "none are built yet" after the command had built 72)_
 - **MAP-53** While the PC (or the demo page) builds the maps of any game, the cog shows the bar
   (NOTICE-01) and Settings starts with its row (NOTICE-07), from the same job as MAP-45; nothing
   before the run has listed its parts but the bar sliding (NOTICE-04). They go when the build ends
@@ -457,7 +463,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   (FILES-06) with "Allow and build" and "Cancel", to a page that may change plugins (PAIRING-16).
   "Allow and build" records the grants the page showed (FILES-08) and starts the build from the
   folder the PC names for the game (`GET /api/plugins`, MAP-88's rule: one that holds the game's
-  files, never a partial one) and forgets a "Not now" to FIRSTRUN-10's question once it started; "Cancel" hides the ask until the Map is opened again.
+  files, a partial one only as MAP-662 says) and forgets a "Not now" to FIRSTRUN-10's question once it started; "Cancel" hides the ask until the Map is opened again.
   A page that may not change plugins (PAIRING-17) is offered no such button: the app tells the Map
   whether its page may, and an unpaired page is shown no ask. The ask is shown
   only for a game whose plugin has map building on, and not while a build runs. While "Build the
@@ -495,8 +501,19 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   dropped without a look at its folders or a line in the log, however many samples arrive.
 - **MAP-88** The PC builds by itself only from a source that builds all of the game's maps (not one
   its plugin marks `partial`, such as a ROM kept "for icons") and that holds the plugin's files
-  now; the first such folder that is not blocked is used. A game with none is not built, and the
-  log says so once.
+  now; the first such folder that is not blocked is used. A game with none is built from a folder
+  MAP-662 allows, or else not built, and the log says so once.
+- **MAP-662** When no folder builds all of a game's maps, one its plugin marks `partial` is used if
+  it takes only kinds of files that a folder building them all takes too: Freedoom's `.wad`s in the
+  player's own folder, beside Steam's. It builds maps, only fewer. The location must name its files,
+  and hold some now. One that takes other files (a ROM kept "for icons", a disc's folder of
+  pictures) is never used, for the game would then count as built with no map. A folder that builds
+  them all is always used first, and while the folder the game runs from waits for the player's yes,
+  that is what is asked about (FIRSTRUN-90). It is the folder of the question (FIRSTRUN-10), of the
+  Map's own ask (MAP-82) and of a build the PC starts by itself (MAP-80); what other folders built
+  stays. The price: a player who later gets the whole game presses Rebuild for the rest.
+  _(the lead, 2027-01-02. Why: on a fresh PC with Freedoom in `~/Games/Doom/wads` the Map said
+  "none are built yet" with nothing to press, and only Settings could build.)_
 - **MAP-89** When "Allow and build" is refused (the PC's reason: a build already running, a folder
   blocked, the page not paired), the Map keeps and shows the reason after the ask has gone, until
   the player allows again or a build runs; it is then gone for good (it does not return when the
