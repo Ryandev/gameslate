@@ -190,7 +190,7 @@ mark means is written in the ticket's tables; this part is the code that counts 
   does a record that marks less where the count has a share to say so. A `na` is not compared.
   What the count reads, so that it cannot be raised with nothing new to see:
   a summary of at least 15 characters and a place of at least 8 (a thing with only a pin has a place);
-  `items.counts` counts a health or magic counter (the vitals bar, SUPPORT-59) and a counter drawn in a layout or the top row, as a slot's count (the item in a
+  `items.counts` counts a health or magic counter that has a `max` (the vitals bar, SUPPORT-59) and a counter drawn in a layout or the top row, as a slot's count (the item in a
   slot), by the level progress, or as another shown counter's `max`; `items.level` counts a level
   drawn as a counter by its label, whole words (a half at most: only `levelProgress` gives a yes); with no manual the app draws
   the Reference as it is, so `ref.controllerPicture` reads the sections that name a pad, and the ids
@@ -216,17 +216,26 @@ What the count still got wrong, from a run over all 14 pinned plugins (73 games)
 hand by someone who built none of them (#1320):
 
 - **SUPPORT-56** The count never writes a mark upward by itself: a record it is compared with comes out
-  as it went in, and a record marked below what the count finds gets a note at most, never a problem.
+  as it went in; a record of an id held to the count (`FAILING_IDS`) that is above a count of `partial` gets
+  exactly one problem naming the id, a record equal to or below the count gets none, and one below it a note at most.
 - **SUPPORT-57** The how-to-play page is told by its page, not by an entry: a people page whose manual
-  title, Reference section id or section title says how to play is the how-to-play page, and none of its
+  title, Reference section id or section title begins with "how to play" (or is only "how") is the how-to-play
+  page; a title that has the words elsewhere ("Characters: how to play as each") is not. None of the page's
   entries counts as a person or as one that waits. An entry titled "How to play ..." on any other page is
   an entry like the rest.
-- **SUPPORT-58** `ref.moveButtons` reads the controls pages too: a controls entry that names buttons is a
-  move with its buttons, counted with the moves pages' entries. A controls entry with no buttons is not a move.
+- **SUPPORT-58** `ref.moveButtons` reads the controls pages too. With no moves page in the manual, the controls pages' entries are all it
+  has and it is `partial` at most, never `yes` (the lead, 2027-01-02): `no` when no entry names buttons. With a moves page, every entry of the controls pages counts in the total beside the
+  moves pages' entries, and those that name buttons (a sequence or a row with buttons) count as moves with buttons;
+  a controls entry with no buttons counts against, like a moves entry with none.
 - **SUPPORT-59** `items.counts` counts the vitals bars: a health or magic counter is shown by the Inventory's
-  bar whether or not a layout draws it.
+  bar whether or not a layout draws it, when the bar would draw it: it has a `max`, a number above 0 or the id
+  of a counter of the catalogue (`vitalsFor` draws no bar without a maximum). Whether the state reports it is
+  not in the catalogue, so it is not read.
 - **SUPPORT-60** A condition that holds on an empty save is not waiting: a new save reads each flag set
-  it names as all unset, so `{ not: { bit } }` holds, and a bit alone still waits.
+  it names as all unset, so `{ not: { bit } }` holds, and a bit alone still waits. This is the question of
+  whether an entry waits for the save (`ref.fillsInAsYouPlay`, `ref.storySoFar`) only: the full count's
+  hidden count (SUPPORT-50) reads a flag set no state streamed as unknown, as the app does (TEMPLATE-24), so
+  `{ not: { bit } }` there is still hidden, as it was.
 - **SUPPORT-61** What the count leaves out is said in the check's output (`notCheckedLines`): with no
   manual, the Manual ids that need a page's kind (`ref.moveButtons`, `ref.storySoFar`, `ref.backstory`,
   `ref.people`, `ref.fillsInAsYouPlay`), and `ref.people` when no entry of a people page has a portrait,
