@@ -14,6 +14,7 @@ import { accessPolicy, type AccessPolicy } from './network/access.js';
 import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.js';
 import { serveOn, type HttpContext } from './http/http-routes.js';
 import { newScreenServer, SocketCounts } from './http/ws-limits.js';
+import { MapsWatch } from './assets/maps-watch.js';
 import { LaunchWrapperIpc, type OpenedProgram, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
 import {
@@ -123,6 +124,8 @@ export class MabelDaemon {
     private readonly viewsSchedule: ViewsSchedule = unsentViewsSchedule();
     private heartbeatTimer: NodeJS.Timeout | null = null;
     private clients = new Set<WebSocket>();
+    /* the maps a command in a terminal builds while a page is open (MAP-663) */
+    private readonly mapsWatch: MapsWatch | null;
 
     /* Both route through `this.broadcast` at call time, so a test's spy on it sees every frame. */
     private readonly wsHost: WsHost;
@@ -182,6 +185,7 @@ export class MabelDaemon {
 
     /** Tells every screen to reload a game's local assets (an extraction job wrote new ones). */
     announceAssetsUpdated(gameId: string): void {
+        this.mapsWatch?.told(gameId);
         this.objectiveRules.forget(gameId);
         this.broadcast({ type: 'assets:updated', gameId });
     }
@@ -267,6 +271,11 @@ export class MabelDaemon {
 
     constructor(opts: DaemonOptions) {
         this.opts = opts;
+        this.mapsWatch = opts.localAssetsDir
+            ? new MapsWatch(opts.localAssetsDir, this.activeGame, gameId =>
+                  this.announceAssetsUpdated(gameId),
+              )
+            : null;
         this.blocks = new ReadingBlocks(opts.configDir, line => console.error(line));
         this.consent = daemonConsent(opts.configDir, {
             control: () => this.pluginControl,
@@ -348,9 +357,11 @@ export class MabelDaemon {
         if (llmNotice) console.warn(llmNotice);
 
         this.heartbeatTimer = startHeartbeat(this.wsHost);
+        this.mapsWatch?.start();
     }
 
     async stop(): Promise<void> {
+        this.mapsWatch?.stop();
         if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
         if (this.viewsSchedule.timer) clearTimeout(this.viewsSchedule.timer);
         this.broadcast({ type: 'daemon:shutdown', timestamp: wallClockMs() });
