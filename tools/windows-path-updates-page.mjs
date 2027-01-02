@@ -11,6 +11,10 @@ const OPEN_MS = 60_000;
 const SHOWS_MS = 150_000;
 /* the page says nothing of its plugins until their list has come (UPDATES-48) */
 const PLUGINS_COME_MS = 10_000;
+/** An open page reads the plugins' list again 5 s after its last answer. While a check goes on that list
+ * changes between two reads, so a line that differs is wrong only once the list has stood this long:
+ * one such wait, with room for slow answers. */
+export const PLUGINS_WRONG_MS = 15_000;
 
 /** What a plugin that gets no updates says; the web app's own words, held equal by a test. */
 export const NO_UPDATES = 'No updates: added from a zip';
@@ -118,9 +122,42 @@ export function didNotInstall({ installed, version }) {
 
 const isOfPlugins = problem => problem.startsWith('plugins: ');
 
+/** One look after another at the page, and at the PC's plugins after it, until the page is as expected.
+ * Each says what was seen, how that differs, and why waiting longer is no use (`fails`), if it is so. */
+export function updatesPageLooks({ read, listPlugins, now = () => performance.now() }, expected) {
+    let othersRightAt = null;
+    /* what the line should say, and since when the PC's list has said so, look after look */
+    let stands = { line: null, since: 0 };
+    const whyNot = (seen, problems) => {
+        if (problems.length === 0 || !problems.every(isOfPlugins)) return null;
+        othersRightAt ??= now();
+        if (seen.plugins === null)
+            return now() - othersRightAt > PLUGINS_COME_MS
+                ? 'the line of the plugins never came'
+                : null;
+        return now() - Math.max(othersRightAt, stands.since) > PLUGINS_WRONG_MS
+            ? 'the line of the plugins stays wrong'
+            : null;
+    };
+    return async () => {
+        const seen = await read();
+        const list = await listPlugins();
+        if (!list) {
+            /* Mabel is stopped or starting: nothing to hold the page against, and it reads afresh after */
+            stands = { line: null, since: now() };
+            return { seen, problems: ["the PC's plugins couldn't be read"], fails: null };
+        }
+        const plugins = pluginsSentences(list.plugins, expected.on);
+        const line = plugins.join(' ');
+        if (line !== stands.line) stands = { line, since: now() };
+        const problems = updatesPageProblems(seen, { ...expected, plugins });
+        return { seen, problems, fails: whyNot(seen, problems) };
+    };
+}
+
 /** Opens it in a tab of its own: of the browser, a new device's, or of a profile, beside its others.
- * `shows` waits until it is as expected, its plugins' line as the PC
- * lists them, and returns what it showed. That line may not be there yet; a wrong one fails at once. */
+ * `shows` waits until it is as expected, its plugins' line as the PC lists them, and returns what it
+ * showed. */
 export async function openUpdatesPage(browser) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.goto(PAGE, { waitUntil: 'load', timeout: OPEN_MS });
@@ -140,29 +177,21 @@ export async function openUpdatesPage(browser) {
         press: label => section.getByRole('button', { name: label, exact: true }).click(),
         pressSwitch: () => section.getByRole('switch').click(),
         shows: async (when, expected) => {
-            let problems = [];
-            let seen = null;
-            let othersRightAt = null;
+            const listPlugins = () => askIfThere('/api/plugins');
+            const look = updatesPageLooks({ read, listPlugins }, expected);
+            let last = { seen: null, problems: [], fails: null };
             const isRight = async () => {
-                seen = await read();
-                const list = await askIfThere('/api/plugins');
-                const plugins = list && pluginsSentences(list.plugins, expected.on);
-                problems = updatesPageProblems(seen, { ...expected, plugins });
-                if (problems.length === 0) return true;
-                if (!problems.every(isOfPlugins)) return false;
-                if (seen.plugins !== null) throw new Error('the line of the plugins is wrong');
-                othersRightAt ??= performance.now();
-                if (performance.now() - othersRightAt > PLUGINS_COME_MS)
-                    throw new Error('the line of the plugins never came');
-                return false;
+                last = await look();
+                if (last.fails) throw new Error(last.fails);
+                return last.problems.length === 0;
             };
             try {
                 await waitFor(`Settings → Updates, ${when}`, isRight, SHOWS_MS);
             } catch (error) {
-                const told = `${error.message}: ${problems.join('; ')}`;
+                const told = `${error.message}: ${last.problems.join('; ')}`;
                 throw new Error(`Settings → Updates, ${when}: ${told}`, { cause: error });
             }
-            return JSON.stringify(seen);
+            return JSON.stringify(last.seen);
         },
     };
 }
