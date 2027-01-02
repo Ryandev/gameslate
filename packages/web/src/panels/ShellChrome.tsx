@@ -20,6 +20,7 @@ import {
     IconMap,
     IconMissions,
     IconPack,
+    IconPlus,
 } from '../icons.js';
 import type { NudgeCardState } from '../map/map-types.js';
 import type { RegistryStatus } from '../hooks/useRegistryData.js';
@@ -209,7 +210,7 @@ export function TopBar(props: TopBarProps) {
                     aria-label="Add a guide"
                     {...disabledProps(props.tabsDisabled, props.onAddGuide)}
                 >
-                    +
+                    <IconPlus />
                 </button>
                 <button
                     type="button"

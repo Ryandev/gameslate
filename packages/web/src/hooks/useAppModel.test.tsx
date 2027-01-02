@@ -7,7 +7,9 @@ import { oneLayerMap, packData, pin } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useMapAssistants, useSpoilerScope } from './useAppModel.js';
+import { WAY_MANIFEST } from '../testing/wayMap.js';
 import { visitedKeyForGame } from './useVisitedAreas.js';
+import type { ViewedArea } from './useViewedArea.js';
 
 /*
  * SPOILERS-30 through the app's wiring (#111): the place a state names counts as the player's,
@@ -32,7 +34,13 @@ describe("SPOILERS-30: the app counts a place as the player's only once the run 
 
     it('before play the place is neither the player’s nor visited; once played, it is both', () => {
         let live = liveAt(undefined);
-        const hook = renderHook(() => useSpoilerScope(prefs, live, undefined, manifest));
+        const hook = renderHook(() =>
+            useSpoilerScope(prefs, live, {
+                pack: undefined,
+                manifest,
+                shell: { viewedArea: null },
+            }),
+        );
         expect(hook.result.current.scope.here).toBeUndefined();
         expect(hook.result.current.scope.namesUnseen('Dracula Castle')).toBe(true);
         expect(savedVisited()).toEqual([]);
@@ -76,12 +84,11 @@ describe('MAP-440: the app hands every page what NEXT names for the goal pins', 
     } as unknown as Args[1];
     const goalWith = (mapOptions: object) => {
         const hook = renderHook(() =>
-            useSpoilerScope(
-                { ...prefs, mapOptions } as unknown as Args[0],
-                playing,
-                pack as unknown as Args[2],
+            useSpoilerScope({ ...prefs, mapOptions } as unknown as Args[0], playing, {
+                pack: pack as unknown as Args[2]['pack'],
                 manifest,
-            ),
+                shell: { viewedArea: null },
+            }),
         );
         const goal = hook.result.current.scope.nextGoal;
         hook.unmount();
@@ -94,6 +101,55 @@ describe('MAP-440: the app hands every page what NEXT names for the goal pins', 
 
     it('is null with the Map option "Next mark" off, so no goal pin is drawn for it', () => {
         expect(goalWith({ showNextMark: false })).toBeNull();
+    });
+});
+
+describe('MAP-658, MAP-660: the app gives the Map the ways by exits to the place it shows', () => {
+    beforeEach(() => localStorage.clear());
+    const playing = {
+        ...liveAt('field'),
+        gameId: 'way',
+        gameState: { ...state, phase: 'in_stage', locationId: 'field', inventory: [], flags: {} },
+    } as unknown as Args[1];
+    const asked = {
+        ...prefs,
+        spoilers: { startLevel: 'left', games: { way: { level: 'left', reveals: [] } } },
+    } as unknown as Args[0];
+    const scopeShowing = (viewedArea: ViewedArea | null) => {
+        const hook = renderHook(() =>
+            useSpoilerScope(asked, playing, {
+                pack: packData() as unknown as Args[2]['pack'],
+                manifest: WAY_MANIFEST,
+                shell: { viewedArea },
+            }),
+        );
+        const { wayBack, onTheWay } = hook.result.current.scope;
+        hook.unmount();
+        return { wayBack, onTheWay: [...(onTheWay ?? [])] };
+    };
+    const showing = (over: Partial<ViewedArea>): ViewedArea => ({
+        gameId: 'way',
+        locationId: 'ranch',
+        wasFollowing: false,
+        ...over,
+    });
+
+    it('to the place shown, and on to the one the visit began on', () => {
+        expect(scopeShowing(showing({}))).toEqual({
+            wayBack: ['field', 'road', 'ranch'],
+            onTheWay: ['field', 'road', 'ranch'],
+        });
+        expect(scopeShowing(showing({ locationId: 'road', askedFor: 'ranch' }))).toEqual({
+            wayBack: ['field', 'road'],
+            onTheWay: ['field', 'road', 'ranch'],
+        });
+    });
+
+    it("none on the player's own map, or for a place shown in another game", () => {
+        const none = { wayBack: [], onTheWay: [] };
+        expect(scopeShowing(null)).toEqual(none);
+        expect(scopeShowing(showing({ locationId: 'field' }))).toEqual(none);
+        expect(scopeShowing(showing({ gameId: 'other' }))).toEqual(none);
     });
 });
 
@@ -140,7 +196,11 @@ describe('FIRSTRUN-23: an unasked game holds Chat and the AI to what the player 
     /* what the app hands Chat's chips and the AI's prompt, from the scope the hook makes */
     const toldFor = (startLevel: string, games: object) => {
         const hook = renderHook(() =>
-            useSpoilerScope(prefsWith(startLevel, games), live, undefined, cave),
+            useSpoilerScope(prefsWith(startLevel, games), live, {
+                pack: undefined,
+                manifest: cave,
+                shell: { viewedArea: null },
+            }),
         );
         const { scope } = hook.result.current;
         hook.unmount();
@@ -210,7 +270,7 @@ describe('SPOILERS-75: the app hands wayfinding the place of the pin NEXT names'
     });
     const toasts: string[] = [];
     const noop = () => undefined;
-    const assist = () => {
+    const assist = (viewedArea: ViewedArea | null = null) => {
         toasts.length = 0;
         const gameState = here as unknown as GameState;
         const args = {
@@ -225,11 +285,16 @@ describe('SPOILERS-75: the app hands wayfinding the place of the pin NEXT names'
                 broadcastTrail: noop,
             },
             gameState,
+            gameId: 'g',
+            shell: { viewedArea },
+            manifest: {
+                locations: { temple: { name: 'Temple' }, cellar: { name: 'Cellar' } },
+            },
             pack,
             pinRules: [],
             nav: { enabledPanels: ['map'], activePanel: 'chat' },
             setActivePanel: noop,
-            loc: {},
+            loc: { locMeta: { name: 'Temple' } },
             locMap: oneLayerMap([door]),
             pins: { customPinsForLocation: [] },
             nudge: { closeNudgeCard: noop },
@@ -256,6 +321,21 @@ describe('SPOILERS-75: the app hands wayfinding the place of the pin NEXT names'
         } as unknown as WaypointAction;
         hook.result.current.way.setWaypointFromAction(action, true, 'cellar');
         expect(toasts).toEqual(['Wayfind: Open the sealed door']);
+        hook.unmount();
+    });
+
+    it.each([
+        ['the place the Map shows', { gameId: 'g', locationId: 'cellar' }, 'Cellar'],
+        ["the player's place, where it shows that", null, 'Temple'],
+        [
+            "the player's place, for a place shown in another game",
+            { gameId: 'h', locationId: 'cellar' },
+            'Temple',
+        ],
+    ])("MAP-661: a pin's card names %s", (_case, area, name) => {
+        const hook = assist(area && { ...area, wasFollowing: false });
+        const gate = pin('gate', { kind: 'exit', label: 'Gate' });
+        expect(hook.result.current.spot.getSpotHint(gate)?.tier1).toBe(`Exit in ${name}.`);
         hook.unmount();
     });
 });
