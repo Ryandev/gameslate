@@ -19,7 +19,9 @@ export const NOT_IN_GAME = {
     flat: { says: 'The game is flat, or each place is one painting' },
     noHeight: { says: 'The ground of the game has no height' },
     oneFloor: { says: 'No place has a second floor' },
-    floorsApart: { says: "No place's floors lie over each other" },
+    floorsApart: {
+        says: "No place's floors lie over each other in the game: floors drawn apart on sheets of their own do not count, they are a no",
+    },
     notJoined: { says: 'The places of the game are not joined to each other' },
     oneArea: { says: 'Every drawing is of one named area' },
     nothingToZoom: { says: 'There is no picture to zoom into' },
