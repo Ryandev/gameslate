@@ -430,6 +430,24 @@ much". Only one game is played at a time.
     or while an update swaps them.
   - With no game named it says how it is used, with its plugins broken too.
   - Not covered: a program file that is there and damaged, and a Mabel that hangs or is killed before the start.
+- **PLUGINLOAD-43** **The installer's check of a plugin doesn't hold up the daemon's answers** (#1605). Measured by the
+  lead's agent (2027-01-02, Linux, 12 cores, a first start with all 14 plugins): the daemon answered nothing for about 2 s
+  at a time, 25 to 30 stalls over 300 ms, each one a single synchronous check of one plugin's code.
+  - The check runs on a thread of its own, started from the daemon's entry file as a map build's is, so the daemon's own
+    thread answers its pages while a plugin's code is opened. Held by: `install-check-worker.test.ts`, the turns of the
+    daemon's loop that pass during one check of a real built plugin (none before, at least 10 after).
+  - It gives what the check in the daemon's own thread gives, for a plugin that can run and for one that can't (same words).
+    Held by: `install-check-worker.test.ts`.
+  - The thread gets no more reach than the check had: the folder and the manifest of the plugin and the core's version go in;
+    a reason, as text, and the log's lines come out, and nothing else. The same sandboxes and limits run in it.
+    Held by: `install-check-worker.test.ts`, what the order and the reply hold.
+- **PLUGINLOAD-44** **A thread that fails is a failed check, with a message, never a hang of the daemon.** One that throws,
+  one that ends, and one that doesn't answer within its limit (`INSTALL_THREAD_LIMIT_MS`, the check's own 60 seconds and 30 more, stopped from outside, and the
+  daemon goes on) each refuse the plugin's install with a line that says which. Held by: `install-check-worker.test.ts`.
+- _PLUGINLOAD-45 (not built: the reload that follows an install still opens each plugin, and its asset code's games, on the
+  daemon's own thread, about 1 s to 2 s for the biggest plugin. The asset code's games are needed there: they say which
+  games have a map build, so they can't be left out; a thread for the reload, or handing on what the install check found, is
+  for the lead, as another branch changes how a plugin's games are opened)_
   - On Linux: Windows has no launch wrapper, and `run` there says so (OSDIR-05).
   - Held by: `run-cli.test.ts`, `unread-run.test.ts`, `tests/node-floor.test.ts`, `tests/linux-install-command.test.ts`.
     _(#1513; the lead, 2027-01-01)_

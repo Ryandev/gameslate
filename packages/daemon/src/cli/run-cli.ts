@@ -5,6 +5,7 @@ import { isAssetBuilderWorker, runAssetBuilderWorker } from '../assets/builder-w
 import { isAssetJobWorker, runAssetJobWorker } from '../assets/job-worker.js';
 import { recordCrash } from '../problems/crash-record.js';
 import { DAEMON_BUNDLE, daemonProblems } from '../problems/daemon-problems.js';
+import { isInstallCheckWorker, runInstallCheckWorker } from '../plugins/install-check-worker.js';
 import { isListingLookWorker, runListingLookWorker } from '../plugins/listing-thread.js';
 import { isTrayWorker, runTrayWorker } from '../tray/worker.js';
 import type { Os } from '@mabelguide/sources';
@@ -32,6 +33,9 @@ export function runCli(os?: Os, dev?: DevWindows): void {
         void runAssetBuilderWorker(job);
     } else if (isListingLookWorker(job)) {
         runListingLookWorker();
+    } else if (isInstallCheckWorker(job)) {
+        /* it answers its faults in its reply; a fault before that ends the thread, which the daemon sees as a failed check */
+        void runInstallCheckWorker();
     } else if (isTrayWorker(job)) {
         runTrayWorker(job);
     } else {

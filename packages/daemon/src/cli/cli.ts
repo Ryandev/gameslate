@@ -46,7 +46,7 @@ import {
     type LoadOptions,
 } from '../plugins/loader.js';
 import type { EnginePluginOpener } from '../plugins/engine-opener.js';
-import { inspectInOwnEngine } from '../plugins/install-check.js';
+import { inspectOnThread } from '../plugins/install-check-worker.js';
 import { updateEngines } from '../plugins/load-engine.js';
 import { wrapperReload } from '../plugins/reload-plugin.js';
 import type { DaemonConfigFile } from '../config/boundaries.js';
@@ -218,10 +218,11 @@ function pluginInstaller(
         fetch: publicFetch(),
         now: wallClockMs,
         inspect: (dir, manifest) =>
-            inspectInOwnEngine(dir, manifest, {
+            inspectOnThread(dir, manifest, {
+                entryFile: fileURLToPath(import.meta.url),
+                home: os.homedir(),
                 coreVersion: CORE_VERSION,
                 log,
-                gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
                 engineDropped: () => opener.engineDropped(),
             }),
         pcProblem: pcProblemHere(line => console.error(line)),
