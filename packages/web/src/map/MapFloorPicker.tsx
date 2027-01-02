@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { joinLevels, type MapLayer } from '@mabelguide/sdk';
 import { floorButtonLabels } from './floor-names.js';
+import { moveAlongButtons } from '../widgets/groupArrows.js';
 import {
     useFloorsFit,
     watchFloorsFitByLayout,
@@ -49,7 +50,12 @@ export function MapFloorPicker(props: MapFloorPickerProps) {
                 ))}
             </div>
             {fits ? (
-                <div className="seg-floors" role="tablist" aria-label="Map Floors">
+                <div
+                    className="seg-floors"
+                    role="tablist"
+                    aria-label="Map Floors"
+                    onKeyDown={moveAlongButtons}
+                >
                     {floors.map((layer, i) => (
                         <button
                             key={layer.id}

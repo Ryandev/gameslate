@@ -13,6 +13,7 @@ import {
     type ChecklistRow as Row,
 } from './checklist-rows.js';
 import { ChecklistRow } from './ChecklistRow.js';
+import { moveAlongButtons } from './groupArrows.js';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { InlineUnknownCount, UnknownMark } from './GuideBits.js';
 import { UnseenRow, useSpoilers } from './Spoilers.js';
@@ -130,7 +131,12 @@ function ChecklistFilterBar(p: {
                 {p.showAll ? `All ${p.total}` : `${p.missing} still to find`}
             </span>
             {p.pills && (
-                <div className="depth-pills" role="tablist" aria-label="Filter">
+                <div
+                    className="depth-pills"
+                    role="tablist"
+                    aria-label="Filter"
+                    onKeyDown={moveAlongButtons}
+                >
                     <button
                         type="button"
                         className={`d-pill ${!p.showAll ? 'active' : ''}`}

@@ -3,7 +3,8 @@ import { createEvaluationContext } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
-import { AreaObjectives, MainQuests, ObjectiveRow, SubTabs } from './MissionsPanel.js';
+import { AreaObjectives, MainQuests, ObjectiveRow } from './MissionsPanel.js';
+import { SubTabs } from './MissionsSubTabs.js';
 
 const lamp: ObjectiveMeta = { id: 'light', label: 'Light the cave', completedByItems: ['lamp'] };
 
