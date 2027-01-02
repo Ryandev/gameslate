@@ -185,14 +185,18 @@ function slotProblems(theme: PackTheme, problems: string[]): void {
     }
 }
 
+/** The colours the app draws where a theme sets none (the web app's :root; a test holds them equal): a
+ * rim is measured against these too, so no game draws one nobody measured (THEME-11). */
+export const STOCK_COLOURS = { surface: '#1f201c', ink: '#ecebe4', accent: '#c8a24a' } as const;
+
 /* what the rim on a slot is seen against (THEME-11): the slot it is drawn in, the one thing it has to
- * be told from (its empty look is the same colour: slotBg names both). A colour the theme doesn't set
- * isn't measured: the app's stock one is out of the plugin's sight. */
+ * be told from (its empty look is the same colour: slotBg names both); the app's stock surface where
+ * the theme sets none. */
 function rimGrounds(theme: PackTheme): Array<[string, string]> {
     const colors = theme.colors ?? {};
-    const slot: [string, string | undefined] =
-        colors.slotBg === undefined ? ['surface', colors.surface] : ['slotBg', colors.slotBg];
-    return slot[1] === undefined ? [] : [[slot[0], slot[1]]];
+    return colors.slotBg === undefined
+        ? [['surface', colors.surface ?? STOCK_COLOURS.surface]]
+        : [['slotBg', colors.slotBg]];
 }
 
 function rimSeen(rim: string, grounds: ReadonlyArray<readonly [string, string]>): boolean {
@@ -201,15 +205,15 @@ function rimSeen(rim: string, grounds: ReadonlyArray<readonly [string, string]>)
 
 /**
  * The colour the app draws the rim round the item in use in (THEME-10, THEME-11): the theme's
- * `equippedRim`, else its accent, while that is seen (3:1) against the slot it is drawn in, else the theme's own text colour (the slot's ink when the theme has its own slot colours).
- * Undefined when the theme sets no colour to choose from, and the app's stock accent is drawn.
+ * `equippedRim`, else its accent, while that is seen (3:1) against the slot it is drawn in, else the theme's own text colour (the slot's ink when the theme has its own slot colours). A colour
+ * the theme doesn't set is the app's stock one (STOCK_COLOURS), measured like any other.
  */
-export function equippedRimColour(theme: PackTheme): string | undefined {
+export function equippedRimColour(theme: PackTheme): string {
     const colors = theme.colors ?? {};
-    const wanted = colors.equippedRim ?? colors.accent;
-    if (wanted === undefined) return undefined;
+    const wanted = colors.equippedRim ?? colors.accent ?? STOCK_COLOURS.accent;
     if (rimSeen(wanted, rimGrounds(theme))) return wanted;
-    return colors.slotBg === undefined ? colors.ink : colors.slotInk;
+    if (colors.slotBg === undefined) return colors.ink ?? STOCK_COLOURS.ink;
+    return colors.slotInk ?? STOCK_COLOURS.ink;
 }
 
 /* THEME-11: a rim a theme sets itself is seen, or named; the accent that fails is no fault, the app

@@ -40,5 +40,7 @@
   measured against the card behind the slot, because nothing is drawn outside the slot. `themeProblems`
   refuses a set `equippedRim` that fails it, a gold rim on a gold slot included. The app draws the rim
   in the slot's ink (the theme's ink where it has no slot colours of its own) when the chosen colour, a
-  set rim or else the accent, fails. _(the maintainer, 2027-01-02; the lead's ruling after the pictures
+  set rim or else the accent, fails. A colour the theme does not set is the app's stock one
+  (`STOCK_COLOURS`, held equal to the stylesheet's by a test) and is measured like any other, so no
+  game draws a rim nobody measured. _(the maintainer, 2027-01-02; the lead's ruling after the pictures
   showed the accent failing against every real light page)_

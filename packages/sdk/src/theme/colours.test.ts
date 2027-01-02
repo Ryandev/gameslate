@@ -10,6 +10,7 @@ import {
     MIN_ICON_CONTRAST,
     mixColours,
     slotIconContrast,
+    STOCK_COLOURS,
     slotMutedInk,
     tabPlateLift,
     themeDistance,
@@ -231,9 +232,17 @@ describe('THEME-10, THEME-11: the rim round the item in use', () => {
         expect(equippedRimColour(plain)).toBe('#ffd23f');
     });
 
-    it('THEME-10: a theme that sets nothing to measure with is left to the app’s stock accent', () => {
-        expect(equippedRimColour({})).toBeUndefined();
-        expect(equippedRimColour({ colors: { ink: '#ffffff' } })).toBeUndefined();
+    it('THEME-10: a theme that sets nothing is drawn with the app’s stock accent, measured like any other', () => {
+        expect(equippedRimColour({})).toBe(STOCK_COLOURS.accent);
+        expect(equippedRimColour({ colors: { ink: '#ffffff' } })).toBe(STOCK_COLOURS.accent);
+        /* a light slot of its own: the stock accent is lost on it, so the slot's ink is drawn */
+        expect(equippedRimColour({ colors: { slotBg: '#c8a24a', slotInk: '#1a1408' } })).toBe(
+            '#1a1408',
+        );
+        /* and with no slot colours, a stock ink when the theme sets none */
+        expect(equippedRimColour({ colors: { accent: STOCK_COLOURS.surface } })).toBe(
+            STOCK_COLOURS.ink,
+        );
     });
 
     it('THEME-10: the field is a #rrggbb colour of a theme', () => {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render } from './testing/render.js';
 import { themeStyle, themeVariables, useApplyTheme, useBarColour } from './theme.js';
-import { slotMutedInk, TAB_PLATE_TINT, type PackTheme } from '@mabelguide/sdk';
+import { slotMutedInk, STOCK_COLOURS, TAB_PLATE_TINT, type PackTheme } from '@mabelguide/sdk';
 
 describe('themeVariables', () => {
     it.each<[string, PackTheme['colors'], Array<[string, string]>]>([
@@ -64,8 +64,15 @@ describe('THEME-10, THEME-11: the rim round the item in use', () => {
         expect(rimOf(goldPage)).toBe('#ffd23f');
     });
 
+    it('THEME-11: the stock colours the sdk measures a rim with are the stylesheet’s own', () => {
+        const css = fs.readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8');
+        const root = /:root\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+        for (const [name, want] of Object.entries(STOCK_COLOURS))
+            expect(root).toMatch(new RegExp(`--${name}:\\s*${want}\\s*;`));
+    });
+
     it('THEME-10: a theme with nothing to measure leaves the stock accent, in the stylesheet', () => {
-        expect(rimOf({})).toBeUndefined();
+        expect(rimOf({})).toBe('#c8a24a');
         const css = fs.readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8');
         expect(css).toMatch(/--equipped-rim:\s*var\(--accent\)/);
     });
