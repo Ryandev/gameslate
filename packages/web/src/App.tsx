@@ -21,6 +21,7 @@ import { BuildAskedProvider } from './panels/BuildQuestionSlot.js';
 import { CardAskProvider } from './panels/ConnectCard.js';
 import { AddDeviceContext, addDeviceIn } from './panels/ConnectThen.js';
 import { NetworkProvider } from './panels/NetworkSwitch.js';
+import { SetupAskProvider } from './banners/SetupAsk.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
 import { consentHoldsGame, consentReadingGame } from './banners/ConsentBanners.js';
@@ -42,7 +43,9 @@ export function PairedApp({ door }: { door?: PairingDoor }) {
         <NetworkProvider told={app.live.networkOn}>
             <CardAskProvider>
                 <BuildAskedProvider>
-                    <Shell app={app} door={door} />
+                    <SetupAskProvider notice={app.live.unsupportedGame}>
+                        <Shell app={app} door={door} />
+                    </SetupAskProvider>
                 </BuildAskedProvider>
             </CardAskProvider>
         </NetworkProvider>

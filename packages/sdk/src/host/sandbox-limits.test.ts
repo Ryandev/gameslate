@@ -16,8 +16,11 @@ describe('sandbox time budgets', () => {
         expect(ASSET_LIMITS.callMs).toBeGreaterThanOrEqual(10 * 60 * 1000);
     });
 
-    it('keeps live code to a quarter of a second', () => {
+    it('keeps live code to a quarter of a second, and a poll to one second', () => {
         expect(SANDBOX_LIMITS.callMs).toBe(250);
+        expect(SANDBOX_LIMITS.callWallMs).toBe(2000);
+        expect(SANDBOX_LIMITS.pollMs).toBe(1000);
+        expect(SANDBOX_LIMITS.pollWallMs).toBe(3000);
     });
 });
 

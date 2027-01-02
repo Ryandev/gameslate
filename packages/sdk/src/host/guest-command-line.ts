@@ -1,3 +1,6 @@
+import type { SandboxMemoryInfo } from '../index.js';
+import type { GameMemory } from '../plugin/index.js';
+
 /* a flag that carries its value (`--config=/home/user/x.cfg`): the flag kept, the value a path */
 const FLAG_WITH_VALUE = /^(-[^=]*=)(.*)$/s;
 
@@ -20,3 +23,10 @@ export const commandLineForGuest = (args: readonly string[]): string[] =>
               )
             : lastSegment(arg),
     );
+
+/** What a guest is told of the game's memory as its session starts. */
+export const memoryInfoOf = (memory: GameMemory): SandboxMemoryInfo => ({
+    buildId: memory.buildId,
+    commandLine: commandLineForGuest(memory.commandLine),
+    moduleBase: memory.moduleBase.toString(),
+});

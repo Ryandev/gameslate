@@ -49,6 +49,7 @@ const LIMITS: GuestLimits = {
     loadMs: 10_000,
     loadWallMs: 10_000,
     callMs: 10_000,
+    callWallMs: 10_000,
 };
 const ASSET_ALLOWED = new Set(['input_read']);
 const MAY_IMPORT = 'a module may import only env.memory, gameslate.input_read, mabel.input_read';

@@ -239,7 +239,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   (one with a `pack.ts`, `source.ts`, `assets.ts` or `extractor.ts`): what the sandbox would refuse in it fails the build and
   names the game. Nothing of the folder goes into the build.
 - **0.59.0** (REPORTS-57): a plugin's `describe`, called once as it loads, is held to the load's time budget (3 s) and
-  no longer to a live poll's (250 ms), so a plugin with many games isn't refused on a busy PC. A poll keeps 250 ms.
+  no longer to a live poll's (250 ms), so a plugin with many games isn't refused on a busy PC. A poll keeps 250 ms (1 s of its own work since 0.68.0).
 - **0.58.0** (CHAT-20 to CHAT-22, #1153): what there is to use in a room, for the built-in chat. A
   catalogue may name the kinds (`roomThings`: `id`, `name`, `workedBy`, `does`, `note`, the words
   `states: { used, unused }`, `moves` for one that rises and sinks, and `reference`, the Ref entry that says how it is worked), and a floor

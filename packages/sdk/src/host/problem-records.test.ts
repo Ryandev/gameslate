@@ -204,7 +204,7 @@ describe('problem records from the live sandbox', () => {
             {
                 log: () => undefined,
                 onProblem: (_p, words) => said.push(words),
-                now: () => (slow ? (clock += 2 * SANDBOX_LIMITS.callMs) : clock),
+                now: () => (slow ? (clock += 2 * SANDBOX_LIMITS.pollMs) : clock),
             },
         );
         const session = sandbox.module(sandbox.describe()).sources[0]?.createSession(memory());
@@ -339,11 +339,12 @@ describe('problem records from the live sandbox', () => {
         const sandbox = new PluginSandbox(quickJs, guest(okState), 'demo', {
             log: () => undefined,
             onProblem: p => problems.push(p),
-            now: () => (slow ? (clock += 2 * SANDBOX_LIMITS.callMs) : clock),
+            now: () => (slow ? (clock += 2 * SANDBOX_LIMITS.pollMs) : clock),
         });
         const session = sandbox.module(sandbox.describe()).sources[0]?.createSession(memory());
         slow = true;
-        session?.poll();
+        /* its state came too late, and is dropped (REPORTS-53) */
+        expect(session?.poll()).toBeNull();
         expect(problems).toEqual([{ kind: 'over-time', gameId: 'g', buildId: 'abc' }]);
     });
 
@@ -354,7 +355,7 @@ describe('problem records from the live sandbox', () => {
         const sandbox = new PluginSandbox(quickJs, guest('throw new Error("x");'), 'demo', {
             log: () => undefined,
             onProblem: p => problems.push(p),
-            now: () => (slow ? (clock += 2 * SANDBOX_LIMITS.callMs) : clock),
+            now: () => (slow ? (clock += 2 * SANDBOX_LIMITS.pollMs) : clock),
         });
         const session = sandbox.module(sandbox.describe()).sources[0]?.createSession(memory());
         slow = true;
