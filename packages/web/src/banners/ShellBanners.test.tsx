@@ -98,8 +98,8 @@ describe('the shell banners with the first-time read prompt', () => {
 
     it("SETTINGS-115: a paused game, with no state of its own, replaces its own launch line by name, not another game's", () => {
         const paused = consentState({ paused: [pausedEntry()] });
-        expect(shell(paused, LAUNCH).r.text()).not.toContain('Launch');
-        expect(shell(paused, OTHER).r.text()).toContain(OTHER);
+        expect(shell(paused, LAUNCH).r.text()).not.toContain('is running, but');
+        expect(shell(paused, OTHER).r.text()).toContain('Doom is running, but');
     });
 });
 

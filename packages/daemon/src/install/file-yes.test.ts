@@ -75,7 +75,7 @@ const pressUpdate = (
 ) =>
     post('update', {
         pluginId: 'demo',
-        sha256: update?.sha256,
+        shown: update?.shown,
         fileKeys: fileLineKeys(update?.wants ?? []),
     });
 
@@ -123,7 +123,7 @@ describe('FILES-48: what "Allow and update" allows, at the plugin\'s link', () =
     it('FILES-48: a page that did not list a line now asked is refused, and nothing is recorded', async () => {
         const { installer, post } = await waitingUpdate([GAMES, MORE]);
         const update = installer.info('demo', dir())?.update;
-        const sent = { pluginId: 'demo', sha256: update?.sha256, fileKeys: [] };
+        const sent = { pluginId: 'demo', shown: update?.shown, fileKeys: [] };
         const refused = await post('update', sent);
         expect(refused.status).toBe(409);
         expect(refused.body.error).toMatch(/changed since you looked/);
@@ -150,8 +150,8 @@ describe('FILES-48: what "Allow and update" allows, at the plugin\'s link', () =
 
     it('FILES-48: a request with no keys counts as having listed none', async () => {
         const { installer, post } = await waitingUpdate([GAMES, MORE]);
-        const sha256 = installer.info('demo', dir())?.update?.sha256;
-        const refused = await post('update', { pluginId: 'demo', sha256 });
+        const shown = installer.info('demo', dir())?.update?.shown;
+        const refused = await post('update', { pluginId: 'demo', shown });
         expect(refused.status).toBe(409);
         expect(versionOn()).toBe('1.0.0');
         expect(notAllowed([GAMES, MORE])).toEqual([GAMES, MORE]);
@@ -159,8 +159,8 @@ describe('FILES-48: what "Allow and update" allows, at the plugin\'s link', () =
 
     it('FILES-48: an update asking for nothing takes a request with no keys, and allows nothing', async () => {
         const { installer, post } = await waitingUpdate([GAMES]);
-        const sha256 = installer.info('demo', dir())?.update?.sha256;
-        expect((await post('update', { pluginId: 'demo', sha256 })).status).toBe(200);
+        const shown = installer.info('demo', dir())?.update?.shown;
+        expect((await post('update', { pluginId: 'demo', shown })).status).toBe(200);
         expect(versionOn()).toBe('1.1.0');
         expect(notAllowed([GAMES])).toEqual([GAMES]);
     });
@@ -171,7 +171,7 @@ describe('FILES-48: what "Allow and update" allows, at the plugin\'s link', () =
         const fileKeys = [...fileLineKeys(update?.wants ?? []), 'files:["~/Other","*"]'];
         const refused = await post('update', {
             pluginId: 'demo',
-            sha256: update?.sha256,
+            shown: update?.shown,
             fileKeys,
         });
         expect(refused.status).toBe(409);
@@ -198,7 +198,7 @@ describe('FILES-48: what "Allow and update" allows, at the plugin\'s link', () =
             await routesOf(again)
         )('update', {
             pluginId: 'demo',
-            sha256: update?.sha256,
+            shown: update?.shown,
             fileKeys: [],
         });
         expect(refused.status).toBe(409);
@@ -338,11 +338,11 @@ describe('FILES-48: a kept copy', () => {
 describe('FILES-48: the yes routes take as many keys as a plugin has lines', () => {
     it('FILES-48: a body of 100 long keys is answered by the daemon, not refused as too large', async () => {
         const { installer, post } = await waitingUpdate([GAMES, MORE]);
-        const sha256 = installer.info('demo', dir())?.update?.sha256;
+        const shown = installer.info('demo', dir())?.update?.shown;
         const fileKeys = Array.from(
             { length: 100 },
             (_, n) => `files:["~/${'a'.repeat(150)}${n}","*"]`,
         );
-        expect((await post('update', { pluginId: 'demo', sha256, fileKeys })).status).toBe(409);
+        expect((await post('update', { pluginId: 'demo', shown, fileKeys })).status).toBe(409);
     });
 });

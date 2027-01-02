@@ -2,7 +2,7 @@
     "id": "gamecube",
     "name": "GameCube",
     "author": "Ryandev",
-    "version": "0.19.0",
+    "version": "0.20.0",
     "minSdk": "0.65.0",
     "sdkApi": 5,
     "credits": [
@@ -172,7 +172,7 @@
         },
         {
             "id": "resident-evil-4",
-            "mapsSince": "0.18.0",
+            "mapsSince": "0.20.0",
             "title": "Resident Evil 4",
             "aliases": [
                 "re4"
@@ -210,7 +210,7 @@
         },
         {
             "id": "super-mario-sunshine",
-            "mapsSince": "0.18.0",
+            "mapsSince": "0.20.0",
             "title": "Super Mario Sunshine",
             "aliases": [
                 "sms"
@@ -304,7 +304,7 @@
         },
         {
             "id": "pikmin-2",
-            "mapsSince": "0.15.0",
+            "mapsSince": "0.20.0",
             "title": "Pikmin 2",
             "aliases": [],
             "inputs": [
@@ -338,7 +338,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "9f5d9359985030639240f5b03288ee54d673f4644cd535bbe89e732b2202b46c"
+        "sha256": "fa6dc33c759a3c8c35186ce3497c69e65a39d113a041ee13a79a7c1f3ace2fea"
     },
     "wasm": [
         {
@@ -352,6 +352,6 @@
     ],
     "assets": {
         "file": "assets.js",
-        "sha256": "6d331382214580353b4537190208dba3a590618bbef082ec15d740794b06d55f"
+        "sha256": "cdce5787dc3bf5577bcd01a7f9a41686dc9da4d5b17f55ce066604f25991e9b8"
     }
 }

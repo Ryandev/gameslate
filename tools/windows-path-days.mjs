@@ -30,6 +30,7 @@ export async function pluginsNow() {
             reads: files.grants.map(fileAskKey),
             waiting: installed.update && {
                 sha256: installed.update.sha256,
+                shown: installed.update.shown,
                 version: installed.update.version,
                 automatic: installed.update.automatic,
                 asks: installed.update.wants,

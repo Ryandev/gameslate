@@ -47,6 +47,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-tile-tick.mjs',
     'ui-check-tile-names.mjs',
     'ui-check-connect.mjs',
+    'ui-check-add-address.mjs',
     'ui-check-build-question.mjs',
     'ui-check-read-question.mjs',
     'ui-check-settings-plugins.mjs',

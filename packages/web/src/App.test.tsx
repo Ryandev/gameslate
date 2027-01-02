@@ -371,6 +371,27 @@ describe('the shell with no game live', () => {
         },
     );
 
+    it('SHELL-85: a game started without Mabel has the whole page under its line, and Show me how opens the steps there', () => {
+        const unsupportedGame =
+            'Launch The Game through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command%';
+        const page = shell({ ...NO_GAME, unsupportedGame });
+        expect(page.r.container.querySelector('.not-launched p')?.textContent).toBe(
+            "The Game is running, but Mabel can't read it. Close it, then start it through Mabel.",
+        );
+        expect(page.text()).toContain('Ready when you are');
+        expect(page.r.container.querySelector('.no-game-q-body')).toBeNull();
+        page.r.click(page.r.button('Show me how'));
+        expect(page.r.container.querySelector('.no-game-q-body')?.textContent).toContain(
+            'From Steam',
+        );
+        /* a plugin that stopped reading, or a question about the game, still has its own words */
+        const readingStopped = { gameId: 'g', plugin: 'P', game: 'G', problemId: 4 };
+        for (const more of [{ readingStopped }, { consent: consentState({ prompts: [prompt()] }) }])
+            expect(shell({ ...NO_GAME, unsupportedGame, ...more }).text()).not.toContain(
+                'Ready when you are',
+            );
+    });
+
     it('SHELL-57: with no game live the Map is not an empty page: the body is the no-game page, and a streaming game or Settings has none', () => {
         const s = shell(NO_GAME);
         const body = s.r.container.querySelector('main.no-game-steps');

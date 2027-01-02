@@ -212,12 +212,13 @@ describe('ui-check-ring: the subjects the run must have met', () => {
         ).toEqual([]);
         expect(unmetSubjects([], required)).toHaveLength(2);
     });
-    it('STEAMENTRY-03: the no-game page’s run requires the bar’s button, the games link, the step buttons, Copy and the two under Still stuck', () => {
+    it('STEAMENTRY-03: the no-game page’s run requires the bar’s button, the games link, both sides of the switch, Copy and the two under Still stuck', () => {
         const src = readFileSync('tools/ui-check-ring.mjs', 'utf8');
         for (const fragment of [
             'button.text-link-btn "Settings → Plugins"',
             'a.no-game-link',
-            '"Show Windows Steps"',
+            'label.choice-row "Windows"',
+            'label.choice-row is-chosen "Linux"',
             'no-game-copy',
             '"Ask on Discord"',
             '"Report a problem"',

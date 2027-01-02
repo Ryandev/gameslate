@@ -2,7 +2,7 @@
     "id": "dreamcast",
     "name": "Dreamcast",
     "author": "Ryandev",
-    "version": "0.3.6",
+    "version": "0.3.7",
     "sdkApi": 5,
     "minSdk": "0.36.0",
     "credits": [

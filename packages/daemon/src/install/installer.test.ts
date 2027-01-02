@@ -79,17 +79,17 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         const installer = s.make();
         const preview = await installer.preview(LATEST);
         s.latest({ version: '1.0.1' });
-        await expect(installer.install(LATEST, preview.sha256)).rejects.toThrow(/changed since/);
+        await expect(installer.install(LATEST, preview.shown)).rejects.toThrow(/changed since/);
         expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
     });
 
     it("refuses a zip that doesn't match the manifest's hash", async () => {
         const s = setup();
-        const release = s.latest();
+        s.latest();
         s.routes.set(`${BASE}/download/v1.0.0/demo-1.0.0.zip`, makeRelease({ games: ['x'] }).zip);
-        await expect(
-            s.make().install(LATEST, release.published.bundle?.sha256 ?? ''),
-        ).rejects.toThrow(/sha256/);
+        const installer = s.make();
+        const { shown } = await installer.preview(LATEST);
+        await expect(installer.install(LATEST, shown)).rejects.toThrow(/sha256/);
         expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
     });
 
@@ -104,7 +104,9 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         };
         s.routes.set(LATEST, JSON.stringify(published));
         s.routes.set(`${BASE}/latest/download/z.zip`, other.zip);
-        await expect(s.make().install(LATEST, published.bundle.sha256 ?? '')).rejects.toThrow(
+        const installer = s.make();
+        const { shown } = await installer.preview(LATEST);
+        await expect(installer.install(LATEST, shown)).rejects.toThrow(
             /^1\.0\.0 couldn't be installed: it didn't pass Mabel's checks$/,
         );
     });
@@ -198,7 +200,7 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         await installer.setAutoUpdate('demo', false);
         s.latest({ version: '1.1.0' });
         const preview = await installer.preview(LATEST);
-        await installer.install(LATEST, preview.sha256);
+        await installer.install(LATEST, preview.shown);
         expect(versionOn()).toBe('1.1.0');
         expect(installer.info('demo', path.join(root, 'plugins/demo'))?.autoUpdate).toBe(false);
         /* added by link: its switch is shown */
@@ -228,7 +230,7 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         const installer = s.make();
         const preview = await installer.preview(zipUrl);
         expect([preview.kind, preview.checksum]).toEqual(['zip', 'none']);
-        await installer.install(zipUrl, preview.sha256);
+        await installer.install(zipUrl, preview.shown);
         expect(versionOn()).toBe('1.0.0');
         s.net.requests.length = 0;
         await installer.checkForUpdates();
@@ -289,7 +291,7 @@ describe('PluginInstaller: updates', () => {
         ]);
         expect(update?.waitingForGame).toBe(false);
         expect(update?.automatic).toBe(false);
-        await installer.update('demo', update?.sha256 ?? '');
+        await installer.update('demo', update?.shown ?? '');
         expect(versionOn()).toBe('1.1.0');
     });
 
@@ -309,7 +311,7 @@ describe('PluginInstaller: updates', () => {
             'Read every file in ~/Games/More to build maps',
         ]);
         expect(update?.automatic).toBe(false);
-        await installer.update('demo', update?.sha256 ?? '', fileLineKeys(update?.wants ?? []));
+        await installer.update('demo', update?.shown ?? '', fileLineKeys(update?.wants ?? []));
         expect(versionOn()).toBe('1.1.0');
         const updated = s.installed()[0]?.manifest;
         if (!updated) throw new Error('not installed');
@@ -352,7 +354,7 @@ describe('PluginInstaller: updates', () => {
         );
         const again = s.make();
         const older = again.info('demo', path.join(root, 'plugins/demo'))?.update;
-        await expect(again.update('demo', older?.sha256 ?? '', [])).rejects.toThrow(
+        await expect(again.update('demo', older?.shown ?? '', [])).rejects.toThrow(
             /changed since you looked/,
         );
         expect(versionOn()).toBe('1.0.0');
@@ -418,7 +420,7 @@ describe('PluginInstaller: updates', () => {
         const update = again.info('demo', path.join(root, 'plugins/demo'))?.update;
         expect(update?.automatic).toBe(false);
         expect(update?.wants.map(w => w.key)).toEqual(['files:["~/Games/Demo","*/*.gdi","wide"]']);
-        await again.update('demo', update?.sha256 ?? '', fileLineKeys(update?.wants ?? []));
+        await again.update('demo', update?.shown ?? '', fileLineKeys(update?.wants ?? []));
         expect(versionOn()).toBe('1.1.0');
     });
 
@@ -434,7 +436,7 @@ describe('PluginInstaller: updates', () => {
             GRANTS_DAMAGED,
         );
         const preview = await installer.preview(LATEST);
-        await expect(installer.install(LATEST, preview.sha256)).rejects.toThrow(GRANTS_DAMAGED);
+        await expect(installer.install(LATEST, preview.shown)).rejects.toThrow(GRANTS_DAMAGED);
         expect(versionOn()).toBe('1.0.0');
         expect(fs.readFileSync(record, 'utf8')).toBe('{');
     });
@@ -519,7 +521,7 @@ describe('PluginInstaller: updates', () => {
             },
         });
         const preview = await failing.preview(LATEST);
-        await expect(failing.install(LATEST, preview.sha256)).rejects.toThrow(/weren't saved/);
+        await expect(failing.install(LATEST, preview.shown)).rejects.toThrow(/weren't saved/);
         expect(versionOn()).toBe('1.0.0');
         expect(
             JSON.parse(fs.readFileSync(path.join(root, 'config', 'plugin-files.json'), 'utf8')),
@@ -571,7 +573,7 @@ describe('PluginInstaller: updates', () => {
         );
         const installer = s.make();
         const preview = await installer.preview(other);
-        await installer.install(other, preview.sha256);
+        await installer.install(other, preview.shown);
         expect(versionOn()).toBe('2.0.0');
         expect(fs.existsSync(path.join(root, 'working/demo'))).toBe(false);
     });
@@ -608,7 +610,7 @@ describe('PluginInstaller: updates', () => {
         await installer.setAutoUpdate('demo', false);
         s.latest({ version: '1.1.0' });
         await installer.checkForUpdates();
-        const seen = installer.info('demo', path.join(root, 'plugins/demo'))?.update?.sha256 ?? '';
+        const seen = installer.info('demo', path.join(root, 'plugins/demo'))?.update?.shown ?? '';
         s.latest({ version: '1.2.0', folders: ['~/Games/Demo'] });
         await installer.checkForUpdates();
         await expect(installer.update('demo', seen)).rejects.toThrow(/changed since you looked/);
@@ -826,7 +828,7 @@ describe("PluginInstaller: a version that won't load, and no going back (PLUGINS
         });
         s.latest();
         const preview = await s.make().preview(LATEST);
-        void installer.install(LATEST, preview.sha256);
+        void installer.install(LATEST, preview.shown);
         await vi.waitFor(() => expect(loading).toBe(true));
         expect(savedState().loading).toMatchObject({ id: 'demo', working: null, next: '1.0.0' });
         settleAtStart(root);
@@ -851,8 +853,8 @@ describe("PluginInstaller: a version that won't load, and no going back (PLUGINS
         await installer.setAutoUpdate('demo', false);
         const release = s.latest({ version: '1.1.0' });
         await installer.checkForUpdates();
-        const sha = installer.info('demo', path.join(root, 'plugins/demo'))?.update?.sha256 ?? '';
-        await expect(installer.update('demo', sha)).rejects.toThrow(
+        const shown = installer.info('demo', path.join(root, 'plugins/demo'))?.update?.shown ?? '';
+        await expect(installer.update('demo', shown)).rejects.toThrow(
             "1.1.0 couldn't be installed: it didn't pass Mabel's checks, 1.0.0 is still in use",
         );
         expect(versionOn()).toBe('1.0.0');
@@ -1237,7 +1239,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
         s.latest({ version: '2.0.0' });
         const preview = await installer.preview(LATEST);
         expect(preview.knownAs).toBe(entry.manifest.name);
-        await installer.install(LATEST, preview.sha256);
+        await installer.install(LATEST, preview.shown);
         const saved = JSON.parse(fs.readFileSync(path.join(root, STATE_FILE), 'utf8'));
         expect(saved.plugins.demo.kind).toBe('manifest');
         expect(installer.info('demo', path.join(root, 'plugins', 'demo'))?.index).toBeNull();
@@ -1280,7 +1282,7 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
         return { consents, installer };
     }
     const install = async (installer: PluginInstaller) =>
-        installer.install(LATEST, (await installer.preview(LATEST)).sha256);
+        installer.install(LATEST, (await installer.preview(LATEST)).shown);
 
     it('SETTINGS-125: removing a plugin forgets its Allow, and no other plugin loses its own', async () => {
         const s = setup();

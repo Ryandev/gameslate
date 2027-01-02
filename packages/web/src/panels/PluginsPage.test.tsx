@@ -373,6 +373,7 @@ describe('SETTINGS-316: the old card is still all there, on the plugin page', ()
                 sha256: SHA,
                 wants: [{ key: 'read-more', label: 'Read more files' }],
                 automatic: false,
+                shown: 'c'.repeat(64),
                 waitingForGame: false,
             },
         }),
@@ -388,7 +389,7 @@ describe('SETTINGS-316: the old card is still all there, on the plugin page', ()
         expect(r.text()).toContain('Version 0.2.0 is available, wants:');
         expect(r.text()).toContain('Read more files');
         r.click(r.button('Allow and update'));
-        expect(r.api.update).toHaveBeenCalledWith('idtech1', SHA, []);
+        expect(r.api.update).toHaveBeenCalledWith('idtech1', 'c'.repeat(64), []);
     });
 
     it('FILES-48: the press sends the keys of the file lines it lists, and no other', () => {
@@ -404,7 +405,9 @@ describe('SETTINGS-316: the old card is still all there, on the plugin page', ()
         });
         const r = open(more);
         r.click(r.button('Allow and update'));
-        expect(r.api.update).toHaveBeenCalledWith('idtech1', SHA, ['files:["~/Games/More","*"]']);
+        expect(r.api.update).toHaveBeenCalledWith('idtech1', 'c'.repeat(64), [
+            'files:["~/Games/More","*"]',
+        ]);
     });
 
     it('has the state in a mark and a word, and the notes the PC gives', () => {
@@ -599,6 +602,7 @@ describe('SETTINGS-320: the buttons and rows of the Plugins pages follow the she
                     sha256: SHA,
                     wants: [{ key: 'k', label: 'More' }],
                     automatic: false,
+                    shown: 'c'.repeat(64),
                     waitingForGame: false,
                 },
             }),

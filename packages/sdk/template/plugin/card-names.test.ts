@@ -91,6 +91,12 @@ const holdsNameBack = (
     return gate !== null && !isGoods && item.label.length >= MIN_TITLE_LETTERS;
 };
 
+/* the items whose titles are long enough to name, the longest title first */
+const longestFirst = (items: Map<string, Catalogue['items'][number]>) =>
+    [...items]
+        .filter(([, item]) => item.label.length >= MIN_TITLE_LETTERS)
+        .sort((long, short) => short[1].label.length - long[1].label.length);
+
 /** `<card id> names <item id>` for each card that names a held-back item it doesn't open with. */
 export function cardNames(
     catalogue: Catalogue,
@@ -104,15 +110,22 @@ export function cardNames(
          * be named conditions), so only a card that opens with no gate at all is reported */
         if (opensWithOf(card, items) !== null) continue;
         const ownTitle = items.get(card.item ?? '')?.label.toLowerCase();
-        for (const [id, other] of items) {
-            if (!holdsNameBack(other, cards, bought)) continue;
-            /* two things with the same title (a card and the guardian it summons): the card names itself */
-            if (other.label.toLowerCase() === ownTitle) continue;
+        /* longest title first: a title the text names inside a longer one (the guardian inside "<guardian> Card") is
+         * part of that name, so the span is taken out of the text before the shorter titles are tried */
+        let left = text;
+        for (const [id, other] of longestFirst(items)) {
             const name = new RegExp(
                 `(^|[^\\p{L}\\p{N}])${escaped(other.label)}(?![\\p{L}\\p{N}])`,
                 'iu',
             );
-            if (name.test(text)) found.push(`${card.id} names ${id}`);
+            if (!name.test(left)) continue;
+            /* two things with the same title (a card and the guardian it summons): the card names itself */
+            const isOwn = other.label.toLowerCase() === ownTitle;
+            const reported = !isOwn && holdsNameBack(other, cards, bought);
+            if (reported) found.push(`${card.id} names ${id}`);
+            /* only a title that is reported itself, or is the card's own, takes its words out: a longer title
+             * nothing is said of ("a Dream Nail Shard" with no gate) hides nothing held back inside it */
+            if (reported || isOwn) left = left.replace(new RegExp(name.source, 'giu'), '\n');
         }
     }
     return found;
@@ -220,6 +233,67 @@ describe('the words of an item card', () => {
         };
         expect(cardNames(base)).toEqual(['flower-card names nail']);
         expect(cardNames(twin)).toEqual([]);
+    });
+
+    describe('TEMPLATE-52: the longest title first', () => {
+        const base = make({});
+        const withGuardian = (summary: string) => ({
+            ...base,
+            items: [
+                ...base.items,
+                { id: 'guardian', label: 'Doomtrain', revealWhen: gate },
+                { id: 'guardian-card', label: 'Doomtrain Card', revealWhen: gate },
+            ],
+            itemGuide: [{ id: 'flower-card', title: 'Delicate Flower', item: 'flower', summary }],
+        });
+
+        it('a card that names the long title names it alone, not the shorter one inside it', () => {
+            expect(cardNames(withGuardian('Needs the Doomtrain Card.'))).toEqual([
+                'flower-card names guardian-card',
+            ]);
+        });
+
+        it('a card that names the short title alone still reports it', () => {
+            expect(cardNames(withGuardian('Summons Doomtrain.'))).toEqual([
+                'flower-card names guardian',
+            ]);
+        });
+
+        it('a card that names both separately reports both', () => {
+            expect(
+                cardNames(
+                    withGuardian('Needs the Doomtrain Card. Later it calls Doomtrain.'),
+                ).sort(),
+            ).toEqual(['flower-card names guardian', 'flower-card names guardian-card']);
+        });
+    });
+
+    describe('TEMPLATE-52: a longer title takes its words out only when it is reported itself or is the card’s own', () => {
+        const base = make({});
+        const trade = (extra: Record<string, unknown>) => ({
+            ...base,
+            items: [...base.items, { id: 'shard', label: 'Dream Nail Shard', ...extra }],
+            itemGuide: [
+                {
+                    id: 'flower-card',
+                    title: 'Delicate Flower',
+                    item: 'flower',
+                    summary: 'Trade a Dream Nail Shard.',
+                },
+            ],
+        });
+
+        it('a longer title with no gate hides nothing held back inside it', () => {
+            expect(cardNames(trade({}))).toEqual(['flower-card names nail']);
+        });
+
+        it('nor does a longer title of something counted', () => {
+            expect(cardNames(trade({ count: 'shards' }))).toEqual(['flower-card names nail']);
+        });
+
+        it('a longer title that is itself reported takes its words out: one hit, not two', () => {
+            expect(cardNames(trade({ revealWhen: gate }))).toEqual(['flower-card names shard']);
+        });
     });
 
     it('TEMPLATE-52: certain cases only: a card with a gate of its own, or whose item has one, is left to its author', () => {
