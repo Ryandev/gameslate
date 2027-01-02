@@ -7,7 +7,7 @@ import {
 } from '../game-support/full-count/count-full.js';
 import { leftOutLines } from '../game-support/full-count/open-list.js';
 import { isHeldToFullList } from '../game-support/full-list/full-list.js';
-import { compareWithCount } from '../game-support/support-counted.js';
+import { compareWithCount, notChecked, notCheckedLines } from '../game-support/support-counted.js';
 import type { SupportFile } from '../game-support/support-file.js';
 import { findBuiltGame } from './built-game.js';
 
@@ -36,7 +36,10 @@ export function compareWithCode(
             : findBuiltGame(mapsDir, { gameId: file.gameId, catalogue });
     const found = countFullList({ catalogue, theme, built });
     const counts = compareWithFullCount(file, found, id => isHeldToFullList(id, file.featureList));
-    const { needMaps, uncounted } = uncheckedMarks(file, found, Object.keys(counted));
+    const { needMaps, uncounted: leftOver } = uncheckedMarks(file, found, Object.keys(counted));
+    /* said with their reason (SUPPORT-61), so not again among those no code counts */
+    const saidWhy = notChecked(catalogue, file.features);
+    const uncounted = leftOver.filter(id => !saidWhy.some(({ ids }) => ids.includes(id)));
     /* with maps too, when what would settle it is written in the pack's own words */
     const whyNot = built
         ? 'the built maps do not settle it'
@@ -54,6 +57,7 @@ export function compareWithCode(
             ...(uncounted.length > 0
                 ? [`no code counts these, they stand on what was seen: ${uncounted.join(', ')}`]
                 : []),
+            ...notCheckedLines(catalogue, file.features),
             ...leftOutLines(file, found),
         ],
     };

@@ -190,17 +190,17 @@ mark means is written in the ticket's tables; this part is the code that counts 
   does a record that marks less where the count has a share to say so. A `na` is not compared.
   What the count reads, so that it cannot be raised with nothing new to see:
   a summary of at least 15 characters and a place of at least 8 (a thing with only a pin has a place);
-  `items.counts` counts a counter drawn in a layout or the top row, as a slot's count (the item in a
+  `items.counts` counts a health or magic counter (the vitals bar, SUPPORT-59) and a counter drawn in a layout or the top row, as a slot's count (the item in a
   slot), by the level progress, or as another shown counter's `max`; `items.level` counts a level
   drawn as a counter by its label, whole words (a half at most: only `levelProgress` gives a yes); with no manual the app draws
   the Reference as it is, so `ref.controllerPicture` reads the sections that name a pad, and the ids
   that need a page's kind (`ref.moveButtons`, `ref.people`, `ref.backstory`, `ref.storySoFar`,
   `ref.fillsInAsYouPlay`) are left out; `ref.people` counts the entries with a portrait, and is left out when
   the page has entries but none has one (can't tell); `ref.fillsInAsYouPlay` counts every entry of a
-  people page but the how-to-play ones, and the story so far, that wait (never the
+  people page but those of the how-to-play page (SUPPORT-57), and the story so far, that wait (never the
   backstory), and an enemies' page of `actorNotes` that does not name every one is a half at least;
   a `revealWhen` or `when` that holds on an empty save (a missing counter read as 0, a missing flag
-  as false) is not waiting; a pack's named conditions (`{ ref }`) are resolved first; only filters on the enemies'
+  as false, a missing flag set as unset: SUPPORT-60) is not waiting; a pack's named conditions (`{ ref }`) are resolved first; only filters on the enemies'
   page are enemy filters.
 - _SUPPORT-40a (not built: #1284 step 3) A pin no built map holds counts as opened for `items.showOnMap`
   and `missions.showOnMap`._
@@ -211,6 +211,30 @@ mark means is written in the ticket's tables; this part is the code that counts 
 - _SUPPORT-42 (not built: #1284 step 3) The 17 ids a built map settles are counted from a file of counts the build writes._
 - _SUPPORT-43 (not built: #1284 step 4) The marks of the 66 read the totals a record declares (SUPPORT-49 has the place for them).
   Until then `chat.hints` (its hints are a registry file, not the pack) and the ids that need a total are not counted._
+
+What the count still got wrong, from a run over all 14 pinned plugins (73 games) against marks given by
+hand by someone who built none of them (#1320):
+
+- **SUPPORT-56** The count never writes a mark upward by itself: a record it is compared with comes out
+  as it went in, and a record marked below what the count finds gets a note at most, never a problem.
+- **SUPPORT-57** The how-to-play page is told by its page, not by an entry: a people page whose manual
+  title, Reference section id or section title says how to play is the how-to-play page, and none of its
+  entries counts as a person or as one that waits. An entry titled "How to play ..." on any other page is
+  an entry like the rest.
+- **SUPPORT-58** `ref.moveButtons` reads the controls pages too: a controls entry that names buttons is a
+  move with its buttons, counted with the moves pages' entries. A controls entry with no buttons is not a move.
+- **SUPPORT-59** `items.counts` counts the vitals bars: a health or magic counter is shown by the Inventory's
+  bar whether or not a layout draws it.
+- **SUPPORT-60** A condition that holds on an empty save is not waiting: a new save reads each flag set
+  it names as all unset, so `{ not: { bit } }` holds, and a bit alone still waits.
+- **SUPPORT-61** What the count leaves out is said in the check's output (`notCheckedLines`): with no
+  manual, the Manual ids that need a page's kind (`ref.moveButtons`, `ref.storySoFar`, `ref.backstory`,
+  `ref.people`, `ref.fillsInAsYouPlay`), and `ref.people` when no entry of a people page has a portrait,
+  each by the ids the record answers, with the reason.
+- _SUPPORT-61a (not built: #1320, needs a design of what a game's total is) One entry or a short list is
+  enough for a yes (`missions.side`, `items.carried`, `items.counts`, `chat.knowsYourGame`,
+  `missions.collectibles`, `missions.main`); an icon on each enemy makes `ref.people` a yes; `items.counts`
+  counts hidden counters; `items.showOnMap` counts what enemies drop._
 
 ## The full list (#1346)
 
