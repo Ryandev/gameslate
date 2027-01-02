@@ -329,9 +329,9 @@ bundles; a package without a licence file fails the build) and copies the repo's
    the slots their own lighter `slotBg` and dark `slotInk` (sdk 0.4.7, a core on it to load; the
    bar then puts the game's own tab icons on a chip of `slotBg`, so measure a dark tab icon too):
    `themeProblems` then holds the names on them, a missing item's greyed one too, at 4.5:1.
-   A game whose pack sets `equipped` on a slot grid gets a rim in its accent; on a page frame the
-   gold accent is lost on the gold page, so set `equippedRim` (3:1 against the slot and the page,
-   `themeProblems` says when it isn't) or the app draws the text colour.
+   A game whose pack sets `equipped` on a slot grid gets a rim in its accent, inside the slot; where the
+   accent is lost on the slot (3:1), set `equippedRim` (`themeProblems` says when it isn't) or the app
+   draws the slot's ink.
    A PS1 game seeds from its attract demos' `screen.png` too (`drive attract`, RetroArch's shot of
    the frame: its screen can't be drawn from RAM as the N64's is).
 

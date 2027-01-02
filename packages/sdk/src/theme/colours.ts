@@ -57,7 +57,7 @@ export const TAB_PLATE_LIFT = { min: 1.08, max: 1.35 } as const;
 export const SLOT_MUTED_SHARE = 0.3;
 /** An item's picture against its slot (THEME-08): WCAG's 3:1 for what isn't text. */
 export const MIN_ICON_CONTRAST = 3;
-/** The rim round the item in use against the slot and the card behind it (THEME-11): 3:1, as for a picture. */
+/** The rim on the item in use against the slot it is drawn in (THEME-11): 3:1, as for a picture. */
 export const MIN_RIM_CONTRAST = 3;
 
 /* the app's done greens sit at a CIELAB hue of 139-143; yellows (Mario Party's pale one, 101) don't */
@@ -185,23 +185,14 @@ function slotProblems(theme: PackTheme, problems: string[]): void {
     }
 }
 
-/* what the rim on a slot is seen against (THEME-11): the slot, and the card behind it, which is a
- * page frame's gradient (unset is a page, as plateProblem reads it) or the surface. A colour the
- * theme doesn't set isn't measured: the app's stock one is out of the plugin's sight. */
+/* what the rim on a slot is seen against (THEME-11): the slot it is drawn in, the one thing it has to
+ * be told from (its empty look is the same colour: slotBg names both). A colour the theme doesn't set
+ * isn't measured: the app's stock one is out of the plugin's sight. */
 function rimGrounds(theme: PackTheme): Array<[string, string]> {
     const colors = theme.colors ?? {};
-    const slot: Array<[string, string | undefined]> =
-        colors.slotBg === undefined ? [['surface', colors.surface]] : [['slotBg', colors.slotBg]];
-    const card: Array<[string, string | undefined]> =
-        (theme.frame ?? 'page') === 'page'
-            ? [
-                  ['pageTop', colors.pageTop],
-                  ['pageBottom', colors.pageBottom],
-              ]
-            : [['surface', colors.surface]];
-    return [...slot, ...card].flatMap(([name, value]) =>
-        value === undefined ? [] : [[name, value] satisfies [string, string]],
-    );
+    const slot: [string, string | undefined] =
+        colors.slotBg === undefined ? ['surface', colors.surface] : ['slotBg', colors.slotBg];
+    return slot[1] === undefined ? [] : [[slot[0], slot[1]]];
 }
 
 function rimSeen(rim: string, grounds: ReadonlyArray<readonly [string, string]>): boolean {
@@ -210,8 +201,7 @@ function rimSeen(rim: string, grounds: ReadonlyArray<readonly [string, string]>)
 
 /**
  * The colour the app draws the rim round the item in use in (THEME-10, THEME-11): the theme's
- * `equippedRim`, else its accent, while that is seen (3:1) against the slot and the card behind it,
- * else the theme's own text colour (the slot's ink when the theme has its own slot colours).
+ * `equippedRim`, else its accent, while that is seen (3:1) against the slot it is drawn in, else the theme's own text colour (the slot's ink when the theme has its own slot colours).
  * Undefined when the theme sets no colour to choose from, and the app's stock accent is drawn.
  */
 export function equippedRimColour(theme: PackTheme): string | undefined {

@@ -1194,8 +1194,8 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   hides only `'ahead'`; give the next mission a sign so it shows. No contract change.
 - **Next** (#1507): a theme's `colors` may set `equippedRim`, the rim a slot grid draws round the
   item in use (the state's `equipped`); unset, the accent. `themeProblems` holds a set one to 3:1
-  (`MIN_RIM_CONTRAST`) against the slot and the card behind it, and `equippedRimColour(theme)` is
-  what the app draws: the text colour when the chosen one fails. A core on an older sdk refuses
+  (`MIN_RIM_CONTRAST`) against the slot it is drawn in (the rim is inside the slot), and
+  `equippedRimColour(theme)` is what the app draws: the slot's ink when the chosen one fails. A core on an older sdk refuses
   the key.
 - **0.4.7**: a theme may give item slots their own colours, `slotBg` behind a picture and
   `slotInk` for a name or count on it (**a plugin using them needs a core on sdk >= 0.4.7**: an

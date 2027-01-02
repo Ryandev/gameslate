@@ -35,8 +35,10 @@
 - **THEME-10** (#1507) A pack's theme may set `equippedRim`, the colour of the rim round the thing in
   use on a slot grid (ITEMS-115). The colour belongs to the game: a theme that sets none gets its own
   accent, never one fixed gold. _(the maintainer, 2027-01-02)_
-- **THEME-11** (#1507) The rim is seen: 3:1 against the slot it rims and against the card behind the
-  slot (the surface, or a page frame's top and bottom). `themeProblems` refuses a set `equippedRim`
-  that fails it, a gold rim on a gold card included. The app draws the rim in the theme's own text
-  colour (the slot's ink where the theme has its own slot colours) when the chosen colour, a set rim or
-  else the accent, fails. _(the maintainer, 2027-01-02)_
+- **THEME-11** (#1507) The rim is seen: 3:1 against the slot it is drawn in, the one thing it has to be
+  told from (the slot's own colour, or the surface; its empty look is the same colour). It is not
+  measured against the card behind the slot, because nothing is drawn outside the slot. `themeProblems`
+  refuses a set `equippedRim` that fails it, a gold rim on a gold slot included. The app draws the rim
+  in the slot's ink (the theme's ink where it has no slot colours of its own) when the chosen colour, a
+  set rim or else the accent, fails. _(the maintainer, 2027-01-02; the lead's ruling after the pictures
+  showed the accent failing against every real light page)_

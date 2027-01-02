@@ -50,12 +50,18 @@ describe('THEME-10, THEME-11: the rim round the item in use', () => {
         expect(rimOf({ ...plain, colors: darkCard })).toBe('#ffd23f');
     });
 
-    it('THEME-11: a rim that is lost on the page falls to the text colour', () => {
-        const page = {
+    it('THEME-11: a rim that is lost on the slot falls to the slot’s ink, whatever the page is', () => {
+        const goldSlot = {
+            frame: 'page',
+            colors: { ...darkCard, slotBg: '#ffd23f', slotInk: '#2a2416' },
+        } as const;
+        expect(rimOf(goldSlot)).toBe('#2a2416');
+        /* a gold page round a dark slot: the rim is inside the slot, so the accent is drawn */
+        const goldPage = {
             frame: 'page',
             colors: { ...darkCard, pageTop: '#ffd23f', pageBottom: '#c99a12' },
         } as const;
-        expect(rimOf(page)).toBe('#f2f2f2');
+        expect(rimOf(goldPage)).toBe('#ffd23f');
     });
 
     it('THEME-10: a theme with nothing to measure leaves the stock accent, in the stylesheet', () => {
@@ -64,13 +70,13 @@ describe('THEME-10, THEME-11: the rim round the item in use', () => {
         expect(css).toMatch(/--equipped-rim:\s*var\(--accent\)/);
     });
 
-    it('ITEMS-115: the rim is drawn round the slot, outside and in, in that variable, with no tag', () => {
+    it('ITEMS-115: the rim is drawn inside the slot, nothing outside it, in that variable, with no tag', () => {
         const css = fs
             .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
             .replace(/\/\*[\s\S]*?\*\//g, '');
         const rule = /\.mm-mask-grid \.mm-mask-slot\.is-in-use\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-        expect(rule).toMatch(/box-shadow:[^;]*0 0 0 2px var\(--equipped-rim\)/);
-        expect(rule).toMatch(/inset 0 0 0 2px var\(--equipped-rim\)/);
+        expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 3px var\(--equipped-rim\)\s*;/);
+        expect(rule).not.toMatch(/[^t] 0 0 0 \d+px var\(--equipped-rim\)/);
     });
 });
 

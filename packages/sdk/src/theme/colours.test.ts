@@ -243,12 +243,13 @@ describe('THEME-10, THEME-11: the rim round the item in use', () => {
         expect(PackThemeSchema.safeParse({ colors: { equippedRim: 'gold' } }).success).toBe(false);
     });
 
-    it('THEME-11: a gold accent on a gold page falls to the theme’s text colour', () => {
-        expect(equippedRimColour(NAVY)).toBe(NAVY.colors?.ink);
+    it('THEME-11: an accent that stands clear of the slot is drawn, whatever the page is', () => {
+        /* NAVY's gold is the same gold as its pages, but the rim is seen against the slot alone */
+        expect(equippedRimColour(NAVY)).toBe(NAVY.colors?.accent);
     });
 
-    it('THEME-11: a set rim that fails falls to the text colour too, as the app draws it', () => {
-        expect(equippedRimColour(withColours(NAVY, { equippedRim: '#ffd23f' }))).toBe(
+    it('THEME-11: a set rim that fails against the slot falls to the text colour, as the app draws it', () => {
+        expect(equippedRimColour(withColours(NAVY, { equippedRim: '#3a3a3a' }))).toBe(
             NAVY.colors?.ink,
         );
     });
@@ -257,15 +258,19 @@ describe('THEME-10, THEME-11: the rim round the item in use', () => {
         /* a light slot: the gold accent is 1.5:1 on it */
         const light = withColours(plain, { slotBg: '#f3e9c8', slotInk: '#2a2416' });
         expect(equippedRimColour(light)).toBe('#2a2416');
-        /* the same rim on a dark slot but a light card fails against the card */
-        const lightCard = withColours(plain, { surface: '#f3e9c8' });
-        expect(equippedRimColour(lightCard)).toBe(plain.colors?.ink);
+        /* a light card round a dark slot does not matter: the rim is inside the slot */
+        const lightCard = withColours(plain, {
+            surface: '#f3e9c8',
+            slotBg: '#1b1b2a',
+            slotInk: '#fff',
+        });
+        expect(equippedRimColour(lightCard)).toBe('#ffd23f');
     });
 
-    it('THEME-11: a gold rim on a gold card is refused, and one that stands clear is not', () => {
-        expect(themeProblems(withColours(NAVY, { equippedRim: '#ffd23f' }))).toEqual([
-            'equippedRim #ffd23f on pageTop: 1.00:1 (3:1 wanted)',
-            expect.stringMatching(/^equippedRim #ffd23f on pageBottom: 1\.\d\d:1 \(3:1 wanted\)$/),
+    it('THEME-11: a set rim that is lost on the slot is refused, and one that stands clear is not', () => {
+        const goldSlot = withColours(NAVY, { slotBg: '#ffd23f', slotInk: '#2a2416' });
+        expect(themeProblems(withColours(goldSlot, { equippedRim: '#ffd23f' }))).toEqual([
+            'equippedRim #ffd23f on slotBg: 1.00:1 (3:1 wanted)',
         ]);
         expect(themeProblems(withColours(plain, { equippedRim: '#ff5a5a' }))).toEqual([]);
     });
