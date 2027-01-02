@@ -9,6 +9,10 @@ Workspace3's ratchet:
 - New rules start as `warn`. Each area's error and warning counts are capped in `lint-caps.json`.
 - `yarn lint:caps` fails if any count rises above its cap. After fixing problems, run
   `yarn lint:caps --update` to lower the caps and commit the file with the fix.
+- `no-nested-ternary`, `id-length` and `mabel/short-name` have a count of their own per area (`rules`), left out of `warnings`.
+- A cap passed names the file, line and rule of what is new, on the lines changed since the last commit or since
+  the branch left `origin/main`.
+- A file moved to another area takes its count with it: one cap rises by what the other falls, the total unchanged.
 - A pre-commit hook (`.githooks/pre-commit`, enabled by `yarn install`) runs `yarn lint:caps`, so a
   commit that raises a cap is refused. It is a backstop: still run `yarn check` before committing.
 - A cap may only rise in a **formatting-only** commit (reformatting changes line counts), and the
