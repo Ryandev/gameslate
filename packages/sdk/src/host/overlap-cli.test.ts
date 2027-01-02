@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pdfProblem, SAME_ORDER_MISSED } from './overlap-report.js';
+import { blankProblem, pdfProblem, SAME_ORDER_MISSED } from './overlap-report.js';
 import { insertGameSupportBlock } from '../game-support/support-render.js';
 import { SAMPLE_BODY } from '../game-support/testing/sample-game.js';
 import { sampleFile } from '../game-support/testing/sample-file.js';
@@ -125,6 +125,48 @@ describe('mabel-plugin overlap with a PDF', () => {
             expect(done.stderr.split('\n').sort()).toEqual(
                 [
                     pdfProblem(path.join(dir, 'disguised.txt')),
+                    pdfProblem(path.join(dir, 'scan.pdf')),
+                    '',
+                ].sort(),
+            );
+            expect(done.stdout).toBe('');
+            expect(done.status).toBe(2);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+});
+
+describe('mabel-plugin overlap with a text that has no words', () => {
+    const run = (...args: string[]) =>
+        spawnSync(process.execPath, [bin, 'overlap', ...args], { encoding: 'utf8' });
+
+    it(
+        'OVERLAP-21: a blank file to check is refused by name, exit 2, in both modes, nothing printed',
+        () => {
+            const blank = path.join(tmp, 'blank-guide.txt');
+            fs.writeFileSync(blank, '\f\n\f\n\f\n');
+            for (const mode of [[], ['--paraphrase'], ['--order']]) {
+                const done = run(path.join(tmp, 'sources'), blank, ...mode);
+                expect(done.stderr).toBe(blankProblem(blank) + '\n');
+                expect(done.stdout).toBe('');
+                expect(done.status).toBe(2);
+            }
+        },
+        SPAWN_TEST_TIMEOUT_MS * 3,
+    );
+
+    it(
+        'OVERLAP-21: a blank source is named with a PDF source, and counts towards nothing',
+        () => {
+            const dir = path.join(tmp, 'blank-sources');
+            fs.mkdirSync(dir);
+            fs.writeFileSync(path.join(dir, 'wiki-a.txt'), 'Plain words of a source here.');
+            fs.writeFileSync(path.join(dir, 'wiki-b.txt'), '\f\f\n');
+            fs.writeFileSync(path.join(dir, 'scan.pdf'), 'x');
+            const done = run(dir, path.join(tmp, 'guide.md'));
+            expect(done.stderr.split('\n').sort()).toEqual(
+                [
+                    blankProblem(path.join(dir, 'wiki-b.txt')),
                     pdfProblem(path.join(dir, 'scan.pdf')),
                     '',
                 ].sort(),

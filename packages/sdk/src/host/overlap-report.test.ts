@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+    blankProblem,
     comparing,
+    fileProblem,
+    hasNoWords,
     isPdf,
     paraphraseClosing,
     pdfProblem,
@@ -19,10 +22,32 @@ describe('overlap: its words and its PDFs', () => {
         expect(isPdf(name, text)).toBe(expected);
     });
 
-    it('OVERLAP-18: the refusal names the file and what to do', () => {
+    it('OVERLAP-18: a byte-order mark before the start still makes a PDF', () => {
+        expect(isPdf('guide.txt', '\uFEFF%PDF-1.4')).toBe(true);
+    });
+
+    it('OVERLAP-18: the refusal names the file, what to do, and that one in the sources folder is moved out', () => {
         expect(pdfProblem('/g/ff7.pdf')).toBe(
-            'overlap: /g/ff7.pdf is a PDF: turn it into text first (pdftotext does), then check the text',
+            'overlap: /g/ff7.pdf is a PDF: turn it into text first (pdftotext does), then check the text; a PDF in the sources folder has to be moved out of it',
         );
+    });
+
+    it.each([
+        ['', true],
+        ['\f\n\f\n  \f', true],
+        ['--- ...', true],
+        ['a', false],
+        ['7', false],
+        ['\f\nFinal\f', false],
+    ])('OVERLAP-21: %j holds no words: %s', (text, expected) => {
+        expect(hasNoWords(text)).toBe(expected);
+    });
+
+    it('OVERLAP-21: a blank text is named and refused, after a PDF is, and a text with words is not', () => {
+        expect(blankProblem('/g/scan.txt')).toContain('overlap: /g/scan.txt has no words in it');
+        expect(fileProblem('/g/scan.txt', 'scan.txt', '\f\f')).toBe(blankProblem('/g/scan.txt'));
+        expect(fileProblem('/g/a.pdf', 'a.pdf', '\f')).toBe(pdfProblem('/g/a.pdf'));
+        expect(fileProblem('/g/ok.txt', 'ok.txt', 'Some words.')).toBeUndefined();
     });
 
     it('OVERLAP-19: the progress line names the file and its place', () => {

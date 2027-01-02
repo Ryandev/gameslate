@@ -84,12 +84,13 @@ const USAGE = [
 
 /* Every file to check is read before any is checked, so a file that can't be read is named (one
  * line each, exit 2) and no check passes text it never read (#633). */
-function readCheckedFiles(files, problems, isPdf, pdfProblem) {
+function readCheckedFiles(files, problems, fileProblem) {
     const texts = new Map();
     for (const file of files) {
         try {
             const text = fs.readFileSync(file, 'utf8');
-            if (isPdf(file, text)) problems.push(pdfProblem(file));
+            const problem = fileProblem(file, file, text);
+            if (problem) problems.push(problem);
             else texts.set(file, text);
         } catch (error) {
             if (error?.code === 'ENOENT') problems.push(`overlap: no such file: ${file}`);
@@ -119,8 +120,7 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         MIN_SOURCE_SITES,
         sourceSites,
         isCodeFile,
-        isPdf,
-        pdfProblem,
+        fileProblem,
         comparing,
         paraphraseClosing,
         SAME_ORDER_MISSED,
@@ -135,12 +135,13 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         const full = path.join(entry.parentPath, entry.name);
         const body = fs.readFileSync(full, 'utf8');
         /* a PDF read as text filled the memory (OVERLAP-18): named with the files that can't be read */
-        if (isPdf(entry.name, body)) refused.push(pdfProblem(full));
+        const problem = fileProblem(full, entry.name, body);
+        if (problem) refused.push(problem);
         else sources.set(path.relative(dir, full), body);
     }
     if (sources.size === 0 && refused.length === 0)
         throw new Error(`${dir}: no source files to check against`);
-    const texts = readCheckedFiles(positionals.slice(2), refused, isPdf, pdfProblem);
+    const texts = readCheckedFiles(positionals.slice(2), refused, fileProblem);
     let total = 0;
     if (values.order) {
         for (const name of sourcesWithFewSentences(sources))
