@@ -22,6 +22,23 @@ function slotTitle(label: string, status: CollectibleStatus, pick: boolean): str
     return pick && status === 'collected' ? `${label} (chosen)` : label;
 }
 
+function slotClasses(slot: {
+    status: CollectibleStatus;
+    pick: boolean;
+    selected: boolean;
+    inUse: boolean;
+}): string {
+    const { status, pick, selected, inUse } = slot;
+    return [
+        'mm-mask-slot',
+        (pick ? PICK_CLASS : SLOT_CLASS)[status],
+        selected ? 'is-selected' : '',
+        inUse ? 'is-in-use' : '',
+    ]
+        .filter(Boolean)
+        .join(' ');
+}
+
 /** One item's slot: its picture (or its name until the picture is built), greyed when not held. */
 export function Slot({
     id,
@@ -49,10 +66,12 @@ export function Slot({
     const label = it?.label ?? id;
     /* an owned, counted item whose count isn't read shows ×?: unknown, not none */
     const count = it?.count && has ? (findItemCount(it, state) ?? '?') : undefined;
+    /* ITEMS-115: the rim is drawn by the class, and only a screen reader is told in words */
+    const inUse = state.equipped === id;
     return (
         <button
             type="button"
-            className={`mm-mask-slot ${(pick ? PICK_CLASS : SLOT_CLASS)[status]} ${selected ? 'is-selected' : ''}`}
+            className={slotClasses({ status, pick, selected, inUse })}
             title={slotTitle(label, status, pick)}
             aria-pressed={pick ? has : undefined}
             onClick={onToggle}
@@ -63,6 +82,12 @@ export function Slot({
                 <span className="mm-mask-fallback">{it?.short ?? label}</span>
             )}
             {count !== undefined && <span className="slot-count">×{count}</span>}
+            {inUse && (
+                <>
+                    {' '}
+                    <span className="visually-hidden">in use</span>
+                </>
+            )}
         </button>
     );
 }

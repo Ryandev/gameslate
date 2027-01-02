@@ -64,6 +64,10 @@ export const PackThemeSchema = z
                 /** an item's name or count written on its slot (dark on a light slotBg); a missing
                  * item's name is a mix of it into the slot (slotMutedInk). Unset, the ink */
                 slotInk: HexColour,
+                /** the rim round the item in use on a slot grid (THEME-10; a core on an older sdk
+                 * refuses it). Unset, the accent. 3:1 against the slot it is drawn in, or
+                 * `themeProblems` refuses it and the app draws the slot's ink (THEME-11) */
+                equippedRim: HexColour,
             })
             .partial()
             .strict()

@@ -57,6 +57,8 @@ export const TAB_PLATE_LIFT = { min: 1.08, max: 1.35 } as const;
 export const SLOT_MUTED_SHARE = 0.3;
 /** An item's picture against its slot (THEME-08): WCAG's 3:1 for what isn't text. */
 export const MIN_ICON_CONTRAST = 3;
+/** The rim on the item in use against the slot it is drawn in (THEME-11): 3:1, as for a picture. */
+export const MIN_RIM_CONTRAST = 3;
 
 /* the app's done greens sit at a CIELAB hue of 139-143; yellows (Mario Party's pale one, 101) don't */
 const DONE_GREEN_HUE = { min: 115, max: 170 } as const;
@@ -183,6 +185,57 @@ function slotProblems(theme: PackTheme, problems: string[]): void {
     }
 }
 
+/** The colours the app draws where a theme sets none (the web app's :root; a test holds them equal): a
+ * rim is measured against these too, so no game draws one nobody measured (THEME-11). */
+export const STOCK_COLOURS = {
+    surface: '#1f201c',
+    surfaceSubtle: '#272822',
+    ink: '#ecebe4',
+    accent: '#c8a24a',
+} as const;
+
+/* what the rim on a slot is seen against (THEME-11): the slot it is drawn in, the one thing it has to
+ * be told from (its empty look is the same colour: slotBg names both); the app's stock surface where
+ * the theme sets none. */
+function rimGrounds(theme: PackTheme): Array<[string, string]> {
+    const colors = theme.colors ?? {};
+    return colors.slotBg === undefined
+        ? [
+              ['surface', colors.surface ?? STOCK_COLOURS.surface],
+              ['surfaceSubtle', colors.surfaceSubtle ?? STOCK_COLOURS.surfaceSubtle],
+          ]
+        : [['slotBg', colors.slotBg]];
+}
+
+function rimSeen(rim: string, grounds: ReadonlyArray<readonly [string, string]>): boolean {
+    return grounds.every(([, ground]) => contrast(rim, ground) >= MIN_RIM_CONTRAST);
+}
+
+/**
+ * The colour the app draws the rim round the item in use in (THEME-10, THEME-11): the theme's
+ * `equippedRim`, else its accent, while that is seen (3:1) against the slot it is drawn in, else the theme's own text colour (the slot's ink when the theme has its own slot colours). A colour
+ * the theme doesn't set is the app's stock one (STOCK_COLOURS), measured like any other.
+ */
+export function equippedRimColour(theme: PackTheme): string {
+    const colors = theme.colors ?? {};
+    const wanted = colors.equippedRim ?? colors.accent ?? STOCK_COLOURS.accent;
+    if (rimSeen(wanted, rimGrounds(theme))) return wanted;
+    if (colors.slotBg === undefined) return colors.ink ?? STOCK_COLOURS.ink;
+    return colors.slotInk ?? STOCK_COLOURS.ink;
+}
+
+/* THEME-11: a rim a theme sets itself is seen, or named; the accent that fails is no fault, the app
+ * draws the text colour instead */
+function rimProblems(theme: PackTheme, problems: string[]): void {
+    const rim = theme.colors?.equippedRim;
+    if (rim === undefined) return;
+    for (const [name, ground] of rimGrounds(theme)) {
+        const ratio = contrast(rim, ground);
+        if (ratio < MIN_RIM_CONTRAST)
+            problems.push(`equippedRim ${rim} on ${name}: ${ratio.toFixed(2)}:1 (3:1 wanted)`);
+    }
+}
+
 /* SHELL-16: the current tab's plate, neither lost on the bar nor brighter than its icon. Why: Doom's
  * first theme (idtech1 0.7.0, 2026-12-12) passed every rule here and failed the core's UI check at
  * 1.04:1, a dim page's top tinting the plate barely off a bar 3% lighter than the base */
@@ -224,6 +277,7 @@ export function themeProblems(theme: PackTheme): string[] {
     }
     plateProblem(theme, problems);
     slotProblems(theme, problems);
+    rimProblems(theme, problems);
     return [...new Set(problems)];
 }
 

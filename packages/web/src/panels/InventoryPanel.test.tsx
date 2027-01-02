@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { ReactNode } from 'react';
 import { RebuildNotice } from './RebuildNotice.js';
 import { stubGuide } from '../testing/guide.js';
@@ -721,5 +723,34 @@ describe('InventoryPanel: pictures from older maps (MAP-101)', () => {
         const none = <RebuildNotice pluginId={null} gameId="zelda" onOpen={noop} />;
         const r = render(panel(['sword'], undefined, { rebuildNotice: none }));
         expect(r.text()).not.toContain('older version');
+    });
+});
+
+describe('ITEMS-115: the Gear list marks the item in use', () => {
+    const gear = () =>
+        render(
+            panel(['sword', 'bow'], undefined, {
+                gameState: state({ inventory: ['sword', 'bow'], equipped: 'bow' }),
+            }),
+        ).container;
+
+    it('rims only that row, says no "Eq", and says "in use" to a screen reader', () => {
+        const rows = [...gear().querySelectorAll('.item-cell')];
+        expect(rows.map(row => row.classList.contains('eq'))).toEqual([false, true]);
+        expect(rows.map(row => row.querySelector('.visually-hidden')?.textContent)).toEqual([
+            undefined,
+            'in use',
+        ]);
+        expect(rows.map(row => row.textContent)).toEqual(['Sword', 'Bow in use']);
+        expect(gear().querySelector('.eq-dot')).toBeNull();
+    });
+
+    it('draws that row’s rim in the game’s rim colour, inside the row, as a slot’s', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const rule = /\.item-cell\.eq\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 3px var\(--equipped-rim\)\s*;/);
+        expect(css).not.toMatch(/\.eq-dot\s*\{/);
     });
 });

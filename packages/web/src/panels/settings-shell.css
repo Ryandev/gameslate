@@ -48,6 +48,7 @@
     --slot-ink: #f2f2f2;
     --slot-ink-strong: #ffffff;
     --slot-muted: #b8b8b8;
+    --equipped-rim: #f2f2f2;
     --font-heading: var(--font-body);
     --font-title: var(--font-body);
     --font-kicker: var(--font-body);

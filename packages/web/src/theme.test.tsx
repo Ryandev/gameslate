@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render } from './testing/render.js';
-import { themeVariables, useApplyTheme, useBarColour } from './theme.js';
-import { slotMutedInk, TAB_PLATE_TINT, type PackTheme } from '@mabelguide/sdk';
+import { themeStyle, themeVariables, useApplyTheme, useBarColour } from './theme.js';
+import { slotMutedInk, STOCK_COLOURS, TAB_PLATE_TINT, type PackTheme } from '@mabelguide/sdk';
 
 describe('themeVariables', () => {
     it.each<[string, PackTheme['colors'], Array<[string, string]>]>([
@@ -30,6 +30,117 @@ describe('themeVariables', () => {
         ],
     ])('%s', (_, colors, want) => {
         expect(themeVariables(colors)).toEqual(want);
+    });
+});
+
+describe('THEME-10, THEME-11: the rim round the item in use', () => {
+    const rimOf = (theme: PackTheme) =>
+        themeStyle(theme).find(([name]) => name === '--equipped-rim')?.[1];
+    const darkCard = { surface: '#1a2244', accent: '#ffd23f', ink: '#f2f2f2' };
+
+    it('sets nothing from the field itself: the one variable is chosen by the sdk', () => {
+        expect(themeVariables({ equippedRim: '#ff5a5a' })).toEqual([]);
+    });
+
+    it('THEME-10: draws the theme’s rim, else its accent, as the variable the slot reads', () => {
+        const plain = { frame: 'plain' } as const;
+        expect(rimOf({ ...plain, colors: { ...darkCard, equippedRim: '#ff5a5a' } })).toBe(
+            '#ff5a5a',
+        );
+        expect(rimOf({ ...plain, colors: darkCard })).toBe('#ffd23f');
+    });
+
+    it('THEME-11: a rim that is lost on the slot falls to the slot’s ink, whatever the page is', () => {
+        const goldSlot = {
+            frame: 'page',
+            colors: { ...darkCard, slotBg: '#ffd23f', slotInk: '#2a2416' },
+        } as const;
+        expect(rimOf(goldSlot)).toBe('#2a2416');
+        /* a gold page round a dark slot: the rim is inside the slot, so the accent is drawn */
+        const goldPage = {
+            frame: 'page',
+            colors: { ...darkCard, pageTop: '#ffd23f', pageBottom: '#c99a12' },
+        } as const;
+        expect(rimOf(goldPage)).toBe('#ffd23f');
+    });
+
+    it('THEME-11: the stock colours the sdk measures a rim with are the stylesheet’s own', () => {
+        const css = fs.readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8');
+        const root = /:root\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+        for (const [name, want] of Object.entries(STOCK_COLOURS))
+            expect(root).toMatch(
+                new RegExp(
+                    `--${name.replace(/[A-Z]/g, ch => `-${ch.toLowerCase()}`)}:\\s*${want}\\s*;`,
+                ),
+            );
+    });
+
+    it('THEME-10: a theme with nothing to measure leaves the stock accent, in the stylesheet', () => {
+        expect(rimOf({})).toBe('#c8a24a');
+        const css = fs.readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8');
+        expect(css).toMatch(/--equipped-rim:\s*var\(--accent\)/);
+    });
+
+    it('ITEMS-115: the rim is drawn inside the slot, nothing outside it, in that variable, with no tag', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const rule =
+            /\.mm-mask-grid\.mm-mask-grid \.mm-mask-slot\.is-in-use\.is-in-use\s*\{([^}]*)\}/.exec(
+                css,
+            )?.[1] ?? '';
+        expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 3px var\(--equipped-rim\)\s*;/);
+        expect(rule).not.toMatch(/[^t] 0 0 0 \d+px var\(--equipped-rim\)/);
+    });
+
+    /* what a selector weighs: ids, then classes, attributes and pseudo-classes (no :is/:not here) */
+    const weight = (selector: string) =>
+        (selector.match(/\.[\w-]+|\[[^\]]+\]|(?<!:):[\w-]+/g) ?? []).length;
+    const slotShadowRules = (css: string) =>
+        [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].flatMap(([, selectors, body]) =>
+            /box-shadow\s*:/.test(body ?? '')
+                ? (selectors ?? '')
+                      .split(',')
+                      .map(selector => selector.trim())
+                      .filter(selector => /\.mm-mask-slot(\.[\w-]+)*$/.test(selector))
+                : [],
+        );
+
+    it('ITEMS-115: the rim outweighs every other shadow a slot is given (a page frame, missing, picked)', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const selectors = slotShadowRules(css);
+        const inUse = selectors.filter(selector => /is-in-use/.test(selector));
+        const others = selectors.filter(selector => !/is-in-use/.test(selector));
+        expect(inUse.length).toBeGreaterThan(0);
+        expect(others.length).toBeGreaterThan(5);
+        const plain = Math.min(...inUse.filter(s => !/is-selected/.test(s)).map(weight));
+        for (const other of others) expect(plain, other).toBeGreaterThan(weight(other));
+        /* tied to what the page and own-colour rules weigh at most: the chosen one on an own-slot page */
+        expect(Math.max(...others.map(weight))).toBeGreaterThanOrEqual(4);
+    });
+
+    it('ITEMS-115: a name or count in a slot in use keeps clear of the 3 px rim', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const bodyOf = (selector: string) =>
+            new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+        expect(bodyOf('.mm-mask-slot.is-in-use .mm-mask-fallback')).toMatch(/padding:\s*4px\s*;/);
+        const count = bodyOf('.mm-mask-slot.is-in-use .slot-count');
+        expect(count).toMatch(/right:\s*4px\s*;/);
+        expect(count).toMatch(/bottom:\s*4px\s*;/);
+    });
+
+    it('ITEMS-115: an item in use that is also selected draws both shadows, the rim and the selection', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const rule =
+            /\.mm-mask-slot\.is-in-use[^{}]*\.is-selected\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(rule).toMatch(/inset 0 0 0 3px var\(--equipped-rim\)/);
+        expect(rule).toMatch(/0 0 0 2px rgba\(34, 32, 29, 0\.18\)/);
     });
 });
 

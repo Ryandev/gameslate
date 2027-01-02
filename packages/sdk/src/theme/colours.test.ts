@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { PackTheme } from './theme.js';
+import { PackThemeSchema, type PackTheme } from './theme.js';
 import {
     cielab,
+    equippedRimColour,
     contrast,
     deltaE,
     isDoneGreen,
@@ -9,6 +10,7 @@ import {
     MIN_ICON_CONTRAST,
     mixColours,
     slotIconContrast,
+    STOCK_COLOURS,
     slotMutedInk,
     tabPlateLift,
     themeDistance,
@@ -211,6 +213,90 @@ describe("THEME-08: an item's slot and the picture on it", () => {
         expect(themeProblems({ ...doom64, colors: { ...doom64.colors, ...slot } })).toEqual(
             problems,
         );
+    });
+});
+
+describe('THEME-10, THEME-11: the rim round the item in use', () => {
+    /* NAVY's gold accent stands clear of its dark surface, and is the same gold as its pages */
+    const plain: PackTheme = { ...NAVY, frame: 'plain' };
+    const withColours = (
+        theme: PackTheme,
+        colors: NonNullable<PackTheme['colors']>,
+    ): PackTheme => ({
+        ...theme,
+        colors: { ...theme.colors, ...colors },
+    });
+
+    it('THEME-10: takes the theme’s own rim colour, else its accent', () => {
+        expect(equippedRimColour(withColours(plain, { equippedRim: '#ff5a5a' }))).toBe('#ff5a5a');
+        expect(equippedRimColour(plain)).toBe('#ffd23f');
+    });
+
+    it('THEME-10: a theme that sets nothing is drawn with the app’s stock accent, measured like any other', () => {
+        expect(equippedRimColour({})).toBe(STOCK_COLOURS.accent);
+        expect(equippedRimColour({ colors: { ink: '#ffffff' } })).toBe(STOCK_COLOURS.accent);
+        /* a light slot of its own: the stock accent is lost on it, so the slot's ink is drawn */
+        expect(equippedRimColour({ colors: { slotBg: '#c8a24a', slotInk: '#1a1408' } })).toBe(
+            '#1a1408',
+        );
+        /* and with no slot colours, a stock ink when the theme sets none */
+        expect(equippedRimColour({ colors: { accent: STOCK_COLOURS.surface } })).toBe(
+            STOCK_COLOURS.ink,
+        );
+    });
+
+    it('THEME-10: the field is a #rrggbb colour of a theme', () => {
+        expect(PackThemeSchema.safeParse({ colors: { equippedRim: '#ff5a5a' } }).success).toBe(
+            true,
+        );
+        expect(PackThemeSchema.safeParse({ colors: { equippedRim: 'gold' } }).success).toBe(false);
+    });
+
+    it('THEME-11: an accent that stands clear of the slot is drawn, whatever the page is', () => {
+        /* NAVY's gold is the same gold as its pages, but the rim is seen against the slot alone */
+        expect(equippedRimColour(NAVY)).toBe(NAVY.colors?.accent);
+    });
+
+    it('THEME-11: a set rim that fails against the slot falls to the text colour, as the app draws it', () => {
+        expect(equippedRimColour(withColours(NAVY, { equippedRim: '#3a3a3a' }))).toBe(
+            NAVY.colors?.ink,
+        );
+    });
+
+    it('THEME-11: a theme with its own slots measures against them and falls to their ink', () => {
+        /* a light slot: the gold accent is 1.5:1 on it */
+        const light = withColours(plain, { slotBg: '#f3e9c8', slotInk: '#2a2416' });
+        expect(equippedRimColour(light)).toBe('#2a2416');
+        /* a light card round a dark slot does not matter: the rim is inside the slot */
+        const lightCard = withColours(plain, {
+            surface: '#f3e9c8',
+            slotBg: '#1b1b2a',
+            slotInk: '#fff',
+        });
+        expect(equippedRimColour(lightCard)).toBe('#ffd23f');
+    });
+
+    it('THEME-11: a set rim that is lost on the slot is refused, and one that stands clear is not', () => {
+        const goldSlot = withColours(NAVY, { slotBg: '#ffd23f', slotInk: '#2a2416' });
+        expect(themeProblems(withColours(goldSlot, { equippedRim: '#ffd23f' }))).toEqual([
+            'equippedRim #ffd23f on slotBg: 1.00:1 (3:1 wanted)',
+        ]);
+        expect(themeProblems(withColours(plain, { equippedRim: '#ff5a5a' }))).toEqual([]);
+    });
+
+    it('THEME-11: without slot colours, the rim is seen on the empty slot too (the subtle surface)', () => {
+        const sameAsEmpty = withColours(plain, {
+            surface: '#000000',
+            surfaceSubtle: '#ff5a5a',
+            equippedRim: '#ff5a5a',
+        });
+        expect(themeProblems(sameAsEmpty)).toContain(
+            'equippedRim #ff5a5a on surfaceSubtle: 1.00:1 (3:1 wanted)',
+        );
+    });
+
+    it('THEME-11: an accent that fails, with no rim set, is drawn in text, not refused', () => {
+        expect(themeProblems(NAVY)).toEqual([]);
     });
 });
 

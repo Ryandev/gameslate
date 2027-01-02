@@ -438,3 +438,18 @@
   opened them; seven more lists in other pinned plugins were reported)_
 - **ITEMS-104** A game's `missions.collectibles` mark counts only lists that can be opened (ITEMS-103): a
   game whose every list is out of reach counts none. _(#1403)_
+- **ITEMS-115** (#1507) A slot grid draws the item in use (the state's `equipped`) with a rim round its
+  slot in the game's rim colour (THEME-10, THEME-11), with no "Eq" tag and no new visible word: the
+  name or picture stays in the middle of the slot, and a name or count keeps 1 px clear of the rim in
+  every frame. A screen reader reads the slot as "<name> in use", as its button does. The rim wins
+  over every other shadow the slot has: a page frame's, a missing slot's (an item in use that the
+  inventory doesn't list keeps it), and the chosen ring of a pick-one grid (the rim is drawn, not the
+  chosen one's); a selected slot in use draws both the rim and the selection's shadow. Items' "Gear"
+  list, which lists what no slot grid holds, rims the row of the item in use in the same colour, with
+  no "Eq" word, and the words "in use" for a screen reader. A slot of another item, and a state with
+  nothing equipped or the field left out, draw no rim. ITEMS-03's "what you have carries no ring" check
+  leaves an in-use slot out of its ring count, and measures the slot in use itself: its shadow is an
+  inset rim in the game's rim colour, on a held slot and on a missing one, and not every slot of a page
+  is in use. _(the maintainer, 2027-01-02: "a rim around the thing in use, no EQ tag"; found in Paper
+  Mario: The Thousand-Year Door, where no partner was marked, 2027-01-01; the maintainer, 2027-01-02, shown the rim
+  in the games' own colours: "yes, use the rim in every game")_
