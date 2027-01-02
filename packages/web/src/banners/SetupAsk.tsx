@@ -1,11 +1,19 @@
-import { createContext, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    type ReactNode,
+    type RefObject,
+} from 'react';
 import { hashOfHelpQuestion } from '../settings/settings-route.js';
 import { launchNoticeOf } from './launch-notice.js';
 
 interface SetupAsk {
     /** how the game that runs is started in its emulator, for the steps to say */
     hint: string | null;
-    /** opens the steps on the no-game page; null while that page isn't drawn */
+    /** opens the steps where they are drawn now (the no-game page, Help); null while neither is */
     openHere: RefObject<(() => void) | null>;
 }
 
@@ -21,7 +29,19 @@ export function SetupAskProvider(props: { notice: string | null; children: React
 
 export const useSetupAsk = (): SetupAsk => useContext(SetupAskContext);
 
-/** Shows the steps: in place where the no-game page is drawn, else those of Settings → Help. */
+/** Says how the steps open on the page drawn now, each time anew: on the PC's own system, whatever was
+ * read there before (SHELL-85). */
+export function useOpensSetup(open: () => void): void {
+    const { openHere } = useSetupAsk();
+    useEffect(() => {
+        openHere.current = open;
+        return () => {
+            if (openHere.current === open) openHere.current = null;
+        };
+    });
+}
+
+/** Shows the steps: in place where a page that has them is drawn, else those of Settings → Help. */
 export function useShowSetup(): () => void {
     const { openHere } = useSetupAsk();
     return () => {

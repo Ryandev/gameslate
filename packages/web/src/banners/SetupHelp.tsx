@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { DISCORD_URL } from '../settings/appConfig.js';
 import { IconExternal } from '../icons.js';
+import { ChoiceRows } from '../panels/ChoiceRows.js';
 import { CopyButton } from '../panels/CopyButton.js';
 import { ProblemSheetFromPage } from '../panels/ProblemSheetFromPage.js';
 import type { PcRead } from '../hooks/usePcOs.js';
@@ -104,27 +105,25 @@ function WindowsSteps(props: { pc: PcRead | undefined }) {
     );
 }
 
-/** The two buttons stay put with the same words; the one whose steps are shown is greyed and says
- * so (`aria-pressed`), still focusable and readable. It starts on the PC's own system (SHELL-59). */
+const SYSTEMS = [
+    { value: 'windows', label: 'Windows' },
+    { value: 'linux', label: 'Linux' },
+] as const;
+
+/** A switch with the side lit whose steps are shown (SHELL-76). It starts on the PC's own system
+ * (SHELL-59). */
 export function SetupAnswer(props: { pc: PcRead | undefined }) {
     const [chosen, setChosen] = useState<System | null>(null);
     const shown: System = chosen ?? (props.pc?.pcOs === 'windows' ? 'windows' : 'linux');
-    const choice = (system: System, label: string) => (
-        <button
-            type="button"
-            className="tool-btn no-game-switch"
-            aria-pressed={shown === system}
-            onClick={() => setChosen(system)}
-        >
-            {label}
-        </button>
-    );
     return (
         <>
-            <div className="no-game-switches">
-                {choice('windows', 'Show Windows Steps')}
-                {choice('linux', 'Show Linux Steps')}
-            </div>
+            <ChoiceRows
+                look="switch"
+                legend="Show the steps for"
+                options={SYSTEMS}
+                value={shown}
+                onChange={setChosen}
+            />
             {shown === 'windows' ? <WindowsSteps pc={props.pc} /> : <LinuxSteps />}
         </>
     );
