@@ -257,7 +257,7 @@ it('LINUXINSTALL-69: the developers’ deploys install no update unit, and take 
             text.indexOf('systemctl --user restart mabel.service'),
         );
     }
-    /* nothing else in either writes one */
+    /* nothing else in either writes one: the Linux path run only reads it, on a PC thrown away */
     expect(
         execFileSync(
             'grep',
@@ -274,5 +274,6 @@ it('LINUXINSTALL-69: the developers’ deploys install no update unit, and take 
         'deploy/install-chimeraos.sh',
         'deploy/linux/install-release.sh',
         'tools/deploy-chimeraos.mjs',
+        'tools/linux-path.mjs',
     ]);
 });

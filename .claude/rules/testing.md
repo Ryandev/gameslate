@@ -186,7 +186,10 @@ and in a plugin repo: CI runs with `CI` and `FORCE_COLOR` set, which the local c
 test can pass here and fail there. Why: from 2026-12-12 08:20 to 12-13 15:35 the core's CI failed
 on 53 pushes in a row (a child vitest's colour codes broke an assertion) and nobody looked.
 
-`vitest` checks no types: run `yarn typecheck` before a check on the PC, or a missing import costs a whole round (2026-12-31).
+`vitest` checks no types and no lint: run `yarn typecheck`, and `yarn eslint` on the changed files, before a check on the PC, or a
+missing import costs a whole round (2026-12-31).
+A change to where tests write (the temp folder, its name, its removal) is checked on the PC's runner too: its longer path made a socket's
+too long, and every check there failed until #1564, with CI green. On CI's Windows, removing the folder failed a run that had passed (#1548, 2027-01-02).
 A new file in `packages/sdk/src/host` takes `tests/sdk-reach-lint.test.ts` here first (2027-01-01).
 For a new sdk field, run the tests in `packages/sdk/src/game-support` here first: the full list must name it, a literal as
 `field=true`, or `exempt-fields.ts` exempt it with a reason (2027-01-01).
@@ -245,7 +248,9 @@ see if the code were wrong.
 - **A check that never met its subject fails, and says so.** #843's zoom check ran in both browsers with no
   picture to zoom in any demo game and passed; the first time it met one it crashed in WebKit, which refuses
   `new Touch`, and stopped the night's deploy (#841, 2026-12-27). A PR that adds or touches a `ui-check-*`
-  gives its exit code from a run that reached it, in both engines.
+  gives its exit code from a run that reached it, in both engines. Nor does a page test that passed say anything of a plugin
+  none of whose games it opened: 10,429 checks passed over one with 21 games and opened none (#1552). A check that
+  picks its games says which it left out (2027-01-02).
 - **A limit is tried on the very thing it limits,** and its test accepts only that limit's own answer. One filled
   the memory and passed for months, because it took "interrupted" as well as "out of memory": the memory limit
   never answered (2027-01-01).
@@ -363,6 +368,8 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
 - **One pass doesn't prove an intermittent failure gone.** Make it happen first (slow the page, step
   the clock) and see the fix stop it; else keep the ticket open until several runs pass where it
   failed. Why: a demo check failed again twice after a fix that had passed (2026-12-24, core #373).
+- **Record what the page did before explaining a rare failure:** each press, what was shown, and when. And a retry never repeats
+  a press that a second press undoes: on a slow page a check pressed a floor twice, and the Map's turn was blamed (MAP-620, 2027-01-02).
 - vitest's timeout (30 s, `testTimeout` and `hookTimeout` in `vitest.config.ts`, or what the test names) holds a synchronous test too: one that finishes late
   fails. Why 30 s: on 2026-12-23 six ordinary tests that spawn a tool or walk the disk hit the
   5 s default in three loaded full checks, a different one or three each time, and stopped two

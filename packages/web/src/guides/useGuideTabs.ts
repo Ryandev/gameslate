@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { keepDraft } from '../chat/draftKept.js';
 import { reloadDocument } from '../connection/reload-document.js';
 import { reloadIsHeld } from '../session/reloadHold.js';
@@ -20,6 +20,9 @@ export interface GuideTabs extends Omit<GuidesApi, 'add'> {
     /** whether the add box is up */
     adding: boolean;
     setAdding: (adding: boolean) => void;
+    /** the box left the screen without being closed (the game stopped or changed): it is closed, and its
+     * add is no longer its own */
+    boxGone: () => void;
 }
 
 /** The game's guides with what the shell tracks of them: the one in front and the add box. `draft` is
@@ -32,6 +35,18 @@ export function useGuideTabs(gameId: string | null, readAgain: number, draft: st
     const [adding, setAdding] = useState(false);
     /* counts the box's openings and closings, so an answer knows whether its own box is still up */
     const boxes = useRef(0);
+    /* a box that is up goes with the slot that shows it, and with the game it was opened for: what
+     * returns is closed, and an add still out is no longer its own (GUIDES-20) */
+    const boxGone = useCallback(() => {
+        boxes.current += 1;
+        setAdding(false);
+    }, []);
+    const shownFor = useRef(gameId);
+    useLayoutEffect(() => {
+        if (shownFor.current === gameId) return;
+        shownFor.current = gameId;
+        boxGone();
+    }, [gameId, boxGone]);
     /* a failed removal is said on its own guide's page, and left behind with it (GUIDES-11) */
     const openGuide = (id: string | null) => {
         if (id !== openId) api.clearErrors();
@@ -66,9 +81,11 @@ export function useGuideTabs(gameId: string | null, readAgain: number, draft: st
         /* a fresh box shows no old failure */
         setAdding: next => {
             if (next) api.clearErrors();
-            boxes.current += 1;
+            /* only a real change is a new box: "+" pressed behind an open one is not */
+            if (next !== adding) boxes.current += 1;
             setAdding(next);
         },
+        boxGone,
         /* the page closes only once the PC has removed the guide: a failure stays where it was seen */
         remove: async id => {
             const removed = await api.remove(id);

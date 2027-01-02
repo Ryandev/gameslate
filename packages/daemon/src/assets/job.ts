@@ -397,10 +397,11 @@ function failUnjoinedNavs(run: Run, assets: readonly AssetDescriptor[], written:
 }
 
 /* Whether the run lists exactly what it built. Without recorded entries (first run, or older
- * stamps) a failed asset's earlier listing isn't known, and a partial source builds only some of
- * the game's assets: both add to the earlier index rather than replace it. */
+ * stamps) a failed asset's earlier listing isn't known, a partial source builds only some of the
+ * game's assets, and a run with a failed part may have read the wrong files and listed too little
+ * (ASSETS-78): each adds to the earlier index rather than replace it. */
 function replacesIndex(run: Run): boolean {
-    return !run.result.cancelled && run.stamps.knowIndex && !run.job.partial;
+    return runOutcome(run.result) === 'done' && run.stamps.knowIndex && !run.job.partial;
 }
 
 /* A partial run adds to the maps earlier ones left, so it replaces none of them; but a retry that

@@ -1,8 +1,11 @@
 import { act } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import type { Guide } from './guides.js';
-import { useGuideTabs } from './useGuideTabs.js';
+
+/* an add that loads the page leaves its guide's id in sessionStorage for the next mount to find */
+vi.mock('../connection/reload-document.js', () => ({ reloadDocument: () => {} }));
+const { useGuideTabs } = await import('./useGuideTabs.js');
 
 const IGN: Guide = {
     id: 'g1',
@@ -14,6 +17,7 @@ const IGN: Guide = {
 const json = (body: unknown, status = 200) =>
     Promise.resolve(new Response(JSON.stringify(body), { status }));
 const flush = () => act(() => new Promise<void>(r => setTimeout(r, 0)));
+beforeEach(() => sessionStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe('useGuideTabs', () => {
@@ -78,5 +82,55 @@ describe('useGuideTabs', () => {
         act(() => h.result.current.setAdding(true));
         expect(h.result.current.addError).toBeNull();
         expect(h.result.current.adding).toBe(true);
+    });
+
+    /** A PC that answers a save when `answer()` is called; the add is sent from an open box. */
+    async function askingSite(game: { id: string | null }) {
+        let release: () => void = () => {};
+        const asking = new Promise<void>(resolve => (release = resolve));
+        vi.stubGlobal('fetch', (_u: string, init?: RequestInit) => {
+            if (init?.method !== 'POST') return json({ guides: { oot: [] }, frameOrigins: [] });
+            return asking.then(() =>
+                json({ guide: IGN, guides: { oot: [IGN] }, frameOrigins: ['https://www.ign.com'] }),
+            );
+        });
+        const hook = renderHook(() => useGuideTabs(game.id, 0, ''));
+        await flush();
+        act(() => hook.result.current.setAdding(true));
+        let sent: Promise<boolean> = Promise.resolve(false);
+        act(() => {
+            sent = hook.result.current.add('https://www.ign.com/g', '');
+        });
+        const answer = async () => {
+            await act(async () => {
+                release();
+                await sent;
+            });
+            return sent;
+        };
+        return { hook, answer };
+    }
+
+    it('GUIDES-20: an add answered after the game changed or stopped only lists the guide', async () => {
+        const game: { id: string | null } = { id: 'oot' };
+        const pc = await askingSite(game);
+        game.id = null;
+        pc.hook.rerender();
+        expect(await pc.answer()).toBe(false);
+        expect(pc.hook.result.current.openId).toBeNull();
+    });
+
+    it('GUIDES-20: an add whose box has gone from the screen only lists the guide', async () => {
+        const pc = await askingSite({ id: 'oot' });
+        act(() => pc.hook.result.current.boxGone());
+        expect(await pc.answer()).toBe(false);
+        expect(pc.hook.result.current.openId).toBeNull();
+    });
+
+    it('GUIDES-20: "+" pressed again behind the open box is no new box: the add still closes it', async () => {
+        const pc = await askingSite({ id: 'oot' });
+        act(() => pc.hook.result.current.setAdding(true));
+        expect(await pc.answer()).toBe(true);
+        expect(pc.hook.result.current.openId).toBe('g1');
     });
 });

@@ -256,6 +256,7 @@ interface AssetExtractor {
   (its asset failed or isn't listed, or the run was cancelled), the held asset fails, keeping its
   last good build listed, and the next run rebuilds it.
   Any failed asset fails the run: `extract-assets` exits 1 and the cog says Failed.
+  Such a run drops nothing an earlier one built, listed or not; the next clean one does (ASSETS-78).
 - **On demand, optionally.** The core can build an asset the first time the UI needs it, so
   extraction is a convenience rather than a required step.
 - **The instance lives for the whole run.** A plugin can parse an archive directory once in

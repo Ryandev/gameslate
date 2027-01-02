@@ -87,6 +87,7 @@ const fail = reason => ({ passed: false, reason });
  * - `secretScan(range)`: `tools/secret-check.sh range <range>` here; `{ status, why }`;
  * - `guard(runId)`: starts what tells the PC to stop that run should this process be stopped, and
  *   returns `{ done() }`, called once the run has ended (REMOTE-17);
+ * - `pause(ms)`: waits here, blocking, between two asks for a record;
  * - `runId`: 16 hex digits; `log(line)`; `fallback`: the local check, for an unreachable PC.
  */
 export function remoteCheck(deps) {
@@ -186,9 +187,27 @@ export function stoppedReason(deps) {
     return ended === 'silence' ? SILENCE_ENDED_REASON : undefined;
 }
 
+/** How often the PC is asked for a finished run's record when the connection itself fails (REMOTE-46). */
+const RECORD_ASKS = 4;
+const RECORD_PAUSE_MS = 15_000;
+
+/* the record of a run that ended: only a dropped connection is asked again, never an answer */
+function askedRecord(deps) {
+    const ask = () => deps.ssh(['result', deps.runId], { stream: false });
+    let result = ask();
+    for (let asked = 1; asked < RECORD_ASKS && result.status === SSH_FAILED; asked += 1) {
+        deps.log(
+            "check-and-commit: the connection dropped before the PC's record came: asking again",
+        );
+        deps.pause(RECORD_PAUSE_MS);
+        result = ask();
+    }
+    return result;
+}
+
 /* the runner's own record must say this tree passed: an exit 0 alone could be ssh's, not the check's */
 function confirmed(deps, tree) {
-    const result = deps.ssh(['result', deps.runId], { stream: false });
+    const result = askedRecord(deps);
     let record;
     try {
         record = JSON.parse(result.stdout);
@@ -323,6 +342,7 @@ export function remoteCheckFromEnv(
         repo,
         runId: randomBytes(8).toString('hex'),
         log,
+        pause: ms => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
         fallback,
     });
 }
