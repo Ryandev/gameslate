@@ -349,6 +349,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
             'import { z } from "zod";',
             'import { readFileSync } from "node:fs";',
             'import other from "some-package";',
+            'import { record } from "some-log";',
             'import { own, OtherSchema } from "./own.js";',
             'import { Plain as Aliased } from "./own.js";',
             'export const list = [];',
@@ -380,6 +381,9 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
             'export const Copy = Schema;',
             'export const Copied = Copy.optional();',
             'export const ViaAlias = Aliased.optional();',
+            'export const logged = record("loaded");',
+            'export const parts = [z.number()];',
+            'export const grown = parts.push(z.number());',
             '',
         ].join('\n');
         const result = script.annotatePure(source);
@@ -390,6 +394,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
             'FromBuilder',
             'Derived',
             'Copied',
+            'parts',
         ]);
         expect(result.skipped).toEqual([
             { name: 'pushed', why: 'not a schema call: list' },
@@ -407,6 +412,8 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
             { name: 'NewInArgs', why: 'new' },
             { name: 'Own', why: 'not a schema call: own' },
             { name: 'ViaAlias', why: 'not a schema call: Aliased' },
+            { name: 'logged', why: 'not a schema call: record' },
+            { name: 'grown', why: 'not a schema call: parts' },
         ]);
         const kept = result.output.split('\n').filter(line => !line.includes('@__PURE__'));
         /* statements that are calls, and every initialiser skipped, come out as they went in */
@@ -416,6 +423,8 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         expect(result.output).toContain('export const pushed = list.push("y");');
         expect(result.output).toContain('export const Later = () => z.string();');
         expect(result.output).toContain('export const Copy = Schema;');
+        expect(result.output).toContain('export const logged = record("loaded");');
+        expect(result.output).toContain('export const grown = parts.push(z.number());');
         expect(result.output).toContain(
             'export const Schema = /* @__PURE__ */ (() => (z.string().min(1)))();',
         );

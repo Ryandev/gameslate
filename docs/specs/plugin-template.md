@@ -159,7 +159,8 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   PackConditionSchema, CatalogueSchema, GameManifestSchema and PluginVersionSchema, with the refinements among the failures.
 - **TEMPLATE-41** The step is idempotent (a second run changes nothing). It marks only a top-level initialiser whose calls are
   zod's, this package's own or a built-in's. It leaves alone, and reports, one with a `new`, an `await`, a call made at once
-  (an IIFE), or a call on a name imported from another package or from `node:`; an initialiser that holds no call; and a file
+  (an IIFE), or a call on a name imported from another package or from `node:` (whatever the name, even one a builder of this
+  package is also called); a call on a list (`parts.push(z.number())`); an initialiser that holds no call; and a file
   the package lists in `sideEffects`. A call inside a function is not judged: it runs later.
 - **TEMPLATE-42** A plugin built with `buildPlugin` from the sdk's published `lib/` (not its `src/`) is the same plugin with the
   step and without it: the same built manifest but for the hash of its code, and a `live.js` that holds no zod when the plugin

@@ -5,6 +5,9 @@
  *
  * What it marks: a top-level const, let or var whose initialiser holds a call (or is an object or array written out
  * around calls) and where each call that runs at load is zod's, this package's own, or a built-in's (Object).
+ * This package's own is a schema builder listed here, or a name made or imported from a file of the package; a name
+ * of another package is never one, even when it is called like a builder, and a list written out is not a name a
+ * chain may start from.
  * What it leaves alone, and says why in `skipped`: a `new`, an `await`, a call made at once (an IIFE), and a call on a
  * name imported from `node:` or another package, whose effects are not known here. A file the package lists in
  * `sideEffects` is not touched. A second run changes nothing: what the first wrote is an IIFE, which is skipped. */
@@ -94,6 +97,8 @@ export const SCHEMA_BUILDERS = new Set([
 function mayStartChain(root, origins, own) {
     const imported = origins.get(root);
     if (imported?.origin === 'zod') return true;
+    /* a name from another package is not ours, whatever it is called: `import { record } from 'some-log'` */
+    if (imported?.origin === 'foreign') return false;
     if (SCHEMA_BUILDERS.has(root) || own.has(root)) return true;
     if (imported?.origin !== 'package') return false;
     return (
@@ -155,7 +160,8 @@ export function annotatePure(source, fileName = 'file.js') {
                 { position: start, text: WRAP_OPEN },
                 { position: initialiser.end, text: WRAP_CLOSE },
             );
-            own.add(name);
+            /* a list is not a schema: `parts.push(z.number())` is an effect, not a chain */
+            if (!ts.isArrayLiteralExpression(initialiser)) own.add(name);
             marked.push({
                 name,
                 root: ts.isCallExpression(initialiser)
