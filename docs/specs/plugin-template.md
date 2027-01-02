@@ -146,3 +146,10 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   letters are. In a plugin by game it names the game whose file it is, and says that the others aren't touched (#1249).
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.
+- **TEMPLATE-49** The template's `plugin/sandbox-globals.test.ts` also fails, naming the file, on `Intl` or a call of `toLocaleString`,
+  `toLocaleDateString` or `toLocaleTimeString` in code the entry points reach: the sandbox has no `Intl`, so on Node they work and there they
+  leave a number without its comma. Comments are left out, and a test holds the pattern against what it is meant to find and what it is not.
+  _(the lead session, 2027-01-02: Pikmin 2, found only by a picture of the page)_
+- **TEMPLATE-50** The template's `plugin/live.test.ts` asserts that a pack with items sends `inventory` in the state its reader gives (an
+  empty list for a game that holds nothing): without it the Inventory page says "The game isn't reporting its items right now." for good.
+  _(Secret of Mana, 2027-01-02)_

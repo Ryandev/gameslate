@@ -244,10 +244,35 @@ describe('remoteCheck', () => {
         const { calls, deps, local, logs } = laptop({ 'ssh prepare': { status: SSH_FAILED } });
         expect(remoteCheck(deps)(target)).toEqual({ passed: true });
         expect(local).toEqual(['a.ts']);
-        expect(calls).toEqual(['ssh prepare x']);
+        expect(calls).toEqual(['ssh prepare x', 'ssh prepare x', 'ssh prepare x']);
         expect(logs.join('\n')).toContain(
-            'ssh to the gaming PC failed (255, above): checking here instead',
+            'ssh to the gaming PC failed (255, above) on all 3 tries: checking here instead',
         );
+    });
+
+    it('REMOTE-47: one failed ssh at the start is asked again, 5 s later, and the check goes on at the PC', () => {
+        const { calls, deps, events, local, logs } = laptop();
+        const ssh = deps.ssh.bind(deps);
+        let drops = 1;
+        deps.ssh = (args, options) => {
+            if (args[0] !== 'prepare' || drops === 0) return ssh(args, options);
+            drops -= 1;
+            return { status: SSH_FAILED, stdout: '', why: 'exit 255' };
+        };
+        expect(remoteCheck(deps)(target)).toEqual({ passed: true });
+        expect(local).toEqual([]);
+        expect(events.filter(event => event.startsWith('pause'))).toEqual(['pause 5000']);
+        expect(calls.filter(call => call.startsWith('ssh prepare'))).toEqual(['ssh prepare x']);
+        expect(logs.join('\n')).toContain(
+            'ssh to the gaming PC failed (255, above): trying again in 5 s (try 2 of 3)',
+        );
+    });
+
+    it('REMOTE-47: a runner that answers at once is asked once, and one that is not set up is never asked again', () => {
+        const { calls, deps, events } = laptop({ 'ssh prepare': { status: 127, stdout: ' ' } });
+        remoteCheck(deps)(target);
+        expect(calls).toEqual(['ssh prepare x']);
+        expect(events.filter(event => event.startsWith('pause'))).toEqual([]);
     });
 
     it("REMOTE-03: refuses, without checking here, when the PC answers but its runner isn't set up", () => {
@@ -305,7 +330,8 @@ describe('stopping a run (REMOTE-17)', () => {
     it('REMOTE-17: starts no watchdog when nothing is sent to the PC', () => {
         const { deps, events } = laptop({ 'ssh prepare': { status: SSH_FAILED } });
         remoteCheck(deps)(target);
-        expect(events).toEqual([]);
+        /* the asks for the runner pause between tries; nothing else happens, and no watchdog starts */
+        expect(events).toEqual(['pause 5000', 'pause 5000']);
     });
 
     it('REMOTE-17: the real watchdog is its own detached process, given the PC and run, and told done once', () => {

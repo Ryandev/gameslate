@@ -141,6 +141,9 @@ yarn verify --remote             # verify's check and demo on the PC; audit, bui
 yarn release-plugins --remote …  # the demo on the pins and the pin commit's check on the PC
 ```
 
+The check half of `yarn verify --remote` is `tools/check-remote.mjs`: it sends HEAD's own tree to the PC, and runs
+`yarn check` here instead, saying so, when the checkout has any change or new file HEAD lacks.
+
 `MABEL_CHECK_REMOTE=1` does the same for `yarn ui:demo`. A demo over some games
 (`MABEL_DEMO_GAMES`) or approving screenshots (`MABEL_APPROVE_BASELINES`) runs here, and
 says so; so does one whose PC can't be reached.

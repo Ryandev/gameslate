@@ -446,6 +446,13 @@ export default tseslint.config(
         },
     },
     {
+        /* `Math.min` or `Math.max` handed bare to `reduce` or `map` gives NaN (STRICT-02): at zero
+         * everywhere, so an error (lint-caps.md) */
+        files: ['**/*.{ts,tsx,mjs,mts,js}'],
+        plugins: { mabel },
+        rules: { 'mabel/no-bare-min-max': 'error' },
+    },
+    {
         /* A dropped result (#235 part 6): needs type information, so only the typed .ts files.
          * A capped warning until every area is at zero (lint-caps.md). */
         files: ['**/*.ts', '**/*.tsx'],

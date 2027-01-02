@@ -278,3 +278,8 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   asks again, four times in all, 15 s apart. Only the record makes a pass: none, or one that says
   anything else, commits nothing, and an answer is never asked for twice. _(2027-01-02: two passed checks
   were thrown away in one night, each on one dropped connection)_
+- **REMOTE-47** A failed ssh (255) to the PC at the start is not the end of the remote check: the laptop asks
+  `prepare` again, 5 s apart, up to three asks in all, and says each try in its log ("trying again in 5 s
+  (try 2 of 3)"). Only when all three fail does the check go to this laptop's own queue, and the last line
+  says "on all 3 tries". A PC that answers, whatever it answers, is asked once. _(2027-01-02: a check was sent
+  to the laptop's queue for one dropped ssh)_

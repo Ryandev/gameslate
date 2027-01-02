@@ -5,6 +5,7 @@
  */
 import ts from 'typescript';
 import { spreadProblems } from '../packages/sdk/build/spread-limit.mjs';
+import { noBareMinMax } from './eslint-rule-no-bare-min-max.mjs';
 
 /**
  * `throw new Error(message)` with the message alone: `guard` can't carry a `{ cause }` (or any
@@ -465,5 +466,6 @@ export default {
         'no-spread-call': noSpreadCall,
         'no-debug-module': noDebugModule,
         'short-name': shortName,
+        'no-bare-min-max': noBareMinMax,
     },
 };

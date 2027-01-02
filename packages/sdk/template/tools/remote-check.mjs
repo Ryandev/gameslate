@@ -78,6 +78,24 @@ export function repoName(originUrl, topLevel) {
 
 const fail = reason => ({ passed: false, reason });
 
+/* a first ssh that fails may be one dropped packet: the check asks up to twice more, 5 s apart, before it
+ * goes to this laptop's own queue (REMOTE-47) */
+export const PREPARE_TRIES = 3;
+export const PREPARE_PAUSE_MS = 5000;
+
+/* `prepare` on the PC, asked again while ssh itself fails; the last answer, and the log says each try */
+function prepareRunner(deps) {
+    let ready = deps.ssh(['prepare', deps.repo], { stream: false });
+    for (let tried = 1; ready.status === SSH_FAILED && tried < PREPARE_TRIES; tried++) {
+        deps.log(
+            `check-and-commit: ssh to the gaming PC failed (255, above): trying again in ${PREPARE_PAUSE_MS / 1000} s (try ${tried + 1} of ${PREPARE_TRIES})`,
+        );
+        deps.pause(PREPARE_PAUSE_MS);
+        ready = deps.ssh(['prepare', deps.repo], { stream: false });
+    }
+    return ready;
+}
+
 /**
  * A check (check-and-commit's shape) that runs on the PC. `deps`:
  * - `ssh(args, { stream })`: runs the runner with `args` on the PC; `{ status, stdout }`,
@@ -87,7 +105,7 @@ const fail = reason => ({ passed: false, reason });
  * - `secretScan(range)`: `tools/secret-check.sh range <range>` here; `{ status, why }`;
  * - `guard(runId)`: starts what tells the PC to stop that run should this process be stopped, and
  *   returns `{ done() }`, called once the run has ended (REMOTE-17);
- * - `pause(ms)`: waits here, blocking, between two asks for a record;
+ * - `pause(ms)`: waits here, blocking, between two asks for a record, or for the runner;
  * - `runId`: 16 hex digits; `log(line)`; `fallback`: the local check, for an unreachable PC.
  */
 export function remoteCheck(deps) {
@@ -101,10 +119,10 @@ export function remoteCheck(deps) {
         const unsafe = args.find(a => !SHELL_SAFE.test(a));
         if (unsafe !== undefined)
             return fail(`won't send ${JSON.stringify(unsafe)} to the PC's shell`);
-        const ready = deps.ssh(['prepare', deps.repo], { stream: false });
+        const ready = prepareRunner(deps);
         if (ready.status === SSH_FAILED) {
             deps.log(
-                'check-and-commit: ssh to the gaming PC failed (255, above): checking here instead',
+                `check-and-commit: ssh to the gaming PC failed (255, above) on all ${PREPARE_TRIES} tries: checking here instead`,
             );
             return deps.fallback({ paths });
         }
