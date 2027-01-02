@@ -83,6 +83,10 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   in both engines, and that it covers no word of the line it stands in; the games-list link stands alone in its line and
   uses the outside ring, so that check judges nothing there, and the run fails if the bar's button was not measured;
   each of the page's questions is opened in turn, so its step buttons, Copy and the two under "Still stuck?" are measured too).
+  A question in Settings → Help draws its ring inside its own row too (#1683): the card round the questions clips what is
+  drawn outside it, and an outside ring was cut off at the card's sides. `SettingsRing.test.tsx` holds that the rule is the
+  inside ring, and `tools/ui-check-help-ring.mjs` measures, in both engines on a phone and an iPad, that the ring's painted
+  box (outline and band) lies inside the card's clip on all four sides, for each question reached by the keyboard.
   Nothing needs a pointer, and touch and mouse go on working as they do. Held by:
   `packages/web/src/panels/SettingsPad.test.tsx` (through Settings itself: the arrow keys move the
   focus down and up the page and stop at its ends, with nothing focused an arrow takes the first
