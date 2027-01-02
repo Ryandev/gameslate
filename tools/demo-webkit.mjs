@@ -7,9 +7,17 @@
  * connection (`exposeNetwork`), never the laptop's network.
  */
 import net from 'node:net';
+import { OWN_SIGNALS } from './stop-on-signals.mjs';
 
 export const WEBKIT_SOCKET_ENV = 'MABEL_DEMO_WEBKIT_SOCKET';
 export const WEBKIT_PATH_ENV = 'MABEL_DEMO_WEBKIT_PATH';
+
+/** `engine` with `launch` given none of Playwright's own signal handlers (DEMO-91): with them, Ctrl-C ends the tool
+ * before its own handler has stopped the daemon and removed its folder. */
+export const withoutOwnSignals = engine => ({
+    launch: options => engine.launch({ ...options, ...OWN_SIGNALS }),
+    connect: (...asked) => engine.connect(...asked),
+});
 
 /** A loopback port that carries each connection to unix socket `socketPath`; `{ port, close }`. */
 export async function relayToSocket(socketPath) {

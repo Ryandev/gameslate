@@ -20,7 +20,7 @@
  * Screenshots land in `.harness/demo-*.png`.
  */
 
-import { launchWebkit } from './demo-webkit.mjs';
+import { launchWebkit, withoutOwnSignals } from './demo-webkit.mjs';
 import { closeRouted } from './close-routed.mjs';
 import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
 import { checkDoomPinTags } from './ui-check-doom-pins.mjs';
@@ -41,7 +41,8 @@ import { checkPinPopover } from './ui-check-pin-card.mjs';
 import { checkLabelCollisions, checkPinAnchors, placeNamesUnreached } from './ui-check-pins.mjs';
 import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
-import { portPicker, startDemo, stopDemo } from './demo-daemon.mjs';
+import { portPicker } from './demo-daemon.mjs';
+import { partMaker } from './demo-part.mjs';
 import { checkGameQuits } from './ui-check-no-game.mjs';
 import { checkScreens, checkShellScreens } from './ui-check-screens.mjs';
 import { standaloneFailures } from './ui-check-standalone.mjs';
@@ -85,6 +86,7 @@ import { progressHere, watchWebkit } from './demo-progress.mjs';
 import { reach, reachedBy } from './demo-reach.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { watchPage } from './demo-page-errors.mjs';
+import { stopOnSignals } from './stop-on-signals.mjs';
 import { gameParts, openedLines, pluginsToOpen, TWICE } from './ui-check-every-game.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
 import { checkNoGuide } from './ui-check-missions-no-guide.mjs';
@@ -379,31 +381,24 @@ const games = (
  * install fails there, naming the fix, rather than skipping */
 const launch = async engine =>
     showingEverything(
-        /* DEMO-82 */
-        watchLinks(await (engine === webkit ? launchWebkit(engine) : engine.launch()), where =>
-            expect('links', false, `DEMO-82: a link in the browser's own colour: ${where}`),
+        /* DEMO-82; with none of Playwright's own signal handlers, so that Ctrl-C reaches ours first (DEMO-91) */
+        watchLinks(
+            await (engine === webkit
+                ? launchWebkit(withoutOwnSignals(engine))
+                : withoutOwnSignals(engine).launch()),
+            where =>
+                expect('links', false, `DEMO-82: a link in the browser's own colour: ${where}`),
         ),
         games,
     );
+/* killed: each session and daemon the run started is stopped, and the record closed first (DEMO-86, DEMO-90, DEMO-92) */
+const signals = stopOnSignals();
 const safari = await launch(webkit);
 const webkitUse = watchWebkit(safari.raw);
 
 const nextPort = portPicker();
 /* A part of the run (demo-parts.mjs): `check` with a demo of `game` and a Chromium of its own. */
-const part = (name, game, check) => ({
-    name,
-    run: async () => {
-        const browser = await launch(chromium);
-        try {
-            const port = await nextPort();
-            const demo = await startDemo(game, port);
-            const where = { game, port, url: `http://localhost:${port}/`, expect, outDir: OUT_DIR };
-            await check(browser, demo, where).finally(() => stopDemo(demo, port));
-        } finally {
-            await browser.close();
-        }
-    },
-});
+const part = partMaker({ launch, chromium, nextPort, signals, expect, outDir: OUT_DIR });
 
 async function checkGamePart(browser, demo, where) {
     /* before checkGame, which ends by quitting the game */
@@ -432,14 +427,15 @@ async function checkShellPart(browser, demo, at) {
 }
 
 /* the run's own plugins' games (#1552); a run over some games is asked about those alone */
+const every = { root: ROOT, launch, chromium, safari: safari.raw, nextPort, expect, signals };
 const toOpen = process.env.MABEL_DEMO_GAMES ? [] : pluginsToOpen(ROOT);
 const everyPart = [
     part(SHELL_PART, games[0], checkShellPart),
     ...games.map(game => part(game, game, checkGamePart)),
-    ...gameParts(toOpen, { root: ROOT, launch, chromium, safari: safari.raw, nextPort, expect }),
+    ...gameParts(toOpen, every),
 ];
 /* on the PC, what a run that the connection cuts off leaves to the next (REMOTE-36); nothing here */
-const progress = progressHere(ROOT, everyPart, webkitUse);
+const progress = progressHere(ROOT, everyPart, webkitUse, signals);
 const parts = everyPart.filter(p => !progress.kept.includes(p.name)).map(progress.part);
 const atOnce = partsAtOnce();
 console.log(`ui:demo: ${parts.length} parts, ${atOnce} at once`);

@@ -77,11 +77,17 @@ function lastWords(stream) {
 /** The demo of `game` on `port`, once the session says its own daemon is up: whoever else answers
  * on that port is never taken for it, and a session that ends first is a failure at once, with the
  * last it wrote to its error output. */
-export async function startDemo(game, port, session = SESSION) {
+export async function startDemo(game, port, session = SESSION, { onSpawn } = {}) {
     const child = spawn(process.execPath, [session, game], {
         env: { ...process.env, MABEL_PORT: String(port) },
         stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     });
+    /* `onSpawn(stop, force)` the moment the session is spawned: `stop` ends it as `stopDemo` does (the session stops its
+     * daemon and removes its home on SIGTERM, DEMO-87), `force` kills it by its handle (DEMO-89, DEMO-90) */
+    onSpawn?.(
+        () => stopDemo(child, port),
+        () => void child.kill('SIGKILL'),
+    );
     const said = lastWords(child.stderr);
     let limit;
     try {

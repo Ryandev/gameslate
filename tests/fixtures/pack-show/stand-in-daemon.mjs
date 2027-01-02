@@ -9,6 +9,8 @@ fs.writeFileSync(
     process.env.STAND_IN_NOTE,
     JSON.stringify({ pid: process.pid, env: process.env }),
 );
+/* a daemon that will not stop: a test of a second signal (DEMO-89) */
+if (process.env.STAND_IN_DEAF) process.on('SIGTERM', () => {});
 net.createServer(socket => socket.on('error', () => {})).listen(process.env.MABEL_SOCK);
 http
     .createServer((_request, response) => {

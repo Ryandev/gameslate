@@ -57,5 +57,6 @@ export function progressHere(
     root: string,
     parts: readonly DemoPart[],
     webkit: WebkitUse,
+    signals?: { first(fn: () => void): void },
 ): DemoProgress;
 export function writeProgress(root: string, text: string): void;

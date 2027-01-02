@@ -160,6 +160,13 @@ describe('measuredEnv', () => {
     };
     const env = measuredEnv(callers, '/tmp/m', { MABEL_PORT: '1' });
 
+    it('DEMO-95: drops every GIT_* of the caller, as the MABEL_* and XDG_*', () => {
+        const hook = { ...callers, GIT_DIR: '/repo/.git', GIT_INDEX_FILE: '/repo/.git/index' };
+        const made = measuredEnv(hook, '/tmp/m', { MABEL_PORT: '1' });
+        expect(Object.keys(made).filter(key => key.startsWith('GIT_'))).toEqual([]);
+        expect(made.PATH).toBe('/usr/bin');
+    });
+
     it('puts every folder the daemon uses under the temporary home, whatever the caller set', () => {
         for (const key of [
             'HOME',

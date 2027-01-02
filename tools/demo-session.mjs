@@ -33,6 +33,7 @@ import {
 import { doomFrame } from './demo-frame-doom.mjs';
 import { wwFrame } from './demo-frame-wind-waker.mjs';
 import { SOH_FLAG_SETS } from './demo-save-soh.mjs';
+import { stopOnSignals } from './stop-on-signals.mjs';
 
 /* SIGUSR2 holds the demo at one moment (HOLD_T: in the Water Temple the arrow stands clear of
  * every pin, so no label hides behind it) until the next SIGUSR2, so the approved
@@ -52,7 +53,11 @@ const gameArg = (
 ).toLowerCase();
 const onceCheck = process.argv.includes('--smoke');
 
+/* killed at any point after this line: the temporary home goes, and the code is the shell's for the signal, never
+ * 0 (DEMO-87); the signal's handlers are in place before the first folder is made (DEMO-94) */
+const signals = stopOnSignals();
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-demo-'));
+signals.add(() => fs.rmSync(tmpHome, { recursive: true, force: true }));
 const sockPath = path.join(tmpHome, 'mabel.sock');
 /* Maps come from the player's own files (local assets), which the demo has none of: it installs
  * stand-ins for the games that have them (demo-games.mjs). */
@@ -98,13 +103,10 @@ const cleanup = () => {
         /* Best effort: a leftover temp dir is harmless. */
     }
 };
-process.on('SIGINT', () => {
-    cleanup();
-    process.exit(0);
-});
-process.on('SIGTERM', () => {
-    cleanup();
-    process.exit(0);
+/* and from the spawn on, the daemon too; a second signal kills it by its handle (DEMO-89) */
+signals.add(cleanup, () => {
+    daemon.kill('SIGKILL');
+    fs.rmSync(tmpHome, { recursive: true, force: true });
 });
 
 /* Room for a loaded machine: the daemon opens every plugin before it listens, 9 s of a 12 s start

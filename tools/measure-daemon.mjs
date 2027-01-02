@@ -31,6 +31,7 @@ import {
     parseSmapsRollup,
     summaryTable,
 } from './measure-daemon-lib.mjs';
+import { stopOnSignals } from './stop-on-signals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROBE = path.join(ROOT, 'tools/measure-daemon-probe.mjs');
@@ -143,10 +144,12 @@ async function waitUp(port, child) {
 
 /* `--each-plugin`: a run of its own (start-up sample, then the packs) for each built plugin alone,
  * one after the other, printing only the plugin line and the two rows: what each costs */
-function eachPlugin(bundle, nodeArgs) {
+async function eachPlugin(bundle, nodeArgs, signals) {
     const built = path.join(ROOT, 'dist/plugins');
     for (const id of fs.readdirSync(built).sort()) {
-        const r = spawnSync(
+        /* a run not yet started when the signal came is never started (DEMO-93) */
+        if (signals.isStopping) return;
+        const run = spawn(
             process.execPath,
             [
                 fileURLToPath(import.meta.url),
@@ -164,8 +167,9 @@ function eachPlugin(bundle, nodeArgs) {
                 '--node-args',
                 nodeArgs.join(' '),
             ],
-            { encoding: 'utf8' },
+            { stdio: ['ignore', 'pipe', 'pipe'] },
         );
+        const r = await finished(run, signals);
         if (r.status !== 0) throw new Error(`the run for ${id} failed: ${r.stderr}`);
         for (const line of r.stdout.split('\n'))
             if (/^plugins|^\| (start|idle|after)/.test(line)) console.log(line);
@@ -194,10 +198,47 @@ function report({ opts, ids, games, samples, errors }) {
         });
 }
 
+/* `--each-plugin` with the signals' handlers taken off at its end */
+async function eachPluginThenRemove(opts, signals) {
+    try {
+        await eachPlugin(opts.bundle, opts.nodeArgs, signals);
+    } finally {
+        signals.remove();
+    }
+}
+
+/* one run of `--each-plugin` to its end: what it printed and its status, registered with `signals` while it runs (its own
+ * handlers stop its daemon on SIGTERM, DEMO-88), so a tool killed in the middle stops it and waits (DEMO-93) */
+async function finished(run, signals) {
+    let stdout = '';
+    let stderr = '';
+    run.stdout.on('data', text => (stdout += text));
+    run.stderr.on('data', text => (stderr += text));
+    const ended = new Promise(resolve => run.once('exit', status => resolve(status)));
+    const drop = signals.add(
+        () => stopped(run),
+        () => void run.kill('SIGKILL'),
+    );
+    const status = await ended;
+    drop();
+    return { status, stdout, stderr };
+}
+
+/* SIGTERM to the child this tool started, and the wait for it to end; nothing when it already has */
+async function stopped(child) {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    const ended = new Promise(resolve => child.once('exit', resolve));
+    child.kill('SIGTERM');
+    await ended;
+}
+
 async function main() {
     const opts = options(process.argv.slice(2));
-    if (opts.each) return eachPlugin(opts.bundle, opts.nodeArgs);
+    /* killed, it stops the daemon it started and removes its folder, and ends with the shell's code (DEMO-88) */
+    const signals = stopOnSignals();
+    if (opts.each) return eachPluginThenRemove(opts, signals);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-measure-'));
+    signals.add(() => fs.rmSync(home, { recursive: true, force: true }));
     const config = path.join(home, '.config/mabel');
     fs.mkdirSync(config, { recursive: true, mode: 0o700 });
     const { dir, ids, games } = pluginsFolder(home, opts.plugins);
@@ -216,6 +257,8 @@ async function main() {
             stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
         },
     );
+    const stopChild = () => stopped(child);
+    signals.add(stopChild);
     let errors = '';
     child.stderr.on('data', text => (errors = (errors + text).slice(-4000)));
     const samples = [];
@@ -261,11 +304,9 @@ async function main() {
             }
         }
     } finally {
-        if (child.exitCode === null) {
-            child.kill('SIGTERM');
-            await new Promise(resolve => child.once('exit', resolve));
-        }
+        await stopChild();
         fs.rmSync(home, { recursive: true, force: true });
+        signals.remove();
     }
     report({ opts, ids, games, samples, errors });
 }

@@ -172,8 +172,8 @@ export function openDaemonEnv({ callers, home, port, socket, plugins, localAsset
  * `root`'s `dist/plugins/<plugin>`, `localAssetsDir` the folder of the games' maps it reads, and `homeDir` a
  * folder of the caller's (new or empty, left in place at the end) in place of a temporary one.
  * `refuseLinks` ends the start, before any folder is made, when `pluginDir` holds a link or is one (PACKSHOW-21);
- * the demo leaves it off, as its own fixtures are the repo's. `onStarting(stop)` is called the moment the
- * daemon is spawned, with what stops it, so a tool killed while it is still starting can stop it (PACKSHOW-22). */
+ * the demo leaves it off, as its own fixtures are the repo's. `onStarting(stop, force)` is called the moment the
+ * daemon is spawned, with what stops it and what kills it at once, so a tool killed while it is still starting can stop it (PACKSHOW-22). */
 export async function startOpenDaemon({
     root,
     plugin,
@@ -218,7 +218,12 @@ export async function startOpenDaemon({
         if (daemon.exitCode === null && daemon.signalCode === null) await ended;
         if (homeDir === undefined) fs.rmSync(home, { recursive: true, force: true });
     };
-    onStarting?.(stopDaemon);
+    /* a second signal ends the daemon by its handle, and its folder goes too (DEMO-89) */
+    const killDaemon = () => {
+        daemon.kill('SIGKILL');
+        if (homeDir === undefined) fs.rmSync(home, { recursive: true, force: true });
+    };
+    onStarting?.(stopDaemon, killDaemon);
     let wrapper;
     try {
         await untilUp({ daemon, url, socket, log: () => said });
