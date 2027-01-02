@@ -76,6 +76,9 @@ const FINE: Record<string, unknown> = {
         assets: [{ name: 'Mabel-2.6.0-Setup.exe', state: 'uploaded' }],
     }),
     [`${MABEL}/contents/packages/sdk/package.json?ref=refs/tags/v2.6.0`]: { version: '0.60.0' },
+    [`${MABEL}/contents/packages/daemon/src/attach/windows-programs.json?ref=refs/tags/v2.6.0`]: [
+        { buildId: 'b-win' },
+    ],
     [MADE]: { plugins: { snes: '1.1.0', ps1: '1.1.0' } },
     ...Object.fromEntries(
         PINS.flatMap(({ id }) => [

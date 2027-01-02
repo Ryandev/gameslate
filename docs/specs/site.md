@@ -396,6 +396,18 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   front page with "Get Mabel" open (with scripts off, to its button), `/games` to the list of games, `/help` to the three
   steps that set Mabel up, and `/discord` to the Discord invite. Each is a file of the site with the same link to press.
   _(the lead, 2027-01-01)_
+- **SITE-60** The games listed at a release's tag are read only when they are in the format the site's code reads: a release,
+  plugins with an id and a version, each game with its id and its builds' ids. A game's `features` (`yes`, `partial`, `no`) may
+  be missing, as in an older release's list: that game brings no features, its games are still listed and the build goes on, so
+  the site keeps building from the newest release whatever an older list lacks. Features that are there but not in that shape, or
+  a list that lacks what a page cannot do without (the release, a plugin's id and version, a game's `gameId`, a build's id), or is
+  no object, is not read: `released.mjs` stops, nothing is published and the old site stays (as for a Mabel release that doesn't
+  fit, SITE-52), with one line that names the release and what in the list doesn't fit, never a failure inside the code that
+  reads it. _(#1344, from #1338's review; the lead, 2027-01-02)_
+- **SITE-61** Whether a game is read "through Proton" (SITE-48) is the release's own: the core's list of Windows programs is read from
+  the release's tag, as its games are, and carried in the support data (`windowsBuilds`), so a pin made on `main` after the release
+  changes nothing of it. Support data with no such field (`support.json`, for a pull request's or a local build) uses the checkout's
+  own list. _(#1344)_
 
 SITE-58 and 59 are checked in Chromium and WebKit by `node tools/ui-check-site-short.mjs`.
 SITE-41 to 46 and 48 to 51 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`,
