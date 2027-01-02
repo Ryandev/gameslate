@@ -260,8 +260,11 @@ describe('the lint before a remote check', () => {
     });
 });
 
-/* a file that is on disk where the tests run */
-const FILE = 'tests/new-lint-problems.test.ts';
+/* this very file, as the repo sees it: `tests/` in the core, `plugin/` in a plugin repo */
+const FILE = path
+    .relative(ROOT, fileURLToPath(import.meta.url))
+    .split(path.sep)
+    .join('/');
 
 describe('check-and-commit’s own lint of the named files', () => {
     /* git and yarn made up: a diff against HEAD, ESLint's JSON, and HEAD lacking the files `missing` */
@@ -287,9 +290,7 @@ describe('check-and-commit’s own lint of the named files', () => {
         ]);
         expect(newLintProblems({ paths: [FILE] }, spawn)).toContain(`${FILE}:11  id-length`);
         expect(
-            calls.some(call =>
-                /^git diff .* HEAD -- tests\/new-lint-problems\.test\.ts$/.test(call),
-            ),
+            calls.some(call => call.startsWith('git diff ') && call.endsWith(` HEAD -- ${FILE}`)),
         ).toBe(true);
     });
 
