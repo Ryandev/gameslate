@@ -330,7 +330,7 @@ see if the code were wrong.
 - **After a rename, compare the number of tests run before and after:** a file the pattern no longer matches
   stops running, and nothing fails.
 - **When a field or key is removed, `git grep` its name in the fixtures and recorded states too:** they go on
-  carrying it, and a test that reads it there proves nothing (2027-01-02).
+  carrying it, and a test that reads it there proves nothing: take it out, or record the state again (2027-01-02).
 - **Words built from another part's string are tested with that part's real string,** never one made up for
   the test: a reason that already ended in a full stop got a second one (#942, #1023, 2026-12-29).
 - **After a reload a check waits for the bar to be live, never only for a tab to exist:** until the game streams

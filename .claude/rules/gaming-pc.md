@@ -154,7 +154,8 @@ redirect on GitHub). No plugin repo is another agent's today.
   `~/.local/share/mabel-dev/shortcut-backups/`. It numbers a new entry by how many there are, so once one has been taken out
   each new game overwrites the last one: never remove an entry or set `hidden`, and after a restart read the names in
   Steam's own list, not the file you wrote. Why: on 2026-12-31 five new games were missing from Steam with every file right.
-- **An `ssh` to the PC has a `timeout`**, and nothing run there searches the home folder (2026-12-31).
+- **A one-off command on the PC has its limit there:** `ssh "$MABEL_PC" 'timeout 60 <command>'`, with no `**` in a large folder and nothing that
+  searches the home folder. Why: a search outlived its ssh and ran for 10 hours on a whole core (2027-01-02).
 - "Homefront launched by itself" means a home-automation "launch last game" action (TS2 runs inside
   Homefront's install). It isn't Mabel. Check `journalctl | grep "Accepted publickey"`.
 - **Dolphin GPU hangs on the PC's AMD card.** RetroArch's Dolphin core under OpenGL (`glcore`:

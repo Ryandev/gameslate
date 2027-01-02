@@ -313,8 +313,6 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   its disc tests need. Tell a review lens
   so in its brief, and that it leaves nothing running. Why: on 2026-12-23 a review agent's search
   of `/` for a disc, Windows drives included, outlived the agent and held the laptop's load at 35.
-- **A one-off command on the gaming PC gets `timeout 60`,** and no `**` in a large folder: one search ran
-  there for 10 hours on a whole core (2027-01-02).
 - **Built maps and a run's pictures are kept until the reader of that change has answered:** deleted before,
   they have to be built again to answer a finding (2027-01-02).
 - Stop a process by the PID its own script recorded, never by pattern (`pkill -f`): agents

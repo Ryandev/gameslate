@@ -342,8 +342,6 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   gives it back from a copy a moment after the field returns: read places from the copy until then. In
   Legend of Mana a slot holds the last monster's health while the next battle loads: wait for the
   game's own "set up" word (mabelguide-ps1 CT-12, LOM-12, 2026-12-25).
-- **As the place changes, its new number can come first while the player's old spot stays a second or two.** Look for the number the ground was loaded
-  for, and keep the last place until the two agree (Final Fantasy IX, Chrono Trigger, Super Mario RPG, 2026-12-31).
 - **A record's number is not a person.** Guests are lent a later person's record, or stand in a regular's slot, so the page named somebody
   the player hadn't met. Before naming anyone by where their record is, look for the flag that says who holds it, and test each slot with a guest
   in it: a late save has none (Final Fantasy VIII and IX, 2026-12-30).
@@ -360,7 +358,8 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   party's bytes isn't having been met (Final Fantasy VIII, Breath of Fire IV, 2026-12-31). A party of one proves no order: Mario's HP vanished when a
   fight put the second fighter first. See each list once with two or more in it, out of a fight and in one.
 - **As the place changes, the new number comes before the player's new spot,** for a second or two, and a fight keeps the last field's number wherever
-  it began. Look for the number the scripts or the ground were loaded for (Final Fantasy IX, 2026-12-30).
+  it began. Look for the number the scripts or the ground were loaded for (Final Fantasy IX, 2026-12-30), and keep the last place until the two
+  agree (Chrono Trigger, Super Mario RPG, 2026-12-31).
 - **A bit named "menu" may also be set as a fight begins.** Check a flag's meaning there too, not only with the menu open and shut.
 - **Give every number of what the game is doing a real picture, one from the middle of a load too.** One named "arrival" was a flight between two places, and put the player in the
   Map's corner for some seconds (Spyro 2). A shared save has the same gap: parts named only as an area loads read 0 of 30 on the screen before it (Pikmin, 2026-12-31).
