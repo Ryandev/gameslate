@@ -323,7 +323,7 @@ describe('the release the site offers', () => {
                 [manifestAt('v2.6.0')]: file,
             }).release.then(
                 () => '',
-                (e: Error) => e.message,
+                (error: Error) => error.message,
             );
             expect(said).toMatch(
                 /^the plugins listed at v2\.6\.0 are not in the format this site reads: /,

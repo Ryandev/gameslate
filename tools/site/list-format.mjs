@@ -68,8 +68,11 @@ export function windowsBuildsOf(list, tag) {
 }
 
 /* what is read of a build in the plugins' list the core ships: its id and name, and its kind when it has one */
-const isBuild = b =>
-    isObject(b) && isText(b.id) && isText(b.name) && (b.kind === undefined || isText(b.kind));
+const isBuild = build =>
+    isObject(build) &&
+    isText(build.id) &&
+    isText(build.name) &&
+    (build.kind === undefined || isText(build.kind));
 
 /** The first place in the core's plugins list that isn't in the format read, as `plugins.0.manifest.games.1.builds`. */
 export function problemWithPlugins(file) {
@@ -83,13 +86,13 @@ export function problemWithPlugins(file) {
             !Array.isArray(plugin.manifest.games)
         )
             return at;
-        for (const [g, game] of plugin.manifest.games.entries()) {
-            if (!isObject(game)) return `${at}.${g}`;
+        for (const [index, game] of plugin.manifest.games.entries()) {
+            if (!isObject(game)) return `${at}.${index}`;
             if (
                 game.builds !== undefined &&
                 !(Array.isArray(game.builds) && game.builds.every(isBuild))
             )
-                return `${at}.${g}.builds`;
+                return `${at}.${index}.builds`;
         }
     }
     return undefined;
@@ -104,9 +107,13 @@ export function manifestBuildsOf(file, tag) {
                 `the plugins listed at ${tag} are not in the format this site reads: ${problem}`,
             ),
         );
-    return Object.values(file.plugins).flatMap(p =>
-        p.manifest.games.flatMap(g =>
-            (g.builds ?? []).map(({ id, name, kind }) => ({ id, name, ...(kind ? { kind } : {}) })),
+    return Object.values(file.plugins).flatMap(plugin =>
+        plugin.manifest.games.flatMap(game =>
+            (game.builds ?? []).map(({ id, name, kind }) => ({
+                id,
+                name,
+                ...(kind ? { kind } : {}),
+            })),
         ),
     );
 }

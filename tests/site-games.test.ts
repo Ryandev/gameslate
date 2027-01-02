@@ -690,10 +690,12 @@ describe('the Proton and Windows marks are the release’s own', () => {
     };
     /* a program main's list names that Proton runs: found by asking the marks, not by its name */
     const onMain = KNOWN.plugins
-        .flatMap(p =>
-            p.manifest.games.flatMap(g => (g.builds ?? []).filter(b => b.kind === 'program')),
+        .flatMap(plugin =>
+            plugin.manifest.games.flatMap(game =>
+                (game.builds ?? []).filter(build => build.kind === 'program'),
+            ),
         )
-        .find(b => protonOf(byManifest(b.id))[0] === true);
+        .find(build => protonOf(byManifest(build.id))[0] === true);
 
     it('SITE-63: the release’s plugins’ list names the program, whatever main’s list names', () => {
         const id = onMain?.id ?? '';

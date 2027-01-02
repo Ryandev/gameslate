@@ -209,10 +209,12 @@ const windowsRow = (entry, readsEmulators) => {
  * (SITE-61, 62); the programs a plugin's own release doesn't name come from the release's plugins' list (SITE-63). */
 const throughProton = (builds, programs, listed, manifestBuilds) => {
     const known = manifestBuilds
-        ? new Map(manifestBuilds.map(b => [b.id, b]))
+        ? new Map(manifestBuilds.map(build => [build.id, build]))
         : MAIN_MANIFEST_BUILDS;
     const where = worksWhere(
-        builds.flatMap(b => programs.find(p => p.id === b.id) ?? known.get(b.id) ?? []),
+        builds.flatMap(
+            build => programs.find(program => program.id === build.id) ?? known.get(build.id) ?? [],
+        ),
         id => listed.has(id),
     );
     return where !== undefined && where.includes('proton') && !where.includes('linux');
