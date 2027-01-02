@@ -496,7 +496,15 @@ describe('what it reads', () => {
         const updates = s.make();
         await s.tickAfter(updates, MINUTE);
         expect(updates.view()).toMatchObject({ on: false, status: { kind: 'state-unreadable' } });
-        expect(updates.refusedWhy()).not.toBeNull();
+        expect(() => updates.setOn(true)).toThrow(/off: the update record can't be read/);
+        await expect(updates.checkNow()).rejects.toThrow(/off: the update record can't be read/);
+        /* nor does an install's --no-updates write over a record nobody could read */
+        const turnPluginsOff = vi.fn();
+        updates.obeyStartOff({ kind: 'there', mark: 1 }, turnPluginsOff);
+        expect(turnPluginsOff).not.toHaveBeenCalled();
+        expect(fs.readFileSync(path.join(s.configDir, 'updates.json'), 'utf8')).toBe(
+            '{"format":1,',
+        );
         expect(s.net.requests).toEqual([]);
         expect(s.requests()).toEqual([]);
     });
@@ -506,6 +514,8 @@ describe('what it reads', () => {
         const updates = s.make();
         await s.tickAfter(updates, MINUTE);
         expect(updates.view().status).toEqual({ kind: 'no-key' });
+        expect(() => updates.setOn(true)).toThrow(/off: this build has no update key/);
+        await expect(updates.checkNow()).rejects.toThrow(/off: this build has no update key/);
         expect(s.net.requests).toEqual([]);
     });
 
@@ -590,5 +600,150 @@ describe('the whole way, with the real updater', () => {
         expect(updates.view().installedNotes).toBe('What changed in 2.6.0.');
         fs.writeFileSync(path.join(s.notesDir, 'release-notes.json'), '{');
         expect(s.make().view()).not.toHaveProperty('installedNotes');
+    });
+});
+
+describe('what an earlier run left', () => {
+    it('LINUXINSTALL-74: a version it found stays said, and is asked for once this run has looked itself', async () => {
+        const world = setup();
+        world.publish('2.7.0');
+        await world.tickAfter(world.make(), MINUTE);
+        world.takeRequests();
+        const again = world.make();
+        expect(again.view().status).toMatchObject({ kind: 'available', version: '2.7.0' });
+        await world.tickAfter(again, MINUTE - 1);
+        expect(world.requests()).toEqual([]);
+        await world.tickAfter(again, 1);
+        expect(world.requests()).toEqual(['update-when-idle']);
+        /* and once it is the one that runs, it is no longer offered */
+        const installed = world.make({ installed: '2.7.0' });
+        expect(installed.view().status).toEqual({ kind: 'up-to-date' });
+    });
+
+    it('LINUXINSTALL-74: the minute is counted from Mabel’s start, not the PC’s', async () => {
+        const world = setup();
+        world.pc.monotonicNow = 5 * DAY;
+        const updates = world.make();
+        await world.tickAfter(updates, MINUTE - 1);
+        expect(world.net.requests).toEqual([]);
+    });
+
+    it('LINUXINSTALL-74: an answer from before this run’s request is no answer to it', async () => {
+        const world = setup();
+        world.publish('2.7.0');
+        /* an earlier run's: a silent failure names no version, so it holds none back */
+        world.say({ kind: 'failed', reason: 'silent' });
+        const updates = world.make();
+        await world.tickAfter(updates, MINUTE);
+        expect(world.requests()).toEqual(['update-when-idle']);
+        world.takeRequests();
+        await world.tickAfter(updates, DAY);
+        expect(world.requests()).toEqual(['update-when-idle']);
+    });
+
+    it('LINUXINSTALL-74: a game that stood in the way of an earlier request has this one asked for once', async () => {
+        const world = setup();
+        world.publish('2.7.0');
+        world.say({ kind: 'game-running', version: '2.7.0' });
+        const updates = world.make();
+        await world.tickAfter(updates, MINUTE);
+        world.takeRequests();
+        await world.tickAfter(updates, MINUTE);
+        expect(world.requests()).toEqual([]);
+    });
+});
+
+describe('a look, and what it leaves alone', () => {
+    it('LINUXINSTALL-74: one under way is said', async () => {
+        const world = setup();
+        world.publish('2.7.0');
+        const updates = world.make();
+        const looking = updates.checkNow();
+        expect(updates.view().status).toEqual({ kind: 'checking' });
+        await looking;
+        expect(updates.view().status.kind).toBe('available');
+    });
+
+    it('LINUXINSTALL-74: a request nobody took keeps its time through the next day’s look', async () => {
+        const world = setup();
+        world.publish('2.7.0');
+        const updates = world.make();
+        await world.tickAfter(updates, MINUTE);
+        const file = path.join(world.requestDir, 'update-when-idle');
+        fs.utimesSync(file, new Date(5000), new Date(5000));
+        await world.tickAfter(updates, DAY);
+        expect(requestOf(updates)).toEqual({ kind: 'not-picked-up', since: 5000 });
+        /* saving "on" again takes back none that waits */
+        updates.setOn(true);
+        expect(world.requests()).toEqual(['update-when-idle']);
+    });
+
+    it('LINUXINSTALL-74: a version that waits for a game has waited since it was found, not since the last look', async () => {
+        const world = setup();
+        world.publish('2.7.0');
+        world.pc.isGameRead = true;
+        const updates = world.make();
+        await world.tickAfter(updates, MINUTE);
+        const since = world.pc.now;
+        const before = world.net.requests.length;
+        await world.tickAfter(updates, DAY);
+        expect(world.net.requests.length).toBeGreaterThan(before);
+        expect(requestOf(updates)).toEqual({ kind: 'after-game', version: '2.7.0', since });
+        /* its notes are kept from the first look */
+        expect(world.net.requests.slice(before).filter(url => /update-manifest/.test(url))).toEqual(
+            [],
+        );
+    });
+
+    it('LINUXINSTALL-74: turned off and on again it looks at the next tick, not a day on', async () => {
+        const world = setup();
+        world.publish('2.6.0');
+        const updates = world.make();
+        await world.tickAfter(updates, MINUTE);
+        updates.setOn(false);
+        updates.setOn(true);
+        world.publish('2.7.0');
+        await world.tickAfter(updates, MINUTE);
+        expect(world.requests()).toEqual(['update-when-idle']);
+    });
+
+    it('LINUXINSTALL-74: no release on Linux waits for a yes, so a yes installs nothing', async () => {
+        const world = setup();
+        await expect(world.make().accept()).rejects.toThrow(/waits for a yes/);
+        expect(world.requests()).toEqual([]);
+    });
+});
+
+describe('a look that stopped', () => {
+    it('LINUXINSTALL-74: with the key statement’s record unreadable it says the record, not the network', async () => {
+        const world = setup();
+        world.publish('2.7.0');
+        fs.mkdirSync(path.join(world.notesDir, 'statement.json'), { recursive: true });
+        const updates = world.make();
+        await updates.checkNow();
+        expect(updates.view().status).toEqual({ kind: 'state-unreadable' });
+        expect(world.requests()).toEqual([]);
+    });
+
+    it('LINUXINSTALL-74: a fault in Mabel is called that, not the disk', async () => {
+        const world = setup();
+        world.publish('2.7.0');
+        const record = updateStatementRecord(world.notesDir);
+        vi.spyOn(record, 'raise').mockImplementation(() => {
+            throw new TypeError('a fault');
+        });
+        const updates = world.make({ record });
+        await updates.checkNow();
+        expect(updates.view().status).toEqual({ kind: 'failed', reason: 'internal' });
+    });
+
+    it('LINUXINSTALL-74: a look it can’t write down still counts in this run', async () => {
+        const world = setup();
+        world.publish('2.7.0');
+        const updates = world.make();
+        fs.writeFileSync(world.configDir, 'a file where the folder goes');
+        await updates.checkNow();
+        expect(updates.view().status.kind).toBe('available');
+        expect(world.requests()).toEqual(['update-when-idle']);
     });
 });

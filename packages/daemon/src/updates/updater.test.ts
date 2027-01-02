@@ -14,7 +14,7 @@ import {
     type TesterRelease,
 } from '../testing/tester-release.js';
 import { KeptNotes } from './kept-notes.js';
-import { sha256Hex } from './signed-files.js';
+import { keyIdOf, sha256Hex } from './signed-files.js';
 import { updateStatementRecord, type StatementRecord } from './statement-record.js';
 import { FIRST_STATE, writeUpdateState } from './update-state.js';
 import { CHECK_EVERY_MS, FIRST_CHECK_AFTER_MS, RETRY_FAILED_AFTER_MS, Updater } from './updater.js';
@@ -418,6 +418,8 @@ describe('Updater: the checks, in order', () => {
         await updater.checkNow();
         expect(updater.view().status).toEqual({ kind: 'refused', reason: 'manifest-invalid' });
         expect(s.zipFetches).toEqual([]);
+        /* only a signature that fails is asked for again: a release may be going out just then */
+        expect(s.net.requests.filter(url => url === MANIFEST)).toHaveLength(1);
     });
 
     it('UPDATES-11: a zip whose files aren’t the manifest’s (one missing, one changed) is refused', async () => {
@@ -702,7 +704,14 @@ describe('Updater: versions and statements', () => {
         s.publish(testerRelease('2.4.0'), { statement: statementFile(6, s.release.publicKey) });
         await updater.checkNow();
         expect(updater.view().status.kind).toBe('available');
-        expect(record.current()?.serial).toBe(6);
+        expect(record.current()).toMatchObject({
+            serial: 6,
+            keyId: keyIdOf(s.release.publicKey),
+        });
+        /* a statement that takes the key away names none */
+        s.publish(testerRelease('2.4.0'), { statement: statementFile(7, null) });
+        await updater.checkNow();
+        expect(record.current()).toMatchObject({ serial: 7, keyId: null });
     });
 
     it('UPDATES-13: an expired statement is refused', async () => {
@@ -1096,6 +1105,28 @@ describe('Updater: an install that failed stays said (UPDATES-43)', () => {
         expect(installed.view()).toMatchObject({ status: { kind: 'up-to-date' }, staged: null });
         await checkAfterStart(s, installed);
         expect(installed.view().status).toEqual({ kind: 'up-to-date' });
+    });
+
+    it('UPDATES-43: Try again that the disk refuses says why', async () => {
+        const { s: world, again } = await afterFailedInstall(false);
+        fs.chmodSync(world.updateDir, 0o500);
+        try {
+            await expect(again.installNow()).rejects.toThrow();
+        } finally {
+            fs.chmodSync(world.updateDir, 0o700);
+        }
+        expect(again.view().status).toEqual({ kind: 'failed', reason: 'disk' });
+    });
+
+    it('UPDATES-43: Try again at once, before any check, says that it goes in, and fetches nothing', async () => {
+        const { s: world, again } = await afterFailedInstall(false);
+        world.net.requests.length = 0;
+        await again.installNow();
+        expect(again.view()).toMatchObject({
+            status: { kind: 'ready', version: '2.4.0' },
+            staged: { version: '2.4.0' },
+        });
+        expect(world.net.requests).toEqual([]);
     });
 
     it('UPDATES-43: the switch turned off discards that build, and says so', async () => {
@@ -1582,5 +1613,89 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
         } finally {
             error.mockRestore();
         }
+    });
+});
+
+describe('Updater: what is under way, and what is gone', () => {
+    /* a 2.4.0 staged and waiting for a game to end */
+    async function stagedWorld() {
+        const world = setup();
+        world.game.read = true;
+        const updater = switchedOn(world);
+        await checkAfterStart(world, updater);
+        expect(updater.view().status.kind).toBe('ready');
+        return { world, updater };
+    }
+
+    it('UPDATES-09: a check under way is said, and Install now during one still installs', async () => {
+        const world = setup();
+        world.publish(testerRelease('2.4.0'));
+        const updater = world.makeOff();
+        const looking = updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'checking' });
+        /* the look stages nothing, so Install now needs a check of its own */
+        await updater.installNow();
+        await looking;
+        expect(world.restarts).toHaveLength(1);
+        expect(world.staged()).toBe(true);
+    });
+
+    it('UPDATES-15: a yes to a release installs that one, and no other', async () => {
+        const world = setup();
+        const release = testerRelease('2.4.0');
+        world.publish(release);
+        const updater = world.makeOff();
+        await updater.accept('0'.repeat(64));
+        expect(world.restarts).toEqual([]);
+        await updater.accept(sha256Hex(release.manifest));
+        expect(world.restarts).toHaveLength(1);
+        /* nothing newer to say yes to */
+        const upToDate = setup({ installed: '2.4.0' });
+        upToDate.publish(release);
+        await upToDate.make().accept(sha256Hex(release.manifest));
+        expect(upToDate.restarts).toEqual([]);
+    });
+
+    it('UPDATES-11: a staged build whose folder is gone is no longer ready, and is fetched again', async () => {
+        const { world } = await stagedWorld();
+        fs.rmSync(path.join(world.updateDir, 'next'), { recursive: true });
+        const again = world.make();
+        expect(again.view()).toMatchObject({ status: { kind: 'not-checked' }, staged: null });
+        /* it was never handed over, so nobody went back from it */
+        await checkAfterStart(world, again);
+        expect(world.staged()).toBe(true);
+    });
+
+    it('UPDATES-08: a check that failed stays said after a start that finds the staged build gone', async () => {
+        const { world, updater } = await stagedWorld();
+        world.routes.clear();
+        await updater.checkNow();
+        fs.rmSync(path.join(world.updateDir, 'next'), { recursive: true });
+        const { status, ...view } = world.make().view();
+        expect(status).toEqual({ kind: 'failed', reason: 'unreachable' });
+        /* said once: the second line is for a version put back or one that failed to go in */
+        expect(view).not.toHaveProperty('checkFailed');
+    });
+
+    it('UPDATES-12: a newer version installed by hand drops the staged one, and isn’t called up to date unasked', async () => {
+        const { world } = await stagedWorld();
+        expect(world.make(null, '2.5.0').view()).toMatchObject({
+            status: { kind: 'not-checked' },
+            staged: null,
+        });
+        expect(world.staged()).toBe(false);
+    });
+
+    it('UPDATES-11: the staged version made anew is not fetched again', async () => {
+        const { world, updater } = await stagedWorld();
+        const release = testerRelease('2.4.0');
+        world.zipFetches.length = 0;
+        world.publish({
+            ...release,
+            manifest: manifestBytes({ ...release.fields, notes: 'Again.' }),
+        });
+        await updater.checkNow();
+        expect(updater.view().status.kind).toBe('ready');
+        expect(world.zipFetches).toEqual([]);
     });
 });

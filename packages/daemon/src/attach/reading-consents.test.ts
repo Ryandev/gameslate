@@ -82,17 +82,29 @@ describe('ReadingConsents', () => {
     });
 
     it.each([
-        ['text that is not JSON', 'SECRET-TOKEN {nope'],
-        ['JSON cut off in the middle of a value', '{"entries":[{"pluginId":"SECRET-TOKEN'],
-        ['a value of the wrong kind', '{"entries":[{"pluginId":"SECRET-TOKEN","gameId":5}]}'],
-        ['a key it does not know', '{"entries":[],"SECRET-TOKEN":1}'],
+        ['text that is not JSON', 'SECRET-TOKEN {nope', ': SyntaxError)'],
+        [
+            'JSON cut off in the middle of a value',
+            '{"entries":[{"pluginId":"SECRET-TOKEN',
+            ': SyntaxError at position 37)',
+        ],
+        [
+            'a value of the wrong kind',
+            '{"entries":[{"pluginId":"SECRET-TOKEN","gameId":5}]}',
+            ': invalid_type at entries.0.gameId)',
+        ],
+        [
+            'a key it does not know',
+            '{"entries":[],"SECRET-TOKEN":1}',
+            ': unrecognized_keys at the top)',
+        ],
     ])(
         "SETTINGS-118: the log carries the parser's name and position for %s, never the file's contents",
-        (_n, text) => {
+        (_n, text, where) => {
             fs.writeFileSync(file(), text);
             consents().now();
             expect(lines).toHaveLength(1);
-            expect(lines[0]).toContain(file());
+            expect(lines[0]).toContain(`${file()}${where}`);
             expect(lines[0]).not.toContain('SECRET');
         },
     );
@@ -253,5 +265,86 @@ describe('ReadingConsents', () => {
         fs.writeFileSync(file(), '{ not json');
         expect(() => consents().checkWritable()).toThrow(CONSENTS_DAMAGED);
         expect(fs.readFileSync(file(), 'utf8')).toBe('{ not json');
+    });
+});
+
+describe('what an answer takes the place of', () => {
+    const kept = (list: ReadingConsents) =>
+        list
+            .now()
+            .entries.map(entry => `${entry.gameId}:${entry.builds.join('+')}:${entry.answer}`);
+
+    it('SETTINGS-112, 665: an update’s Allow takes the place of an earlier Allow of other builds, and no Never', () => {
+        const answers = consents();
+        answers.record(allow({ builds: ['b1'] }), false);
+        answers.record(allow({ builds: ['b2'], answer: 'never' }), false);
+        expect(answers.record(allow({ builds: ['b3'] }), true)).toBeNull();
+        expect(kept(answers)).toEqual(['g:b2:never', 'g:b3:allow']);
+    });
+
+    it('SETTINGS-108: a Never for one of the builds an Allow covered ends that Allow whole', () => {
+        const answers = consents();
+        answers.record(allow({ builds: ['b1', 'b2'] }), false);
+        expect(answers.record(allow({ builds: ['b1'], answer: 'never' }), false)).toBeNull();
+        expect(kept(answers)).toEqual(['g:b1:never']);
+    });
+
+    it('SETTINGS-118: while the file is damaged a game is forgotten for this session, the others stay', () => {
+        fs.writeFileSync(file(), '{ nope');
+        const answers = consents();
+        answers.record(allow({ gameId: 'g' }), false);
+        answers.record(allow({ gameId: 'h' }), false);
+        expect(answers.forget('p', 'g')).toBeNull();
+        expect(kept(answers)).toEqual(['h:b1:allow']);
+        expect(fs.readFileSync(file(), 'utf8')).toBe('{ nope');
+    });
+
+    it('SETTINGS-906: a build kept for one game keeps no other game’s Allow of a build of that name', () => {
+        const answers = consents();
+        answers.record(allow({ gameId: 'g' }), false);
+        answers.record(allow({ gameId: 'h' }), false);
+        expect(answers.keepBuildAllows('p', [{ gameId: 'h', buildId: 'b1' }])).toBe('forgot');
+        expect(kept(answers)).toEqual(['h:b1:allow']);
+    });
+
+    it('SETTINGS-906: a build that was only listed when it was answered is taken out too', () => {
+        const answers = consents();
+        answers.record(allow({ builds: ['b1'], listed: ['b1', 'b2'] }), false);
+        expect(answers.keepBuildAllows('p', [{ gameId: 'g', buildId: 'b1' }])).toBe('forgot');
+        expect(answers.now().entries).toEqual([allow({ builds: ['b1'], listed: ['b1'] })]);
+    });
+});
+
+describe('a forgetting that can’t be done is never said to be', () => {
+    afterEach(() => fs.chmodSync(dir, 0o700));
+
+    it('SETTINGS-906: a folder or a file that can’t be written stops an install before it starts', () => {
+        consents().record(allow(), false);
+        fs.chmodSync(dir, 0o500);
+        expect(() => consents().checkWritable()).toThrow(CONSENTS_UNWRITABLE);
+        fs.chmodSync(dir, 0o700);
+        fs.chmodSync(file(), 0o400);
+        expect(() => consents().checkWritable()).toThrow(CONSENTS_UNWRITABLE);
+        fs.chmodSync(file(), 0o600);
+        expect(() => consents().checkWritable()).not.toThrow();
+    });
+
+    it.each([
+        ['one game’s answers', (answers: ReadingConsents) => answers.forgetGame('g', 'all')],
+        [
+            'the builds an update left out',
+            (answers: ReadingConsents) => answers.keepBuildAllows('p', []),
+        ],
+        ['a plugin’s Allows', (answers: ReadingConsents) => answers.forgetAllows('p')],
+    ])('SETTINGS-125, 272, 906: %s: throws, and the Allow is still there', (_what, forget) => {
+        consents().record(allow(), false);
+        fs.chmodSync(dir, 0o500);
+        expect(() => forget(consents())).toThrow(CONSENTS_UNWRITABLE);
+        fs.chmodSync(dir, 0o700);
+        expect(consents().now().entries).toEqual([allow()]);
+        const text = '{ nope';
+        fs.writeFileSync(file(), text);
+        expect(() => forget(consents())).toThrow(CONSENTS_DAMAGED);
+        expect(fs.readFileSync(file(), 'utf8')).toBe(text);
     });
 });

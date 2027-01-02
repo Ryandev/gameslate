@@ -1244,3 +1244,190 @@ describe('switching on is read back too, and a damaged folders record stops ever
         expect(blocked.kind === 'ok' && [...blocked.folders]).toEqual(['~/Games/g']);
     });
 });
+
+describe('a change that held only in part is not kept (SETTINGS-289)', () => {
+    type Now = Extract<ReturnType<ReadingBlocks['now']>, { kind: 'ok' }>;
+    const without = (ids: ReadonlySet<string>, gone: string) =>
+        new Set([...ids].filter(id => id !== gone));
+
+    /* the stores write what they are asked, and read back with `change` made to it */
+    function partly(change: (now: Now) => Partial<Now>, opts: Parameters<typeof rig>[0] = {}) {
+        const blocks = new ReadingBlocks(dir, () => {});
+        const real = blocks.now.bind(blocks);
+        Object.assign(blocks, {
+            now: () => {
+                const now = real();
+                return now.kind === 'ok' ? { ...now, ...change(now) } : now;
+            },
+        });
+        return rig({ ...opts, blocks }).writer;
+    }
+    const twoFolders = { offeredFolders: ['~/Games/g', '~/Games/g2'] };
+    const both = ['g', 'h'];
+
+    it.each<[string, (now: Now) => Partial<Now>, (w: PermissionWriter) => string | null]>([
+        [
+            'the plugin’s live switch off, one of its games still on',
+            now => ({ liveOff: without(now.liveOff, 'h') }),
+            writer => writer.setPluginLive('demo', both, false),
+        ],
+        [
+            'the plugin’s live switch off, not held for a game added later',
+            now => ({ heldLive: without(now.heldLive, 'demo') }),
+            writer => writer.setPluginLive('demo', both, false),
+        ],
+        [
+            'the plugin’s maps off, one folder still on',
+            now => ({ folders: without(now.folders, '~/Games/g2') }),
+            writer => writer.setPluginMaps('demo', both, false),
+        ],
+        [
+            'the plugin’s maps off, not held for a folder offered later',
+            now => ({ heldAssets: without(now.heldAssets, 'demo') }),
+            writer => writer.setPluginMaps('demo', both, false),
+        ],
+        [
+            'the plugin’s maps on, one game still held',
+            () => ({ noMaps: new Set(['h']) }),
+            writer => writer.setPluginMaps('demo', both, true),
+        ],
+        [
+            'a folder on, its game still held',
+            () => ({ noMaps: new Set(['g']) }),
+            writer => writer.setFolder('g', '~/Games/g', true),
+        ],
+        [
+            'the files of two games agreed, one still to agree',
+            () => ({ filesAgain: new Set(['g']) }),
+            writer => writer.filesAgreed(both),
+        ],
+        [
+            'Remove, the plugin’s old live hold still standing',
+            () => ({ heldLive: new Set(['demo']) }),
+            writer => writer.remove('g'),
+        ],
+    ])('SETTINGS-289: %s: says so, and tells nobody', (_what, change, go) => {
+        const writer = partly(change, twoFolders);
+        expect(go(writer)).toBe(NOT_KEPT);
+        expect(sentCalls()).toEqual([]);
+    });
+
+    it('SETTINGS-289: each of those, read back whole, is kept', () => {
+        const writer = partly(() => ({}), twoFolders);
+        expect(writer.setPluginLive('demo', both, false)).toBeNull();
+        expect(writer.setPluginMaps('demo', both, false)).toBeNull();
+        expect(writer.setPluginMaps('demo', both, true)).toBeNull();
+        expect(writer.remove('g')).toBeNull();
+        expect(writer.filesAgreed(both)).toBeNull();
+    });
+});
+
+describe('a folder list that refuses a write says its own reason, at every way in (SETTINGS-261)', () => {
+    const REFUSED = 'the disk is full';
+
+    it.each<[string, { blocked: boolean }, (w: PermissionWriter) => string | null]>([
+        ['a folder on', { blocked: false }, writer => writer.setFolder('g', '~/Games/g', true)],
+        [
+            'the plugin’s maps on',
+            { blocked: false },
+            writer => writer.setPluginMaps('demo', ['g'], true),
+        ],
+        [
+            'the plugin’s maps off',
+            { blocked: true },
+            writer => writer.setPluginMaps('demo', ['g'], false),
+        ],
+        [
+            'an old maps switch moved at the start',
+            { blocked: true },
+            writer => writer.reconcile(true),
+        ],
+    ])('SETTINGS-261: %s', (_what, { blocked }, go) => {
+        if (blocked) put('permissions.json', { ...storeWith('h', {}), held: { demo: ['assets'] } });
+        const blocks = new ReadingBlocks(dir, () => {});
+        const setFolder = blocks.setFolder.bind(blocks);
+        Object.assign(blocks, {
+            setFolder: (folder: string, off: boolean, offered: boolean) =>
+                off === blocked ? REFUSED : setFolder(folder, off, offered),
+        });
+        /* no other plugin shares the folder, so the old switch is free to clear it */
+        expect(go(rig({ blocks, otherOffersNothing: true }).writer)).toBe(REFUSED);
+        expect(sentCalls()).toEqual([]);
+    });
+});
+
+describe('what a change leaves alone', () => {
+    const liveOff = (blocks: ReadingBlocks) => {
+        const now = blocks.now();
+        return now.kind === 'ok' ? [...now.liveOff].sort() : now;
+    };
+
+    it('SETTINGS-298: one game’s live on ends its own plugin’s hold: that plugin’s others go off, no other plugin’s', () => {
+        put('plugins.json', { off: { demo: ['live'], other: ['live'] } });
+        const { writer, blocks } = rig();
+        /* before the start's pass has written any game */
+        expect(writer.setLive('k', true)).toBeNull();
+        expect(liveOff(blocks)).toEqual([]);
+        expect(writer.setLive('g', true)).toBeNull();
+        expect(liveOff(blocks)).toEqual(['h']);
+    });
+
+    it('SETTINGS-671: agreeing to folders for a held game switches on every one; for a game nothing offers, none', () => {
+        const foldersByGame = new Map([['g', ['~/Games/g']]]);
+        const { writer, blocks } = rig({ foldersByGame });
+        expect(writer.setFolder('g', '~/Games/g', false)).toBeNull();
+        foldersByGame.set('g', ['~/Games/g', '~/one', '~/two']);
+        expect(writer.reconcile(false)).toBeNull();
+        calls = [];
+        expect(writer.folderAgreed('nobody', ['~/one'])).toBeNull();
+        expect(calls).toEqual([]);
+        expect(writer.folderAgreed('g', ['~/one', '~/two'])).toBeNull();
+        const now = blocks.now();
+        expect(now.kind === 'ok' && [...now.folders]).toEqual(['~/Games/g']);
+    });
+
+    it('SETTINGS-353: agreeing files writes only the games that were to agree them, and nothing when none was', () => {
+        put('permissions.json', {
+            ...storeWith('g', {}),
+            games: { g: { read: true, live: true, filesAgain: true } },
+        });
+        const { writer } = rig();
+        expect(writer.filesAgreed(['g', 'h'])).toBeNull();
+        expect(calls.filter(call => call.includes('files agreed'))).toEqual([
+            'log [permissions] g: files agreed',
+        ]);
+        calls = [];
+        expect(writer.filesAgreed(['g', 'h'])).toBeNull();
+        expect(calls).toEqual([]);
+    });
+
+    it('SETTINGS-272: a Mabel that keeps no agreed folders can still remove a game’s permissions', () => {
+        const blocks = new ReadingBlocks(dir, () => {});
+        const writer = new PermissionWriter(hostOf(blocks, () => calls.push('changed')));
+        expect(writer.setRead('g', false)).toBeNull();
+        expect(writer.remove('g')).toBeNull();
+        expect(blocks.gameRefused('g')).toBe(false);
+    });
+});
+
+describe('who is told of what an older Mabel changed (SETTINGS-295)', () => {
+    it.each([
+        ['while Mabel runs, the readers are told', true, ['changed']],
+        ['at the start, before there are any, nobody is', false, []],
+    ])('SETTINGS-295: a game blocked there: %s', (_what, announce, told) => {
+        const { writer, blocks } = rig();
+        expect(writer.setRead('h', false)).toBeNull();
+        put('reading-blocks.json', { games: ['g', 'h'], folders: [] });
+        calls = [];
+        expect(writer.reconcile(announce)).toBeNull();
+        expect(blocks.gameRefused('g')).toBe(true);
+        expect(sentCalls()).toEqual(told);
+    });
+
+    it('SETTINGS-267: an old switch moved to each game at the start tells nobody either', () => {
+        put('plugins.json', { off: { demo: ['live'] } });
+        const { writer } = rig();
+        expect(writer.reconcile(false)).toBeNull();
+        expect(sentCalls()).toEqual([]);
+    });
+});

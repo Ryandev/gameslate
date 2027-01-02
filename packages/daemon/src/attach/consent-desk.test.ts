@@ -1172,3 +1172,72 @@ describe('FIRSTRUN-16: a screen is told when only the question’s id changes', 
         expect(last?.program.name).toBe('renamed.elf');
     });
 });
+
+describe('an update that leaves builds out (SETTINGS-906)', () => {
+    it('SETTINGS-906: a game read under a build that isn’t kept stops at once, and every screen is told', () => {
+        const rigged = rig([A()]);
+        rigged.desk.attached(attach());
+        rigged.desk.answer(idOf(rigged), 'allow');
+        expect(rigged.desk.mayRead('g', OPENED)).toBe(true);
+        const open = screen(true);
+        rigged.desk.open(open);
+        const told = open.got.length;
+        rigged.desk.keepBuildAllows('a', [{ gameId: 'g', buildId: 'b1' }]);
+        expect(rigged.desk.mayRead('g', OPENED)).toBe(true);
+        expect(open.got).toHaveLength(told);
+        rigged.desk.keepBuildAllows('a', [{ gameId: 'g', buildId: 'b2' }]);
+        expect(rigged.stopped).toEqual(['g']);
+        expect(open.got.at(-1)).toMatchObject({ reading: [], prompts: [{ canAnswer: true }] });
+        expect(rigged.desk.mayRead('g', OPENED)).toBe(false);
+    });
+
+    it('SETTINGS-906: with the answers file damaged the install is told before it starts', () => {
+        const rigged = rig([A()]);
+        expect(() => rigged.desk.checkAllowsWritable()).not.toThrow();
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{ nope');
+        expect(() => rigged.desk.checkAllowsWritable()).toThrow(/damaged/);
+    });
+});
+
+describe('who is told, and what stays said', () => {
+    it('SETTINGS-107: a screen that closed is sent nothing more, and no longer counts', () => {
+        const rigged = rig([A()]);
+        const gone = screen(true);
+        const stays = screen(true);
+        rigged.desk.open(gone);
+        rigged.desk.open(stays);
+        expect(rigged.desk.screenCount()).toBe(2);
+        rigged.desk.close(gone);
+        expect(rigged.desk.screenCount()).toBe(1);
+        rigged.desk.attached(attach());
+        expect(gone.got).toEqual([]);
+        expect(stays.got).toHaveLength(1);
+    });
+
+    it('SETTINGS-119: a Never whose forgetting can’t be saved keeps its "Not read" line', () => {
+        const rigged = rig([A()]);
+        rigged.desk.attached(attach());
+        rigged.desk.answer(idOf(rigged), 'never');
+        rigged.cleared.length = 0;
+        fs.chmodSync(dir, 0o500);
+        try {
+            expect(rigged.desk.forget('a', 'g')).not.toBeNull();
+        } finally {
+            fs.chmodSync(dir, 0o700);
+        }
+        expect(rigged.cleared).toEqual([]);
+        expect(rigged.desk.forget('a', 'g')).toBeNull();
+        expect(rigged.cleared).toHaveLength(1);
+    });
+
+    it('SETTINGS-119: forgetting a Never kept beside an Allow of another build takes the line too', () => {
+        const rigged = rig([manifestOf({ id: 'a', name: 'Plugin A', builds: [one, two] })]);
+        rigged.desk.attached(attach());
+        rigged.desk.answer(idOf(rigged), 'allow');
+        rigged.desk.attached(attach({ buildId: 'b2', pid: 9 }));
+        rigged.desk.answer(idOf(rigged), 'never');
+        rigged.cleared.length = 0;
+        expect(rigged.desk.forget('a', 'g')).toBeNull();
+        expect(rigged.cleared).toHaveLength(1);
+    });
+});

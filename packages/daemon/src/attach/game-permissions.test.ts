@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     GamePermissions,
     MAX_GAMES,
@@ -10,6 +10,7 @@ import {
     PERMISSIONS_UNREADABLE,
     PERMISSIONS_UNWRITABLE,
     recordOf,
+    seenOf,
     type GameRecord,
     type PermissionContent,
 } from './game-permissions.js';
@@ -105,6 +106,7 @@ describe('the per-game permission store', () => {
         fs.writeFileSync(file(), '{ "games": ');
         const s = store();
         expect(s.now()).toEqual({ kind: 'problem', reason: PERMISSIONS_DAMAGED });
+        expect(lines).toHaveLength(1);
         s.now();
         expect(lines).toHaveLength(1);
         expect(lines[0]).toContain(file());
@@ -179,5 +181,120 @@ describe('a hand-made key is never written where the store cannot read it back (
         expect(s.absorbLegacy()).toEqual({ kind: 'absorbed' });
         const now = read(store());
         expect([...now.content.held.keys()]).toEqual(['real']);
+    });
+});
+
+describe('the same permissions are the same text, whatever order they came in', () => {
+    const mixed = (order: (ids: string[]) => string[]): PermissionContent => ({
+        games: new Map(order(['a', 'b', 'c']).map(id => [id, off])),
+        held: new Map(order(['p', 'q', 'r']).map(id => [id, new Set(['live', 'assets'] as const)])),
+        noMaps: new Set(order(['x', 'y', 'z'])),
+    });
+
+    it('SETTINGS-264: games, held switches and "no maps" are kept sorted', () => {
+        expect(store().write(mixed(ids => [...ids].reverse()))).toBeNull();
+        const text = fs.readFileSync(file(), 'utf8');
+        const kept = JSON.parse(text) as { games: object; held: object; noMaps: string[] };
+        expect(Object.keys(kept.games)).toEqual(['a', 'b', 'c']);
+        expect(Object.keys(kept.held)).toEqual(['p', 'q', 'r']);
+        expect(kept.noMaps).toEqual(['x', 'y', 'z']);
+        expect(store().write(mixed(ids => ids))).toBeNull();
+        expect(fs.readFileSync(file(), 'utf8')).toBe(text);
+    });
+
+    it('SETTINGS-264: a plugin with nothing held off leaves no entry', () => {
+        expect(store().write(content([], [['plug', []]]))).toBeNull();
+        expect(JSON.parse(fs.readFileSync(file(), 'utf8')).held).toEqual({});
+    });
+
+    it('SETTINGS-295: what the old files hold is one thing however an older Mabel ordered it', () => {
+        const seen = seenOf({
+            kind: 'ok',
+            blockedGames: ['c', 'a', 'b'],
+            off: { r: ['live'], p: [], q: ['live', 'assets'] },
+        });
+        expect(seen.games).toEqual(['a', 'b', 'c']);
+        expect(Object.entries(seen.off)).toEqual([
+            ['q', ['assets', 'live']],
+            ['r', ['live']],
+        ]);
+    });
+});
+
+describe('what an older Mabel changed since the last write (SETTINGS-295)', () => {
+    const plugins = (value: Record<string, string[]>) =>
+        fs.writeFileSync(path.join(dir, 'plugins.json'), JSON.stringify({ off: value }));
+
+    it('SETTINGS-295: says nothing changed with no store, the same old files, or damaged ones', () => {
+        expect(store().absorbLegacy()).toEqual({ kind: 'nothing' });
+        expect(fs.existsSync(file())).toBe(false);
+        /* a store from before the old files were recorded */
+        fs.writeFileSync(file(), JSON.stringify({ version: 1, games: {}, held: {} }));
+        plugins({ plug: ['live'] });
+        expect(store().absorbLegacy()).toEqual({ kind: 'nothing' });
+        expect(store().rememberLegacy()).toBeNull();
+        expect(store().absorbLegacy()).toEqual({ kind: 'nothing' });
+        fs.writeFileSync(path.join(dir, 'plugins.json'), '{ nope');
+        expect(store().absorbLegacy()).toEqual({ kind: 'nothing' });
+        expect(read(store()).content.held.size).toBe(0);
+    });
+
+    it('SETTINGS-295: with the store damaged it says why, and the store stays as it was', () => {
+        fs.writeFileSync(file(), '{ nope');
+        plugins({ plug: ['live'] });
+        const damaged = { kind: 'problem', reason: PERMISSIONS_DAMAGED };
+        expect(store().absorbLegacy()).toEqual(damaged);
+        expect(store().rememberLegacy()).toBe(PERMISSIONS_DAMAGED);
+        expect(fs.readFileSync(file(), 'utf8')).toBe('{ nope');
+    });
+
+    it('SETTINGS-295: a change the disk refuses is said, not taken as absorbed', () => {
+        expect(store().write(content([['zelda', off]]))).toBeNull();
+        plugins({ plug: ['live'] });
+        fs.chmodSync(dir, 0o500);
+        expect(store().absorbLegacy()).toEqual({ kind: 'problem', reason: PERMISSIONS_UNWRITABLE });
+    });
+
+    it('SETTINGS-295: only the switch turned off since comes in, never one the player turned on here', () => {
+        plugins({ plug: ['live'] });
+        /* kept with live on again: the old file still says it is off */
+        expect(store().write(content([['zelda', off]]))).toBeNull();
+        plugins({ plug: ['assets', 'live'] });
+        expect(store().absorbLegacy()).toEqual({ kind: 'absorbed' });
+        expect([...(read(store()).content.held.get('plug') ?? [])]).toEqual(['assets']);
+    });
+
+    it('SETTINGS-295: before the first write nothing is recorded, and the same old files are not written again', () => {
+        plugins({ plug: ['live'] });
+        expect(store().rememberLegacy()).toBeNull();
+        expect(fs.existsSync(file())).toBe(false);
+        expect(store().write(content([['zelda', off]]))).toBeNull();
+        const first = fs.statSync(file()).ino;
+        /* held by a second name, so a new file can't take its number */
+        fs.linkSync(file(), path.join(dir, 'first'));
+        expect(store().rememberLegacy()).toBeNull();
+        expect(fs.statSync(file()).ino).toBe(first);
+    });
+});
+
+describe('a store that is not what was asked', () => {
+    it('SETTINGS-261: a write that reads back as what was there before is not kept', () => {
+        expect(store().write(content([['zelda', off]]))).toBeNull();
+        /* the disk says yes and changes nothing */
+        const rename = vi.spyOn(fs, 'renameSync').mockImplementation(() => {});
+        try {
+            expect(store().write(content([['doom', off]]))).toBe(PERMISSIONS_UNWRITABLE);
+        } finally {
+            rename.mockRestore();
+        }
+        expect([...read(store()).content.games.keys()]).toEqual(['zelda']);
+    });
+
+    it('SETTINGS-264: a file holding more than the most games is damaged, not cut', () => {
+        const games = Object.fromEntries(
+            Array.from({ length: MAX_GAMES + 1 }, (_, nth) => [`g${nth}`, off]),
+        );
+        fs.writeFileSync(file(), JSON.stringify({ version: 1, games, held: {} }));
+        expect(store().now()).toEqual({ kind: 'problem', reason: PERMISSIONS_DAMAGED });
     });
 });
