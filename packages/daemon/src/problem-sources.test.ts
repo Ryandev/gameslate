@@ -480,8 +480,7 @@ describe('REPORTS-25: a failed read, from a wrapper and from the daemon', () => 
 
     it.each(['daemon', 'run'] as const)(
         'REPORTS-64: a late poll whose reading goes on at once is kept as a problem by `%s`, and stops nothing',
-        async sub => {
-            const { problemsFor } = await import('./problems/daemon-problems.js');
+        sub => {
             const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-quiet-'));
             const side = problemsFor(sub, { configDir: dir }, '2.3.0', () => {});
             const failed = vi.fn();
