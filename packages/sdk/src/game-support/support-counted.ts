@@ -197,14 +197,14 @@ function shownCounters(cat: Catalogue): Set<string> {
 const isVital = (role: string | undefined): boolean => role === 'health' || role === 'magic';
 
 /* the bar is drawn only against a maximum above 0, or one a counter gives (`vitalsFor`, web) */
-const hasMaximum = (c: Catalogue['counters'][number], cat: Catalogue): boolean =>
-    typeof c.max === 'string' ? cat.counters.some(o => o.id === c.max) : (c.max ?? 0) > 0;
+const hasMaximum = ({ max }: Catalogue['counters'][number], cat: Catalogue): boolean =>
+    typeof max === 'string' ? cat.counters.some(other => other.id === max) : (max ?? 0) > 0;
 
 function countsShown(cat: Catalogue): CountedMark {
     const shown = shownCounters(cat);
     /* the vitals bar draws a health or magic counter with a maximum whatever the layouts hold (SUPPORT-59) */
-    const isShown = (c: Catalogue['counters'][number]) =>
-        shown.has(c.id) || (isVital(c.role) && hasMaximum(c, cat));
+    const isShown = (counter: Catalogue['counters'][number]) =>
+        shown.has(counter.id) || (isVital(counter.role) && hasMaximum(counter, cat));
     return markForShare(cat.counters.filter(isShown).length, cat.counters.length);
 }
 
@@ -308,17 +308,17 @@ function controllerPicture(cat: Catalogue): CountedMark {
     return markForShare(rows.filter(Boolean).length, rows.length);
 }
 
-const namesButtons = (e: ReferenceEntry): boolean =>
-    (e.sequence?.length ?? 0) > 0 || (e.rows ?? []).some(r => (r.buttons?.length ?? 0) > 0);
+const namesButtons = ({ sequence, rows }: ReferenceEntry): boolean =>
+    (sequence?.length ?? 0) > 0 || (rows ?? []).some(row => (row.buttons?.length ?? 0) > 0);
 
 /* The moves pages, and with them the controls pages' entries: an entry that names buttons is a move
  * with its buttons, one that names none counts against (SUPPORT-58). With no moves page the controls
  * entries alone are a half at most, never a yes. */
 function moveButtons(cat: Catalogue): CountedMark {
-    const moves = sectionsOfKind(cat, 'moves').flatMap(s => s.section.entries);
+    const moves = sectionsOfKind(cat, 'moves').flatMap(page => page.section.entries);
     const controls = sectionsOfKind(cat, 'controls')
-        .flatMap(s => s.section.entries)
-        .filter(e => !moves.includes(e));
+        .flatMap(page => page.section.entries)
+        .filter(entry => !moves.includes(entry));
     const entries = [...moves, ...controls];
     const share = markForShare(entries.filter(namesButtons).length, entries.length);
     return moves.length === 0 && share === 'yes' ? 'partial' : share;
@@ -343,7 +343,7 @@ const isHowToPlayPage = ({
 }: {
     manual: ManualSection;
     section: ReferenceSection;
-}): boolean => [manual.title, section.id, section.title].some(t => HOW_TO_PLAY.test(t));
+}): boolean => [manual.title, section.id, section.title].some(title => HOW_TO_PLAY.test(title));
 
 /* the people pages that are not the how-to-play page */
 const peoplePages = (cat: Catalogue) =>
@@ -351,7 +351,7 @@ const peoplePages = (cat: Catalogue) =>
 
 /* A people page with no portrait on any entry can't be told from one with no people: not counted. */
 function peopleMark(cat: Catalogue): CountedMark | undefined {
-    const entries = peoplePages(cat).flatMap(s => s.section.entries);
+    const entries = peoplePages(cat).flatMap(page => page.section.entries);
     if (entries.some(isPerson)) return 'yes';
     return entries.length > 0 ? undefined : 'no';
 }

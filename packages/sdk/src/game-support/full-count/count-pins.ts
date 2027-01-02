@@ -54,25 +54,26 @@ function pinsOf(built: BuiltGame): PlacedPin[] {
     return [...seen.values()];
 }
 
-const sameCondition = (a: Condition, b: Condition): boolean =>
-    JSON.stringify(a) === JSON.stringify(b);
-const shutOutBy = (a: Condition, b: Condition): boolean =>
-    ('not' in a && sameCondition(a.not, b)) || ('not' in b && sameCondition(b.not, a));
+const sameCondition = (first: Condition, second: Condition): boolean =>
+    JSON.stringify(first) === JSON.stringify(second);
+const shutOutBy = (first: Condition, second: Condition): boolean =>
+    ('not' in first && sameCondition(first.not, second)) ||
+    ('not' in second && sameCondition(second.not, first));
 
 /* What a person is counted under. Two pins at one spot, one hidden when the other shows (a seller's
    "Shop" before you meet them, their name after), are one person: the first in the list names both. */
-function personName(p: PlacedPin, all: readonly PlacedPin[]): string {
-    const { hiddenWhen } = p.pin;
-    if (hiddenWhen === undefined) return p.pin.label;
+function personName(placed: PlacedPin, all: readonly PlacedPin[]): string {
+    const { hiddenWhen } = placed.pin;
+    if (hiddenWhen === undefined) return placed.pin.label;
     const twin = all.find(
-        q =>
-            q.floor === p.floor &&
-            q.pin.world.every((v, i) => v === p.pin.world[i]) &&
-            q.pin.hiddenWhen !== undefined &&
-            shutOutBy(hiddenWhen, q.pin.hiddenWhen),
+        other =>
+            other.floor === placed.floor &&
+            other.pin.world.every((coordinate, axis) => coordinate === placed.pin.world[axis]) &&
+            other.pin.hiddenWhen !== undefined &&
+            shutOutBy(hiddenWhen, other.pin.hiddenWhen),
     );
-    if (twin === undefined) return p.pin.label;
-    return all.indexOf(twin) < all.indexOf(p) ? twin.pin.label : p.pin.label;
+    if (twin === undefined) return placed.pin.label;
+    return all.indexOf(twin) < all.indexOf(placed) ? twin.pin.label : placed.pin.label;
 }
 
 /* a category whose pins are marked with one of these is of things to take, not of doors or levers */
@@ -107,7 +108,7 @@ export function countPins({ catalogue, built }: FullCountInput): FoundCounts {
     const ofKind = (kind: LandmarkKind) => pins.filter(p => p.kind === kind);
     const bosses = pins.filter(p => p.pin.category === BOSS_CATEGORY);
     const people = ofKind('npc');
-    const named = (p: PlacedPin) => personName(p, people);
+    const named = (placed: PlacedPin) => personName(placed, people);
     const spots = pins.filter(p => p.kind === 'poi' || p.kind === 'objective');
     return {
         'map.bosses': tallyNames(bosses, label, () => true),

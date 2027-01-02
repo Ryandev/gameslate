@@ -37,7 +37,7 @@ describe('SUPPORT-56: the count never writes a mark upward by itself', () => {
     const marks = ['yes', 'partial', 'no'] as const;
     const rank = { yes: 2, partial: 1, no: 0 } as const;
 
-    it.each(states.flatMap(s => marks.map(m => [s, m] as const)))(
+    it.each(states.flatMap(recorded => marks.map(counted => [recorded, counted] as const)))(
         'SUPPORT-56: a record marked %s against a count of %s comes out as it went in, said only when above',
         (state, mark) => {
             const features: Features = Object.freeze({
@@ -140,11 +140,12 @@ describe('SUPPORT-58: ref.moveButtons reads the controls page too, where there i
         pad: 'xbox' as const,
     };
     const manual = { sections: [movesPage, controlsPage] };
-    const many = (n: number, make: (i: number) => ReferenceEntry) =>
-        Array.from({ length: n }, (_, i) => make(i));
-    const bare = (prefix: string, n: number) => many(n, i => entry(`${prefix}${i}`));
-    const pressed = (prefix: string, n: number) =>
-        many(n, i => entry(`${prefix}${i}`, { rows: [row(['A'])] }));
+    const many = (total: number, make: (index: number) => ReferenceEntry) =>
+        Array.from({ length: total }, (_, index) => make(index));
+    const bare = (prefix: string, total: number) =>
+        many(total, index => entry(`${prefix}${index}`));
+    const pressed = (prefix: string, total: number) =>
+        many(total, index => entry(`${prefix}${index}`, { rows: [row(['A'])] }));
 
     it('SUPPORT-58: a controls entry that names buttons counts as a move with its buttons', () => {
         const reference = [

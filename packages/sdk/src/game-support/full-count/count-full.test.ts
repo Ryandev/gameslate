@@ -81,7 +81,7 @@ describe('the count of the full list', () => {
         expect(found['map.enemyPictures']?.missing).toEqual(['Imp']);
     });
 
-    describe('SUPPORT-64: a person whose pin changes its name once met is one person', () => {
+    describe('SUPPORT-65: a person whose pin changes its name once met is one person', () => {
         const peopleWith = (extra: MapLandmark[]) => {
             const built = builtSample();
             const layer = built.locations['keep']?.map?.layers[0];
