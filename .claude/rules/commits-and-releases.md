@@ -82,7 +82,7 @@ show the game". Until then each page was a "Full Changelog" link. Pages already 
   first; `yarn release-plugins` runs it itself. It says which release it counts from and what the page leaves out:
   read both. Run it before the release commit too, on the tree as it will be (committed in a throwaway clone): GameCube 0.16.0's
   notes failed only after its full check had passed and the commit was made (2027-01-01).
-- **Read the notes against everything since the last tag, not since the draft:** the log, and for the core the two locks' manifests too (new
+- **Read the notes against everything since the last tag, not since the draft:** the log, and for the core the plugins' manifests at that tag and now too (new
   games, `mapsSince`, added file lines), which the check doesn't compare (#1565). 2.7.0's draft missed four games to build again and a plugin
   whose update waits for a press (2027-01-02).
 - **"The code can" isn't "a player gets":** for each line, find the pinned plugin or the default that uses it. The draft said that a disc from
