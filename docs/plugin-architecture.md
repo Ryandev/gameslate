@@ -789,8 +789,8 @@ The boundary is made real inside this repo first, then repos are split:
    next launch). Finer features (position, inventory, …) wait for declared state keys (#5).
 4. **Sandbox and capabilities.** *Live code done (2026-11-28).* Each plugin's `live.js` (packs
    and memory sources, built behind `exposeToHost`) runs in its own QuickJS runtime
-   (`packages/daemon/src/sandbox.ts`): 32 MB cap (the real plugins use about 3.5 MB), 250 ms per
-   call, 16 MB per read, and its only capabilities are memory reads on games the core attached
+   (`packages/daemon/src/sandbox.ts`): 32 MB cap (the real plugins use about 3.5 MB), 250 ms of work per
+   call (a poll 1 s, REPORTS-65), 16 MB per read, and its only capabilities are memory reads on games the core attached
    to. States, views and the plugin's description are validated before use. A plugin that runs
    out of memory, is interrupted or overruns its budget is switched off, and gets a fresh runtime
    when it may restart (REPORTS-53 to 55). The real

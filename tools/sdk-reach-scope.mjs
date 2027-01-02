@@ -32,6 +32,7 @@ export const HOST_FILES_REACHED = [
     'guest-growth',
     'guest-throws',
     'guest-wasm',
+    'late-polls',
     'live-sandbox-core',
     'no-modules',
     'checked-state',
@@ -45,7 +46,10 @@ export const HOST_FILES_REACHED = [
     'restart-budget',
     'sandbox-limits',
     'sandbox-memory',
+    'sandbox-options',
     'sandbox-problems',
+    'slow-polls',
+    'views-cache',
     'views-output',
     'wasm-core',
 ].map(name => `${SRC}/host/${name}.ts`);

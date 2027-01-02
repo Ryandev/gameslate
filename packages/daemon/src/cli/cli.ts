@@ -22,6 +22,7 @@ import { pluginLogFor } from './plugin-log.js';
 import { loadAtStart } from './start-load.js';
 import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
 import { runLaunchWrapper } from '../attach/launch-wrapper.js';
+import { runTicks } from '../attach/tick-pace.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
@@ -303,17 +304,15 @@ async function runWrapped(
 
 /* MABEL_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
  * stats nor reports games running outside one (demo runs mustn't touch the machine's games) */
-function startDirectAttach(
-    daemon: MabelDaemon,
-    direct: DirectAttach,
-): ReturnType<typeof setInterval> | undefined {
-    if (!directAttachOn(process.env, currentOs().desktop)) return undefined;
+function startDirectAttach(daemon: MabelDaemon, direct: DirectAttach): () => void {
+    if (!directAttachOn(process.env, currentOs().desktop)) return () => undefined;
     daemon.setBridgeStateEnricher((gameId, state) =>
         daemonLoop.run('direct attach', () => direct.enrich(gameId, state)),
     );
-    return setInterval(
+    return runTicks(
         () => daemonLoop.run(LOOP_TASK.processScan, () => direct.pollTick()),
         DIRECT_POLL_MS,
+        direct.pace,
     );
 }
 
@@ -328,11 +327,11 @@ function startDaemonTimers(
     clearLeftovers(control.opts.localAssetsDir, line => console.error(line));
     const stopBlockWatch = watchBlocks(control, readerSources(direct, own));
     const stopLoopWatch = daemonLoop.start();
-    const directPollTimer = startDirectAttach(daemon, direct);
+    const stopDirectAttach = startDirectAttach(daemon, direct);
     return () => {
         stopLoopWatch();
         stopBlockWatch();
-        clearInterval(directPollTimer);
+        stopDirectAttach();
     };
 }
 
