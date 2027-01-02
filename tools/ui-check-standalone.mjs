@@ -27,6 +27,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-map-group.mjs',
     'ui-check-map-lit-end.mjs',
     'ui-check-map-3d-turn.mjs',
+    'ui-check-map-turn-spot.mjs',
     'ui-check-map-tabs.mjs',
     'ui-check-next-mark.mjs',
     'ui-check-number-squares.mjs',

@@ -2142,6 +2142,20 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   to a pin stays with "Show on map" and the Map's own pan. Safari before 16 does not know `clip` and keeps `hidden` (the browser check lets in 15.4, BROWSER-09): the fault stays there, and nothing is clipped wrongly.
 - **MAP-649** The words a note of the player's own offers at a tap fit any game: "Locked", "Come back", "Can't reach
   yet" and "Need an item". Its empty field names no one game's things either. _(the lead, 2027-01-01)_
+- **MAP-650** Turning or tilting the Map with two fingers keeps what is between them where it is, as a pinch does, at
+  every level past the whole map and anywhere on the floor, its corners too, flat or in 3D. Turned with the North or
+  Tilt button or with the mouse, what is in the middle of the page stays there. _(Found in an iPad's engine, 2027-01-01:
+  at 8 times the map turned about its drawing's middle, far off the page, and the place looked at was gone.)_
+  - The floor's edge still holds the map as far in as it does when dragged, measured on the floor as it is turned; a
+    place on the page never leaves the page by it. The whole map turns about its own middle and stays there.
+  - With Follow on, the player's arrow stays where it is on the page as the map turns about it, and Follow keeps it in
+    the middle, but where the floor's edge holds the map: there the arrow moves on the page, on its own spot of the
+    floor.
+  - The player's arrow, a partner, a live enemy or person, a note and a group of pins turn with the map, each on its
+    spot of the floor, in the corners too. One past the floor's picture is drawn at the edge of the floor as it is turned.
+  - A floor that lays a tilted map flat, or a turned one straight, keeps the place in the middle of the page.
+  - On a tilted map the spot is the one at the height the map turns about. A place above or below it moves by a part
+    of its height.
 - **MAP-651** A build part that names no place (MAP-51) counts as building the place whose id is its own, at the
   start of a build and when the player moves while it runs (MAP-330). A part that names any builds those and no
   other, whatever its id. An id counts only when it is the place's, letter for letter: a part that builds two

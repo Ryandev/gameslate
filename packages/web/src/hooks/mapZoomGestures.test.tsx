@@ -21,7 +21,7 @@ function setup(zoom: number) {
         stageElRef: { current: stage },
         camRef: { current: { zoom, panX: 0, panY: 0, follow: false } },
         angles3dRef: { current: { yawDeg: 0, pitchDeg: 90 } },
-        setAngles3d: () => undefined,
+        turnTo: () => undefined,
         applyCameraDom: () => undefined,
         syncHudState: () => undefined,
         clampPan: (_zoom, panX, panY) => ({ panX, panY }),

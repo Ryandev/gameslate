@@ -72,7 +72,7 @@ type CameraToolsProps = {
     canTilt: boolean;
     isTiltedOrRotated: boolean;
     angles: Camera3DAngles;
-    setAngles: (next: Camera3DAngles | ((prev: Camera3DAngles) => Camera3DAngles)) => void;
+    setAngles: (next: Camera3DAngles) => void;
     /** the modes this level has (none to switch between with the one kind), MAP-211 */
     modes: readonly MapMode[];
     mode: MapMode;
@@ -96,7 +96,7 @@ function ViewModeButtons(props: CameraToolsProps) {
                     type="button"
                     className={`tool-btn ${tilted ? 'active' : ''}`}
                     title="Tilt 3D geometry (or drag up/down & twist with two fingers)"
-                    onClick={() => props.setAngles(nextTilt)}
+                    onClick={() => props.setAngles(nextTilt(angles))}
                 >
                     <IconCompass />
                     <span>{tilted ? `${Math.round(angles.pitchDeg)}°` : 'Tilt'}</span>

@@ -1,8 +1,5 @@
-import {
-    mapPercent as pct,
-    findProjectWorldToMap3D,
-    type MapView3D,
-} from './map/map-projection.js';
+import { findProjectWorldToMap3D, type MapView3D } from './map/map-projection.js';
+import { markPlace } from './map/held-on-floor.js';
 import { partnerHue, partnerLabel, type PartnerOnMap } from './partners.js';
 
 /*
@@ -53,7 +50,7 @@ function PartnerPin({ partner, view }: { partner: PartnerOnMap; view: MapView3D 
             className={`partner-pin partner-hue-${partnerHue(partner.player)}`}
             data-player={partner.player}
             data-facing={partner.headingDeg === undefined ? 'unknown' : 'known'}
-            style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+            style={markPlace(view, p)}
         >
             <PartnerMark
                 player={partner.player}

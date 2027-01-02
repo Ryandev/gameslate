@@ -27,7 +27,12 @@ import {
     loseFirstRequestOf,
     showOtherFloor,
 } from './ui-check-map-closeup-flow.mjs';
-import { FLOOR_NAME, pickCloseRooms } from './ui-check-map-closeup-floor.mjs';
+import {
+    FLOOR_NAME,
+    floorShown,
+    judgeFloorKept,
+    pickCloseRooms,
+} from './ui-check-map-closeup-floor.mjs';
 
 export const SIZES = [
     ['iPad', { width: 1180, height: 820 }],
@@ -310,6 +315,7 @@ async function runAt(page, trace) {
     /* a change of floor: what was drawn on the floor left is let go, one still decoding too */
     await zoomTo(page, fitted, ZOOMED_IN);
     await waitFor(page, async () => (await drawnRooms(page)).includes('hall_mid'));
+    const floorKept = await floorShown(page);
     const switched = await showOtherFloor(page, FLOOR_NAME);
     await page.waitForTimeout(500);
     const heldAfterFloor = switched ? await heldNow(page) : [];
@@ -333,6 +339,7 @@ async function runAt(page, trace) {
         requests: [...requests],
         asks,
         heldAfterZoomOut,
+        floorKept,
         floorSwitched: switched,
         heldAfterFloor,
         lost: { ...lost, urls: [...trace.urls], neither: Object.keys(seen.neither) },
@@ -367,7 +374,7 @@ async function controlRequests(browser, game, url, viewport) {
             .catch(() => undefined);
         await zoomTo(page, await settledWidth(page), ZOOMED_IN);
         await waitFor(page, async () => requests.map(roomOfPicture).includes('hall_held'), 8000);
-        return requests;
+        return { requests, floorKept: await floorShown(page) };
     } finally {
         await ctx.close();
     }
@@ -377,11 +384,11 @@ async function controlRequests(browser, game, url, viewport) {
 export async function checkMapCloseUp({ browser, engine, game, url, expect }) {
     if (game !== CLOSEUP_GAME) return;
     const [[firstSize, firstViewport]] = SIZES;
-    judgeControl(
-        `[${game}] the Map's close pictures at the level that shows every room, ${engine}, ${firstSize}`,
-        await controlRequests(browser, game, url, firstViewport),
-        (ok, msg) => expect(game, ok, msg),
-    );
+    const control = await controlRequests(browser, game, url, firstViewport);
+    const atControl = `[${game}] the Map's close pictures at the level that shows every room, ${engine}, ${firstSize}`;
+    const reportControl = (ok, msg) => expect(game, ok, msg);
+    judgeFloorKept(atControl, control.floorKept, reportControl);
+    judgeControl(atControl, control.requests, reportControl);
     for (const [size, viewport] of SIZES) {
         const ctx = await (browser.raw ?? browser).newContext({ viewport });
         try {
@@ -404,6 +411,7 @@ export async function checkMapCloseUp({ browser, engine, game, url, expect }) {
             if (result.drawnAtZoom.length > 0) reach('map-closeup', where(engine, size));
             const at = `[${game}] the Map's close pictures, ${engine}, ${size}`;
             const report = (ok, msg) => expect(game, ok, msg);
+            judgeFloorKept(at, result.floorKept, report);
             judgeCloseUp(at, result, report);
             judgeFlow(at, result, demoCloseUp().from, report);
         } finally {
