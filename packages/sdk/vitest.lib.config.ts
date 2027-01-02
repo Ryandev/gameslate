@@ -4,7 +4,7 @@ import { guard } from './src/guard.js';
 import base from '../../vitest.config.ts';
 
 /* The sdk's own tests run against the published build: each import a test makes of a source file of the sdk goes to
- * the same file of the built and marked lib/ (TEMPLATE-41). `yarn workspace @mabelguide/sdk test:lib` makes that lib in
+ * the same file of the built and marked lib/ (TEMPLATE-47). `yarn workspace @mabelguide/sdk test:lib` makes that lib in
  * a temp folder (scripts/test-lib.mjs) and sets:
  *   SDK_LIB     the built lib/ folder
  *   SDK_TURNED  a file this config appends each source file it turned to lib/ (src/lib-turned.test.ts reads it);

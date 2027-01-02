@@ -10,7 +10,7 @@ const turnedFile = process.env.SDK_TURNED;
 describe.skipIf(libDir === undefined || turnedFile === undefined)(
     'the tests run on the marked lib',
     () => {
-        it('TEMPLATE-41: a module under test was turned to lib/, and that file holds the pure mark', () => {
+        it('TEMPLATE-47: a module under test was turned to lib/, and that file holds the pure mark', () => {
             expect(ConditionSchema).toBeDefined();
             const turned = fs.readFileSync(turnedFile ?? '', 'utf8').split('\n');
             expect(turned).toContain('condition.js');

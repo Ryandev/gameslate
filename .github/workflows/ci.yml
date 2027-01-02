@@ -114,7 +114,7 @@ jobs:
         working-directory: mabel
         run: yarn typecheck
 
-      # the sdk's own tests on its built and marked lib/ (TEMPLATE-41): a file missing from lib/ fails here
+      # the sdk's own tests on its built and marked lib/ (TEMPLATE-47): a file missing from lib/ fails here
       - name: The sdk's tests against its published build
         working-directory: mabel
         run: yarn workspace @mabelguide/sdk test:lib

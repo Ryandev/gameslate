@@ -162,8 +162,8 @@ const NEEDS_ZOD: Record<string, string> = {
     countFullList: 'parses each list with RowsSchema (game-support/full-count/count-lists)',
 };
 
-describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
-    it('TEMPLATE-38: a top-level schema is wrapped as a pure call with no arguments', () => {
+describe('the sdk build marks its schemas pure (TEMPLATE-44..41)', () => {
+    it('TEMPLATE-44: a top-level schema is wrapped as a pure call with no arguments', () => {
         const source = fs.readFileSync(path.join(marked, 'lib', 'condition.js'), 'utf8');
         expect(source).toContain(
             'export const ConditionSchema = /* @__PURE__ */ (() => (buildConditionSchema(false)))();',
@@ -172,7 +172,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         expect(report.files).toBeGreaterThan(60);
     });
 
-    it('TEMPLATE-38: prepack runs the step after tsc, and the step is a script in the package', () => {
+    it('TEMPLATE-44: prepack runs the step after tsc, and the step is a script in the package', () => {
         const pkg: unknown = JSON.parse(fs.readFileSync(path.join(sdkDir, 'package.json'), 'utf8'));
         const scripts =
             typeof pkg === 'object' && pkg !== null && 'scripts' in pkg ? pkg.scripts : null;
@@ -184,7 +184,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         expect(line.indexOf('scripts/annotate-pure.mjs')).toBeGreaterThan(line.indexOf('tsc'));
     });
 
-    it('TEMPLATE-39: a bundle of one function of the index holds no zod, but for the named exceptions', async () => {
+    it('TEMPLATE-45: a bundle of one function of the index holds no zod, but for the named exceptions', async () => {
         const index = await indexOf(marked);
         const functionNames = Object.keys(index)
             .filter(name => typeof index[name] === 'function')
@@ -198,13 +198,13 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         }
     }, 180_000);
 
-    it('TEMPLATE-39: without the step the same bundle of a function with no schema holds all of zod', async () => {
+    it('TEMPLATE-45: without the step the same bundle of a function with no schema holds all of zod', async () => {
         const bytes = await zodBytesFor(plain, 'isPlaced');
         expect(bytes).toBeGreaterThan(100_000);
         expect(await zodBytesFor(marked, 'isPlaced')).toBe(0);
     });
 
-    it('TEMPLATE-40: the marked build gives the verdict and the issues the plain build gives', async () => {
+    it('TEMPLATE-46: the marked build gives the verdict and the issues the plain build gives', async () => {
         const plainIndex = await indexOf(plain);
         const markedIndex = await indexOf(marked);
         const catalogue = {
@@ -333,7 +333,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         }
     });
 
-    it('TEMPLATE-41: a second run changes no file and marks nothing', () => {
+    it('TEMPLATE-47: a second run changes no file and marks nothing', () => {
         expect(secondRun.files).toBe(0);
         expect(secondRun.marked).toEqual([]);
         const source = 'import { z } from "zod";\nexport const A = z.string();\n';
@@ -344,7 +344,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         expect(twice.marked).toEqual([]);
     });
 
-    it('TEMPLATE-41: it marks only a chain that starts at zod or a schema, and names each call it leaves alone', () => {
+    it('TEMPLATE-47: it marks only a chain that starts at zod or a schema, and names each call it leaves alone', () => {
         const source = [
             'import { z } from "zod";',
             'import { readFileSync } from "node:fs";',
@@ -433,7 +433,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         );
     });
 
-    it('TEMPLATE-41: bundled, what a file does at load stays and an unused schema goes with its zod', async () => {
+    it('TEMPLATE-47: bundled, what a file does at load stays and an unused schema goes with its zod', async () => {
         const dir = path.join(root, 'effects');
         fs.mkdirSync(dir, { recursive: true });
         fs.symlinkSync(repoModules, path.join(dir, 'node_modules'), 'dir');
@@ -480,7 +480,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         expect(withSchema).toContain('ZodType');
     });
 
-    it('TEMPLATE-41: the type files and the file list of the published lib are the unmarked build, and no map is made', () => {
+    it('TEMPLATE-47: the type files and the file list of the published lib are the unmarked build, and no map is made', () => {
         const list = (dir: string): string[] =>
             fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).sort();
         const plainFiles = list(path.join(plain, 'lib'));
@@ -495,7 +495,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         }
     });
 
-    it('TEMPLATE-41: in the built lib the initialisers it left alone are exactly these, each with its reason', () => {
+    it('TEMPLATE-47: in the built lib the initialisers it left alone are exactly these, each with its reason', () => {
         const news = [
             'count-repeats.js:VITAL_ROLES',
             'floorplan-strokes.js:FILL_INK_HEX',
@@ -538,7 +538,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         expect(skipped).toEqual([...news, ...notSchemas].sort());
     });
 
-    it('TEMPLATE-41: the calls it vouches for, beside zod and the package schemas, are these', () => {
+    it('TEMPLATE-47: the calls it vouches for, beside zod and the package schemas, are these', () => {
         const roots = new Set(report.marked.map(item => item.root));
         const others = [...roots]
             .filter(name => name !== 'z' && !/^[A-Z]\w*(Schema|Shape)$/.test(String(name)))
@@ -548,7 +548,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         expect(others).toEqual(['buildConditionSchema', 'literal', 'record', 'supportShape']);
     });
 
-    it('TEMPLATE-42: a plugin built by buildPlugin from the marked lib is the same plugin, without the zod it never used', async () => {
+    it('TEMPLATE-48: a plugin built by buildPlugin from the marked lib is the same plugin, without the zod it never used', async () => {
         const manifest = {
             id: 'demo',
             name: 'Demo',
@@ -609,7 +609,7 @@ describe('the sdk build marks its schemas pure (TEMPLATE-38..41)', () => {
         expect(codeAfter).not.toEqual(codeBefore);
     }, 120_000);
 
-    it('TEMPLATE-41: a file the package lists in sideEffects is not touched', () => {
+    it('TEMPLATE-47: a file the package lists in sideEffects is not touched', () => {
         const plainSource = fs.readFileSync(
             path.join(plain, 'lib', 'host', 'wasm-host.js'),
             'utf8',

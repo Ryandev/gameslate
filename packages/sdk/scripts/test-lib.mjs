@@ -1,4 +1,4 @@
-/* Runs the sdk's schema tests against the built and marked lib/ (TEMPLATE-41), in a temp folder: prepack's steps
+/* Runs the sdk's schema tests against the built and marked lib/ (TEMPLATE-47), in a temp folder: prepack's steps
  * (tsc with tsconfig.publish.json, then annotate-pure) into <temp>/lib, then vitest with vitest.lib.config.ts, which
  * hands the tests that lib/ in place of src/. `--unmarked` skips the marking: the guard in src/lib-turned.test.ts must
  * then fail. Plain node, run from packages/sdk: `yarn workspace @mabelguide/sdk test:lib`. */

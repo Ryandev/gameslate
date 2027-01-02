@@ -1,5 +1,5 @@
 /* Marks each top-level `const X = <call>` of the compiled lib/ as pure, so a plugin's bundler drops a schema nothing
- * uses, and with it the zod it is built from (TEMPLATE-38). Plain node, run by prepack after tsc. The sdk's schemas are
+ * uses, and with it the zod it is built from (TEMPLATE-44). Plain node, run by prepack after tsc. The sdk's schemas are
  * built at the top of their file; unmarked, a bundler must run every such call, cannot tell it has no effect, and keeps
  * all of zod (about 129 KB) for any one import.
  *
