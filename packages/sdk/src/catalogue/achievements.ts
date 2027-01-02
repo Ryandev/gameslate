@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { PackConditionSchema } from '../condition.js';
+import { PackConditionSchema, type Condition } from '../condition.js';
 import { duplicates } from '../arrays.js';
-import { guideSections } from '../guide.js';
 import type { KnownGoalPins } from '../map/goal-pins.js';
 import { rowPinProblems } from '../row-pins.js';
 import type { Site } from './sites.js';
@@ -15,10 +14,9 @@ import { CatalogueIdSchema } from './id.js';
  * strict, so one can't come in beside the words.
  */
 
-const Id = CatalogueIdSchema;
-
-/* a control, a bidi or a zero-width character (the Cc and Cf categories) */
-const HIDDEN_CHARACTER = /[\p{Cc}\p{Cf}]/u;
+/* a control, a bidi or a zero-width character (Cc, Cf), a line or paragraph separator (Zl, Zp) or
+ * a lone surrogate (Cs: with the `u` flag a pair is one character, so only a lone half matches) */
+const HIDDEN_CHARACTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u;
 
 /** Plain text the list's plugin gives: trimmed, not empty, up to `max`, no hidden character. */
 const plainText = (max: number) =>
@@ -30,6 +28,8 @@ const plainText = (max: number) =>
 
 /** ACHIEVE-21's limits, and ACHIEVE-30, 34, 35, 36, 37's (some are the writer's picks) */
 export const ACHIEVEMENT_LIMITS = {
+    /** an id (the writer's pick): longer than any real one, far short of a megabyte */
+    id: 100,
     title: 120,
     description: 320,
     left: 120,
@@ -39,6 +39,8 @@ export const ACHIEVEMENT_LIMITS = {
     by: 160,
     offWhy: 160,
 } as const;
+
+const Id = CatalogueIdSchema.max(ACHIEVEMENT_LIMITS.id);
 
 const thing = z
     .object({
@@ -86,9 +88,7 @@ export const AchievementClosesSchema = z
     })
     .strict();
 
-const AchievementPlaceSchema = z
-    .object({ pinId: z.string().min(1), locationId: z.string().min(1) })
-    .strict();
+const AchievementPlaceSchema = z.object({ pinId: Id, locationId: Id }).strict();
 
 export const AchievementSchema = z
     .object({
@@ -138,7 +138,7 @@ export const AchievementCreditSchema = z
     .object({ from: z.literal('RetroAchievements'), date: CalendarDaySchema })
     .strict();
 
-export const AchievementListSchema = z
+const AchievementListObjectSchema = z
     .object({
         credit: AchievementCreditSchema.optional(),
         /** the list doesn't fit the file (a randomizer's), ACHIEVE-37 */
@@ -151,11 +151,28 @@ export const AchievementListSchema = z
         if ((list.offWhen === undefined) !== (list.offWhy === undefined))
             ctx.addIssue({ code: 'custom', message: 'offWhen and offWhy come together' });
     });
-export type AchievementList = z.infer<typeof AchievementListSchema>;
+/** A bare empty array is read as an empty list, the way a hand-written file may say it. */
+export const AchievementListSchema = z.preprocess(
+    value => (Array.isArray(value) && value.length === 0 ? { entries: [] } : value),
+    AchievementListObjectSchema,
+);
+export type AchievementList = z.infer<typeof AchievementListObjectSchema>;
 
 /** The list has achievements to show: absent or empty is no list (ACHIEVE-01). */
 export const hasAchievements = (list: AchievementList | undefined): boolean =>
     list !== undefined && list.entries.length > 0;
+
+/**
+ * The conditions that show an achievement's `follow` met (ACHIEVE-03): every thing's, the one-time
+ * one, or the counter reaching its target. None where it can't be followed.
+ */
+export function followConditions(achievement: Achievement): Condition[] {
+    const follow = achievement.follow;
+    if (!follow) return [];
+    if ('things' in follow) return follow.things.map(thing => thing.met);
+    if ('once' in follow) return [follow.once.met];
+    return [{ counter: follow.number.counter, gte: follow.number.target }];
+}
 
 /* every condition the list holds, labelled for the pack check's messages */
 export function achievementSites(list: AchievementList | undefined): Site[] {
@@ -210,9 +227,7 @@ export function achievementProblems(cat: Catalogue): string[] {
     const list = cat.achievements;
     if (!list) return [];
     const counters = new Set(cat.counters.map(c => c.id));
-    const entries = new Set(
-        guideSections(cat.reference, cat.itemGuide).flatMap(s => s.entries.map(e => e.id)),
-    );
+    const entries = new Set(cat.reference.flatMap(section => section.entries.map(e => e.id)));
     const steps = new Set((cat.walkthrough?.chapters ?? []).flatMap(c => c.steps.map(s => s.id)));
     return [
         ...duplicates(list.entries.map(a => a.id)).map(id => `duplicate achievement id "${id}"`),

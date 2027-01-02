@@ -4,8 +4,10 @@ import { checkCatalogue } from './catalogue.js';
 import type { AchievementList } from './achievements.js';
 import {
     achievementPlaceProblems,
+    ACHIEVEMENT_LIMITS,
     AchievementListSchema,
     AchievementSchema,
+    followConditions,
     hasAchievements,
 } from './achievements.js';
 import { achievementChangesAny, compareAchievementLists } from './achievement-changes.js';
@@ -130,6 +132,12 @@ describe('ACHIEVE-01: a catalogue may hold an achievements list', () => {
         expect(checkCatalogue(withList({ entries: [] }))).toEqual([]);
     });
 
+    it('ACHIEVE-01: a bare empty array is the same as an empty list', () => {
+        expect(AchievementListSchema.parse([])).toEqual({ entries: [] });
+        expect(checkCatalogue(withList([]))).toEqual([]);
+        expect(AchievementListSchema.safeParse([{ id: 'a' }]).success).toBe(false);
+    });
+
     it('ACHIEVE-01: Lantern Vale, with every kind of row, passes the pack check', () => {
         expect(checkCatalogue(withList(lanternList))).toEqual([]);
         expect(hasAchievements(lanternList)).toBe(true);
@@ -165,6 +173,14 @@ describe('ACHIEVE-02: the fields, and no others', () => {
                 whyNot: undefined,
                 follow: { once: { left: 'x', met: { has: 'lantern' } } },
                 closes: { by: 'x', soon: { has: 'lantern' }, trigger: 1 },
+            },
+        ],
+        [
+            'a thing of a list',
+            {
+                ...plain,
+                whyNot: undefined,
+                follow: { things: [{ words: 'x', met: { has: 'lantern' }, badge: 'b.png' }] },
             },
         ],
     ];
@@ -210,6 +226,65 @@ describe('ACHIEVE-02: the fields, and no others', () => {
         expect(words('Fine')).toBe(true);
         for (const bad of ['', ' padded', 'padded ', 'a\u0000b', 'a‮b', 'a​b', 'x'.repeat(121)])
             expect(words(bad), JSON.stringify(bad)).toBe(false);
+    });
+
+    it('ACHIEVE-02: a line or paragraph separator, or a lone surrogate, is refused', () => {
+        const words = (title: string) => AchievementSchema.safeParse({ ...plain, title }).success;
+        for (const bad of ['a\u2028b', 'a\u2029b', 'a\ud800b', 'a\udc00b', 'a\ud800'])
+            expect(words(bad), JSON.stringify(bad)).toBe(false);
+        expect(words('a\u{1F525}b')).toBe(true);
+    });
+
+    it('ACHIEVE-02: an id is the catalogue id rule and up to its limit, in every id field', () => {
+        const long = 'x'.repeat(ACHIEVEMENT_LIMITS.id + 1);
+        const ok = 'x'.repeat(ACHIEVEMENT_LIMITS.id);
+        const once = { once: { left: 'x', met: { has: 'lantern' } } };
+        const things = (closesAfter: string) => ({
+            things: [{ words: 'x', met: { has: 'lantern' }, closesAfter }],
+        });
+        const entries: Array<[string, (id: string) => object]> = [
+            ['id', id => ({ ...plain, id })],
+            ['enemy', enemy => ({ ...plain, enemy })],
+            ['closesAfter', closesAfter => ({ ...plain, closesAfter })],
+            [
+                'counter',
+                counter => ({
+                    ...plain,
+                    whyNot: undefined,
+                    follow: { number: { counter, target: 1, noun: 'm' } },
+                }),
+            ],
+            ['thing closesAfter', id => ({ ...plain, whyNot: undefined, follow: things(id) })],
+            [
+                'pinId',
+                pinId => ({
+                    ...plain,
+                    whyNot: undefined,
+                    follow: once,
+                    place: { pinId, locationId: 'vale' },
+                }),
+            ],
+            [
+                'locationId',
+                locationId => ({
+                    ...plain,
+                    whyNot: undefined,
+                    follow: once,
+                    place: { pinId: 'p', locationId },
+                }),
+            ],
+        ];
+        for (const [name, build] of entries) {
+            expect(AchievementSchema.safeParse(build(ok)).success, name).toBe(true);
+            expect(AchievementSchema.safeParse(build(long)).success, `${name} long`).toBe(false);
+            expect(AchievementSchema.safeParse(build('x'.repeat(1_000_000))).success, name).toBe(
+                false,
+            );
+            expect(AchievementSchema.safeParse(build('https://evil.example/x')).success, name).toBe(
+                false,
+            );
+            expect(AchievementSchema.safeParse(build('has space')).success, name).toBe(false);
+        }
     });
 });
 
@@ -276,19 +351,35 @@ describe('ACHIEVE-03: follow', () => {
             counters: { moths: 4 },
             flagSets: {},
         };
-        const follows = lanternList.entries.map(a => a.follow);
-        const conditions = follows.flatMap(f => {
-            if (f && 'things' in f) return f.things.map(t => t.met);
-            if (f && 'once' in f) return [f.once.met];
-            return [];
-        });
-        /* the bridge flag is clear, the lantern is held (a thing, then the once-only) */
-        expect(conditions.map(c => evaluate(c, state))).toEqual(['unmet', 'met', 'met']);
-        const counted = follows.flatMap(f => (f && 'number' in f ? [f.number] : []));
-        expect(counted.map(n => evaluate({ counter: n.counter, gte: n.target }, state))).toEqual([
-            'unmet',
-        ]);
+        const conditions = lanternList.entries.map(a =>
+            followConditions(a).map(c => evaluate(c, state)),
+        );
+        /* the bridge flag is clear, the lantern is held (two things); the once-only lantern is
+         * held; four of nine moths; an achievement with no follow has none */
+        expect(conditions).toEqual([['unmet', 'met'], ['met'], ['unmet'], []]);
         expect(evaluate({ counter: 'moths', gte: 4 }, state)).toBe('met');
+    });
+
+    it('ACHIEVE-03: followConditions gives the conditions each of the three shapes means', () => {
+        const entry = (follow: object) =>
+            AchievementSchema.parse({ ...plain, whyNot: undefined, follow });
+        const cond = { has: 'lantern' };
+        const other = { flag: 'x' };
+        expect(
+            followConditions(
+                entry({
+                    things: [
+                        { words: 'a', met: cond },
+                        { words: 'b', met: other },
+                    ],
+                }),
+            ),
+        ).toEqual([cond, other]);
+        expect(followConditions(entry({ once: { left: 'a', met: cond } }))).toEqual([cond]);
+        expect(
+            followConditions(entry({ number: { counter: 'moths', target: 9, noun: 'm' } })),
+        ).toEqual([{ counter: 'moths', gte: 9 }]);
+        expect(followConditions(AchievementSchema.parse(plain))).toEqual([]);
     });
 });
 
@@ -441,6 +532,11 @@ describe('ACHIEVE-07: the pack check reports what the list names that the pack l
             'achievement a.once.met: undeclared flag set "ghost"',
         ],
         [
+            'a byte of a mark set the pack does not stream',
+            [followed('a', { follow: once({ byte: { set: 'ghost', index: 0, eq: 1 } }) })],
+            'achievement a.once.met: undeclared flag set "ghost"',
+        ],
+        [
             'a mission the pack lacks',
             [followed('a', { follow: once({ mission: 'ghost' }) })],
             'achievement a.once.met: unknown mission "ghost"',
@@ -540,11 +636,29 @@ describe('ACHIEVE-07: the pack check reports what the list names that the pack l
         expect(problemsOf(entries)).toEqual([problem]);
     });
 
+    it('ACHIEVE-07: an enemy is a Ref entry only: an item-guide entry is refused', () => {
+        const guided = {
+            ...base,
+            itemGuide: [{ id: 'guide_only_entry', title: 'Guide only', item: 'lantern' }],
+            achievements: { entries: [followed('a', { enemy: 'guide_only_entry' })] },
+        };
+        expect(checkCatalogue(guided)).toEqual([
+            'achievement a.enemy: "guide_only_entry" is not a Ref entry',
+        ]);
+        expect(problemsOf([followed('a', { enemy: 'marsh_wisp' })])).toEqual([]);
+    });
+
+    it('ACHIEVE-07: a plain flag link is read, and no pack check names a flag (as on main)', () => {
+        expect(problemsOf([followed('a', { follow: once({ flag: 'ghost' }) })])).toEqual([]);
+    });
+
     it('ACHIEVE-07: a place of the wrong shape is refused', () => {
         for (const place of [
             { pinId: 'p' },
             { locationId: 'l' },
             { pinId: '', locationId: 'l' },
+            { pinId: 'https://evil.example/x', locationId: 'l' },
+            { pinId: 'p', locationId: 'x'.repeat(1_000_000) },
             'p',
             {},
         ]) {
