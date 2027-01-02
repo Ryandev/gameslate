@@ -5,6 +5,7 @@ import { withWarnings } from './load-warnings.js';
 import { reasonOf, SLOW_LOAD_MS, type Candidate, type LoadOptions } from './loader.js';
 import { openOnThread, type Opened } from './open-plugin-worker.js';
 import type { PluginWorker } from './plugin-worker.js';
+import { ThreadFailure } from './thread-failure.js';
 
 /*
  * The reload's open of a plugin on a thread (PLUGINLOAD-45): what the thread answers is made into the plugin as
@@ -19,6 +20,8 @@ export interface ThreadOpener {
     worker: PluginWorker;
     /** a test gives a short one */
     limitMs?: number;
+    /** the ids whose last open failed as a thread did (PLUGINLOAD-46): added to here, and taken out at the next open of the id */
+    threadFailed?: Set<string>;
 }
 
 async function inspectedFrom(
@@ -40,8 +43,9 @@ async function inspectedFrom(
 /** `LoadOptions.openPlugin`, opening each plugin on a thread of the daemon's entry file, with the checks and words a
  * load in the daemon's own thread has: a plugin the core is too old for, a failure told as a load that threw is. */
 export const threadOpener =
-    ({ worker, limitMs }: ThreadOpener): NonNullable<LoadOptions['openPlugin']> =>
+    ({ worker, limitMs, threadFailed }: ThreadOpener): NonNullable<LoadOptions['openPlugin']> =>
     async (candidate, opts) => {
+        threadFailed?.delete(candidate.manifest.id);
         const tooNew = minSdkProblem(candidate.manifest, opts.sdkVersion);
         if (tooNew) return tooNew;
         const started = monotonicMs();
@@ -56,7 +60,9 @@ export const threadOpener =
             if (typeof opened === 'string') return opened;
             return withWarnings(await inspectedFrom(candidate, opened, opts), candidate, opts);
         } catch (fault) {
-            /* Recovered: a plugin whose open failed is refused with a reason shown to the player, and others still load */
+            /* Recovered: a plugin whose open failed is refused with a reason shown to the player, and others still load.
+             * A thread that failed is told apart from the plugin's own fault: it says nothing of the zip (PLUGINLOAD-46) */
+            if (fault instanceof ThreadFailure) threadFailed?.add(candidate.manifest.id);
             return `failed to load (${reasonOf(fault)})`;
         } finally {
             const tookMs = monotonicMs() - started;

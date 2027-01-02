@@ -8,7 +8,7 @@ import { newRigRoot, writeRigPlugin } from '../testing/open-rig.js';
 import { bundledWorkerEntry, closeWorkers, workerOn } from '../testing/worker-entry.js';
 import { inspectOnThread } from './install-check-worker.js';
 import { openOnThread } from './open-plugin-worker.js';
-import type { PluginWorker } from './plugin-worker.js';
+import { PLUGIN_WORKER_ENV, type PluginWorker } from './plugin-worker.js';
 import { ThreadFailure } from './thread-failure.js';
 
 /* The one thread all the checks and opens of a start share (PLUGINLOAD-48 to 50). The stub threads below speak the
@@ -44,7 +44,10 @@ parentPort.on('message', ({ request, order }) => {
     if (order.stuck) return;
     setTimeout(() => {
         fs.appendFileSync(${JSON.stringify(log())}, 'out ' + order.n + '\\n');
-        parentPort.postMessage({ request, reply: order.odd ? { n: 'odd' } : { n: order.n } });
+        parentPort.postMessage({
+            request,
+            reply: order.odd ? { n: 'odd' } : { n: order.n, env: order.env ? Object.keys(process.env) : [] },
+        });
     }, 20);
 });`,
     );
@@ -129,6 +132,26 @@ describe('PLUGINLOAD-48: one thread serves every request', () => {
         await counted({ n: 1 });
         await expect(counted({ n: 2, odd: true })).rejects.toBeInstanceOf(ThreadFailure);
         expect(over).toBe(2);
+    });
+});
+
+describe('PLUGINLOAD-52: the thread is started with only the environment it uses', () => {
+    const UNRELATED = 'MABEL_TEST_1634E_UNRELATED';
+
+    it('PLUGINLOAD-52: a variable of the daemon that the thread has no use for is not in its environment, and one it reads is', async () => {
+        vi.stubEnv(UNRELATED, 'something the daemon holds');
+        vi.stubEnv('DEBUG', 'mabel:*');
+        const worker = workerOn(stub());
+        const said = await worker.request({
+            order: { n: 1, env: true },
+            reply: z.object({ n: z.number(), env: z.array(z.string()) }),
+            limitMs: 10_000,
+            what: 'the test',
+        });
+        vi.unstubAllEnvs();
+        expect(said.env).not.toContain(UNRELATED);
+        expect(said.env).toContain('DEBUG');
+        expect(said.env.every(key => PLUGIN_WORKER_ENV.includes(key))).toBe(true);
     });
 });
 

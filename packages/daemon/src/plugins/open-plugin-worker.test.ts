@@ -77,33 +77,47 @@ function dataOf(loaded: LoadedPlugins): unknown {
 const SOME_WORK = 'let total = 0; for (let i = 0; i < 4_000_000; i++) total += i;';
 const GAMES = 'globalThis.__gsAssets = { games: () => ["good-game"] };';
 
-/* the turns the daemon's loop takes while `work` runs */
-async function turnsDuring<T>(work: Promise<T>): Promise<{ turns: number; result: T }> {
-    let turns = 0;
+/* How long the daemon's loop was held at a stretch while `work` ran, beside how long the work took: a heartbeat on a
+ * timer of its own, and its longest gap. Both grow on a loaded machine, so it is their ratio that is read, never a
+ * count of turns (a count of turns rose to 1,823 for an open in the loop's own thread when files ran in parallel). */
+async function heldDuring<T>(
+    work: Promise<T>,
+): Promise<{ longestGapMs: number; totalMs: number; result: T }> {
+    let longestGapMs = 0;
+    let last = performance.now();
     let running = true;
-    const tick = () => {
-        turns += 1;
-        if (running) setImmediate(tick);
+    const beat = () => {
+        const now = performance.now();
+        longestGapMs = Math.max(longestGapMs, now - last);
+        last = now;
+        if (running) setTimeout(beat, 1);
     };
-    setImmediate(tick);
+    const started = last;
+    setTimeout(beat, 1);
     const result = await work;
     running = false;
-    return { turns, result };
+    const ended = performance.now();
+    return { longestGapMs: Math.max(longestGapMs, ended - last), totalMs: ended - started, result };
 }
+
+/* the share of the work's time that the loop was held in one stretch */
+const heldShare = (held: { longestGapMs: number; totalMs: number }) =>
+    held.longestGapMs / held.totalMs;
 
 describe('PLUGINLOAD-45: the reload opens a plugin on a thread', () => {
     it('PLUGINLOAD-45: the daemon’s loop turns while a plugin is opened, and does not when it is opened in its thread', async () => {
         writeRigPlugin(root, { code: { top: SOME_WORK } });
         const entry = await bundledWorkerEntry(home);
         const openPlugin = threadOpener({ worker: workerOn(entry) });
-        const apart = await turnsDuring(load({ openPlugin }));
+        const apart = await heldDuring(load({ openPlugin }));
         expect(apart.result.refused).toEqual([]);
         expect(apart.result.plugins).toHaveLength(1);
-        /* the turns an open takes a loop that is free: thousands for one of a second, against the few the awaits give */
-        expect(apart.turns).toBeGreaterThanOrEqual(200);
-        const here = await turnsDuring(load());
+        const here = await heldDuring(load());
         expect(here.result.plugins).toHaveLength(1);
-        expect(here.turns).toBeLessThan(50);
+        /* in the loop's own thread one stretch of the plugin's code holds the loop for most of the open; on the thread
+         * the loop is never held for half of it */
+        expect(heldShare(here)).toBeGreaterThan(0.5);
+        expect(heldShare(apart)).toBeLessThan(0.5);
     }, 60_000);
 
     it('PLUGINLOAD-45: a plugin loads as it does in the daemon’s thread: its packs, sources, asset games and words', async () => {
@@ -185,6 +199,38 @@ describe('PLUGINLOAD-45: the reload opens a plugin on a thread', () => {
         expect(unread.refused[0]?.reason).toMatch(
             /the open of demo gave an answer nobody can read/,
         );
+    });
+});
+
+describe('PLUGINLOAD-46: only a thread that failed is told apart from the plugin’s own fault', () => {
+    const failedAfter = async (entry: string) => {
+        writeRigPlugin(root, { id: 'first', game: 'first-game' });
+        const threadFailed = new Set<string>();
+        const loaded = await load({
+            openPlugin: threadOpener({ worker: workerOn(entry), threadFailed }),
+        });
+        return { refused: loaded.refused.length, threadFailed: [...threadFailed] };
+    };
+
+    it('PLUGINLOAD-46: a thread that throws or ends is named as failed; a refusal and an open that failed in the plugin’s code are not', async () => {
+        expect(await failedAfter(stubEntry("throw new Error('the thread broke');"))).toEqual({
+            refused: 1,
+            threadFailed: ['first'],
+        });
+        expect(await failedAfter(stubEntry('process.exit(3);'))).toEqual({
+            refused: 1,
+            threadFailed: ['first'],
+        });
+        const says = (answer: string) =>
+            stubEntry(answering(`{ lines: [], problems: [], answer: ${answer} }`));
+        expect(await failedAfter(says("{ kind: 'failed', why: 'its code threw' }"))).toEqual({
+            refused: 1,
+            threadFailed: [],
+        });
+        expect(await failedAfter(says("{ kind: 'refused', reason: 'too new' }"))).toEqual({
+            refused: 1,
+            threadFailed: [],
+        });
     });
 });
 

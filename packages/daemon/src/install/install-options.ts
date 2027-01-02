@@ -21,6 +21,9 @@ export interface InstallerOptions {
     pcProblem?: (manifest: PluginManifest) => string | null;
     /** the plugins loaded now */
     loaded: () => ReadonlyArray<{ manifest: PluginManifest; dir: string }>;
+    /** whether the last reload's open of this plugin failed as a thread, not by what its code said: a version
+     * that wasn't loaded for that is not marked as a bad zip (PLUGINLOAD-46). None failed when left out */
+    openFailed?: (id: string) => boolean;
     /** whether one of these games is running */
     isRunning: (gameIds: readonly string[]) => boolean;
     /** reloads the plugin folders after a change */

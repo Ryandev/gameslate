@@ -25,15 +25,19 @@ export function pluginThreads(threads: PluginThreads): {
     inspect: (dir: string, manifest: PluginManifest) => Promise<string | null>;
     /** the reload's open of each plugin */
     openPlugin: NonNullable<LoadOptions['openPlugin']>;
+    /** whether the last open of this plugin failed as a thread did, not by what its code said (PLUGINLOAD-46) */
+    openFailed: (id: string) => boolean;
     /** the one thread both go to */
     worker: PluginWorker;
 } {
     const { entryFile, home, coreVersion, log, engineDropped } = threads;
     const worker = new PluginWorker({ entryFile });
+    const threadFailed = new Set<string>();
     return {
         inspect: (dir, manifest) =>
             inspectOnThread(dir, manifest, { worker, home, coreVersion, log, engineDropped }),
-        openPlugin: threadOpener({ worker }),
+        openPlugin: threadOpener({ worker, threadFailed }),
+        openFailed: id => threadFailed.has(id),
         worker,
     };
 }

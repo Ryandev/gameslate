@@ -226,6 +226,7 @@ function pluginInstaller(
         fetch: publicFetch(),
         now: wallClockMs,
         inspect: threads.inspect,
+        openFailed: threads.openFailed,
         pcProblem: pcProblemHere(line => console.error(line)),
         loaded: () => control().manifests(),
         isRunning: games => {

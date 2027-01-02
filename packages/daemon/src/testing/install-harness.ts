@@ -66,6 +66,25 @@ function recordsIn(base: string) {
     };
 }
 
+/* a release served at its own tag, and named by the latest-download URL */
+function publishLatest(routes: Map<string, FakeRoute>, options: ReleaseOptions) {
+    const release = makeRelease(options);
+    const tag = `${BASE}/download/v${release.manifest.version}`;
+    serve(routes, tag, release);
+    routes.set(
+        LATEST,
+        JSON.stringify({
+            ...release.published,
+            ...release.unknownKeys,
+            bundle: {
+                ...release.published.bundle,
+                url: `${tag}/${release.published.bundle?.url}`,
+            },
+        }),
+    );
+    return release;
+}
+
 /* An installer over a fake network; `latest` publishes a release at the latest-download URL.
  * Reloading reads the installed folders back, as the daemon's loader would. */
 export function setup(
@@ -82,6 +101,8 @@ export function setup(
         now?: () => number;
         /** a real layout: the folders `daemonPaths` gives, the kept folder read first, a hidden preset not loaded */
         paths?: { installedRoot: string; keptPluginsDir: string };
+        /** the plugin whose open on the thread failed in the last reload (PLUGINLOAD-46) */
+        openFailed?: (id: string) => boolean;
         /** runs as each reload starts (the player acts while an install loads) */
         beforeReload?: () => void;
     } = {},
@@ -122,29 +143,14 @@ export function setup(
         inspect: (dir, manifest) => opts.inspect?.(dir, manifest) ?? null,
         pcProblem: manifest => opts.pcProblem?.(manifest) ?? null,
         loaded: () => loaded,
+        openFailed: id => opts.openFailed?.(id) ?? false,
         isRunning: games => games.some(g => world.running.includes(g)),
         reload: () => Promise.resolve().then(opts.beforeReload).then(reloadNow),
         ...recordsIn(base),
         ...(opts.known ? { known: opts.known } : {}),
     });
     const make = () => (current = new PluginInstaller(options()));
-    const latest = (o: ReleaseOptions = {}) => {
-        const release = makeRelease(o);
-        const tag = `${BASE}/download/v${release.manifest.version}`;
-        serve(routes, tag, release);
-        routes.set(
-            LATEST,
-            JSON.stringify({
-                ...release.published,
-                ...release.unknownKeys,
-                bundle: {
-                    ...release.published.bundle,
-                    url: `${tag}/${release.published.bundle?.url}`,
-                },
-            }),
-        );
-        return release;
-    };
+    const latest = (release: ReleaseOptions = {}) => publishLatest(routes, release);
     return {
         routes,
         net,

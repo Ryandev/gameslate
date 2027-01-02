@@ -457,16 +457,21 @@ much". Only one game is played at a time.
     opener's (`describedModule` is those packs and sources with no sandbox behind them; each function that would call into the
     code refuses). A plugin by game keeps its `OpenGames` (the games, opened one at a time, running none of their code)
     in the daemon's thread: no code runs to make it.
-  - Held by: `open-plugin-worker.test.ts`: the turns of the daemon's loop during the reload's open of a real plugin (at least 200 with the
-    thread, under 50 without it); the plugins, packs, sources, asset games, registry, refusals and words a load gives, the same
+  - Held by: `open-plugin-worker.test.ts`: the longest stretch the daemon's loop is held during the reload's open of a real plugin, as a share of
+    the open's time (under a half with the thread, over a half without it: a share, not a count of turns, which a loaded machine moves); the plugins, packs, sources, asset games, registry, refusals and words a load gives, the same
     with the thread and without it, for a plugin that loads, one the core refuses, one whose code throws and one by game; the
     thread used only where the opener serves the sessions; the thread's order and reply read as data, with a refusal's words cut at 500.
 - **PLUGINLOAD-46** **A thread that fails says nothing of the zip's bytes.** The installer marks a zip's hash as failed (PLUGINS-38) only
   for a verdict of the check about the bytes: a plugin's own code that threw, or a reason the core gave. A thread that could not
   start, died, timed out, or was cut off by a stop of the service leaves the hash unmarked and is said as another failure
   (`Mabel couldn't run its checks on it`), tried again at the next check. The mark written before the check (PLUGINS-40) holds no hash
-  until the check has passed; a stop in the middle of the check settles with nothing recorded. Held by: `install-settle-late.test.ts`, each
-  of the three failures, the stop of the service mid-check, and a plugin's own fault still marking its hash.
+  until the check has passed; a stop in the middle of the check settles with nothing recorded the first time (PLUGINLOAD-51 for the second).
+  **The reload's open is the same:** a version the reload did not load because the thread that opens it failed (`openFailed`: a
+  `ThreadFailure` in `threadOpener`, not a plugin's own throw or a refusal by its words) is said as the same failure and its hash
+  left unmarked. Held by: `install-settle-late.test.ts`, each
+  of the three failures, the stop of the service mid-check, a plugin's own fault still marking its hash, and the reload's open
+  that failed as a thread (with a plugin that would not load still marking it); `open-plugin-worker.test.ts`, which failures of
+  an open `threadOpener` names as the thread's.
 - **PLUGINLOAD-47** **The daemon's entry runs plugin code on these threads.** The installer's `inspect` and the reload's `openPlugin`
   are the ones `pluginThreads` gives, and the entry's job dispatch starts the plugin thread for a request of either kind; the tests of the threads bundle an
   entry of their own and would stay green if the entry went back to running the code itself. Held by: `tests/plugin-threads-wired.test.ts`
@@ -496,6 +501,23 @@ much". Only one game is played at a time.
   request waiting, the thread is ended and its memory given back; a request before then starts the minute over and is served by the same thread;
   one after it starts a new thread. It never keeps the daemon running. Held by: `plugin-worker.test.ts` (the minute counted on a clock of the
   test's own: stays at 59.999 s, ends at 60 s, not ended while a request waits).
+- **PLUGINLOAD-51** **A check a stop cuts off is no verdict the first time, and is the second time for the same zip.** While a plugin's code
+  is checked, the mark holds no hash (PLUGINLOAD-46), so a version whose check was always cut off by Mabel itself stopping was tried again at
+  every start, with nothing said. Each check begun is counted by plugin, version and hash in `check-stops.json`, beside `installed.json`; a check that ends
+  (its verdict, a thread that failed, the plugin's own fault) takes its count out, so what the next start finds is a check that was cut off. The
+  first leaves the hash unmarked and nothing said; the second for the same hash records it as a load that stopped is (PLUGINS-39, the fixed words),
+  and takes the count out. Another hash or version for the plugin starts the count over.
+  - **A file of its own.** `installed.json` is read by every Mabel and a field added to it is in the way of a roll-back; this file is opened by
+    none that doesn't know it. It is read with a schema and written whole (a temporary file renamed over it); one that is missing, over 64 KB, not
+    JSON or of another shape counts nothing, and what is counted is nothing but this count. It keeps the newest 100 plugins.
+  - Held by: `check-stops.test.ts` (the count, the restart of it by another hash or version, the end of a check, a damaged file, the bound);
+    `install-settle-late.test.ts` (a first stop records nothing and says nothing, a second records with the fixed words, another hash starts over, a
+    verdict or a pass takes the count out, a damaged file counts nothing, the mark keeps the fields an older Mabel reads).
+- **PLUGINLOAD-52** **The plugin thread is given only the environment it uses.** It is started with `DEBUG`, `DEBUG_COLORS`, `NODE_ENV`,
+  `TERM`, `COLORTERM`, `NO_COLOR` and `FORCE_COLOR` from the daemon's environment (`PLUGIN_WORKER_ENV`) and nothing else: a plugin's code
+  runs in a sandbox that has none, and the rest of the daemon's environment (its tokens, folders and hosts) is of no use to a thread that
+  opens plugins. Held by: `plugin-worker.test.ts` (an unrelated variable of the daemon is not in the thread's environment, one it reads is,
+  and the real bundle still checks and opens a plugin with it).
   - On Linux: Windows has no launch wrapper, and `run` there says so (OSDIR-05).
   - Held by: `run-cli.test.ts`, `unread-run.test.ts`, `tests/node-floor.test.ts`, `tests/linux-install-command.test.ts`.
     _(#1513; the lead, 2027-01-01)_

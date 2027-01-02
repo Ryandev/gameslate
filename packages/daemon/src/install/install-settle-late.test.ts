@@ -11,6 +11,7 @@ import {
     installedWithUpdate,
     saved,
 } from '../testing/settle-rig.js';
+import { z } from 'zod';
 import { ThreadFailure } from '../plugins/thread-failure.js';
 import { settleAtStart } from './install-recovery.js';
 
@@ -20,6 +21,8 @@ import { settleAtStart } from './install-recovery.js';
  */
 
 afterEach(() => vi.restoreAllMocks());
+
+const StopsFile = z.object({ checks: z.record(z.unknown()) });
 
 const RENAME_BACK = 'rename working/demo -> plugins/demo';
 
@@ -87,6 +90,141 @@ describe('PLUGINS-40: the mark is written before the plugin is checked', () => {
     });
 });
 
+describe('PLUGINLOAD-51: a check a stop cuts off is no verdict, twice for the same hash is', () => {
+    /* the service stops inside the check of an update: the disk is put back as it was at that moment, and the next
+     * start settles what it finds. `how` says what the next check of the update does. */
+    function world() {
+        const snap = path.join(os.tmpdir(), `gs-stops-${process.pid}-${Date.now()}`);
+        const how: { next: 'stop' | 'pass' | 'fail' } = { next: 'stop' };
+        const clock = { at: 1000 };
+        const rig = setup({
+            now: () => clock.at,
+            inspect: (_dir, manifest) => {
+                if (manifest.version === '1.0.0') return null;
+                if (how.next === 'fail') return 'it threw';
+                if (how.next === 'stop') {
+                    fs.rmSync(snap, { recursive: true, force: true });
+                    fs.cpSync(root, snap, { recursive: true });
+                }
+                return null;
+            },
+        });
+        /* the process stops; the next start settles and loads */
+        const stopThenStart = async (installer: { checkForUpdates: () => Promise<unknown> }) => {
+            how.next = 'stop';
+            await installer.checkForUpdates();
+            fs.rmSync(root, { recursive: true, force: true });
+            fs.cpSync(snap, root, { recursive: true });
+            expect(saved().loading?.sha256).toBeNull();
+            const markKeys = Object.keys(saved().loading ?? {}).sort();
+            settleAtStart(root);
+            rig.reloadNow();
+            return markKeys;
+        };
+        const stops = () => {
+            const file = path.join(root, 'check-stops.json');
+            return fs.existsSync(file)
+                ? Object.keys(StopsFile.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).checks)
+                : [];
+        };
+        return {
+            rig,
+            how,
+            clock,
+            stopThenStart,
+            stops,
+            end: () => fs.rmSync(snap, { recursive: true, force: true }),
+        };
+    }
+
+    it('PLUGINLOAD-51: the first stop in the check of a hash records nothing and says nothing; the second for the same hash records it, as a load that stopped is', async () => {
+        const cut = world();
+        try {
+            const installer = await installLatest(cut.rig);
+            const bad = cut.rig.latest({ version: '1.1.0' });
+            await cut.stopThenStart(installer);
+            expect(saved().plugins.demo?.failedSha256).toBeNull();
+            expect(saved().plugins.demo?.checkError).toBeNull();
+            await cut.stopThenStart(cut.rig.make());
+            expect(saved().plugins.demo?.failedSha256).toBe(bad.published.bundle?.sha256);
+            expect(saved().plugins.demo?.checkError).toBe(
+                "1.1.0 couldn't be installed: it didn't load, 1.0.0 is still in use",
+            );
+            expect(versionOn()).toBe('1.0.0');
+            /* recorded, so it is not tried a third time, and its count is gone */
+            expect(cut.stops()).toEqual([]);
+        } finally {
+            cut.end();
+        }
+    });
+
+    it('PLUGINLOAD-51: a stop for another hash starts the count over, and a check that came to a verdict takes its count out', async () => {
+        const cut = world();
+        try {
+            const installer = await installLatest(cut.rig);
+            cut.rig.latest({ version: '1.1.0' });
+            await cut.stopThenStart(installer);
+            expect(cut.stops()).toEqual(['demo']);
+            /* a new zip that asks for nothing new waits a day before it installs by itself (PLUGINS-101) */
+            cut.rig.latest({ version: '1.1.1' });
+            await cut.rig.make().checkForUpdates();
+            cut.clock.at += 25 * 60 * 60 * 1000;
+            await cut.stopThenStart(cut.rig.make());
+            expect(saved().plugins.demo?.failedSha256).toBeNull();
+            /* a verdict of the checks, whichever it is, ends the count */
+            cut.how.next = 'fail';
+            await cut.rig.make().checkForUpdates();
+            expect(cut.stops()).toEqual([]);
+            expect(saved().plugins.demo?.failedSha256).not.toBeNull();
+        } finally {
+            cut.end();
+        }
+    });
+
+    it('PLUGINLOAD-51: a check that passes after one stop installs the version and leaves no count', async () => {
+        const cut = world();
+        try {
+            const installer = await installLatest(cut.rig);
+            cut.rig.latest({ version: '1.1.0' });
+            await cut.stopThenStart(installer);
+            cut.how.next = 'pass';
+            await cut.rig.make().checkForUpdates();
+            expect(versionOn()).toBe('1.1.0');
+            expect(cut.stops()).toEqual([]);
+        } finally {
+            cut.end();
+        }
+    });
+
+    it('PLUGINLOAD-51: a damaged count file counts no stops', async () => {
+        const cut = world();
+        try {
+            const installer = await installLatest(cut.rig);
+            cut.rig.latest({ version: '1.1.0' });
+            await cut.stopThenStart(installer);
+            fs.writeFileSync(path.join(root, 'check-stops.json'), 'not json {');
+            await cut.stopThenStart(cut.rig.make());
+            expect(saved().plugins.demo?.failedSha256).toBeNull();
+            expect(versionOn()).toBe('1.0.0');
+        } finally {
+            cut.end();
+        }
+    });
+
+    it('PLUGINLOAD-51: `installed.json` gets no new field: a Mabel that reads it strictly still opens the mark', async () => {
+        const cut = world();
+        try {
+            const installer = await installLatest(cut.rig);
+            cut.rig.latest({ version: '1.1.0' });
+            /* the mark holds the fields an older Mabel reads, and the count is in a file beside it */
+            expect(await cut.stopThenStart(installer)).toEqual(['id', 'next', 'sha256', 'working']);
+            expect(fs.existsSync(path.join(root, 'check-stops.json'))).toBe(true);
+        } finally {
+            cut.end();
+        }
+    });
+});
+
 describe('PLUGINLOAD-46: a thread that fails says nothing of the zip', () => {
     const failing = (words: string) => (_dir: string, manifest: { version: string }) => {
         if (manifest.version === '1.1.0') throw new ThreadFailure(words);
@@ -115,6 +253,26 @@ describe('PLUGINLOAD-46: a thread that fails says nothing of the zip', () => {
             /* the zip is tried again at the next check */
             rig.reloadNow();
         }
+    });
+
+    it('PLUGINLOAD-46: a reload whose open of the plugin was a failed thread leaves the hash unmarked, and a plugin that would not load still marks it', async () => {
+        const threadFailed = setup({ refuse: '1.1.0', openFailed: id => id === 'demo' });
+        const first = await installLatest(threadFailed, { version: '1.0.0' });
+        threadFailed.latest({ version: '1.1.0' });
+        await first.checkForUpdates();
+        const entry = saved().plugins.demo;
+        expect(entry?.failedSha256).toBeNull();
+        expect(entry?.checkError).toBe(
+            "1.1.0 couldn't be installed: Mabel couldn't run its checks on it, 1.0.0 is still in use",
+        );
+        expect(versionOn()).toBe('1.0.0');
+        /* the plugin's own fault in the open: the reload refuses it, and no thread failed */
+        fs.rmSync(root, { recursive: true, force: true });
+        const own = setup({ refuse: '1.1.0' });
+        const installer = await installLatest(own);
+        const bad = own.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        expect(saved().plugins.demo?.failedSha256).toBe(bad.published.bundle?.sha256);
     });
 
     it('PLUGINLOAD-46: what the plugin’s own code says is still a fault of its bytes', async () => {

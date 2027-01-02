@@ -21,6 +21,27 @@ export const WORKER_IDLE_MS = 60_000;
 /** What the thread is started with: the kind of job the entry's dispatch finds (run-cli.ts). */
 export const PLUGIN_WORKER_KIND = 'mabel-plugin-worker';
 
+/** The variables of the daemon's environment the thread is given (PLUGINLOAD-52): the ones `debug` and its colour
+ * check read when the bundle starts. The plugin code runs in a sandbox with no environment, and nothing on the
+ * thread's path reads another (`process.env` is read by the daemon's attach, tray and folder code only). */
+export const PLUGIN_WORKER_ENV: readonly string[] = [
+    'DEBUG',
+    'DEBUG_COLORS',
+    'NODE_ENV',
+    'TERM',
+    'COLORTERM',
+    'NO_COLOR',
+    'FORCE_COLOR',
+];
+
+const workerEnv = (): Record<string, string> =>
+    Object.fromEntries(
+        PLUGIN_WORKER_ENV.flatMap(key => {
+            const value = process.env[key];
+            return value === undefined ? [] : [[key, value]];
+        }),
+    );
+
 /** A request as it crosses to the thread, and the answer as it comes back: the number says which. */
 export interface WorkerEnvelope {
     request: number;
@@ -97,6 +118,7 @@ export class PluginWorker {
     private start(): Worker {
         const thread = new Worker(this.options.entryFile, {
             workerData: { kind: PLUGIN_WORKER_KIND },
+            env: workerEnv(),
         });
         /* it never keeps the daemon running */
         thread.unref();

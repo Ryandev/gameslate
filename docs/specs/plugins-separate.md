@@ -502,7 +502,9 @@ Not built here: the installer's files, and the Settings page's "Allow and instal
   version whose check stops the process is settled by the next start, and one whose load stops it
   has its zip recorded and not installed again by itself. The check runs on a thread, so a stop in the
   middle of it is no verdict on the zip: the hash joins the mark when the check has passed
-  (PLUGINLOAD-46). What this PC can't take
+  (PLUGINLOAD-46). A first stop in the check of a hash records nothing, and the check is tried again; a second stop
+  in the check of the same hash records it as a load that stopped does (PLUGINS-39), counted in a file of its own beside
+  `installed.json` (PLUGINLOAD-51). What this PC can't take
   (`pcProblem`) runs no plugin code and is still checked before the mark. Held by
   `install-settle-late.test.ts`, with a check that never returns.
 - **PLUGINS-41** A mark an operation finds that came from an earlier run (the start couldn't settle

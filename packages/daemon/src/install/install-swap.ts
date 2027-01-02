@@ -3,6 +3,7 @@ import createDebug from 'debug';
 import { guard, type PluginManifest } from '@mabelguide/sdk';
 import { readPluginManifest } from '@mabelguide/sdk/host';
 import { ThreadFailure } from '../plugins/thread-failure.js';
+import { beginCheck, endCheck } from './check-stops.js';
 import { RejectedVersion } from './install-rejected.js';
 import { settleInstall } from './install-recovery.js';
 import type { InstallState } from './install-state.js';
@@ -20,10 +21,23 @@ export interface SwapDeps {
     pcProblem: (manifest: PluginManifest) => string | null;
     reload: () => Promise<void>;
     loaded: () => ReadonlyArray<{ manifest: PluginManifest; dir: string }>;
+    /** whether the last reload's open of this plugin failed as a thread (PLUGINLOAD-46): said nothing of the zip */
+    openFailed: (id: string) => boolean;
     /** saves a state and remembers it */
     write: (state: InstallState) => void;
     /** remembers what is saved, after a settle changed it */
     resync: () => void;
+}
+
+/* the check came to an end, whatever it came to: its count goes. A count that can't be taken out is left, and at
+ * worst counts one stop too many for a zip that passed; it must not hide the check's own verdict */
+function endChecked(root: string, id: string): void {
+    try {
+        endCheck(root, id);
+    } catch (e) {
+        /* Recovered: the check's own result is thrown or used as it is, and the next begun check rewrites the count */
+        log('%s: the count of its check was not cleared: %s', id, errorText(e));
+    }
 }
 
 /* what this PC can't take, whatever the zip: no plugin code runs, so no mark is needed yet */
@@ -137,7 +151,13 @@ export async function swapAndLoad(
          * it is no verdict about the zip (PLUGINLOAD-46) */
         const marked = { id, working, next: version };
         deps.write({ ...job.before, loading: { ...marked, sha256: null } });
-        await checkStaged(deps, job.staged, manifest);
+        /* counted while it runs: a count still there at the next start is a check a stop cut off (PLUGINLOAD-51) */
+        beginCheck(deps.root, { id, version, sha256: job.sha256 });
+        try {
+            await checkStaged(deps, job.staged, manifest);
+        } finally {
+            endChecked(deps.root, id);
+        }
         deps.write({ ...job.before, loading: { ...marked, sha256: job.sha256 } });
         /* whether a working copy was kept isn't needed: settling finds it by its folder */
         void swapIn(deps.root, job.staged, id, { keep: working !== null });
@@ -154,6 +174,16 @@ export async function swapAndLoad(
             });
         }
         if (!loadedFrom(deps.loaded(), deps.root, manifest)) {
+            if (deps.openFailed(id)) {
+                log("%s %s: the thread that opens it failed, so it didn't load", id, version);
+                throw new RejectedVersion({
+                    kind: 'unchecked',
+                    version,
+                    detail: 'the open of the plugin failed on its thread',
+                    id,
+                    ofBytes: false,
+                });
+            }
             throw new RejectedVersion({
                 kind: 'load',
                 version,

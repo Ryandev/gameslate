@@ -868,6 +868,7 @@ export class PluginInstaller {
             pcProblem: this.opts.pcProblem ?? (() => null),
             reload: this.opts.reload,
             loaded: this.opts.loaded,
+            openFailed: this.opts.openFailed ?? (() => false),
             write: state => this.write(state),
             resync: () => {
                 this.state = readInstallState(this.opts.root);
