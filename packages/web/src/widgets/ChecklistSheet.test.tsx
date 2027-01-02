@@ -76,6 +76,19 @@ const headings = (r: ReturnType<typeof sheet>) =>
     );
 
 describe('ChecklistSheet', () => {
+    it('ITEMS-116: the Missing | All filter says which choice is on, by role and state', () => {
+        const r = sheet();
+        const tabs = () => [...r.container.querySelectorAll('[role="tab"]')];
+        const selected = () =>
+            tabs()
+                .filter(tab => tab.getAttribute('aria-selected') === 'true')
+                .map(tab => tab.textContent);
+        expect(tabs().map(tab => tab.textContent)).toEqual(['Missing', 'All']);
+        expect(selected()).toEqual(['Missing']);
+        r.click(r.button('All'));
+        expect(selected()).toEqual(['All']);
+    });
+
     it('ITEMS-21, SPOILERS-09: at level 1, names the found and the unread, and says there are more, with no total', () => {
         const r = sheet({ level: 'found' });
         expect(names(r)).toEqual(['Got it', 'Who knows']);

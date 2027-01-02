@@ -232,6 +232,8 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   until found here")_
 - **CHAT-39** The questions a game's plugin wrote for the moment come before the ones made from its lists, so four lists
   with something left here don't push them out.
+- **CHAT-40** In Chat Options, each of the three Hint style choices (Subtle, Guided, Direct) is a radio button, and
+  exactly the chosen one is checked, so a screen reader says which is on. _(#1636)_
 
 - **CHAT-32** A written hint (`hints.json`) may carry `requires.when`, a condition the rest of a pack
   uses, read by the sdk's `evaluate` over the game's state: only `met` shows the hint, `unmet` and

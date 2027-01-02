@@ -133,6 +133,8 @@ function ChecklistFilterBar(p: {
                 <div className="depth-pills" role="tablist" aria-label="Filter">
                     <button
                         type="button"
+                        role="tab"
+                        aria-selected={!p.showAll}
                         className={`d-pill ${!p.showAll ? 'active' : ''}`}
                         onClick={() => p.onShowAll(false)}
                     >
@@ -140,6 +142,8 @@ function ChecklistFilterBar(p: {
                     </button>
                     <button
                         type="button"
+                        role="tab"
+                        aria-selected={p.showAll}
                         className={`d-pill ${p.showAll ? 'active' : ''}`}
                         onClick={() => p.onShowAll(true)}
                     >

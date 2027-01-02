@@ -150,6 +150,19 @@ const reply = { role: 'assistant' as const, content: 'Go north.', actions: [wayp
 const trailTo = (landmarkId: string) => ({ trail: { waypoints: [{ landmarkId }] } });
 
 describe("Chat's options", () => {
+    it('CHAT-40: Hint style says which choice is on, by role and state', () => {
+        const view = chat({ openPanelOptions: 'chat' }).r;
+        const radios = [...view.container.querySelectorAll('[role="radio"]')];
+        expect(radios.map(radio => radio.textContent)).toEqual(['Subtle', 'Guided', 'Direct']);
+        const checked = radios.filter(radio => radio.getAttribute('aria-checked') === 'true');
+        expect(checked.map(radio => radio.textContent)).toEqual(['Guided']);
+        expect(radios.map(radio => radio.getAttribute('aria-checked'))).toEqual([
+            'false',
+            'true',
+            'false',
+        ]);
+    });
+
     it('each switch flips its own option and keeps the others', () => {
         const onChangeOptions = vi.fn();
         const { r } = chat({ openPanelOptions: 'chat', onChangeOptions });

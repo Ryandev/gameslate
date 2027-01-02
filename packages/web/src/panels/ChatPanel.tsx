@@ -81,6 +81,8 @@ function HintStyleBar(props: { options: ChatOptions; onChange: (next: ChatOption
                     <button
                         key={tier}
                         type="button"
+                        role="radio"
+                        aria-checked={options.hintTier === tier}
                         className={`d-pill ${options.hintTier === tier ? 'active' : ''}`}
                         onClick={() => props.onChange({ ...options, hintTier: tier })}
                     >
