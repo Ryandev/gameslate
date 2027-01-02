@@ -4,6 +4,7 @@ interface Ticket {
     body: string | null;
     url?: string;
     author?: { login?: string } | null;
+    authorAssociation?: string;
     comments: {
         author?: { login?: string } | null;
         authorAssociation?: string;

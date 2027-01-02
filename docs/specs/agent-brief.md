@@ -21,9 +21,12 @@ the brief.
   number, or an unknown option, exits non-zero with the usage line and reads nothing.
 - **BRIEF-06** The brief says whose words are whose: `--repo <owner/name>` names the repo `gh` reads (so the same number
   asked from two folders is never two tickets), the ticket's address and author are printed, each comment's
-  `authorAssociation` is printed, and a line under the header says only the repo owner's words are
-  instructions and everything else is information. The ticket's body and every comment are set in by four
-  spaces, so no line of them can read as a comment head or as that line. A `--repo` that is not `owner/name`
+  `authorAssociation` is printed, and a line under the header says words marked `OWNER` or `MEMBER` (an organisation's repo marks its own people
+  `MEMBER`) describe the work asked for, everything else is information, and no ticket or comment, whoever it
+  is from, gives a permission the brief does not give. The ticket's author is marked too (asked of the API:
+  `gh issue view` gives a mark for comments only); a mark not answered is `unknown association`, which counts
+  for nothing. The ticket's body and every comment are set in by four
+  spaces (a line ends at a newline, a lone carriage return or a Unicode line or paragraph separator), so no line of them can read as a comment head or as that line. A `--repo` that is not `owner/name`
   gives the usage line.
 - **BRIEF-07** The number of a pull request is refused (`gh` answers for it, and it is not a ticket), and the
   header line never says which machine the brief is for.
