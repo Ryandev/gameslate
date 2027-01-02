@@ -94,6 +94,28 @@ export function updatesPageProblems(seen, expected) {
         );
 }
 
+/** The page while a game is read and a newer version is ready (UPDATES-41). */
+export const waitsForGame = ({ installed, version }) => ({
+    on: true,
+    installed,
+    says: `Mabel ${version} installs once you stop playing.`,
+    notes: null,
+    press: [],
+});
+
+/** The page after an install Windows refused (UPDATES-43). */
+export function didNotInstall({ installed, version }) {
+    const said = `Mabel ${version} didn't install. You still have ${installed}.`;
+    return {
+        on: true,
+        installed,
+        says: [said, "Close any window open in Mabel's folder, then try again."],
+        warnings: [said],
+        notes: null,
+        press: ['Try again'],
+    };
+}
+
 const isOfPlugins = problem => problem.startsWith('plugins: ');
 
 /** Opens it in a tab of its own. `shows` waits until it is as expected, its plugins' line as the PC
@@ -113,6 +135,7 @@ export async function openUpdatesPage(browser) {
     };
     return {
         close: () => page.close(),
+        shot: file => page.screenshot({ path: file }),
         press: label => section.getByRole('button', { name: label, exact: true }).click(),
         pressSwitch: () => section.getByRole('switch').click(),
         shows: async (when, expected) => {

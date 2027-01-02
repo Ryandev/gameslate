@@ -273,7 +273,28 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   Install pressed, the page left open comes back by itself on 999.0.4 with "What's new in 999.0.4", no
   Install, the switch still off and nothing lost.
 
-  Not seen by it: the page while a game is read, an install that fails, and the yes a release may ask for.
+  Not seen by it: the yes a release may ask for.
+
+- **WINDOWS-35** What holds an update, with three more builds of the branch's code (999.1.1 to 999.1.3).
+  The game is made on the machine: a PlayStation disc with every byte written by the script, a plugin for
+  it, added from its address on the stand-in for github.com, and a copy of Node named `retroarch.exe` with
+  the console's memory in its own. None of it holds anything of a real game, and it stays there. First,
+  with no game, the page says "Ready when you are" and its three questions open one at a time, the setup
+  one on the Windows steps (SHELL-57 to 59, 76, 78); and a stand-in phone pairs by the eight digits, a
+  wrong one refused first (PAIRING-75). The game started, the page asks to read it, nothing is read
+  before Allow is pressed there, and then the tray names it. With it read, Check now fetches 999.1.2 and
+  the page says "Mabel 999.1.2 installs once you stop playing.", with no button; four minutes on it still
+  waits. The game closed, it installs by itself and the page says "Up to date." Last, a newer release of
+  the plugin waits on one day's check and installs on the next's (PLUGINS-101), the saved times moved.
+
+  Not seen by it: a real game or a real emulator, and "Waiting for <game>…" (FIRSTRUN-22), which passes
+  too quickly to be read.
+
+- **WINDOWS-36** An install that Windows refuses, in the same run: a program sits in Mabel's `app` folder,
+  so the launcher can't move it and starts the version before. Settings → Updates says "Mabel 999.1.3
+  didn't install. You still have 999.1.2.", to close any window open in Mabel's folder, and Try again, and
+  says so still four minutes on, after the next checks (UPDATES-43). The program gone, Try again installs
+  it.
 
 - **WINDOWS-32** What Setup does about updates, with the same kind of build. A plain first install
   has "Keep Mabel up to date" ticked and leaves no `updates-start-off`; started with nothing

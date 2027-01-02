@@ -1,5 +1,7 @@
 export const GITHUB_HERE: string;
 export const LATEST_FILE: string;
+export const MADE_UP_REPO: string;
+export const MADE_UP_FOLDER: string;
 export function ownReleaseFile(releases: string, pathname: string): string | null;
 export interface NotedRequest {
     at: number;

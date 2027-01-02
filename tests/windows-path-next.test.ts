@@ -24,7 +24,13 @@ import {
     type ManifestPart,
     type PluginNow,
 } from '../tools/windows-path-follow.mjs';
-import { answerWith, ownReleaseFile, requestsIn } from '../tools/windows-path-github.mjs';
+import {
+    answerWith,
+    MADE_UP_FOLDER,
+    MADE_UP_REPO,
+    ownReleaseFile,
+    requestsIn,
+} from '../tools/windows-path-github.mjs';
 import { saysNoUpdates } from '../tools/windows-path-updates-page.mjs';
 import {
     listOlderPlugin,
@@ -196,6 +202,21 @@ describe("WINDOWS-30: what stands in for GitHub on the run's machine", () => {
         '/mabelguide/mabelguide/releases/latest/download/../../secret',
     ])('asks the real GitHub for %s', pathname => {
         expect(ownReleaseFile(folder, pathname)).toBeNull();
+    });
+
+    it('WINDOWS-35: answers all of the made-up plugin here, its newest and each numbered release', () => {
+        const place = `/${MADE_UP_REPO}/releases`;
+        const plugin = path.join(folder, MADE_UP_FOLDER);
+        fs.mkdirSync(plugin, { recursive: true });
+        fs.writeFileSync(path.join(plugin, 'latest'), '1.1.0');
+        expect(ownReleaseFile(folder, `${place}/latest/download/manifest.json`)).toBe(
+            path.join(plugin, '1.1.0', 'manifest.json'),
+        );
+        expect(ownReleaseFile(folder, `${place}/download/v1.0.0/made-up-1.0.0.zip`)).toBe(
+            path.join(plugin, '1.0.0', 'made-up-1.0.0.zip'),
+        );
+        for (const other of [`/${MADE_UP_REPO}/`, `${place}/latest/download/../../secret`])
+            expect(ownReleaseFile(folder, other)).toBe(path.join(plugin, 'none', 'none'));
     });
 
     it('counts a request from the moment it comes, before GitHub has answered it', async () => {
@@ -477,7 +498,7 @@ describe('WINDOWS-30: the job', () => {
         const uploaded = [...WORKFLOW.matchAll(/^ {10}path: (.*)$/gm)]
             .map(([, files]) => files)
             .filter(files => files !== 'mabel-before');
-        expect(uploaded).toHaveLength(3);
+        expect(uploaded).toHaveLength(4);
         for (const files of uploaded) expect(files).toMatch(/\/windows-path\/\*\.png$/);
         expect(WORKFLOW).not.toMatch(/gh release|actions\/cache/);
         for (const place of [

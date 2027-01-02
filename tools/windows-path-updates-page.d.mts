@@ -30,6 +30,12 @@ export function saysNoUpdates(
     words: string,
 ): string[];
 export function readUpdatesPage(doc: Document): UpdatesPageSeen | null;
+export interface VersionAhead {
+    installed: string;
+    version: string;
+}
+export function waitsForGame(ahead: VersionAhead): Omit<UpdatesPageExpected, 'plugins'>;
+export function didNotInstall(ahead: VersionAhead): Omit<UpdatesPageExpected, 'plugins'>;
 export function updatesPageProblems(
     seen: UpdatesPageSeen | null,
     expected: UpdatesPageExpected,

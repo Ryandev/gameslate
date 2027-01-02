@@ -11,7 +11,7 @@ import { readZip } from './package-windows-tester.mjs';
 import { lostBetween, missingFrom, stuckBecause } from './windows-path-judge.mjs';
 import * as mabel from './windows-path-mabel.mjs';
 import { becomesTheNewPage, openPage } from './windows-path-page.mjs';
-import { pairPhone, phoneGetsPage, whoIsPhone } from './windows-path-phone.mjs';
+import { pairByDigits, pairPhone, phoneGetsPage, whoIsPhone } from './windows-path-phone.mjs';
 
 export const MINUTE_MS = 60_000;
 /* `folder` as the plugin names it, and as Mabel offers it */
@@ -61,7 +61,8 @@ export async function pluginsArrive() {
     );
 }
 
-async function pairThePhone(places) {
+/** `byDigits`: typed on the phone, in place of the link its camera reads. */
+export async function pairThePhone(places, { byDigits = false } = {}) {
     const network = await mabel.askMabel('/api/network', { lan: true });
     const code = await mabel.askMabel('/api/pairing/add', {});
     const target = {
@@ -70,8 +71,11 @@ async function pairThePhone(places) {
         port: mabel.PORT,
         authority: fs.readFileSync(path.join(places.config, 'tls', 'authority.pem')),
     };
-    const cookie = await pairPhone(target, code.link);
-    say('other devices let in; a stand-in phone paired over the network address and https');
+    const cookie = byDigits
+        ? await pairByDigits(target, code.shortCode)
+        : await pairPhone(target, code.link);
+    const how = byDigits ? 'by its eight digits, a wrong one refused first' : 'by the link';
+    say(`other devices let in; a stand-in phone paired ${how}, over the network address and https`);
     return { target, cookie };
 }
 
@@ -242,7 +246,8 @@ export async function uninstall(places) {
     say('the built maps are kept');
 }
 
-async function setUp(places, report, setup) {
+/** Installs a Setup.exe and starts it: its page open, the installer's plugins here. */
+export async function setUp(places, report, setup) {
     mabel.installMabel(setup);
     say(`installed with no question; the Apps list says ${mabel.versionInAppsList()}`);
     mabel.startAsFinishDoes(places);
