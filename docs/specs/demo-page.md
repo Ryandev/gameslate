@@ -314,7 +314,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   naming what is missing and `yarn build`: the demo's daemon, the web app, or a pinned plugin whose
   folder isn't there or isn't its pinned release. One sent to the PC, which builds its own, needs only
   the Doom plugin here, for the extractor's check (DEMO-57). _(two runs lost to it, 2026-12-28)_
-- **DEMO-83** A demo over some games (`MABEL_DEMO_GAMES`) stops at once, before it waits for the machine,
+- **DEMO-85** A demo over some games (`MABEL_DEMO_GAMES`) stops at once, before it waits for the machine,
   when it names one no built plugin lists, naming it and the ids there are. _(2027-01-01: `oot` for
   `ship-of-harkinian` failed 20 minutes later, in checks that had nothing to do with it)_
 - **DEMO-74** A ui-check never goes on in silence past a click or an opened page that failed; a wait

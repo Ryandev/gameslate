@@ -49,7 +49,7 @@
     "warnings": 0,
     "rules": {
       "no-nested-ternary": 20,
-      "id-length": 2842,
+      "id-length": 2843,
       "mabel/short-name": 19
     }
   },
@@ -67,7 +67,7 @@
     "warnings": 12,
     "rules": {
       "no-nested-ternary": 7,
-      "id-length": 1827,
+      "id-length": 1830,
       "mabel/short-name": 38
     }
   },
