@@ -10,12 +10,10 @@ export { OUTSIDE_STEAM_LINE, STEAM_LAUNCH_LINE } from './SetupHelp.js';
 
 /** A game is running that the PC does not read, so the steps to start one are not for it
  * (FIRSTRUN-27): the PC says so by the line under the bar, which is how it tells Never, a blocked
- * game and an unsupported one alike (`unsupportedGame`), or by a plugin's failed read
- * (`readingStopped`). A streaming game has a page and needs neither. One started without Mabel does
- * need the steps, and has the page (SHELL-85). */
+ * game and an unsupported one alike (`unsupportedGame`). One started without Mabel does need the
+ * steps, and has the page (SHELL-85); a plugin's failed read has a page of its own (`GameNotRead`). */
 export const gameRunsUnread = (live: AppModel['live']): boolean =>
-    live.readingStopped !== null ||
-    (live.unsupportedGame !== null && !wantsSetUp(live.consent, live.unsupportedGame));
+    live.unsupportedGame !== null && !wantsSetUp(live.consent, live.unsupportedGame);
 
 /**
  * The page's body while no game is live (SHELL-57): what it is waiting for, three questions that

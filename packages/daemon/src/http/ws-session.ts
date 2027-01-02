@@ -4,6 +4,7 @@ import {
     ClientWsMessageSchema,
     type ClientWsMessage,
     type GameState,
+    type ReadingStopped,
     type ServerWsMessage,
 } from '@mabelguide/sdk';
 import type { AccessPolicy } from '../network/access.js';
@@ -61,6 +62,8 @@ export const WS_MESSAGE_WHO: Readonly<Record<ScreenMessage['type'], Who>> = {
 /** What a screen's session reads and changes: the daemon's own live record and stores. */
 export interface WsHost {
     live: LiveSession;
+    /** the game whose reading stopped, with what is left until its next try (REPORTS-61) */
+    readingStopped(): ReadingStopped | null;
     clients: Set<WebSocket>;
     policy: AccessPolicy;
     store: PlayerStore;
@@ -232,7 +235,7 @@ export function sendWelcome(host: WsHost, ws: WebSocket): void {
         stateSchemaVersion: live.activeSchemaVersion,
         unsupportedBuild: live.unsupportedBuild,
         unsupportedVersion: live.unsupportedVersion,
-        readingStopped: live.readingStopped,
+        readingStopped: host.readingStopped(),
         connectedClients: openCount,
         screensAway: countAway(host.clients),
         ...(host.networkOn ? { networkOn: host.networkOn() } : {}),

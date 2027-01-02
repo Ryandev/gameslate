@@ -1,9 +1,10 @@
 import { gaveUpWaiting, useReadingWait } from './useReadingWait.js';
 import { useMemo, useState } from 'react';
-import type { ReadingStopped, UnsupportedVersion } from '@mabelguide/sdk';
+import type { UnsupportedVersion } from '@mabelguide/sdk';
 import type { ConnStatus } from '../session/liveMessages.js';
 import type { ConsentState } from '../session/consent-messages.js';
 import { usePcFacts } from './usePcFacts.js';
+import { useStoppedReading } from './useStoppedReading.js';
 
 /** The link's own status: connected or not, how many screens, whether a game runs. */
 export function useLinkStatus() {
@@ -13,7 +14,7 @@ export function useLinkStatus() {
     const [isGameRunning, setIsGameRunning] = useState(false);
     const [unsupportedGame, setUnsupportedGame] = useState<string | null>(null);
     const [unsupportedVersion, setUnsupportedVersion] = useState<UnsupportedVersion | null>(null);
-    const [readingStopped, setReadingStopped] = useState<ReadingStopped | null>(null);
+    const [readingStopped, setReadingStopped] = useStoppedReading();
     const [registrySyncTick, setRegistrySyncTick] = useState(0);
     const [guidesTick, setGuidesTick] = useState(0);
     const [pageIsStale, setPageIsStale] = useState(false);
@@ -33,7 +34,7 @@ export function useLinkStatus() {
             setPageIsStale,
             setConsent,
         }),
-        [setPcFacts],
+        [setPcFacts, setReadingStopped],
     );
     const waited = useReadingWait(consent, unsupportedGame !== null || readingStopped !== null);
     const told = connStatus === 'live' && !pageIsStale;
