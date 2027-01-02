@@ -4,7 +4,11 @@ import type { PidMatch } from './process-match.js';
 import { PidMatchCache, type PidIdentity } from './pid-match-cache.js';
 
 /* A fake process table that counts what is read of each program. */
-function rig(identities: Map<number, PidIdentity | null>, answers: Map<number, PidMatch>) {
+function rig(
+    identities: Map<number, PidIdentity | null>,
+    answers: Map<number, PidMatch>,
+    mayMapImages: (pid: number, exePath: string) => boolean = () => false,
+) {
     const fullReads: number[] = [];
     const identityReads: number[] = [];
     const cache = new PidMatchCache({
@@ -16,6 +20,7 @@ function rig(identities: Map<number, PidIdentity | null>, answers: Map<number, P
             identityReads.push(pid);
             return identities.get(pid) ?? null;
         },
+        mayMapImages,
     });
     return { cache, fullReads, identityReads };
 }
@@ -101,6 +106,23 @@ describe('the look asks each program once (#1629)', () => {
         for (let look = 0; look < 2; look++)
             for (const pid of [1, 2, 3]) cache.matchFor('live', pid, plugins);
         expect(fullReads).toEqual([1, 2, 3, 1, 2, 3]);
+    });
+
+    it('OSPROC-21: a program the look reads the map of is never remembered, though its name is not Wine’s: a custom build, a deleted preloader, a .exe in its arguments', () => {
+        const identities = new Map<number, PidIdentity>([
+            [1, { startTime: '1', exePath: '/opt/my-wine/bin/runner' }],
+            [2, { startTime: '1', exePath: '/opt/proton/files/bin/wine64-preloader (deleted)' }],
+            [3, { startTime: '1', exePath: '/opt/tools/runner' }],
+            [4, { startTime: '1', exePath: '/usr/bin/sleep' }],
+        ]);
+        /* the look's own gate: the path names wine, or the arguments name a .exe (program 3) */
+        const mayMap = (pid: number, exePath: string) => /wine/i.test(exePath) || pid === 3;
+        const { cache, fullReads } = rig(identities, new Map(), mayMap);
+        for (let look = 0; look < 3; look++)
+            for (const pid of [1, 2, 3, 4]) cache.matchFor('live', pid, plugins);
+        /* 1, 2 and 3 are read every look, 4 (a native program) once */
+        expect(fullReads.filter(pid => pid === 4)).toEqual([4]);
+        expect(fullReads.filter(pid => pid !== 4)).toHaveLength(9);
     });
 
     it('OSPROC-21: a path the system refused is asked again every look', () => {

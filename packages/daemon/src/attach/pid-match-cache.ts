@@ -38,6 +38,9 @@ export class PidMatchCache {
             match(pid: number, sources: readonly PinnedSource[]): PidMatch;
             /** the two cheap reads that tell runs apart; null when either can't be read */
             identity(pid: number): PidIdentity | null;
+            /** whether the look reads this program's memory map (`mayMapWindowsImages`): what it finds there
+             * changes while the program runs, so such a program is never remembered (OSPROC-21) */
+            mayMapImages(pid: number, exePath: string): boolean;
         },
     ) {}
 
@@ -50,7 +53,11 @@ export class PidMatchCache {
         const found = this.ask.match(pid, sources);
         /* Wine's own programs gain their game's PE after they start, and an emulator's game loads
          * later: their answer changes while they run (OSPROC-21) */
-        if (isNothing(found) && !isUnreadableProgram(identity.exePath)) {
+        if (
+            isNothing(found) &&
+            !isUnreadableProgram(identity.exePath) &&
+            !this.ask.mayMapImages(pid, identity.exePath)
+        ) {
             remembered.nothing.set(pid, key);
         } else {
             remembered.nothing.delete(pid);

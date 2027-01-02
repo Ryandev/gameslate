@@ -94,7 +94,9 @@ code names neither `/proc` nor kernel32.
   table no longer lists, and a change of the switched-on or blocked sources asks every program again.
 - **OSPROC-21** A program whose answer can change while it runs is never remembered: Wine's own
   programs (the game's PE is mapped into them after they start), an emulator (its game loads
-  later), and any program the look found something in.
+  later), any program the look found something in, and any program whose memory map the look reads
+  (OSPROC-22: the same test, so a custom Wine build or a program with a `.exe` in its arguments is
+  asked again, and a game mapped at the second look is found).
 - **OSPROC-22** The look reads a program's memory map, where Wine's Windows images show, only of a
   program that can hold one: a file or folder that names Wine or Proton, a Windows file (`.exe`),
   or a program whose arguments name one. A native program's map is not read (it was the largest

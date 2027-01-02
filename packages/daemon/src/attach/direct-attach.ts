@@ -23,6 +23,7 @@ import { LOOP_TASK } from '../loop-watch.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
 import { linuxGameOnCommandLine, wasGiven } from './linux-command-line.js';
 import { windowsGameOnCommandLine } from './windows-command-line.js';
+import { mayMapImagesOf } from './may-map-images.js';
 import type { MabelDaemon } from '../server.js';
 
 export { isMabelProcess };
@@ -98,6 +99,7 @@ export class DirectAttach {
     private readonly looked = new PidMatchCache({
         match: (pid, sources) => matchPluginForPid(pid, sources, this.host.hashes),
         identity: pid => this.identityOf(pid),
+        mayMapImages: mayMapImagesOf,
     });
 
     constructor(
