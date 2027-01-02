@@ -31,6 +31,11 @@
   thing in the page's scrolling column, scrolls away with its cards, and has no background of its
   own (the maintainer, 2026-12-10: "part of that column of cards that scrolls", not pinned).
   _(the maintainer, 2026-12-10; replaces 2026-12-09's "the options button sits in that page")_
+- **SHELL-82** The signs in the header stand level: the middle of what is drawn in the "+" and in the
+  cog is within 1 px of its own button's middle, and the "+" within 1 px of every tab's icon, on a phone
+  and an iPad, with the app's icons, a pack's own pictures and a guide's tab, while no job runs (the cog moves up
+  then, to make room for its bar). The × that closes a strip under the header is in its button's middle too. Each is drawn as an icon, never typed, for a typed sign stands
+  where its font puts it: the "+" was 4 px low. _(#1614, 2027-01-02)_
 - **SHELL-09** Pages don't change on a swipe; only the tabs change them (a swipe would fight
   the map). _(the maintainer, 2026-12-09)_
 - **SHELL-10** Only a page's own content scrolls; the document itself never scrolls.

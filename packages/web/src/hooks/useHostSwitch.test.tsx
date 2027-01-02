@@ -104,6 +104,9 @@ describe('useHostSwitch', () => {
 });
 
 describe('HostSwitchToast', () => {
+    /* the ×: a drawn sign, so it is found by its name */
+    const closeOf = (root: HTMLElement) =>
+        root.querySelector<HTMLElement>('button[aria-label="Dismiss"]') ?? undefined;
     const noop = () => {};
 
     it('offers the name with Check and ×', () => {
@@ -120,7 +123,7 @@ describe('HostSwitchToast', () => {
         expect(t.text()).toContain('Open Mabel at n64mini.local?');
         expect(t.text()).toContain('may ask for permission');
         t.click(t.button('Check'));
-        t.click(t.button('×'));
+        t.click(closeOf(t.container));
         expect(onCheck).toHaveBeenCalledOnce();
         expect(onDismiss).toHaveBeenCalledOnce();
     });
@@ -138,7 +141,7 @@ describe('HostSwitchToast', () => {
             "n64mini.local isn't reachable from this device. Staying on the IP address.",
         );
         expect(t.button('Check')).toBeUndefined();
-        expect(t.button('×')).toBeDefined();
+        expect(closeOf(t.container)).toBeDefined();
     });
 
     it('says it is switching once found', () => {

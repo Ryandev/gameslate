@@ -116,6 +116,10 @@ export function pinAreaUnvisited(
     return area !== undefined && !areaVisited(c.scope, area);
 }
 
+/* MAP-658: an exit to a place on the way is named as one to a reached place is */
+const areaKnown = (scope: SpoilerScope, area: string, kind: string): boolean =>
+    areaVisited(scope, area) || (kind === 'exit' && (scope.onTheWay?.has(area) ?? false));
+
 /** The pin's own view: its found state, its pack's reveal, its label's names and its area. */
 export function pinSpoilerView(
     lm: MapLandmark,
@@ -132,7 +136,7 @@ export function pinSpoilerView(
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
     const area = areaOfPin(lm, c);
     const nextNames = area !== undefined && namedByNext(lm, area, scope);
-    const unvisited = area !== undefined && !areaVisited(scope, area);
+    const unvisited = area !== undefined && !areaKnown(scope, area, ref.kind);
     const found = pinFound(lm, c);
     const reveal = state ? findPinRevealWhen(ref, c.pinRules, state) : lm.revealWhen;
     const key = spoilerKey.pin(locationId, lm.id);
