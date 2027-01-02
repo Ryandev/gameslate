@@ -148,7 +148,7 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.
 - **TEMPLATE-52** The template's `plugin/card-names.test.ts` fails, naming the pack, the card and the item, when the card of an item
   (an entry of a reference section or of the item guide that has an `item`) names the title of another item whose name is held back
-  (the item, or its own card, has a `revealWhen`) and the card doesn't open under that same gate. It reads every word of the card (its
+  (the item, or its own card, has a `revealWhen`) and the card has no gate of its own, nor has its item: certain cases only (the lead session's ruling, 2027-01-02: it covers what a player comes upon once, keys, abilities, songs and story things; a card with a gate is left to its author, and what a shop sells again is left out through `BOUGHT_CATEGORIES`, which a plugin fills with its own shop categories). It reads every word of the card (its
   summary, notes, where, needs text, reward, dropped-by, uses and rows), matches a title as a whole word whatever its capitals, leaves out
   titles under four letters and the card's own, and never reads ids, icons or conditions. A card that names an item that is never held
   back is left alone. A unit test over made-up catalogues holds each of these. _(the lead session, 2027-01-02: Hollow Knight's Delicate

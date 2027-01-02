@@ -11,6 +11,11 @@ import plugin from './live.js';
  * its reason: "the flower is only found where the gate is open" is a reason, "fine" is not.
  */
 
+/* the categories of the things one can buy again (a potion, a bomb): what a shop sells is met more than once, so
+ * naming it is no spoiler. Keys, abilities, songs and story things are found once and are not on this list. Empty
+ * here: a plugin fills it with its own shop categories, each with a comment saying what the category holds. */
+export const BOUGHT_CATEGORIES: ReadonlySet<string> = new Set();
+
 /* by pack id: `<card id> names <item id>` and why it may */
 const NAMES_ON_PURPOSE: Record<string, Record<string, string>> = {};
 
@@ -47,7 +52,10 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gateOf = (condition: unknown) => (condition === undefined ? null : JSON.stringify(condition));
 
 /** `<card id> names <item id>` for each card that names a held-back item it doesn't open with. */
-export function cardNames(catalogue: Catalogue): string[] {
+export function cardNames(
+    catalogue: Catalogue,
+    bought: ReadonlySet<string> = BOUGHT_CATEGORIES,
+): string[] {
     const sections = [
         ...catalogue.reference,
         ...(catalogue.itemGuide?.length ? [{ id: 'itemGuide', entries: catalogue.itemGuide }] : []),
@@ -62,6 +70,9 @@ export function cardNames(catalogue: Catalogue): string[] {
     for (const card of cards) {
         const text = wordsOf(card).join('\n');
         const opensWith = gateOf(card.revealWhen) ?? gateOf(items.get(card.item ?? '')?.revealWhen);
+        /* certain cases only: a card with a gate of its own may still open after the named thing (the gates can
+         * be named conditions), so only a card that opens with no gate at all is reported */
+        if (opensWith !== null) continue;
         for (const [id, other] of items) {
             const gate = held(id);
             const name = new RegExp(
@@ -69,7 +80,7 @@ export function cardNames(catalogue: Catalogue): string[] {
                 'iu',
             );
             if (other.label.length < MIN_TITLE_LETTERS || gate === null) continue;
-            if (opensWith?.includes(gate) || !name.test(text)) continue;
+            if (bought.has(other.category ?? '') || !name.test(text)) continue;
             found.push(`${card.id} names ${id}`);
         }
     }
@@ -101,7 +112,7 @@ describe('the words of an item card', () => {
         ({
             ...first.catalogue,
             items: [
-                { id: 'flower', label: 'Delicate Flower', revealWhen: { flag: 'flower' } },
+                { id: 'flower', label: 'Delicate Flower' },
                 { id: 'nail', label: 'Dream Nail', revealWhen: gate, ...other },
                 { id: 'map', label: 'Map' },
                 { id: 'lantern', label: 'Lantern' },
@@ -131,6 +142,26 @@ describe('the words of an item card', () => {
             cardNames(make({ summary: 'Shown on the Map. A Delicate Flower, an Orb, a Lantern.' })),
         ).toEqual([]);
         expect(cardNames(make({ summary: 'Nothing named.' }))).toEqual([]);
+    });
+
+    it('TEMPLATE-52: certain cases only: a card with a gate of its own, or whose item has one, is left to its author', () => {
+        const words = { summary: 'Give it to the seer with the dream nail.' };
+        expect(cardNames(make({ ...words, revealWhen: { flag: 'other' } }))).toEqual([]);
+        const gated = make(words);
+        const itemGated = {
+            ...gated,
+            items: gated.items.map(item =>
+                item.id === 'flower' ? { ...item, revealWhen: { flag: 'flower' } } : item,
+            ),
+        };
+        expect(cardNames(itemGated)).toEqual([]);
+    });
+
+    it('TEMPLATE-52: a thing one buys again is not a spoiler: its category is named by the plugin and left out', () => {
+        const words = { summary: 'Give it to the seer with the dream nail.' };
+        const shop = make(words, { category: 'shop' });
+        expect(cardNames(shop)).toEqual(['flower-card names nail']);
+        expect(cardNames(shop, new Set(['shop']))).toEqual([]);
     });
 
     it('TEMPLATE-52: matches whole words only, and reads no id or condition', () => {
