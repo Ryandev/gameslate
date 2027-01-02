@@ -284,7 +284,7 @@ function Screen({ app, pairing, page, chrome, place, guides, onSelect }: PageBod
                 />
             );
         case 'guide':
-            return <GuideInFront guides={guides} />;
+            return <GuideInFront guides={guides} answerArriving={app.chat.streaming} />;
         case 'chat-before-spoiler-answer':
             /* FIRSTRUN-20: the spoiler question waits while Chat is in front, so Chat is drawn */
             return (
