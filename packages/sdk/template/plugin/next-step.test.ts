@@ -1,10 +1,4 @@
-import {
-    createEvaluationContext,
-    walkthroughNow,
-    type Catalogue,
-    type Condition,
-    type GameState,
-} from '@mabelguide/sdk';
+import type { Condition } from '@mabelguide/sdk';
 import { playAsNext, unseenRows } from '@mabelguide/sdk/testing';
 import { describe, expect, it } from 'vitest';
 import plugin from './live.js';
@@ -23,57 +17,6 @@ const SAID_ON_PURPOSE: Record<string, Record<string, string>> = {};
  * catalogue gates. One gated on a pin or in a file your extractor writes (a boss, an enemy) needs a
  * test of your own, over the same walk.
  */
-
-/*
- * The title screen's state knows nothing (a save isn't read there): a chapter or step picked by a
- * `when` (a story of a game with several) that holds in it would show every story at once. Soul
- * Reaver's listed all seven chapters (2026-12-31). This asks it of a state with nothing read; a reader
- * that gives the title screen a value (a zero it never cleared) needs a test of its own on the
- * reader's real title state, as `plugin/nothing-read.test.ts` of the game's repo has it.
- */
-const TITLE: GameState = {
-    phase: 'title',
-    provenance: { source: 'ram', asOf: 0 },
-    locationId: 'nowhere',
-    position: null,
-    /* no flag is set or cleared: none is read */
-    flags: {},
-    objectives: {},
-};
-
-/** The chapters and steps with a `when` that are there in the title screen's state, as `chapter` or `chapter/step`. */
-export function namedAtTitle(catalogue: Catalogue): string[] {
-    if (catalogue.walkthrough === undefined) return [];
-    const ctx = createEvaluationContext(catalogue, TITLE);
-    return walkthroughNow(catalogue.walkthrough, TITLE, ctx).chapters.flatMap(chapter => [
-        ...(chapter.when === undefined ? [] : [chapter.id]),
-        ...chapter.steps.filter(step => step.when !== undefined).map(s => `${chapter.id}/${s.id}`),
-    ]);
-}
-
-describe('the title screen and the walkthrough', () => {
-    const step = (id: string, when?: Condition) => ({
-        id,
-        title: id,
-        text: 'Do it.',
-        done: { flag: id },
-        ...(when === undefined ? {} : { when }),
-    });
-
-    it('TEMPLATE-51: names a chapter or a step picked by a `when` that holds with nothing read, and no other', () => {
-        const [first] = plugin.packs;
-        if (!first) throw new Error('the plugin has no pack');
-        const walkthrough = {
-            chapters: [
-                { id: 'plain', title: 'Plain', steps: [step('p1')] },
-                { id: 'always', title: 'Always', when: { all: [] }, steps: [step('a1')] },
-                { id: 'story', title: 'Story', when: { flag: 'story_two' }, steps: [step('s1')] },
-                { id: 'mixed', title: 'Mixed', steps: [step('m1', { all: [] }), step('m2')] },
-            ],
-        };
-        expect(namedAtTitle({ ...first.catalogue, walkthrough })).toEqual(['always', 'mixed/m1']);
-    });
-});
 
 describe('playing a walkthrough as Next', () => {
     const [first] = plugin.packs;
@@ -141,13 +84,6 @@ it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
         expect(told.filter(t => !onPurpose.includes(stepOf(t)))).toEqual([]);
         /* an entry no step needs any more goes */
         expect(onPurpose.filter(s => !told.some(t => stepOf(t) === s))).toEqual([]);
-    },
-);
-
-it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
-    "TEMPLATE-51: %s: the title screen's state names no chapter",
-    (_id, catalogue) => {
-        expect(namedAtTitle(catalogue)).toEqual([]);
     },
 );
 

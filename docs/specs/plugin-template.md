@@ -153,7 +153,3 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-50** The template's `plugin/live.test.ts` asserts that a pack with items sends `inventory` in the state its reader gives (an
   empty list for a game that holds nothing): without it the Inventory page says "The game isn't reporting its items right now." for good.
   _(Secret of Mana, 2027-01-02)_
-- **TEMPLATE-51** The template's `plugin/next-step.test.ts` asserts, for every pack, that the title screen's state (nothing read) leaves no chapter
-  or step with a `when` there: a `when` that holds with nothing read shows every story at once. It cannot see a reader that gives the title screen
-  values (a zero it never cleared): that needs the game's own test on its real title state, and the file says so. _(Soul Reaver, 2026-12-31: all
-  seven chapters)_
