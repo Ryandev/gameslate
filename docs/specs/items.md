@@ -438,5 +438,5 @@
   opened them; seven more lists in other pinned plugins were reported)_
 - **ITEMS-104** A game's `missions.collectibles` mark counts only lists that can be opened (ITEMS-103): a
   game whose every list is out of reach counts none. _(#1403)_
-- **ITEMS-105** In a list's Missing | All filter, each of the two choices is a tab, and exactly the chosen one is
+- **ITEMS-116** In a list's Missing | All filter, each of the two choices is a tab, and exactly the chosen one is
   selected, so a screen reader says which is on. _(#1636)_

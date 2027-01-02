@@ -76,7 +76,7 @@ const headings = (r: ReturnType<typeof sheet>) =>
     );
 
 describe('ChecklistSheet', () => {
-    it('ITEMS-105: the Missing | All filter says which choice is on, by role and state', () => {
+    it('ITEMS-116: the Missing | All filter says which choice is on, by role and state', () => {
         const r = sheet();
         const tabs = () => [...r.container.querySelectorAll('[role="tab"]')];
         const selected = () =>
