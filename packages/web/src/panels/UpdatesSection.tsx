@@ -24,7 +24,9 @@ import { UNPAIRED_NOTE } from './pairing-notes.js';
 
 export type UpdateAction =
     | { route: 'switch'; body: z.infer<typeof UpdateSwitchBodySchema> }
-    | { route: 'check' | 'install'; body: z.infer<typeof EmptyBodySchema> }
+    | { route: 'install'; body: z.infer<typeof EmptyBodySchema> }
+    /* `press` names this press, so the page can tell when its own request has settled (UPDATES-49) */
+    | { route: 'check'; body: z.infer<typeof EmptyBodySchema>; press: number }
     | { route: 'accept'; body: z.infer<typeof UpdateAcceptBodySchema> };
 
 /* while a check runs or an update installs, the PC is asked again this often (UPDATES-46) */
@@ -38,15 +40,25 @@ export const UNREACHED = "Mabel's update status couldn't be read.";
 const isRunning = (data: UpdatesResponse | null): boolean =>
     data !== null && data.updater && mabelPart(data).working;
 
+const post = (action: UpdateAction) =>
+    fetch(`/api/updates/${action.route}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(action.body),
+    });
+
 /** The PC's updater, null until it answers; `act` sends a change and takes the answer. An answer older
  * than one already taken is dropped, whichever request it belongs to, and so is a failure (UPDATES-46). */
 export function useUpdates(enabled = true): {
     data: UpdatesResponse | null;
     error: string | null;
     act: (action: UpdateAction) => void;
+    /** the Check now presses whose request has settled, answered or lost (UPDATES-49) */
+    settledChecks: readonly number[];
 } {
     const [data, setData] = useState<UpdatesResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [settledChecks, setSettledChecks] = useState<readonly number[]>([]);
     const issued = useRef(0);
     const taken = useRef(0);
     /* when the reads began to fail without one answered between, ms since the epoch */
@@ -109,18 +121,21 @@ export function useUpdates(enabled = true): {
         (action: UpdateAction) => {
             issued.current += 1;
             const seq = issued.current;
-            /* the chain below ends in fail, which says so */
-            void fetch(`/api/updates/${action.route}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(action.body),
-            })
+            /* the chain ends in fail, which says so; a Check now whose request settles gives its button back,
+             * answered, dropped as old, or lost (UPDATES-49) */
+            void post(action)
                 .then(r => take(seq, r))
-                .catch((e: unknown) => fail(seq, e));
+                .catch((cause: unknown) => fail(seq, cause))
+                .then(() => {
+                    if (action.route === 'check') {
+                        const { press } = action;
+                        setSettledChecks(settled => [...settled, press]);
+                    }
+                });
         },
         [take, fail],
     );
-    return { data, error, act };
+    return { data, error, act, settledChecks };
 }
 
 const when = (ms: number) =>
@@ -167,19 +182,28 @@ function switchNote(data: UpdatesResponse, on: boolean | null): string | null {
     return null;
 }
 
+/* one number per press, across pages, so a settled request names the press it was sent for */
+let lastPressId = 0;
+
 /* Check now pressed: the answer can take up to 30 s, so the button and a line say it is being asked
- * until a look newer than the one shown is in (a failure or a put-back shown stays meanwhile) */
+ * until a look newer than the one shown is in, or this press's own request has settled (UPDATES-49) */
 function useAskingCheck(
     lastCheckAt: number,
     isWorking: boolean,
-): { saysChecking: boolean; isGrey: boolean; press: () => void } {
-    const [pressedAt, setPressedAt] = useState<number | null>(null);
-    const isAsking = pressedAt === lastCheckAt;
+    settledChecks: readonly number[],
+): { saysChecking: boolean; isGrey: boolean; press: () => number } {
+    const [pressed, setPressed] = useState<{ at: number; id: number } | null>(null);
+    const isAsking =
+        pressed !== null && pressed.at === lastCheckAt && !settledChecks.includes(pressed.id);
     return {
         /* a working updater says "Checking…" itself */
         saysChecking: isAsking && !isWorking,
         isGrey: isAsking || isWorking,
-        press: () => setPressedAt(lastCheckAt),
+        press: () => {
+            lastPressId += 1;
+            setPressed({ at: lastCheckAt, id: lastPressId });
+            return lastPressId;
+        },
     };
 }
 
@@ -187,6 +211,8 @@ export function UpdatesSection(props: {
     data: UpdatesResponse;
     error: string | null;
     act: (action: UpdateAction) => void;
+    /** the Check now presses whose request has settled (UPDATES-49) */
+    settledChecks: readonly number[];
     /** the PC or a paired device (PAIRING-16); undefined while the PC hasn't said */
     mayChange: boolean | undefined;
     /** the plugins the PC lists: their rows and counts (UPDATES-45) */
@@ -202,7 +228,7 @@ export function UpdatesSection(props: {
         data.updater ? (data.lastCheckAt ?? 0) : 0,
         data.plugins.lastCheckAt ?? 0,
     );
-    const asking = useAskingCheck(lastCheckAt, mabel?.working === true);
+    const asking = useAskingCheck(lastCheckAt, mabel?.working === true, props.settledChecks);
     return (
         <div className="settings-section updates-section">
             {props.mayChange === false && <p className="plugin-job-note">{UNPAIRED_NOTE}</p>}
@@ -250,8 +276,7 @@ export function UpdatesSection(props: {
                         className="tool-btn"
                         disabled={asking.isGrey}
                         onClick={() => {
-                            asking.press();
-                            act({ route: 'check', body: {} });
+                            act({ route: 'check', body: {}, press: asking.press() });
                         }}
                     >
                         Check now

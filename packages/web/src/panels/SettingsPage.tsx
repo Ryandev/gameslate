@@ -438,6 +438,7 @@ function updatesRowOf(
                 data={data}
                 error={error}
                 act={updates.act}
+                settledChecks={updates.settledChecks}
                 mayChange={mayChange}
                 plugins={plugins}
             />

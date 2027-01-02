@@ -54,9 +54,19 @@ function seen(status: UpdateStatus, on: boolean, shown: Shown = {}) {
         plugins: { ...PLUGINS, on: pluginsOn },
         ...(installedNotes !== undefined && { installedNotes }),
     };
-    render(<UpdatesSection data={data} error={error} act={() => {}} mayChange plugins={list} />, {
-        attached: true,
-    });
+    render(
+        <UpdatesSection
+            data={data}
+            error={error}
+            act={() => {}}
+            settledChecks={[]}
+            mayChange
+            plugins={list}
+        />,
+        {
+            attached: true,
+        },
+    );
     return readUpdatesPage(document);
 }
 
