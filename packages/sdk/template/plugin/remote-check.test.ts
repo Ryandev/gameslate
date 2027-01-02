@@ -115,14 +115,17 @@ describe('remoteCheck', () => {
             return { status: SSH_FAILED, stdout: '', why: 'exit 255' };
         };
         expect(remoteCheck(deps)(target)).toEqual({ passed: true });
-        expect(events.filter(e => e.startsWith('pause'))).toEqual(['pause 15000', 'pause 15000']);
+        expect(events.filter(event => event.startsWith('pause'))).toEqual([
+            'pause 15000',
+            'pause 15000',
+        ]);
     });
 
     it('REMOTE-46: a connection that stays down commits nothing, and an answer is never asked twice', () => {
         const asks = (stdout: string, status: number) => {
             const { calls, deps } = laptop({ 'ssh result': { status, stdout } });
             const verdict = remoteCheck(deps)(target);
-            return [verdict.passed, calls.filter(c => c.startsWith('ssh result')).length];
+            return [verdict.passed, calls.filter(call => call.startsWith('ssh result')).length];
         };
         expect(asks('', SSH_FAILED)).toEqual([false, 4]);
         expect(asks('', 1)).toEqual([false, 1]);
