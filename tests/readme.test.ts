@@ -78,7 +78,7 @@ describe('the README', () => {
 
     it('README-04: names Windows and Linux, and gives the one-line Linux install with no word that it is unfinished', () => {
         const install = section('Install');
-        expect(readme).toContain('start each game through Mabel: [set `mabel run`');
+        expect(readme).toContain('start each game through Mabel: [set `~/.local/bin/mabel run`');
         expect(readme).toContain('Both must be on the same network');
         expect(readme).toMatch(/Two things can leave your PC.*Chat.*problem report/);
         expect(install).toContain('Mabel-<version>-Setup.exe');

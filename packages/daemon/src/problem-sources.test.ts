@@ -445,4 +445,26 @@ describe('REPORTS-25: a failed read, from a wrapper and from the daemon', () => 
         expect(sent.filter(m => m.type === 'bridge:reading-stopped')).toHaveLength(stops);
         fs.rmSync(dir, { recursive: true, force: true });
     });
+
+    it.each(['daemon', 'run'] as const)(
+        'REPORTS-64: a late poll whose reading goes on at once is kept as a problem by `%s`, and stops nothing',
+        async sub => {
+            const { problemsFor } = await import('./problems/daemon-problems.js');
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-quiet-'));
+            const side = problemsFor(sub, { configDir: dir }, '2.3.0', () => {});
+            const failed = vi.fn();
+            side.tellReading({ reading: { failed } });
+            const sent: string[] = [];
+            side.wrapper.attach(message => sent.push(message.type) > 0);
+            side.add(record(1), undefined, 'poll', true);
+            expect(failed).not.toHaveBeenCalled();
+            expect(sent).toEqual(sub === 'run' ? ['bridge:problem'] : []);
+            expect(side.log.idOf(record(1)) !== null).toBe(sub === 'daemon');
+            /* the next one that doesn't go on is told */
+            side.add(record(1), undefined, 'poll', false);
+            expect(failed).toHaveBeenCalledTimes(sub === 'daemon' ? 1 : 0);
+            expect(sent.slice(1)).toEqual(sub === 'run' ? ['bridge:reading-stopped'] : []);
+            fs.rmSync(dir, { recursive: true, force: true });
+        },
+    );
 });

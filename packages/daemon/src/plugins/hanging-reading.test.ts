@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { engineStopped, loadQuickJs } from '@mabelguide/sdk/host';
+import { engineStopped, loadQuickJs, SANDBOX_LIMITS } from '@mabelguide/sdk/host';
 import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { sessionOn } from '@mabelguide/sources';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
@@ -257,7 +257,7 @@ describe('PLUGINLOAD-32: a plugin whose code never ends while its game is read',
                     const isSlow = isHeldUp;
                     /* put down first: nothing after a stop runs */
                     isHeldUp = false;
-                    if (isSlow) standStill(1_000);
+                    if (isSlow) standStill(SANDBOX_LIMITS.pollWallMs + 1_000);
                     return rigMemory().read(0n, length);
                 },
             });

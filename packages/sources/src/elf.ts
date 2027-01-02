@@ -17,6 +17,7 @@ const SHT_NOTE = 7;
 const SHT_DYNSYM = 11;
 const ET_DYN = 3;
 const NT_GNU_BUILD_ID = 3;
+const APPIMAGE_HEAD_BYTES = 11;
 const ELF_HEADER_BYTES = 64;
 const SECTION_HEADER_MIN_BYTES = 64;
 const SYMBOL_MIN_BYTES = 24;
@@ -229,6 +230,21 @@ export function elfBuildId(r: BinaryReader): string | null {
 /** `elfBuildId` of a file; null for a file that isn't ELF64 or can't be read. */
 export function readElfBuildId(exePath: string): string | null {
     return withBinaryFile(exePath, elfBuildId);
+}
+
+/** Whether a file is an AppImage: an ELF program with the format's mark, "AI" and its type, in the
+ * header's spare bytes. */
+export function isAppImage(file: string): boolean {
+    const mark = withBinaryFile(file, reader =>
+        reader.readAtLeast(0, APPIMAGE_HEAD_BYTES, APPIMAGE_HEAD_BYTES),
+    );
+    if (!mark) return false;
+    const type = mark[10];
+    return (
+        mark.toString('latin1', 0, 4) === '\x7fELF' &&
+        mark.toString('latin1', 8, 10) === 'AI' &&
+        (type === 1 || type === 2)
+    );
 }
 
 /**

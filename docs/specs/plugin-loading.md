@@ -334,15 +334,15 @@ much". Only one game is played at a time.
 - **PLUGINLOAD-31** A plugin that ran out of stack keeps no engine once it is let go: its runtime can't be freed, and
   its memory goes with the engine. Held by: `load-engines.test.ts`. _(27 to 31: the lead, 2027-01-01)_
 - **PLUGINLOAD-32** **The time limit of a live call holds whatever the code does**: a poll, the start and the end of a
-  session and a pack's views are stopped from outside half a second past their 250 ms, and nothing runs in that engine again.
+  session and a pack's views are stopped from outside half a second past their 2 seconds by the clock, a poll's 3 (REPORTS-63; past their 250 ms until 2027-01-02), and nothing runs in that engine again.
   The limit is each call's own: a state that is read and shown may take one of each.
   - **The plugin is restarted once**, in a new engine, by the rule for a slow one (REPORTS-55), and the reading
     goes on. A second stop in the same game leaves it off until that game's reading ends, with the words a
     switched-off plugin has always had. An open that never ends is spaced out instead (PLUGINLOAD-37). A
     game that was never read is over once nobody has asked for it for 30 seconds; one a launch wrapper reads is being
     read until it ends, however long it stands still. Another version of the plugin owes nothing for the last.
-  - **Only code that ran on counts towards "off"**: a stop in which Mabel's thread worked through the call's whole
-    time. A good poll that a busy PC holds up loses its engine too, but never its plugin: the waits of a slow
+  - **Only code that ran on counts towards "off"**: a stop in which Mabel's thread worked through all the time the
+    call may work. A good poll that a busy PC holds up loses its engine too, but never its plugin: the waits of a slow
     one decide (REPORTS-55), at most 8 restarts in an hour.
   - **A plugin by game keeps the same rule under a launch wrapper**, where its open games share an engine: they
     all open again in a new one, and only the game whose code was stopped is counted. No reader is told "now" before
@@ -363,7 +363,7 @@ much". Only one game is played at a time.
   its own, and a launch wrapper's update is taken in the same two (`updateEngines`). A plugin by game is held by each game's own share. Held by: `live-limit.test.ts`. _(the lead, 2027-01-01)_
 - **PLUGINLOAD-34** **A busy PC fails no good plugin.** The 8 seconds of each of a load's two steps (10 for asset code) are counted in the
   work of Mabel's own thread, so what other programs take of the PC isn't in them; 15 seconds of the wall's clock
-  stand behind them. A poll keeps its time on the wall's clock: a game goes on beside it.
+  stand behind them. A poll is counted in work too since 2027-01-02 (REPORTS-63).
   - **8 and not 3, for a PC that is slow rather than busy.** Work grows too where cores are slow or shared. Running PlayStation's file
     (21 games) was the heaviest step of any plugin on 2027-01-01: 0.6 s of work on the gaming PC and 1.1 with every core taken; 1.8 on a laptop
     at a load of 13, and up to 2.5. A PC half as fast as that laptop would have refused all 21 games at every start, and no player could
