@@ -1,6 +1,7 @@
 /* first, before anything that an old Node could fail on */
 import './stop-on-old-node.js';
 import { isMainThread, workerData } from 'node:worker_threads';
+import { dropEarlyLink } from '../attach/early-launch.js';
 import { isAssetBuilderWorker, runAssetBuilderWorker } from '../assets/builder-worker.js';
 import { isAssetJobWorker, runAssetJobWorker } from '../assets/job-worker.js';
 import { recordCrash } from '../problems/crash-record.js';
@@ -14,6 +15,7 @@ import { runAfterFailure } from './unread-run.js';
 
 /* a player's game always starts, whatever of Mabel failed (PLUGINLOAD-42); any other command ends with it */
 async function endAfter(err: unknown): Promise<void> {
+    dropEarlyLink();
     const game = await runAfterFailure(process.argv.slice(2), err);
     if (game === null) {
         if (daemonProblems.log)

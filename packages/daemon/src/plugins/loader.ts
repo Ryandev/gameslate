@@ -109,6 +109,9 @@ export interface LoadOptions {
     /** with a route, a plugin by game still opens its games here: a launch wrapper's, which reads an
      * update when a game's file is refused (GAMECODE-13) */
     gamesOpenHere?: boolean;
+    /** asked before each plugin: true stops the load, and the plugins loaded so far are what it
+     * returns (a launch wrapper's game that ended, PLUGINLOAD-54) */
+    stopped?: () => boolean;
 }
 
 export type Candidate = { manifest: PluginManifest; dir: string };
@@ -221,8 +224,11 @@ const SLOW_LOAD_MS = 3000;
 async function loadInOwnEngine(
     candidate: Candidate,
     opts: LoadOptions,
-): Promise<InspectedPlugin | string> {
+): Promise<InspectedPlugin | string | null> {
     const { engine, ...assetEngine } = await loadEngines(candidate.manifest);
+    /* asked again once the engine is there: the game may have ended while it was made, and a
+     * plugin's load is the part that can't be cut short (PLUGINLOAD-54) */
+    if (opts.stopped?.()) return null;
     const started = monotonicMs();
     const loaded = loadSafely(engine, candidate, { ...opts, ...assetEngine });
     const tookMs = monotonicMs() - started;
@@ -469,6 +475,7 @@ export async function loadPlugins(
             continue;
         }
         const loaded = refusal ?? (await loadInOwnEngine(candidate, opts));
+        if (loaded === null) break;
         if (typeof loaded === 'string') {
             opts.log(`[plugins] refused ${manifest.id} ${manifest.version}: ${loaded}`);
             out.refused.push({ name: manifest.id, version: manifest.version, reason: loaded });
