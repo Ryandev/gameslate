@@ -12,18 +12,20 @@ import {
 import { checkManifest, checkStatement } from '../packages/daemon/src/updates/signed-files.js';
 import { zipEntries } from '../tools/package-windows-tester.mjs';
 import {
+    aDayOn,
     addedConsents,
     asIfOff,
     behindTheList,
     consentsIn,
-    dueAfterADay,
     fileAskKey,
     fileKeysOf,
     firstCheck,
+    namedNewest,
     type ManifestPart,
     type PluginNow,
 } from '../tools/windows-path-follow.mjs';
-import { ownReleaseFile } from '../tools/windows-path-github.mjs';
+import { answerWith, ownReleaseFile, requestsIn } from '../tools/windows-path-github.mjs';
+import { saysNoUpdates } from '../tools/windows-path-updates-page.mjs';
 import {
     listOlderPlugin,
     makeThrowawayKeys,
@@ -195,6 +197,24 @@ describe("WINDOWS-30: what stands in for GitHub on the run's machine", () => {
     ])('asks the real GitHub for %s', pathname => {
         expect(ownReleaseFile(folder, pathname)).toBeNull();
     });
+
+    it('counts a request from the moment it comes, before GitHub has answered it', async () => {
+        const pathname = '/mabelguide/mabelguide-gamecube/releases/latest/download/manifest.json';
+        let log = '{"at":1,"from":"start"}\n';
+        let answer = (_status: number) => {};
+        const answerOne = answerWith({
+            releases: folder,
+            note: line => (log += `${JSON.stringify(line)}\n`),
+            askGitHub: () => new Promise(resolve => (answer = resolve)),
+        });
+        expect(requestsIn(log)).toEqual([]);
+        const answered = answerOne({ url: pathname }, {});
+        expect(requestsIn(log)).toMatchObject([{ from: 'GitHub', pathname }]);
+        answer(302);
+        await answered;
+        expect(log).toContain('"status":302');
+        expect(requestsIn(log)).toHaveLength(1);
+    });
 });
 
 describe('WINDOWS-31: whether plugins follow', () => {
@@ -307,14 +327,100 @@ describe('WINDOWS-31: whether plugins follow', () => {
         expect(behindTheList([{ id: 'one', version: '0.18.0' }], pins)).toEqual([]);
     });
 
-    it('a day on, expects only what installs by itself', () => {
-        expect(
-            dueAfterADay([
-                { id: 'one', waiting: { version: '0.18.0', automatic: true } },
-                { id: 'two', waiting: { version: '1.0.0', automatic: false } },
-                { id: 'three', waiting: null },
-            ]),
-        ).toEqual([{ id: 'one', version: '0.18.0' }]);
+    describe('a day on, by what GitHub named at that check', () => {
+        const waits = (version: string, automatic = true) => ({ version, automatic });
+        type OnADay = Pick<PluginNow, 'id' | 'version' | 'waiting'>;
+        const before: OnADay = { id: 'one', version: '0.17.0', waiting: waits('0.18.0') };
+        const day = (after: Partial<OnADay>, newest?: string) =>
+            aDayOn({
+                before: [before],
+                after: [{ ...before, ...after }],
+                named: newest === undefined ? {} : { one: newest },
+            });
+        const nothing = { came: [], startedAgain: [], wrong: [] };
+
+        it('expects what waited, still the newest, to have come', () => {
+            expect(day({ version: '0.18.0', waiting: null }, '0.18.0')).toEqual({
+                ...nothing,
+                came: ['one 0.17.0 -> 0.18.0'],
+            });
+            expect(day({}, '0.18.0').wrong).toHaveLength(1);
+            expect(day({}).wrong).toHaveLength(1);
+        });
+
+        it('lets a release published meanwhile start a day of its own, and no sooner install', () => {
+            expect(day({ waiting: waits('0.19.0') }, '0.19.0')).toEqual({
+                ...nothing,
+                startedAgain: ['one 0.18.0 was due, GitHub named 0.19.0, 0.19.0 waits'],
+            });
+            expect(day({ version: '0.19.0', waiting: null }, '0.19.0').wrong).toHaveLength(1);
+            expect(day({ waiting: null }, '0.19.0').wrong).toHaveLength(1);
+        });
+
+        it('is wrong of a newer release that was missed, or never asked about', () => {
+            const idle = { id: 'one', version: '0.18.0', waiting: null };
+            const seen = (named: Record<string, string>, over = {}) =>
+                aDayOn({ before: [{ ...idle, ...over }], after: [idle], named });
+            expect(seen({ one: '0.18.0' })).toEqual(nothing);
+            expect(seen({ one: '0.19.0' }).wrong).toEqual([
+                'one 0.18.0: GitHub named 0.19.0, yet nothing waits',
+            ]);
+            expect(seen({}).wrong).toEqual(["one: GitHub wasn't asked for its newest"]);
+            expect(seen({}, { withMabel: true })).toEqual(nothing);
+            const asks = { ...idle, waiting: waits('0.19.0', false) };
+            const missed = aDayOn({ before: [asks], after: [asks], named: { one: '0.20.0' } });
+            expect(missed.wrong).toHaveLength(1);
+        });
+
+        it('lets a release the list takes back go unseen, and no other', () => {
+            const idle = { id: 'one', version: '0.18.0', waiting: null };
+            const named = { one: '0.19.0' };
+            const day = (versions: string[]) =>
+                aDayOn({ before: [idle], after: [idle], named, withdrawn: { one: versions } });
+            expect(day(['0.19.0'])).toEqual(nothing);
+            expect(day(['0.17.0']).wrong).toHaveLength(1);
+            const due = { ...idle, waiting: waits('0.19.0', true) };
+            const withdrawn = { one: ['0.19.0'] };
+            expect(aDayOn({ before: [due], after: [idle], named, withdrawn })).toEqual(nothing);
+            const taken = [{ ...idle, version: '0.19.0' }];
+            expect(aDayOn({ before: [due], after: taken, named, withdrawn }).wrong).toHaveLength(1);
+        });
+
+        it('expects nothing of one that waits for a yes, and no move that was not due', () => {
+            const asks = { ...before, waiting: waits('0.18.0', false) };
+            const named = { one: '0.18.0' };
+            expect(aDayOn({ before: [asks], after: [asks], named })).toEqual(nothing);
+            const moved = { ...asks, version: '0.18.0', waiting: null };
+            expect(aDayOn({ before: [asks], after: [moved], named }).wrong).toHaveLength(1);
+            expect(aDayOn({ before: [asks], after: [], named }).wrong).toEqual(['one is gone']);
+        });
+
+        it('reads the newest from the redirect GitHub sent Mabel to, the last one asked for', () => {
+            const of = (rest: string) => ({
+                pathname: `/mabelguide/mabelguide-one/releases/${rest}`,
+            });
+            const requests = [
+                of('latest/download/manifest.json'),
+                of('download/v0.18.0/manifest.json'),
+                of('download/v0.19.0/manifest.json'),
+                of('download/v0.20.0/one-0.20.0.zip'),
+                { pathname: '/mabelguide/another/releases/download/v9.0.0/manifest.json' },
+            ];
+            expect(
+                namedNewest(requests, [{ id: 'one', repo: 'mabelguide/mabelguide-one' }]),
+            ).toEqual({
+                one: '0.19.0',
+            });
+        });
+    });
+
+    it('is wrong of a plugin that updated itself and says it gets no updates', () => {
+        const moved = { name: 'One', from: '0.17.0', to: '0.18.0' };
+        expect(saysNoUpdates(moved, 'One | Up to date | Version | 0.18.0')).toEqual([]);
+        const denied = 'One | No updates: added from a zip | Version | 0.18.0';
+        expect(saysNoUpdates(moved, denied)).toHaveLength(1);
+        expect(saysNoUpdates(moved, 'One | Up to date | Version | 0.17.0')).toHaveLength(1);
+        expect(saysNoUpdates({ ...moved, to: '0.17.0' }, denied)).toEqual([]);
     });
 
     it('knows an ask for a file by the key Mabel gives it', () => {
@@ -371,6 +477,10 @@ describe('WINDOWS-30: the job', () => {
             'cli/apply-update.ts',
         ])
             expect(WORKFLOW).toContain(`- 'packages/daemon/src/${place}'`);
+        /* a later line wins, so the pins are left out after the folder is taken in */
+        const places = [...WORKFLOW.matchAll(/^ {6}- '(.*)'$/gm)].map(([, place]) => place);
+        const pins = places.indexOf('!packages/daemon/src/install/known-plugins.json');
+        expect(pins).toBeGreaterThan(places.indexOf('packages/daemon/src/install/**'));
     });
 });
 

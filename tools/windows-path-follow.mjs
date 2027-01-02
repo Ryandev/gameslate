@@ -110,11 +110,64 @@ export const behindTheList = (plugins, pins) =>
         return pin && isOlder(version, pin.version) ? [`${id} ${version} -> ${pin.version}`] : [];
     });
 
-/** The plugins that must have moved once a check a day on named the same zip again. */
-export const dueAfterADay = plugins =>
-    plugins
-        .filter(plugin => plugin.waiting?.automatic)
-        .map(plugin => ({ id: plugin.id, version: plugin.waiting.version }));
+const NAMED = /^\/([\w.-]+\/[\w.-]+)\/releases\/download\/v([\d.]+)\/manifest\.json$/;
+
+/** The newest version GitHub named for each plugin in these requests: `latest` is a redirect to it, so
+ * the last one asked for. `repos` is each plugin's id and its repository. */
+export function namedNewest(requests, repos) {
+    const named = {};
+    for (const { pathname } of requests) {
+        const [, repo, version] = NAMED.exec(pathname) ?? [];
+        const plugin = repos.find(listed => listed.repo === repo);
+        if (plugin) named[plugin.id] = version;
+    }
+    return named;
+}
+
+/**
+ * What a check a day on did, by what GitHub named newest at that very check: an update that waited
+ * installs when it is still the newest, and a release published meanwhile starts a day of its own
+ * (PLUGINS-101). Nothing else moves, and no newer release goes unseen but one the list takes back
+ * (`withdrawn`, versions by plugin id). Every plugin is asked about but one that comes with Mabel.
+ */
+export function aDayOn({ before, after, named, withdrawn = {} }) {
+    const found = { came: [], startedAgain: [], wrong: [] };
+    for (const old of before) {
+        const now = after.find(plugin => plugin.id === old.id);
+        const newest = named[old.id];
+        if (!now) found.wrong.push(`${old.id} is gone`);
+        else if (newest === undefined && !old.withMabel)
+            found.wrong.push(`${old.id}: GitHub wasn't asked for its newest`);
+        else judgeDay({ old, now, newest, takenBack: withdrawn[old.id] ?? [] }, found);
+    }
+    return found;
+}
+
+function judgeDay({ old, now, newest, takenBack }, found) {
+    const due = old.waiting?.automatic ? old.waiting.version : null;
+    if (now.version !== old.version) {
+        const told = `${old.id} ${old.version} -> ${now.version}`;
+        const itsDay = now.version === due && newest === due && !takenBack.includes(due);
+        if (itsDay) found.came.push(told);
+        else found.wrong.push(`${told} without its day: ${due} was due, GitHub named ${newest}`);
+        return;
+    }
+    judgeStill({ old, now, newest, due }, takenBack, found);
+}
+
+/* one at the version it was: what was due, or is newest, waits unless the list takes it back */
+function judgeStill({ old, now, newest, due }, takenBack, found) {
+    const waiting = now.waiting?.version ?? 'nothing';
+    const isOut = newest !== undefined && !takenBack.includes(newest);
+    if (isOut && isOlder(now.version, newest) && waiting !== newest) {
+        found.wrong.push(`${old.id} ${now.version}: GitHub named ${newest}, yet ${waiting} waits`);
+        return;
+    }
+    if (due === null || takenBack.includes(due)) return;
+    const waits = `${old.id} ${due} was due, GitHub named ${newest}, ${waiting} waits`;
+    if (isOut && isOlder(due, newest)) found.startedAgain.push(waits);
+    else found.wrong.push(waits);
+}
 
 const movedBack = (time, byMs) => (typeof time === 'number' && time > 0 ? time - byMs : time);
 
