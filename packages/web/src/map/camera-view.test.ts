@@ -4,6 +4,7 @@ import { findNoteDraft, playerNotePoint } from '../notes/note-draft.js';
 import { findPinOnMap, nudgeTrail } from '../chat/nudge.js';
 import { pinPlaceOf, type StepArtDeps } from '../prompt/step-art.js';
 import { oneLayerMap, pin } from '../testing/fixtures.js';
+import { drawnAt } from '../testing/spoilers.js';
 import { floorTransition, floorTransitionIn } from './floorTransition.js';
 import { findUnprojectMap3DToWorld, projectWorldToMap3D } from './map-projection.js';
 
@@ -139,7 +140,7 @@ describe('MAP-548: a step marks its place through the shared projection', () => 
         iconFor: () => null,
         iconSrc: () => null,
         mapOf: () => map,
-        level: 'left',
+        drawn: drawnAt('left'),
     };
 
     it("MAP-548: the spot is the camera's, over the floor's own viewBox", () => {

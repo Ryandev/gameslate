@@ -316,6 +316,15 @@
   A step whose own pin is on the map shown, or on its own place's map, is unchanged. A stand-in
   drawn only while Next is its goal (MAP-421) counts only then. _(#1032 item 2: "On the map in
   Guardia Castle" for a ring on the world map)_ Held by: `widgets/PinRing.test.tsx`
+- **ITEMS-105** A place may have several pins with a step's `pinId`, each there under its own condition (a
+  castle with a hall for each of its sizes). What points at the step means the first of them that the
+  Map would draw now: one its pack doesn't hide (`hiddenWhen`, MAP-381), on a floor that is listed
+  (SPOILERS-36), that the level doesn't keep back (`revealWhen`, its area, its cell). That one pin is
+  the one "Show on map" routes to or opens, its floor the one shown, and the step's picture is cut
+  there. A ring that waits for Next to name it (MAP-441) is chosen by the same rules, whether or not
+  Next names it yet. With none drawn the first is meant, as with a place's only pin. A mission's, Ref
+  entry's and checklist row's pin is found the same way. _(#1535: Suikoden II's headquarters, whose
+  first ring was hidden, so the step had no button)_ Held by: `widgets/StepPins.test.tsx`
   (the Walkthrough step and the checklist row, through the real guide context).
 - **ITEMS-53** When the pack draws its own inventory (slot grids or counter cards on the page),
   a "Gear" list that is read and empty, or empty once what the grids show is left out

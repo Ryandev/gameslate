@@ -2,6 +2,7 @@ import type { WalkthroughStep } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { guardNotNull } from '@mabelguide/sdk';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
+import { drawnAt } from '../testing/spoilers.js';
 import { stepArtFor, type StepArtDeps } from './step-art.js';
 
 /* SPOILERS-85: what a step's place carries so its picture can be cut by the Map's own function */
@@ -24,8 +25,7 @@ const deps = (over: Partial<StepArtDeps> = {}): StepArtDeps => ({
     iconFor: () => null,
     iconSrc: () => null,
     mapOf: () => held,
-    state: now,
-    level: 'left',
+    drawn: drawnAt('left', now),
     ...over,
 });
 const step = (over: Partial<WalkthroughStep> = {}): WalkthroughStep => ({
@@ -58,7 +58,7 @@ describe('SPOILERS-85: a floor that names cells says what the Map’s cut needs'
     });
 
     it('SPOILERS-85: no state read yet is null, never a made-up one', () => {
-        const { state: _gone, ...noState } = deps();
+        const noState = deps({ drawn: drawnAt('left', null) });
         expect(stepArtFor(noState, step(), 'here')?.place?.cells?.state).toBeNull();
     });
 });

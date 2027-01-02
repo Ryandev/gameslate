@@ -70,7 +70,7 @@ function guideFor(over: Partial<GuideContextDeps>, log: Log) {
         localIcons: new Set(),
         imageExt: 'png',
         gameState: state({ locationId: 'world' }),
-        level: 'left',
+        scope: scopeAt('left'),
         locMap: worldMap,
         locationNames: names,
         nextGoal: GOAL,

@@ -78,9 +78,15 @@ function pinAt(pinId: string | undefined, placeId: string | undefined): PinAt | 
     return pinId === undefined ? undefined : { pinId, placeId };
 }
 
-/** The floor a pin is on: a note of the player's by its own, a pin of the map by where it is. */
+/** The floor a pin is on: a note of the player's by its own, a pin of the map by where it is: the
+ * pin itself (several floors may have one of its id, ITEMS-105), else its id for a copy of it. */
 function layerOf(map: LocationMap, lm: MapLandmark, custom: CustomMapPin | undefined) {
-    if (!custom) return map.layers.find(l => l.landmarks.some(x => x.id === lm.id));
+    if (!custom) {
+        return (
+            map.layers.find(l => l.landmarks.includes(lm)) ??
+            map.layers.find(l => l.landmarks.some(x => x.id === lm.id))
+        );
+    }
     return map.layers.length > 0 ? noteLayer(custom, map.layers) : undefined;
 }
 

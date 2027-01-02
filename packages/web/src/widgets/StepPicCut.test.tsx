@@ -74,7 +74,7 @@ function realGuide(
         localIcons: new Set(),
         imageExt: 'webp',
         gameState: s,
-        level: 'left',
+        scope: scopeAt('left'),
         locMap: undefined,
         locationNames: { deku_tree: { name: 'Deku Tree', map } },
         routeTo: () => undefined,

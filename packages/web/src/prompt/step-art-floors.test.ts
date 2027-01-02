@@ -1,6 +1,7 @@
 import { guardNotNull, type SpoilerLevel, type WalkthroughStep } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { oneLayerMap, state } from '../testing/fixtures.js';
+import { drawnAt, scopeAt } from '../testing/spoilers.js';
 import { guideContext, type GuideContextDeps } from './guide-context.js';
 import { stepArtFor, type StepArtDeps } from './step-art.js';
 
@@ -28,17 +29,20 @@ const deps = (over: Partial<StepArtDeps> = {}): StepArtDeps => ({
     iconFor: () => null,
     iconSrc: () => null,
     mapOf: () => withReveal(open),
-    state: state({ flags: {} }),
-    level: 'left',
+    drawn: drawnAt('left', state({ flags: {} })),
     ...over,
 });
 
 describe('MISSIONS-73: a step with no pin picks a floor the Map draws', () => {
     it.each<[string, Partial<StepArtDeps>, string | null]>([
         ['the first floor, its reveal not met, is passed over', {}, 'f2'],
-        ['its reveal met: the first floor', { state: state({ flags: { open: true } }) }, 'f1'],
-        ['"Everything" withholds no floor', { level: 'all' }, 'f1'],
-        ['no state read: no reveal holds', { state: null }, 'f2'],
+        [
+            'its reveal met: the first floor',
+            { drawn: drawnAt('left', state({ flags: { open: true } })) },
+            'f1',
+        ],
+        ['"Everything" withholds no floor', { drawn: drawnAt('all', state({ flags: {} })) }, 'f1'],
+        ['no state read: no reveal holds', { drawn: drawnAt('left', null) }, 'f2'],
         ['the second floor not built', { localMaps: new Set(['f1']) }, null],
         [
             'every built floor withheld: no picture',
@@ -64,7 +68,7 @@ describe('MISSIONS-73: through the guide the app builds', () => {
             locationNames: undefined,
             routeTo: () => undefined,
             ask: () => undefined,
-            level,
+            scope: scopeAt(level),
             art: { rev: 'r7', maps: new Set(['f1', 'f2']), actors: new Set(), actorNotes: null },
         };
         return guideContext(g);

@@ -1,6 +1,7 @@
 import type { WalkthroughStep } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { oneLayerMap, pin } from '../testing/fixtures.js';
+import { drawnAt } from '../testing/spoilers.js';
 import { pinPlaceOf, stepArtFor, subjectsOf, type StepArtDeps } from './step-art.js';
 
 const boss = pin('boss_pin', { label: 'Gohma', kind: 'enemy', world: [25, 0, 50] });
@@ -20,7 +21,7 @@ const deps = (over: Partial<StepArtDeps> = {}): StepArtDeps => ({
     iconFor: id => (id === 'sling' ? '/icons/sling.webp' : null),
     iconSrc: icon => (icon === 'maria' ? '/icons/maria.webp' : null),
     mapOf: () => map,
-    level: 'left',
+    drawn: drawnAt('left'),
     ...over,
 });
 const step = (over: Partial<WalkthroughStep> = {}): WalkthroughStep => ({

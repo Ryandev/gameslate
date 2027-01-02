@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import type { Catalogue, GameManifest, GameState, NextGoal, SpoilerLevel } from '@mabelguide/sdk';
+import type { DrawnPinContext } from '../prompt/drawn-pin.js';
 import { buildSpoilerScope, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { SpoilersProvider } from '../widgets/Spoilers.js';
 
@@ -30,6 +31,14 @@ export function scopeAt(
     });
     return 'nextGoal' in over ? { ...scope, nextGoal: over.nextGoal ?? null } : scope;
 }
+
+/** What the Map draws at a level, for a step's picture. */
+export const drawnAt = (level: SpoilerLevel, state: GameState | null = null): DrawnPinContext => ({
+    scope: scopeAt(level, { state }),
+    state,
+    pinRules: [],
+    ctx: {},
+});
 
 /** `ui` under `scope`; `onReveal` hears each Reveal pressed. */
 export function underSpoilers(

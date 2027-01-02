@@ -1,17 +1,14 @@
 import {
     layerViewBox,
     shownActorPicture,
-    type EvaluationContext,
-    type GameState,
     type MapLandmark,
     type MapLayer,
     type RowPin,
-    type SpoilerLevel,
     worldToMapPoint,
     type WalkthroughStep,
 } from '@mabelguide/sdk';
 import type { LocationMap } from '../chat/nudge.js';
-import { findPinOnMap } from '../chat/nudge.js';
+import { findDrawnPin, type DrawnPinContext, type FloorPin } from './drawn-pin.js';
 import { projectOnCameraFloor } from '../map/camera-view.js';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
 import type { ImageExt } from '../widgets/common.js';
@@ -34,12 +31,9 @@ export interface StepArtDeps {
     iconSrc: (icon: string) => string | null;
     /** the map of a place, the player's own or another's; none when not known */
     mapOf: (locationId: string | undefined) => LocationMap | undefined;
-    /** the player's state, for the cells the Map draws (SPOILERS-85) */
-    state?: GameState | null;
-    /** the spoiler level, and what resolves a `{ mission }` condition: which floors the Map draws
-     * (MISSIONS-73) */
-    level: SpoilerLevel;
-    ctx?: EvaluationContext;
+    /** what the Map draws now: which floors (MISSIONS-73), which pins (ITEMS-105), which cells
+     * (SPOILERS-85) */
+    drawn: DrawnPinContext;
 }
 
 const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
@@ -55,15 +49,13 @@ const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
 function placeOf(
     deps: StepArtDeps,
     map: LocationMap,
-    pinId: string | undefined,
+    found: FloorPin | undefined,
 ): PlacePicture | null {
-    const found = pinId === undefined ? null : findPinOnMap(map, lm => lm.id === pinId);
+    const { scope, state, ctx } = deps.drawn;
     const layer = found
-        ? map.layers.find(l => l.id === found.layerId)
+        ? found.layer
         : map.layers.find(
-              l =>
-                  mapUrl(deps, l.id) !== null &&
-                  !floorWithheld(l, deps.level, deps.state ?? null, deps.ctx),
+              l => mapUrl(deps, l.id) !== null && !floorWithheld(l, scope.level, state, ctx),
           );
     const url = layer ? mapUrl(deps, layer.id) : null;
     if (!layer || !url) return null;
@@ -102,7 +94,7 @@ function cellsOf(
         cells: {
             layer,
             ...outline,
-            state: deps.state ?? null,
+            state: deps.drawn.state,
             ...(pinCell === undefined ? {} : { pinCell }),
         },
     };
@@ -132,10 +124,10 @@ export function pinPlaceOf(
     keptBack: (lm: MapLandmark, layer: MapLayer) => boolean,
 ): PlacePicture | null {
     const map = deps.mapOf(pin.locationId);
-    const found = map && findPinOnMap(map, lm => lm.id === pin.pinId);
-    const layer = found && map.layers.find(l => l.id === found.layerId);
-    if (!layer || keptBack(found.lm, layer)) return null;
-    return placeOf(deps, map, pin.pinId);
+    const at = { pinId: pin.pinId, placeId: pin.locationId };
+    const found = map && findDrawnPin(map, at, deps.drawn);
+    if (!found || keptBack(found.lm, found.layer)) return null;
+    return placeOf(deps, map, found);
 }
 
 /** The step's art, or null when it has none to draw. */
@@ -145,7 +137,11 @@ export function stepArtFor(
     locationId: string | undefined,
 ): StepArt | null {
     const map = deps.mapOf(locationId);
-    const place = map ? placeOf(deps, map, step.pinId) : null;
+    const found =
+        map && step.pinId !== undefined
+            ? findDrawnPin(map, { pinId: step.pinId, placeId: locationId ?? '' }, deps.drawn)
+            : undefined;
+    const place = map ? placeOf(deps, map, found) : null;
     const subjects = subjectsOf(deps, step.shows);
     return place || subjects.length > 0 ? { place, subjects } : null;
 }

@@ -2,6 +2,7 @@ import type { Catalogue, MapLandmark } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { guideContext, type GuideContextDeps } from './guide-context.js';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
+import { scopeAt } from '../testing/spoilers.js';
 
 const catalogue: Catalogue = {
     items: [
@@ -25,7 +26,7 @@ const deps = (over: Partial<GuideContextDeps> = {}): GuideContextDeps => ({
     localIcons: new Set(['slingshot']),
     imageExt: 'webp',
     gameState: state({ locationId: 'deku_tree' }),
-    level: 'left',
+    scope: scopeAt('left'),
     locMap: { layers: [{ id: 'f1', label: 'F1', landmarks: [chest] }] } as never,
     locationNames: { deku_tree: { name: 'Inside the Deku Tree' } },
     routeTo: () => undefined,
