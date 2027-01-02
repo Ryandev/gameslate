@@ -448,8 +448,9 @@ much". Only one game is played at a time.
   command ends with the game's exit code. The plugin being loaded when the game ends is the last (a plugin's own code runs
   to its end, PLUGINLOAD-26). Held by: `run-cli.test.ts`.
 - **PLUGINLOAD-55** **A stop sent to `mabel run` while the plugins load reaches the game**: Steam's Stop (SIGTERM, SIGINT)
-  is passed on at the next turn of the command, which waits for the plugin loading now, never for all of them (the longest
-  of the 14 is 1.4 s on the development Thinkpad). The command ends with the game. Held by: `run-cli.test.ts`.
+  is passed on at the next turn of the command, which waits for the plugin being loaded now, never for all of them: up to
+  one plugin's load (over 3 s for one has been seen, and a plugin that hangs can hold it about 15 s). The command ends
+  with the game. Held by: `run-cli.test.ts`.
 - **PLUGINLOAD-56** **The wrapper says hello to the daemon before the plugins load**, on the one link it keeps for the
   game's life, so the daemon knows the game's parent is a launch wrapper while the plugins load. Nothing is added to the
   hello: it has no version, and an older daemon or wrapper takes it as before (it is the same message, sent earlier).
@@ -457,6 +458,9 @@ much". Only one game is played at a time.
 - **PLUGINLOAD-57** **A wrapper that is connected and has read nothing silences the "Launch it through Mabel" notice only
   for what runs under it** (the parent links in /proc, never a name): a different game started without Mabel at the same
   time is still named. Held by: `direct-attach-scan.test.ts`.
+- **PLUGINLOAD-58** **A launch that fails after its hello lets go of the link to the daemon**: the game runs on, unread, and
+  the daemon is no longer told that a wrapper has it, so the notice for it is not left out and the daemon's own readers do
+  not stand aside for any game (a RetroArch game included). Held by: `run-cli.test.ts`.
 
 ## Limits (7)
 

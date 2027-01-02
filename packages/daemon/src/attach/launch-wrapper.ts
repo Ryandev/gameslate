@@ -176,6 +176,8 @@ export function sendState(
 export class DaemonLink {
     private sock: net.Socket | null = null;
     private connecting = false;
+    /** set once the wrapper lets go of the link: it is not made again (PLUGINLOAD-58) */
+    private over = false;
     /** what is done on each connection, once the wrapper has something to say on it: a link made
      * before the plugins load (PLUGINLOAD-56) has nothing yet */
     whenConnected: () => void = () => undefined;
@@ -203,15 +205,20 @@ export class DaemonLink {
     }
 
     end(): void {
+        this.over = true;
         this.sock?.end();
     }
 
     private connect(): void {
-        if (this.sock || this.connecting) return;
+        if (this.sock || this.connecting || this.over) return;
         this.connecting = true;
         const sock = net.createConnection(this.socketPath);
         sock.on('connect', () => {
             this.connecting = false;
+            if (this.over) {
+                sock.destroy();
+                return;
+            }
             this.sock = sock;
             this.send({ type: 'bridge:hello', pid: process.pid });
             this.whenConnected();

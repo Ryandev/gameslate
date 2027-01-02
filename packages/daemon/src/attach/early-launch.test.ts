@@ -41,6 +41,42 @@ async function daemon(): Promise<{ socket: string; wrappers: () => unknown[] }> 
 }
 
 describe('beginLaunch', () => {
+    it('PLUGINLOAD-58: a link let go of is not made again, sent on or not, and one let go of while it connects is closed', async () => {
+        const { socket, wrappers } = await daemon();
+        const { beginLaunch, dropEarlyLink } = await import('./early-launch.js');
+        const early = beginLaunch(['sh', '-c', 'sleep 30'], { kind: 'unix-socket', path: socket });
+        try {
+            /* let go before the connection is made: the daemon never keeps it */
+            dropEarlyLink();
+            await pause(200);
+            expect(wrappers()).toEqual([]);
+            expect(early?.link.send({ type: 'bridge:hello', pid: process.pid })).toBe(false);
+            await pause(200);
+            expect(wrappers()).toEqual([]);
+        } finally {
+            if (early?.game.pid !== undefined) process.kill(early.game.pid, 'SIGKILL');
+        }
+    });
+
+    it('PLUGINLOAD-58: a link that was made is closed when it is let go of, while the game runs on', async () => {
+        const { socket, wrappers } = await daemon();
+        const { beginLaunch, dropEarlyLink } = await import('./early-launch.js');
+        const early = beginLaunch(['sh', '-c', 'sleep 30'], { kind: 'unix-socket', path: socket });
+        try {
+            await until('the hello', () => wrappers().length > 0);
+            dropEarlyLink();
+            await until('the link closed', () => wrappers().length === 0);
+            /* and a later send does not make it again */
+            await pause(100);
+            expect(early?.link.send({ type: 'bridge:hello', pid: process.pid })).toBe(false);
+            await pause(200);
+            expect(wrappers()).toEqual([]);
+            expect(early?.hasEnded()).toBe(false);
+        } finally {
+            if (early?.game.pid !== undefined) process.kill(early.game.pid, 'SIGKILL');
+        }
+    });
+
     it('PLUGINLOAD-53, 56: starts the game and says hello to the daemon, with nothing else asked of it', async () => {
         const { socket, wrappers } = await daemon();
         const { beginLaunch } = await import('./early-launch.js');
