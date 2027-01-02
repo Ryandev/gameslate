@@ -5,7 +5,7 @@ import { IconChat, IconMap, IconRoute } from '../icons.js';
 import type { ChecklistSheetProps } from './ChecklistSheet.js';
 import { hasFacts, MapGo } from './ChecklistMapParts.js';
 import type { ChecklistRow as Row } from './checklist-rows.js';
-import { formatNeeds } from './common.js';
+import { needsWords } from './needs-words.js';
 import { CollectDot, CollectPicture } from './CollectMark.js';
 import { FactLines } from './FactLines.js';
 import { DoneMark, PinAction, UnknownMark } from './GuideBits.js';
@@ -28,7 +28,7 @@ function ChecklistRowBody({
     entry: CollectibleEntry;
     props: ChecklistSheetProps;
 }) {
-    const needs = formatNeeds(entry.needs);
+    const needs = needsWords(entry.needs, props.set.factLabels);
     const wayfind = props.findWayfind(entry);
     const pin = pinOf(entry, props);
     const opens = listOpenedBy(entry, props);

@@ -3,6 +3,7 @@ import type {
     CollectibleSet,
     GameManifest,
     PackData,
+    SpoilerLevel,
     ReferenceEntry,
 } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
@@ -52,11 +53,15 @@ const cardLines = (over: {
     entry?: Partial<ReferenceEntry>;
     manifest?: GameManifest | null;
     visited?: string[];
-    row?: CollectibleEntry;
+    rows?: CollectibleEntry[];
+    level?: SpoilerLevel;
+    /** the item's own loose `source` line */
+    source?: string;
 }) => {
     const set = over.set ?? FILE_SET;
     const { catalogue } = packData({
         ...pack([set]).catalogue,
+        items: [{ id: 'sword', label: 'Sword', source: over.source }],
         itemGuide: over.entry ? [{ ...GUIDE, ...over.entry }] : [],
     });
     const manifest = over.manifest ?? null;
@@ -73,7 +78,7 @@ const cardLines = (over: {
                 hideFound={false}
                 tileRows={tileRowSource({ pack: { catalogue }, load, manifest })}
             />,
-            scopeAt('all', { manifest, visited: over.visited ?? [] }),
+            scopeAt(over.level ?? 'all', { manifest, visited: over.visited ?? [] }),
         );
     const r = render(view(over.load));
     r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
@@ -82,7 +87,8 @@ const cardLines = (over: {
             dt.textContent,
             dt.nextElementSibling?.textContent,
         ]);
-    return { lines, later: (load: CollectibleLoad) => r.rerender(view(load)) };
+    const foot = () => r.container.querySelector('.mm-mask-detail .bomber-meta')?.textContent;
+    return { lines, foot, later: (load: CollectibleLoad) => r.rerender(view(load)) };
 };
 
 describe('ITEMS-106: rows loaded from a set’s local file', () => {
@@ -92,7 +98,7 @@ describe('ITEMS-106: rows loaded from a set’s local file', () => {
         card.later(ready([ROW]));
         expect(card.lines()).toEqual([
             ['Where', 'In the armoury.'],
-            ['Who can wear it', 'Fighter'],
+            ['Who can use it', 'Fighter'],
             ['What it does', 'Cuts well.'],
         ]);
     });
@@ -144,35 +150,14 @@ describe('ITEMS-106: the row’s place is the list’s place (SPOILERS-07)', () 
 });
 
 describe('ITEMS-106: a guide entry first, the row adds only what it does not say', () => {
-    const quest = { ...FILE_SET, factLabels: undefined };
-    const lines = (entry: Partial<ReferenceEntry>, set: CollectibleSet = quest) =>
+    const lines = (entry: Partial<ReferenceEntry>, set: CollectibleSet = FILE_SET) =>
         cardLines({ set, load: ready([ROW]), entry }).lines();
 
-    it('Where: the entry says it, the row adds its Needs and Reward only', () => {
+    it('Where: the entry says it, the row adds its Who can use it and What it does only', () => {
         expect(lines({ where: 'Somewhere else.' })).toEqual([
             ['Where', 'Somewhere else.'],
-            ['Needs', 'Fighter'],
-            ['Reward', 'Cuts well.'],
-        ]);
-    });
-    it('Needs: the entry says it (in words or in items), the row adds its Where and Reward only', () => {
-        const said = [
-            ['Needs', 'A key'],
-            ['Where', 'In the armoury.'],
-            ['Reward', 'Cuts well.'],
-        ];
-        expect(lines({ needsText: 'A key' })).toEqual(said);
-        expect(lines({ needs: ['potion'] }).map(([label]) => label)).toEqual([
-            'Needs',
-            'Where',
-            'Reward',
-        ]);
-    });
-    it('Reward: the entry says it, the row adds its Where and Needs only', () => {
-        expect(lines({ reward: 'Heals.' })).toEqual([
-            ['Reward', 'Heals.'],
-            ['Where', 'In the armoury.'],
-            ['Needs', 'Fighter'],
+            ['Who can use it', 'Fighter'],
+            ['What it does', 'Cuts well.'],
         ]);
     });
     it('the entry says Where, the row has Where and What it does: only What it does is added', () => {
@@ -192,23 +177,78 @@ describe('ITEMS-106: a guide entry first, the row adds only what it does not say
         expect(lines({ reward: 'Heals.' }, FILE_SET)).toEqual([
             ['Reward', 'Heals.'],
             ['Where', 'In the armoury.'],
-            ['Who can wear it', 'Fighter'],
+            ['Who can use it', 'Fighter'],
             ['What it does', 'Cuts well.'],
         ]);
     });
-    it('the entry’s Needs is not the list’s Who can wear it, and its Where is the same Where', () => {
+    it('the entry’s Needs is not the list’s Who can use it, and its Where is the same Where', () => {
         expect(lines({ needsText: 'A key', where: 'Here.' }, FILE_SET)).toEqual([
             ['Where', 'Here.'],
             ['Needs', 'A key'],
-            ['Who can wear it', 'Fighter'],
+            ['Who can use it', 'Fighter'],
             ['What it does', 'Cuts well.'],
         ]);
     });
-    it('says nothing twice when the entry has all three, and adds nothing', () => {
-        expect(lines({ where: 'Here.', needsText: 'A key', reward: 'Heals.' })).toEqual([
+    it('says Where once when the entry and the row both have it', () => {
+        expect(lines({ where: 'Here.' }).filter(([label]) => label === 'Where')).toEqual([
             ['Where', 'Here.'],
-            ['Needs', 'A key'],
-            ['Reward', 'Heals.'],
         ]);
+    });
+});
+
+describe('ITEMS-106: a guide entry held back by its own reveal', () => {
+    const heldEntry = { revealWhen: { flag: 'never' }, where: 'The entry’s Where.' };
+
+    it('shows the row under the row’s own rules when the row may show', () => {
+        const card = cardLines({ load: ready([ROW]), entry: heldEntry });
+        expect(card.lines()).toEqual([
+            ['Where', 'In the armoury.'],
+            ['Who can use it', 'Fighter'],
+            ['What it does', 'Cuts well.'],
+        ]);
+    });
+    it('shows nothing when neither the entry nor the row may show', () => {
+        const held = { ...ROW, revealWhen: { flag: 'never' } };
+        const card = cardLines({ load: ready([held]), entry: heldEntry, level: 'left' });
+        expect(card.lines()).toEqual([]);
+    });
+});
+
+describe('ITEMS-109: a Where stands once on the card', () => {
+    it('leaves out the loose foot line when the guide entry already says it', () => {
+        const card = cardLines({
+            load: ready([]),
+            entry: { where: 'In the armoury.' },
+            source: 'In the armoury.',
+        });
+        expect(card.lines().filter(([label]) => label === 'Where')).toEqual([
+            ['Where', 'In the armoury.'],
+        ]);
+        expect(card.foot()).toBeUndefined();
+    });
+    it('leaves it out when the list row says it, and when the foot says it as a "Where:" line', () => {
+        const card = cardLines({ load: ready([ROW]), source: 'Where: In the armoury' });
+        expect(card.lines()[0]).toEqual(['Where', 'In the armoury.']);
+        expect(card.foot()).toBeUndefined();
+    });
+    it('keeps a foot line that says something else, or when no Where is drawn', () => {
+        const other = cardLines({
+            load: ready([]),
+            entry: { where: 'In the armoury.' },
+            source: 'A gift from the king.',
+        });
+        expect(other.foot()).toBe('A gift from the king.');
+        expect(cardLines({ load: ready([]), source: 'In the armoury.' }).foot()).toBe(
+            'In the armoury.',
+        );
+    });
+    it('keeps the foot line while the only Where is a held-back entry’s', () => {
+        const card = cardLines({
+            load: ready([]),
+            entry: { where: 'In the armoury.', revealWhen: { flag: 'never' } },
+            source: 'In the armoury.',
+        });
+        expect(card.lines()).toEqual([]);
+        expect(card.foot()).toBe('In the armoury.');
     });
 });

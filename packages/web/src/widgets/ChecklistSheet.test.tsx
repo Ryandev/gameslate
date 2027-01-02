@@ -744,7 +744,7 @@ describe('ITEMS-32: a row’s facts each on a labelled line, Where, Needs, Rewar
 
     /* ITEMS-105: the list names whose words its facts stand under */
     it.each([
-        ['thing', ['Where', 'Who can wear it', 'What it does']],
+        ['thing', ['Where', 'Who can use it', 'What it does']],
         ['quest', ['Where', 'Needs', 'Reward']],
         [undefined, ['Where', 'Needs', 'Reward']],
     ] as const)('ITEMS-105: a list with factLabels %s labels them %j', (factLabels, labels) => {

@@ -39,6 +39,7 @@ import type { AskGuide, IconUrl } from './common.js';
 import { DoneMark, InlineUnknownCount, UnknownMark } from './GuideBits.js';
 import { tileCardFacts, type TileRowFacts, type TileRowSource } from './tile-card-facts.js';
 import { TileRowFactLines } from './TileRowFactLines.js';
+import { sourceBeyondWhere } from './tile-source-line.js';
 import { EntryPinAction } from './RowPinAction.js';
 import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
@@ -210,6 +211,7 @@ function SlotDetail({
     onAsk: AskGuide;
 }) {
     const ref = useScrolledIntoView<HTMLDivElement>(item.id, true);
+    const source = sourceBeyondWhere(item.source, [entry?.where, rowFacts?.where]);
     return (
         <div className="mm-mask-detail" ref={ref}>
             <div className="mm-mask-detail-top">
@@ -241,7 +243,7 @@ function SlotDetail({
             {rowFacts && (
                 <TileRowFactLines facts={rowFacts} state={state} ctx={ctx} guide={guide} />
             )}
-            {item.source && <div className="bomber-meta">{item.source}</div>}
+            {source && <div className="bomber-meta">{source}</div>}
             {status === 'missing' && (
                 <AskOnly>
                     <div className="bomber-actions">

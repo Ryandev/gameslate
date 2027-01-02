@@ -372,7 +372,7 @@ describe('InventoryLayouts', () => {
             it("draws the row's lines under the list's own words", () => {
                 expect(opened(listed())).toEqual([
                     ['Where', 'In the armoury.'],
-                    ['Who can wear it', 'Fighter'],
+                    ['Who can use it', 'Fighter'],
                     ['What it does', 'Cuts well.'],
                 ]);
             });

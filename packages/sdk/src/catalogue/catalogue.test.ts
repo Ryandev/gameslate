@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue.js';
+import type { Catalogue, CollectibleEntry } from './catalogue.js';
 import { CatalogueSchema, catalogueFlagRefs, checkCatalogue } from './catalogue.js';
 
 const valid: Catalogue = {
@@ -680,11 +680,41 @@ describe('ITEMS-105: a list names the words its facts stand under, from a closed
         ['quest', true],
         ['thing', true],
         [undefined, true],
-        ['Who can wear it', false],
+        ['Who can use it', false],
         ['', false],
         [3, false],
     ])('factLabels %j: accepted %s', (value, ok) => {
         expect(CatalogueSchema.safeParse(withLabels(value)).success).toBe(ok);
+    });
+});
+
+describe('ITEMS-107: rows of one item', () => {
+    const withRows = (entries: CollectibleEntry[]): Catalogue => ({
+        ...valid,
+        collectibles: [{ id: 'gs', title: 'Gold Skulltulas', noun: 'Gold Skulltula', entries }],
+    });
+    const row = (id: string, more: Partial<CollectibleEntry> = {}): CollectibleEntry => ({
+        id,
+        name: id,
+        ...more,
+    });
+    const problems = (cat: Catalogue) => checkCatalogue(cat);
+
+    it('accepts `item` on a row and names an unknown item', () => {
+        expect(problems(withRows([row('a', { item: 'kokiri_emerald' })]))).toEqual([]);
+        expect(problems(withRows([row('a', { item: 'no_such_item' })])).join()).toContain(
+            'unknown item "no_such_item"',
+        );
+    });
+    it('refuses two rows of one item that both have no `when`, by `item` or by id', () => {
+        const item = 'kokiri_emerald';
+        const two = withRows([row(item), row('later', { item })]);
+        expect(problems(two).join()).toContain(`rows of item "${item}"`);
+    });
+    it('accepts two rows of one item when either has a `when`', () => {
+        const item = 'kokiri_emerald';
+        const two = withRows([row(item, { when: { flag: 'f' } }), row('later', { item })]);
+        expect(problems(two).join()).not.toContain('rows of item');
     });
 });
 

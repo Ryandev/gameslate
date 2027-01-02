@@ -7,7 +7,7 @@ import type {
 } from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { checklistRows } from './checklist-rows.js';
-import { formatNeeds } from './common.js';
+import { needsWords } from './needs-words.js';
 
 /*
  * ITEMS-106: a tapped Inventory tile shows the facts of the list row that has its id, so the player
@@ -37,21 +37,24 @@ export function tileRowFacts(o: {
 }): TileRowFacts | undefined {
     const placeName = o.placeName ?? ((entry: CollectibleEntry) => entry.name);
     for (const set of o.catalogue.collectibles) {
-        const entry = set.entries?.find(e => e.id === o.itemId);
-        if (!entry) continue;
-        const [row] = checklistRows({
+        /* ITEMS-106: only a list of things (factLabels: thing) speaks to a card */
+        if (set.factLabels !== 'thing') continue;
+        /* ITEMS-107: the rows of the item, in list order; the first one the list shows now is it */
+        const rows = checklistRows({
             scope: o.scope,
             setId: set.id,
             namesSafe: set.namesSafe,
-            entries: [entry],
+            entries: (set.entries ?? []).filter(e => (e.item ?? e.id) === o.itemId),
             state: o.state,
             placeName,
         });
-        if (row?.view !== 'shown') return undefined;
+        const row = rows.find(r => r.view === 'shown');
+        if (!row) continue;
+        const { entry } = row;
         const facts: TileRowFacts = {
             labels: set.factLabels,
             where: entry.where,
-            needsText: formatNeeds(entry.needs),
+            needsText: needsWords(entry.needs, set.factLabels),
             needItems: entry.needItems ?? [],
             reward: entry.reward,
         };

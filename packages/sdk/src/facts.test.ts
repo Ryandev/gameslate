@@ -45,7 +45,7 @@ describe('ITEMS-105: the closed set of words a list’s facts stand under', () =
         });
         expect(factLabelWords('thing')).toEqual({
             where: 'Where',
-            needs: 'Who can wear it',
+            needs: 'Who can use it',
             reward: 'What it does',
         });
     });

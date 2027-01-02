@@ -11,11 +11,8 @@ import {
 import { PinCategorySchema, PinRuleSchema } from './pin-categories.js';
 import { conditionSites } from './sites.js';
 import { resolveNamedConditionsOf } from './resolve-named-conditions.js';
-import {
-    actorFilterDeclarationProblems,
-    actorFilterSites,
-    ActorFiltersSchema,
-} from './actor-filters.js';
+import { actorFilterDeclarationProblems, actorFilterSites } from './actor-filters.js';
+import { ActorFiltersSchema } from './actor-filters.js';
 
 export * from './actor-filters.js';
 import { collectibleProblems } from './collectibles.js';
@@ -240,6 +237,8 @@ export const CollectibleEntrySchema = z
     .object({
         id: z.string().min(1),
         name: z.string().min(1),
+        /** the item the row is about, when its id is not the item's (ITEMS-107) */
+        item: z.string().min(1).optional(),
         /** location id (registry) and a display name for grouping */
         locationId: z.string().optional(),
         locationName: z.string().optional(),
@@ -295,8 +294,7 @@ export const CollectibleSetSchema = z
          * found counted in its heading, and below spoiler level 3 what it keeps back is one count,
          * not a "?" each (ITEMS-44, sdk 0.8.0). `all`, the default: every row */
         rows: z.enum(['all', 'left']).optional(),
-        /** the set's names are no spoiler: its rows are named at every level, and gate nothing
-         * a title may name (ITEMS-64, like `actorNotes.reference.namesSafe`, QUEST-14) */
+        /** the set's names are no spoiler: named at every level, gate nothing (ITEMS-64, QUEST-14) */
         namesSafe: z.boolean().optional(),
         /** whose words the rows' facts stand under: `quest` (default) or `thing` (ITEMS-105) */
         factLabels: FactLabelsSchema.optional(),

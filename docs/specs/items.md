@@ -440,16 +440,31 @@
   game whose every list is out of reach counts none. _(#1403)_
 - **ITEMS-105** A list of things to find (`collectibles`) may say whose words its rows' facts stand
   under, `factLabels`, one of a closed set: `quest` (the default, and what a list that says nothing
-  gets): **Where**, **Needs**, **Reward**; or `thing`: **Where**, **Who can wear it** (in the place
+  gets): **Where**, **Needs**, **Reward**; or `thing`: **Where**, **Who can use it** (in the place
   of Needs) and **What it does** (in the place of Reward). The labels are the core's words: a pack
   names the set, never writes a label, and any other value fails the pack contract. The order of the
   lines, and which of them a row has, are as ITEMS-32 says. _(#1334)_
-- **ITEMS-106** A tapped tile in Inventory shows, under its name and mark, the facts of the row with
-  the same id in a list the pack has, drawn as that list draws them (ITEMS-105) and under the row's
-  own spoiler rules: a row its `revealWhen` keeps back, one its `when` leaves out, or one whose
-  place is an area not visited (SPOILERS-07, the place named as the list names it) adds nothing to
-  the card. The rows are the list's own, including those a set loads from a local file; until they
-  have loaded the card adds nothing, then it does. A tile that also has a guide entry shows the
-  entry first, and the row adds only the lines the entry does not already draw under the same
-  label. With no such row the card is as it was. _(#1334; the logic is held by
-  `tile-row-facts.test.ts` and `tile-card-facts.test.tsx`; the look waits for a picture)_
+- **ITEMS-106** A tapped tile in Inventory shows, under its name and mark, the facts of the row of the
+  item in a list whose set says `factLabels: thing` (ITEMS-105), drawn as that list draws them and
+  under the row's own spoiler rules: a row its `revealWhen` keeps back, one its `when` leaves out, or
+  one whose place is an area not visited (SPOILERS-07, the place named as the list names it) adds
+  nothing to the card. A list that says no `factLabels`, or `quest`, gives the card nothing. The rows
+  are the list's own, including those a set loads from a local file; until they have loaded the card
+  adds nothing, then it does. A tile that also has a guide entry shows the entry first, and the row
+  adds only the lines the entry does not already draw under the same label; an entry its own reveal
+  holds back is not drawn, and the row then stands under its own rules alone. With no such row the
+  card is as it was. _(#1334; the logic is held by `tile-row-facts.test.ts` and
+  `tile-card-facts.test.tsx`; the look waits for a picture)_
+- **ITEMS-107** A row of a list may name the item it belongs to, `item` (a catalogue item's id; absent,
+  the row's id names it), so a list may hold a row for each stage of one thing. The card takes, of the
+  rows of the item, the first in list order that the list shows now (its `when` met and its spoiler
+  view `shown`). `validate` refuses an `item` that is no catalogue item, and two rows of one item with
+  no `when` at all (they would both apply always); two rows whose conditions overlap are not checked,
+  the first wins. _(#1334; `tile-row-facts.test.ts`, `catalogue.test.ts`)_
+- **ITEMS-108** In a list whose set says `factLabels: thing`, the alternatives of a row's requirement
+  read as a choice, "Ryu or Scias", not in the long form of a quest's Needs; the requirements of one
+  alternative stay joined by " · ". The card and the list's opened row say it alike.
+  _(#1334; `tile-row-facts.test.ts`)_
+- **ITEMS-109** An item's loose `source` line at the foot of its card is left out when a Where line of
+  the card (the guide entry's or the list row's) already says the same place, so a Where stands once.
+  _(#1334; `tile-card-facts.test.tsx`)_

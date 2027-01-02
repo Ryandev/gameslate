@@ -23,6 +23,7 @@ const setOf = (
     id: 'things',
     title: 'Things',
     noun: 'thing',
+    factLabels: 'thing',
     entries,
     ...over,
 });
@@ -49,8 +50,17 @@ describe('ITEMS-106: the facts of the row a tile names', () => {
         });
     });
 
-    it('is a quest’s labels when the list says nothing', () => {
-        expect(facts([setOf([ROW])])?.labels).toBeUndefined();
+    it('gives a card nothing from a list that says no factLabels, or says quest (ITEMS-106)', () => {
+        expect(facts([setOf([ROW], { factLabels: undefined })])).toBeUndefined();
+        expect(facts([setOf([ROW], { factLabels: 'quest' })])).toBeUndefined();
+        expect(facts([setOf([ROW], { factLabels: 'thing' })])?.where).toBe('In the cellar.');
+    });
+
+    it('reads a choice of who can use it as "Ryu or Scias", without dashes (ITEMS-108)', () => {
+        const choice = { ...ROW, needs: [['Ryu'], ['Scias']] };
+        expect(facts([setOf([choice])])?.needsText).toBe('Ryu or Scias');
+        const both = { ...ROW, needs: [['Ryu', 'Nina'], ['Scias']] };
+        expect(facts([setOf([both])])?.needsText).toBe('Ryu · Nina or Scias');
     });
 
     it('finds the row in whichever list holds it', () => {
@@ -96,5 +106,47 @@ describe('ITEMS-106: the facts of the row a tile names', () => {
             });
         expect(at([])).toBeUndefined();
         expect(at(['fire'])?.where).toBe('In the cellar.');
+    });
+});
+
+describe('ITEMS-107: a list may hold a row for each stage of one item; the card takes the one shown now', () => {
+    const stage = (
+        id: string,
+        where: string,
+        when?: CollectibleEntry['when'],
+    ): CollectibleEntry => ({
+        ...ROW,
+        id,
+        item: 'ring',
+        where,
+        ...(when ? { when } : {}),
+    });
+    const first = stage('ring_1', 'First stage.', { not: { flag: 'open' } });
+    const second = stage('ring_1_1', 'Second stage.', { flag: 'open' });
+
+    it('takes the second row when the first no longer applies', () => {
+        expect(facts([setOf([first, second])], { flags: { open: true } })?.where).toBe(
+            'Second stage.',
+        );
+        expect(facts([setOf([first, second])])?.where).toBe('First stage.');
+    });
+    it('takes the first in list order when both apply', () => {
+        const a = stage('ring_a', 'A.', { flag: 'open' });
+        const b = stage('ring_b', 'B.', { flag: 'open' });
+        expect(facts([setOf([a, b])], { flags: { open: true } })?.where).toBe('A.');
+        expect(facts([setOf([b, a])], { flags: { open: true } })?.where).toBe('B.');
+    });
+    it('a row with no `item` is the item of its own id, as before', () => {
+        const plain = { ...ROW, id: 'ring_9' };
+        expect(facts([setOf([plain])], { itemId: 'ring_9' })?.where).toBe('In the cellar.');
+        expect(facts([setOf([plain])])).toBeUndefined();
+    });
+    it('skips a row the level keeps back and takes the next that shows', () => {
+        const held = { ...first, when: undefined, revealWhen: { flag: 'never' } };
+        const safe = { ...second, revealWhen: { flag: 'open' } };
+        const at = (rows: CollectibleEntry[]) =>
+            facts([setOf(rows)], { level: 'left', flags: { open: true } })?.where;
+        expect(at([held])).toBeUndefined();
+        expect(at([held, safe])).toBe('Second stage.');
     });
 });
