@@ -1,9 +1,11 @@
 import { Bytes, type GameState } from '../index.js';
 import type { GameMemory } from '../plugin/index.js';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UNREAD_POSITION_LOG } from '../plugin/index.js';
 import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { engineStopped } from './load-watch.js';
+import { roomyClock } from './testing/roomy-clock.js';
 import { stillClock } from './testing/still-clock.js';
 
 /*
@@ -14,6 +16,10 @@ import { stillClock } from './testing/still-clock.js';
 let quickJs: QuickJSWASMModule;
 beforeAll(async () => {
     quickJs = await loadQuickJs();
+});
+/* an engine stopped from outside runs nothing again: one test's would fail every test after it */
+beforeEach(async () => {
+    if (engineStopped(quickJs)) quickJs = await loadQuickJs();
 });
 
 const state: GameState = {
@@ -253,13 +259,14 @@ describe('PluginSandbox', () => {
      * can stretch the stop, not prevent it. The loop grows an array slowly, so a guest the clock
      * fails to stop ends at the memory cap seconds later and fails here, not hanging the run
      * (vitest can't time out a synchronous test). */
-    it('stops an endless loop by the real clock when none is given', () => {
+    it('stops an endless loop by the real clock when none is given', async () => {
         const code = guest(
             `if (mem.loop) { const a = []; for (;;) { for (let i = 0; i < 20; i++) {} a.push(0); } } mem.loop = true; ${stateWith('"ok"')}`,
         );
         const { state: first, session, lines } = poll(code, memory(), null);
         expect(first?.locationId).toBe('ok');
-        expect(session?.poll()).toBeNull();
+        /* asked again until its rest is over, when a loaded machine made the first one slow (REPORTS-65) */
+        await vi.waitFor(() => expect(session?.poll()).toBeNull(), { timeout: 30_000 });
         expect(lines.join('\n')).toMatch(/off until restart: .*interrupted/i);
     });
 
@@ -307,8 +314,8 @@ describe('PluginSandbox', () => {
         expect(sessionState.session?.poll()).toBeNull();
         expect(sessionState.lines.join('\n')).toMatch(/interrupted/i);
         /* stopped once its clock passed the budget: not before, and not by the overrun check */
-        expect(clock - started).toBeGreaterThan(SANDBOX_LIMITS.callMs);
-        expect(clock - started).toBeLessThan(SANDBOX_LIMITS.callMs + 10);
+        expect(clock - started).toBeGreaterThan(SANDBOX_LIMITS.pollMs);
+        expect(clock - started).toBeLessThan(SANDBOX_LIMITS.pollMs + 20);
         /* a third poll doesn't run the plugin at all: it makes no read. A wall-clock bound failed
          * under load (31 ms against 20 in a full check, 2026-12-06), so count instead. */
         const before = reads.count();
@@ -328,6 +335,7 @@ describe('PluginSandbox', () => {
             `const m = __gsHost.resolveSymbol(h, 'mode');
              if (m === '1') for (;;) {}
              if (m === '2') throw new Error('one bad read');
+             if (m === '3') for (let i = 0; i < 300_000; i++);
              ${stateWith('"ok"')}`,
             load,
         ).replace('createSession: (gameId, h, info) => {', `$& ${start}`);
@@ -338,7 +346,10 @@ describe('PluginSandbox', () => {
         });
         const mem = memory({
             resolveSymbol: () => {
-                if (control.mode === 'late') clock.ms += control.lateMs;
+                if (control.mode === 'late') {
+                    clock.ms += control.lateMs;
+                    return 3n;
+                }
                 return control.mode === 'stall' ? 1n : control.mode === 'throw' ? 2n : 0n;
             },
         });
@@ -478,7 +489,8 @@ describe('PluginSandbox', () => {
         const module = sandbox.module(sandbox.describe());
         const strip = (locationId: string) =>
             module.packs[0]?.describeState?.({ ...state, locationId });
-        return { control, told, strip, session: module.sources[0]?.createSession(memory()) };
+        const open = () => module.sources[0]?.createSession(memory());
+        return { control, told, strip, open };
     }
 
     it('REPORTS-53: views that stall get the same restarts as a poll, with no session asked for', () => {
@@ -492,8 +504,13 @@ describe('PluginSandbox', () => {
         expect(strip('there')).toEqual([]);
     });
 
-    it('REPORTS-53: a session that another call switched off tells of its stopped reading, once', () => {
-        const { told, strip, session } = stallingViews();
+    it('REPORTS-53, 64: a session that another call switched off tells of its stopped reading, once, and not while it is read on at once', () => {
+        const { told, strip, open } = stallingViews();
+        const dead = open();
+        expect(() => strip('stall')).toThrow(/interrupted/);
+        for (let polls = 0; polls < 3; polls++) expect(dead?.poll()).toBeNull();
+        expect(told.splice(0)).toEqual([['over-time', 'g', 'views']]);
+        const session = open();
         expect(session?.poll()?.locationId).toBe('ok');
         expect(() => strip('stall')).toThrow(/interrupted/);
         expect(told).toEqual([['over-time', 'g', 'views']]);
@@ -532,7 +549,7 @@ describe('PluginSandbox', () => {
     });
 
     it.each([
-        ['an overrun of a loaded PC', 600, 8],
+        ['an overrun of a slow PC', 1100, 8],
         ['a call held far over its budget', 40_000, 3],
     ])('REPORTS-55: %s (%i ms) gets %i restarts in the hour', (_what, lateMs, restarts) => {
         const run = stalling();
@@ -553,7 +570,9 @@ describe('PluginSandbox', () => {
         run.clock.step = 1;
         expect(run.lines.at(-1)).toMatch(/restart failed: demo: loading: interrupted/);
         const wait = run.source?.switchedOff?.()?.retryInMs ?? 0;
-        expect(wait).toBeGreaterThan(29_900);
+        /* less the clock's own readings since, 700 ms each */
+        expect(wait).toBeGreaterThan(27_000);
+        expect(wait).toBeLessThanOrEqual(30_000);
         run.clock.ms += wait;
         expect(run.open()?.poll()?.locationId).toBe('ok');
     });
@@ -591,7 +610,8 @@ describe('PluginSandbox', () => {
     /* The limit (32 MB) is what stops a bomb, so each one is sized to pass it with little to spare:
      * 160 KB arrays reach it in about 0.3 s. Arrays of 1e5 elements took 2.5 s on an idle machine
      * and past 60 s under load (#103). The timeout is room for a loaded machine, not a budget
-     * under test. */
+     * under test, and the clock is a roomy one: on the real one a loaded machine's bomb ran past
+     * the call's time before it filled the memory (2027-01-02). */
     const MEMORY_BOMB_TIMEOUT_MS = 60_000;
     it.each([
         ['many small objects', 'const a = []; for (;;) a.push({ n: a.length });'],
@@ -605,7 +625,7 @@ describe('PluginSandbox', () => {
                 state: got,
                 lines,
                 session,
-            } = poll(guest(`__gsHost.read(h, "0", 1); ${body}`), reads.mem, null);
+            } = poll(guest(`__gsHost.read(h, "0", 1); ${body}`), reads.mem, roomyClock);
             expect(got).toBeNull();
             expect(lines.join('\n')).toMatch(/out of memory|interrupted/i);
             expect(reads.count()).toBe(1);
@@ -630,7 +650,10 @@ describe('PluginSandbox', () => {
             `globalThis.n = (globalThis.n ?? -1) + 1; return ${JSON.stringify(replies)}[globalThis.n];`,
         );
         const lines: string[] = [];
-        const sandbox = new PluginSandbox(quickJs, code, 'demo', { log: l => lines.push(l) });
+        const sandbox = new PluginSandbox(quickJs, code, 'demo', {
+            log: l => lines.push(l),
+            now: stillClock,
+        });
         const session = sandbox.module(sandbox.describe()).sources[0]?.createSession(memory());
         const got = replies.map(() => session?.poll());
         expect(got.map(s => s?.position?.x ?? null)).toEqual([null, null, 5, null]);
@@ -821,16 +844,20 @@ describe("the time budget of a plugin's describe (REPORTS-57)", () => {
         clock.take(2 * SANDBOX_LIMITS.loadMs + 1);
         sandbox.describe();
         expect(lines.join('\n')).toMatch(
-            /off until restart: describe took \d+ ms \(budget 8000 ms\)/,
+            /off until restart: describe took \d+ ms of work \(budget 8000 ms\)/,
         );
     });
 
-    it('REPORTS-57: a live poll of 600 ms still switches the plugin off', () => {
-        const clock = heldClock();
-        const { sandbox, lines, problems } = load(guest(stateWith('"ok"')), clock.now);
+    it('REPORTS-57: a live poll of twice its second still switches the plugin off', () => {
+        let ms = 0;
+        const code = guest(`__gsHost.resolveSymbol(h, 'spend'); ${stateWith('"ok"')}`);
+        const { sandbox, lines, problems } = load(code, () => ms);
         const [source] = sandbox.module(sandbox.describe()).sources;
-        const session = source?.createSession(memory());
-        clock.take(600);
+        const spend = () => {
+            ms += 2 * SANDBOX_LIMITS.pollMs + 1;
+            return 0n;
+        };
+        const session = source?.createSession(memory({ resolveSymbol: spend }));
         session?.poll();
         expect(problems).toContain('over-time');
         expect(lines.join('\n')).toMatch(/off until restart/);

@@ -29,6 +29,15 @@ describe('what the card at the top of Settings says', () => {
         });
     });
 
+    it('SETTINGS-914: on Linux it says the game is started through Mabel; on Windows and before the PC says, it doesn’t', () => {
+        const hint = (pcOs?: 'windows' | 'other') => nowCard(facts({ pcOs })).hint;
+        expect(hint('other')).toBe(
+            'On Linux, start your game through Mabel and it’ll appear here.',
+        );
+        expect(hint('windows')).toBe('Start a game and it’ll appear here.');
+        expect(hint()).toBe('Start a game and it’ll appear here.');
+    });
+
     it('SETTINGS-167: a game that streams is named, with nothing else to do about it', () => {
         expect(nowCard(facts({ stream: 'streaming' }))).toEqual({
             playing: true,

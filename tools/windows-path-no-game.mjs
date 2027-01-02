@@ -13,7 +13,7 @@ export const ANSWERS = [
     { question: 'Is my game supported?', holds: ['New games are always being added.'] },
     {
         question: SETUP_QUESTION,
-        holds: ['Show Windows Steps', 'Show Linux Steps', 'Nothing to set up', 'press Allow.'],
+        holds: ['Windows', 'Linux', 'Nothing to set up', 'press Allow.'],
     },
     { question: 'Still stuck?', holds: ['Ask on Discord', 'Report a problem'] },
 ];

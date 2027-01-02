@@ -13,7 +13,7 @@ interface Stops {
 
 /**
  * Whose engines were stopped halfway by code that didn't end, by what the opener keeps each plugin by. Each
- * stop holds Mabel for most of a second, so the second in one game is the last. The game is over when its
+ * stop holds Mabel for some 2 to 3 seconds, so the second in one game is the last. The game is over when its
  * reading ends. One that never began to be read has no end to see: it is over once nobody has asked for
  * the plugin for `unaskedMs`.
  */

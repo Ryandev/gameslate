@@ -2,10 +2,19 @@ import {
     PackViewsSchema,
     STATE_LIMITS,
     schemaPathShape,
+    type LocationNames,
+    type MissionLabels,
+    type PackViewContext,
     type PackViews,
     type PluginFaultKind,
 } from '../index.js';
 import { parseOutput } from './sandbox-problems.js';
+
+/* the daemon always passes a context; a caller without one (a test) means no labels */
+export const labelsOf = (context: PackViewContext | undefined): MissionLabels =>
+    context?.missionLabels ?? {};
+export const locationNamesOf = (context: PackViewContext | undefined): LocationNames =>
+    context?.locationNames ?? {};
 
 /** What a pack's `views` call returned, checked; `fault` records what is wrong with it. */
 export function viewsFrom(

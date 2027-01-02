@@ -26,6 +26,7 @@ import { EmulatorQuestion, type EmulatorDesk } from './emulator-question.js';
 import type { ReadingNow } from './reading-now.js';
 import { waitsToRestart } from './restart-wait.js';
 import { afterOpen, openStep } from './open-step.js';
+import { TickPace } from './tick-pace.js';
 import { LOOP_TASK } from '../loop-watch.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
 import type { MabelDaemon } from '../server.js';
@@ -477,18 +478,22 @@ export class NetcmdAttach {
     }
 }
 
-/** Runs `attach` one step at a time, NETCMD_POLL_MS after each ends; returns the stop. */
+/** Runs `attach` one step at a time, NETCMD_POLL_MS after each ends, or its rest (REPORTS-66); returns the stop. */
 export function runNetcmdAttach(attach: NetcmdAttach): () => void {
     let timer: NodeJS.Timeout | null = null;
     let stopped = false;
+    const pace = new TickPace();
     const next = () => {
         if (stopped) return;
-        timer = setTimeout(() => {
-            attach.tick().then(next, e => {
-                console.error(`RetroArch reading: ${messageOf(e)}`);
-                next();
-            });
-        }, NETCMD_POLL_MS);
+        timer = setTimeout(
+            () => {
+                pace.run(() => attach.tick()).then(next, e => {
+                    console.error(`RetroArch reading: ${messageOf(e)}`);
+                    next();
+                });
+            },
+            Math.max(NETCMD_POLL_MS, pace.restMs()),
+        );
     };
     next();
     return () => {
