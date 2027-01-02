@@ -48,14 +48,21 @@ export function problemsFor(
     }
     /* the daemon, once it's made: a failed `poll` stops its game's reading (REPORTS-25) */
     let readingFailed: ((record: ProblemRecord, problemId: number | null) => void) | null = null;
-    /* `said`: a plugin's own words, for the PC's own page alone (REPORTS-26) */
-    const add = (record: ProblemRecord, said?: string, call?: SandboxCall): void => {
+    /* `said`: a plugin's own words, for the PC's own page alone (REPORTS-26). `goesOn`: its reading goes on by
+     * itself at once, so the page isn't told it stopped (REPORTS-64) */
+    const add = (
+        record: ProblemRecord,
+        said?: string,
+        call?: SandboxCall,
+        goesOn = false,
+    ): void => {
+        const hasStopped = call === 'poll' && !goesOn;
         if (sub === 'daemon') {
             const id = log.add(record, said);
-            if (call === 'poll') readingFailed?.(record, id);
+            if (hasStopped) readingFailed?.(record, id);
         } else if (sub === 'run') {
             wrapper.add(record, said);
-            if (call === 'poll') wrapper.readingFailed(record);
+            if (hasStopped) wrapper.readingFailed(record);
         }
     };
     const tellReading = (to: { reading: Pick<ReadingStoppedState, 'failed'> }) => {

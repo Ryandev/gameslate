@@ -124,7 +124,7 @@ it('DEMO-79: a reading slower than the PC would allow is a reading like any othe
     clock.step = 100;
     const before = clock.ms;
     expect(run.poll()?.state.locationId).toBe('map7');
-    expect(clock.ms - before).toBeGreaterThan(SANDBOX_LIMITS.callMs * 2);
+    expect(clock.ms - before).toBeGreaterThan(SANDBOX_LIMITS.pollMs);
     expect(run.takeProblem()).toBeNull();
     run.dispose();
 });

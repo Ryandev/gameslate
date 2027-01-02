@@ -38,6 +38,8 @@ const opened: number[] = [];
 const closed: number[] = [];
 /* the calls that matter to the order of the open, in order (PLUGINLOAD-04) */
 const calls: string[] = [];
+/* how often a session was read */
+let reads = 0;
 let failsToOpen = new Set<number>();
 
 /* a match per pid, where a test needs processes to differ */
@@ -92,7 +94,10 @@ vi.mock('@mabelguide/sources', () => ({
     openPluginSession: (_p: unknown, reader: { pid: number }) => {
         calls.push('createSession');
         if (failsToOpen.has(reader.pid)) throw new Error("the game's RAM is in 2 places");
-        return { poll: () => fresh, close: () => void closed.push(reader.pid) };
+        return {
+            poll: () => (reads++, fresh),
+            close: () => void closed.push(reader.pid),
+        };
     },
 }));
 
@@ -167,6 +172,8 @@ function setup(opts: {
         readStat,
     );
     if (opts.blocked) direct.setBlocked([plugin]);
+    /* asked again at once, but where a test gives it a rest (REPORTS-66) */
+    vi.spyOn(direct.pace, 'restMs').mockReturnValue(0);
     return { direct, notices, versions, onlyIfs, lines, daemon: opts };
 }
 
@@ -180,6 +187,7 @@ beforeEach(() => {
     opened.length = 0;
     closed.length = 0;
     calls.length = 0;
+    reads = 0;
     failsToOpen = new Set();
     tree = { 1: [0, 1], 10: [1, 100], 20: [10, 200], 40: [20, 400], 50: [1, 500], 103: [20, 1030] };
 });
@@ -524,6 +532,19 @@ describe("filling a wrapper's state from its own game", () => {
         const { direct } = setup({ bridge: true, wrappers: [wrapper], pids: ['40', '41'] });
         expect(await enriched(direct)).toEqual(fresh);
         expect(opened).toEqual([40, 41]);
+    });
+
+    it('REPORTS-66: within the rest after a read it fills from that read, and reads again once it is over', async () => {
+        const { direct } = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
+        const rest = vi.spyOn(direct.pace, 'restMs');
+        expect(await enriched(direct)).toEqual(fresh);
+        expect(reads).toBe(1);
+        rest.mockReturnValue(900);
+        expect(direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(reads).toBe(1);
+        rest.mockReturnValue(0);
+        expect(direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(reads).toBe(2);
     });
 
     it.each<[string, (s: ReturnType<typeof setup>) => void]>([

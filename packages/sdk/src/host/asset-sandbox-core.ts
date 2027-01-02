@@ -31,6 +31,8 @@ export const ASSET_LIMITS = {
      * texture pack takes 40–70 s in the interpreter on a fast machine.
      */
     callMs: 600_000,
+    /** the same by the clock on the wall, which is what stops a build (ASSETS-75 tries again one a busy PC held up) */
+    callWallMs: 600_000,
     /** the largest single input read */
     maxReadBytes: 64 * 1024 * 1024,
     /**

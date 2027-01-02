@@ -8,7 +8,17 @@ export const SANDBOX_LIMITS = {
     loadMs: 8000,
     /** by the clock on the wall, whatever the thread does in it */
     loadWallMs: 15_000,
+    /** of the thread's own work, for each poll: the one that reads a whole new level worked for up to 0.6 s on a
+     * laptop short of processors and memory (2027-01-02), and a restart reads that level anew (REPORTS-65) */
+    pollMs: 1000,
+    /** by the clock on the wall, for a poll */
+    pollWallMs: 3000,
+    /** of the thread's own work, for each other call while a game is read (a pack's views, a session's start and
+     * end), so a PC the game keeps busy stops no good reading (REPORTS-63). The most measured was 0.1 s */
     callMs: 250,
+    /** by the clock on the wall: a good call waits for its turn for less, and one that hangs ends here. The longest
+     * measured with the PC's processors all taken was 0.9 s (2027-01-02) */
+    callWallMs: 2000,
     /** the largest single memory read a plugin may ask for */
     maxReadBytes: 16 * 1024 * 1024,
     /** memory a plugin may read in any READ_WINDOW_MS, over all its sessions. The heaviest real
