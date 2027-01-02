@@ -16,6 +16,8 @@ export interface SupportGame {
         yes: string[];
         partial: Record<string, string>;
         no: string[];
+        /** the note of a `no` that has one (SITE-64) */
+        noNotes?: Record<string, string>;
         na: string[];
     };
     playthrough?: string;

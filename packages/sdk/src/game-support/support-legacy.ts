@@ -149,3 +149,15 @@ function itemsWord(state: FeatureValue | undefined): 'full' | 'partial' | 'none'
     if (state === 'yes') return 'full';
     return state === 'partial' ? 'partial' : 'none';
 }
+
+/** The ids of the features the record marks `partial`: `flagsFromStates` makes their flags true like
+ * a `yes`, and the README's table says which is which, in every cell that prints a word from a
+ * mark (SUPPORT-67). */
+export function partialFeatureIds(file: {
+    features: Readonly<Record<string, { state: FeatureValue }>>;
+}): ReadonlySet<string> {
+    const ids = Object.entries(file.features)
+        .filter(([, entry]) => entry.state === 'partial')
+        .map(([id]) => id);
+    return new Set(ids);
+}

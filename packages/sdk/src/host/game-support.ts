@@ -14,6 +14,7 @@ import {
     supportFromFile,
     type SupportFile,
 } from '../game-support/support-file.js';
+import { partialFeatureIds } from '../game-support/support-legacy.js';
 import {
     GAME_SUPPORT_END,
     GAME_SUPPORT_START,
@@ -34,6 +35,8 @@ export interface LoadedSupportEntry {
     filePath: string;
     readmeRelPath: string;
     support: GameSupport;
+    /** the ids of the features its record marks `partial`, which the top README's table says (SUPPORT-67) */
+    partialIds?: ReadonlySet<string>;
     /** where the record came from: its own file, or the YAML at the top of the README */
     source: 'support.json' | 'readme';
 }
@@ -250,6 +253,7 @@ function loadFromRecord(
         filePath: readmePath,
         readmeRelPath: readmeRel,
         support,
+        partialIds: partialFeatureIds(file),
         source: 'support.json',
     } as const;
     return { entry, problems, notes, unchecked, read };

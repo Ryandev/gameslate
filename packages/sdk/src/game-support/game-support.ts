@@ -277,23 +277,31 @@ const LAYER_LABEL: Record<GameSupport['map']['layers'], string> = {
     none: '',
 };
 
-function mapControlsCell(m: GameSupport['map']): string {
+/** The feature ids the record marks `partial`: a word printed from one of them says so (SUPPORT-67). */
+type Partial = ReadonlySet<string>;
+
+/** A feature's word, `<word> (partial)` when its record says partial. */
+const wordFor = (partial: Partial, id: string, word: string): string =>
+    partial.has(id) ? `${word} (partial)` : word;
+
+function mapControlsCell(m: GameSupport['map'], partial: Partial): string {
     const parts = [
         m.controls.panZoom ? 'pan/zoom' : '',
-        m.controls.rotate2d ? '2D rotate' : '',
-        m.controls.tilt3d ? '3D tilt' : '',
+        m.controls.rotate2d ? wordFor(partial, 'map.rotate', '2D rotate') : '',
+        m.controls.tilt3d ? wordFor(partial, 'map.tilt3d', '3D tilt') : '',
     ].filter(Boolean);
     return parts.length > 0 ? parts.join(', ') : '—';
 }
 
-function liveMapCell(m: GameSupport['map']): string {
+function liveMapCell(m: GameSupport['map'], partial: Partial): string {
     const parts: string[] = [];
     if (m.player.position) {
         const detail = [
-            m.player.heading ? 'heading' : '',
-            m.player.roomOrFloor ? 'room' : '',
+            m.player.heading ? wordFor(partial, 'map.playerHeading', 'heading') : '',
+            m.player.roomOrFloor ? wordFor(partial, 'map.floors', 'room') : '',
         ].filter(Boolean);
-        parts.push(detail.length ? `player (${detail.join('+')})` : 'player');
+        const player = detail.length ? `player (${detail.join('+')})` : 'player';
+        parts.push(wordFor(partial, 'map.playerPosition', player));
     }
     if (m.actors.enemies !== 'none') parts.push(`enemies (${m.actors.enemies})`);
     if (m.actors.npcs !== 'none') parts.push(`NPCs (${m.actors.npcs})`);
@@ -301,23 +309,25 @@ function liveMapCell(m: GameSupport['map']): string {
     return parts.length > 0 ? parts.join(', ') : '—';
 }
 
-/* every flag, in the order the cell lists them */
-const PIN_LABEL: Record<keyof GameSupport['map']['pins'], string> = {
-    exits: 'exits',
-    collectiblesOrItems: 'items',
-    objectives: 'objectives',
-    pointsOfInterest: 'POIs',
-    autoHideCollected: 'auto-hide',
-    wayfinding: 'wayfind',
-    customNotes: 'notes',
-};
+/* every flag, the feature id its mark is and its word, in the order the cell lists them */
+const PIN_WORDS: ReadonlyArray<{
+    flag: keyof GameSupport['map']['pins'];
+    id: string;
+    word: string;
+}> = [
+    { flag: 'exits', id: 'map.exits', word: 'exits' },
+    { flag: 'collectiblesOrItems', id: 'map.items', word: 'items' },
+    { flag: 'objectives', id: 'missions.showOnMap', word: 'objectives' },
+    { flag: 'pointsOfInterest', id: 'map.pointsOfInterest', word: 'POIs' },
+    { flag: 'autoHideCollected', id: 'map.clearsFound', word: 'auto-hide' },
+    { flag: 'wayfinding', id: 'map.routes', word: 'wayfind' },
+    { flag: 'customNotes', id: 'map.notes', word: 'notes' },
+];
 
-const isPinFlag = (key: string): key is keyof typeof PIN_LABEL => key in PIN_LABEL;
-
-function pinsCell(p: GameSupport['map']['pins']): string {
-    const parts = Object.entries(PIN_LABEL)
-        .filter(([flag]) => isPinFlag(flag) && p[flag])
-        .map(([, label]) => label);
+function pinsCell(p: GameSupport['map']['pins'], partial: Partial): string {
+    const parts = PIN_WORDS.filter(({ flag }) => p[flag]).map(({ id, word }) =>
+        wordFor(partial, id, word),
+    );
     return parts.length > 0 ? parts.join(', ') : '—';
 }
 
@@ -328,31 +338,35 @@ const ICONS_CELL: Record<GameSupport['panels']['inventory']['icons'], string> = 
     none: '',
 };
 
-function invMissionsCell(panels: GameSupport['panels']): string {
+function invMissionsCell(panels: GameSupport['panels'], partial: Partial): string {
     const inv = [
         panels.inventory.items !== 'none' ? `items (${panels.inventory.items})` : '',
-        panels.inventory.equipment ? 'gear' : '',
+        panels.inventory.equipment ? wordFor(partial, 'items.equipment', 'gear') : '',
         /* with no item grid the counters are the inventory, so they're named beside the icons */
-        panels.inventory.items === 'none' && panels.inventory.counters ? 'counters' : '',
+        panels.inventory.items === 'none' && panels.inventory.counters
+            ? wordFor(partial, 'items.counts', 'counters')
+            : '',
         ICONS_CELL[panels.inventory.icons],
     ].filter(Boolean);
     const mis = [
-        panels.missions.main ? 'main' : '',
-        panels.missions.side ? 'side' : '',
-        panels.missions.collectibles ? 'collectibles' : '',
+        panels.missions.main ? wordFor(partial, 'missions.main', 'main') : '',
+        panels.missions.side ? wordFor(partial, 'missions.side', 'side') : '',
+        panels.missions.collectibles
+            ? wordFor(partial, 'missions.collectibles', 'collectibles')
+            : '',
     ].filter(Boolean);
     const left = inv.length ? inv.join('+') : '—';
     const right = mis.length ? `missions (${mis.join('+')})` : 'no missions';
     return `${left}; ${right}`;
 }
 
-function refAiCell(panels: GameSupport['panels']): string {
+function refAiCell(panels: GameSupport['panels'], partial: Partial): string {
     const parts = [
         panels.reference.length > 0 ? `ref (${panels.reference.length})` : '',
-        panels.timelines ? 'timeline' : '',
-        panels.ai.chips ? 'chips' : '',
-        panels.ai.curatedHints ? 'hints' : '',
-        panels.ai.wayfindNudges ? 'wayfind UI' : '',
+        panels.timelines ? wordFor(partial, 'missions.timeline', 'timeline') : '',
+        panels.ai.chips ? wordFor(partial, 'chat.suggestions', 'chips') : '',
+        panels.ai.curatedHints ? wordFor(partial, 'chat.hints', 'hints') : '',
+        panels.ai.wayfindNudges ? wordFor(partial, 'map.routes', 'wayfind UI') : '',
     ].filter(Boolean);
     return parts.length > 0 ? parts.join(', ') : '—';
 }
@@ -360,15 +374,20 @@ function refAiCell(panels: GameSupport['panels']): string {
 const shortBuildId = (id: string): string =>
     /^[0-9a-f]{16,}$/i.test(id) ? `${id.slice(0, 8)}…` : id;
 
+/** One game's row: its flags, and the ids of the features its record marks `partial` (SUPPORT-67). */
+export interface SupportTableEntry {
+    support: GameSupport;
+    readmeRelPath: string;
+    partialIds?: ReadonlySet<string>;
+}
+
 /** Renders a standard Markdown support table from a list of per-game support entries. */
-export function renderSupportTable(
-    entries: ReadonlyArray<{ support: GameSupport; readmeRelPath: string }>,
-): string {
+export function renderSupportTable(entries: ReadonlyArray<SupportTableEntry>): string {
     const header = [
         '| Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |',
         '|---|---|---|---|---|---|---|---|',
     ];
-    const rows = entries.map(({ support: s, readmeRelPath }) => {
+    const rows = entries.map(({ support: s, readmeRelPath, partialIds = new Set() }) => {
         const builds = s.builds
             .map(b => `\`${shortBuildId(b.id)}\` (${VERIFY_BADGE[b.verification]})`)
             .join(', ');
@@ -379,7 +398,7 @@ export function renderSupportTable(
                 : s.map.status === 'puzzle_panel'
                   ? 'puzzle (n/a)'
                   : `_${s.map.status}_`;
-        return `| [${markdownText(s.title)}](${readmeRelPath}) | ${builds} | ${mapCol} | ${mapControlsCell(s.map)} | ${liveMapCell(s.map)} | ${pinsCell(s.map.pins)} | ${invMissionsCell(s.panels)} | ${refAiCell(s.panels)} |`;
+        return `| [${markdownText(s.title)}](${readmeRelPath}) | ${builds} | ${mapCol} | ${mapControlsCell(s.map, partialIds)} | ${liveMapCell(s.map, partialIds)} | ${pinsCell(s.map.pins, partialIds)} | ${invMissionsCell(s.panels, partialIds)} | ${refAiCell(s.panels, partialIds)} |`;
     });
     return [...header, ...rows].join('\n');
 }
@@ -387,7 +406,7 @@ export function renderSupportTable(
 /** Replaces the region between SUPPORT_TABLE_START and SUPPORT_TABLE_END in a top-level README. */
 export function spliceSupportTable(
     readmeMarkdown: string,
-    entries: ReadonlyArray<{ support: GameSupport; readmeRelPath: string }>,
+    entries: ReadonlyArray<SupportTableEntry>,
 ): string {
     const startIdx = readmeMarkdown.indexOf(SUPPORT_TABLE_START);
     const endIdx = readmeMarkdown.indexOf(SUPPORT_TABLE_END);

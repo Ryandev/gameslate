@@ -459,6 +459,28 @@ describe("a game's page", () => {
         expect(page.querySelector('.grp[data-name="Chat"]')).toBeNull();
     });
 
+    it('SITE-64: a "no" keeps its note in the page’s data, and one with none has none', () => {
+        const [withNote, bare] = FEATURE_LIST.filter(def => def.group === 'items');
+        const [entry] = siteGames(
+            made({
+                features: {
+                    yes: [],
+                    partial: {},
+                    no: [withNote.id, bare.id],
+                    noNotes: { [withNote.id]: 'Only on the disc build' },
+                    na: [],
+                },
+            }),
+            READS,
+        ).entries;
+        const listed = entry.groups.flatMap(group => group.entries);
+        expect(listed.find(item => item.id === withNote.id)).toMatchObject({
+            state: 'no',
+            note: 'Only on the disc build',
+        });
+        expect(listed.find(item => item.id === bare.id)).not.toHaveProperty('note');
+    });
+
     it('SITE-24: a line under the title only where the title doesn’t say which game it is', () => {
         const under = (slug: string) =>
             words(pageOf(entry(slug)).querySelector('#game-title')?.nextElementSibling);
