@@ -89,10 +89,14 @@ describe('TEMPLATE-40: storySamples', () => {
             const reference = { id: 'enemies', title: 'Enemies', filters };
             return { ...pack(), actorNotes: { file: 'actors.json', reference } };
         };
+        const farther = { ...places, dorn: { name: 'Dorn' } };
         const problems = (label: string) =>
-            labelsNamingUnseen(withChoice(label), storySamples(withChoice(label), places)).problems;
+            labelsNamingUnseen(withChoice(label), storySamples(withChoice(label), farther))
+                .problems;
         expect(problems('Cull')).toEqual([]);
-        expect(problems('Cull and beyond')).toHaveLength(2);
+        /* a choice naming the place it stands for is no leak (TEMPLATE-56); one naming another not yet visited is */
+        expect(problems('Cull and beyond')).toEqual([]);
+        expect(problems('Cull and Dorn').length).toBeGreaterThan(0);
     });
 
     it('gives a new game’s state for a pack with no walkthrough', () => {

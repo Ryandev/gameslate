@@ -171,5 +171,23 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   then could be held against a place not visited. The template's test gives a pack's own place names in `PLACES_GIVEN` and the names a label may say
   in `ALLOWED_NAMES` (empty; a reason beside each), by pack id. _(the lead session's review of #1593, 2027-01-02: a check over Final Fantasy VII passed
   with its two old labels put back, and Pikmin's 183 steps gave no state)_
+- **TEMPLATE-56** (#1647) `labelsNamingUnseen` does not take the area a choice stands for as a leak: a held-back name equal to the name of a place the
+  choice stands for (`locationId`, `locationIds`), or to one its own `revealWhen` opens at (`{ at }`), is left out of the label's check, with
+  typographic quotes and a leading article read as the plain ones (`Pirates’ Fortress`, `The village`), so that a choice offered in a state the
+  steps made up does not name its own area. A choice that names another area still unseen is still found ("Arl to Besk" standing for Arl), and so is
+  a third name beside its own. Each sample carries the places' names as `areaNames`, which `storySamples` fills. It answers the measured false alarms of #1647
+  (Demon's Souls 32, 2 Ship 16, Resident Evil 4 1, Super Mario Sunshine 1). Held by: `labels-naming-unseen.test.ts`, `story-samples.test.ts`.
+  _(#1647; the lead, 2027-01-02)_
+- **TEMPLATE-57** (#1647) A tab of Ref whose title is only a heading (a section of the missions, held back until its own gate) is not a leak for its
+  title: the tab and the heading are one topic ("Best weapons"). A title of a thing (a Ref entry, an item, a mission, a chapter) is never excused,
+  nor a heading that a longer tab title merely contains. It answers the 127 of Final Fantasy VII. Held by: `labels-naming-unseen.test.ts`.
+  _(#1647)_
+- **TEMPLATE-58** (#1647) `labelsNamingUnseen` says which drawn choices stand for no place: `unplaced`, each as `choice <list>/<filter>/<choice> "<label>"`,
+  once across the samples. A town such a label names is held against only if the places give it (the sample's `unvisitedAreas`), so a pack's choices with no
+  place id ("Kalm to Junon") are told, not passed over: the template's test prints them in one warning for the pack, and the plugin gives the towns in
+  `PLACES_GIVEN` with a `reachedWhen` each. Held by: `labels-naming-unseen.test.ts`. _(#1647)_
+- **TEMPLATE-59** (#1647) The template's `next-step.test.ts` takes `STORY` (pack id to the story its walkthrough waits for) beside `PLACES_GIVEN`, whose places may say
+  `reachedWhen`, so a repo with a pack like Pikmin's does not edit a copied file; a pack with no entry is played as it is. Held by: `template-labels.test.ts`.
+  _(#1647)_
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.

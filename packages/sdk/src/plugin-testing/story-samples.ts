@@ -61,11 +61,15 @@ function marksOf(cat: Catalogue, places: StoryPlaces, placeId: string): Conditio
 
 /** The areas' names, apart: one a visited area has too is known (SPOILERS-86). */
 function areasOf(places: StoryPlaces, been: ReadonlySet<string>) {
+    const areaNames = Object.fromEntries(
+        Object.entries(places).map(([id, { name }]) => [id, name]),
+    );
     const visited = new Set(
         Object.entries(places).flatMap(([id, { name }]) => (been.has(id) ? [name] : [])),
     );
     const names = new Set(Object.values(places).map(({ name }) => name));
     return {
+        areaNames,
         visitedAreas: [...visited],
         unvisitedAreas: [...names].filter(name => !visited.has(name)),
     };

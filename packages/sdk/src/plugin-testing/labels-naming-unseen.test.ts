@@ -8,23 +8,45 @@ import { newGame } from './play-state.js';
 const story = (gte: number): Condition => ({ counter: 'story', gte });
 
 interface Parts {
-    choices?: { label: string; revealWhen?: Condition }[];
+    choices?: { label: string; revealWhen?: Condition; locationId?: string }[];
+    /** a second row of kinds ("Bosses"), which stand for no place and are no row of places */
+    kinds?: string[];
+    /** missions under a heading the app holds back until its own `revealWhen` */
+    headings?: { section: string; revealWhen: Condition }[];
     /** the same choices above a section of Ref's own in place of the list of enemies */
     inSection?: boolean;
     tabs?: { title: string; revealWhen?: Condition; when?: Condition }[];
 }
 
-const pack = ({ choices = [], inSection = false, tabs = [] }: Parts): Catalogue => {
+const pack = ({
+    choices = [],
+    inSection = false,
+    tabs = [],
+    headings = [],
+    kinds = [],
+}: Parts): Catalogue => {
     const withIds = choices.map((choice, index) => ({ id: `c${index}`, ...choice }));
-    const filters = choices.length
-        ? [{ id: 'where', label: 'Where', choices: withIds }]
-        : undefined;
+    const kindRow = kinds.map((label, index) => ({ id: `k${index}`, label }));
+    const filters =
+        choices.length || kinds.length
+            ? [
+                  ...(choices.length ? [{ id: 'where', label: 'Where', choices: withIds }] : []),
+                  ...(kinds.length ? [{ id: 'kind', label: 'Kind', choices: kindRow }] : []),
+              ]
+            : undefined;
     return {
         items: [],
         counters: [{ id: 'story', label: 'Story' }],
         flagSets: [],
         inventoryLayouts: [],
-        missions: [],
+        missions: headings.map(({ section }, index) => ({
+            id: `m${index}`,
+            title: `Quest ${index}`,
+            group: 'side' as const,
+            section,
+            done: { mission: 'none' },
+        })),
+        ...(headings.length ? { missionSections: headings } : {}),
         collectibles: [],
         pinRules: [],
         chips: [],
@@ -127,5 +149,111 @@ describe('TEMPLATE-39: labelsNamingUnseen', () => {
         expect(labelsNamingUnseen(pack({}), [at(0)]).said).toBe(
             'looked at 1 state and found no drawn choice or tab in them',
         );
+    });
+});
+
+describe('TEMPLATE-56: a label that names the area it stands for is no leak', () => {
+    const areaNames = { arl: 'Arl', besk: 'Besk', fort: 'The Pirates’ Fortress', snow: 'Snowhead' };
+    const sample = (areas: Partial<NamedSample> = {}) =>
+        at(3, {
+            areaNames,
+            unvisitedAreas: ['Besk', 'The Pirates’ Fortress', 'Snowhead'],
+            ...areas,
+        });
+
+    it('skips a held name equal to a place the choice stands for, and still catches another unseen one', () => {
+        const own = pack({
+            choices: [{ label: 'Besk', locationId: 'besk', revealWhen: story(3) }],
+        });
+        expect(labelsNamingUnseen(own, [sample()]).problems).toEqual([]);
+        const other = pack({
+            choices: [{ label: 'Arl to Besk', locationId: 'arl', revealWhen: story(3) }],
+        });
+        expect(labelsNamingUnseen(other, [sample({ visitedAreas: ['Arl'] })]).problems).toEqual([
+            expect.stringContaining('"Arl to Besk" names "Besk"'),
+        ]);
+        /* one of two places it stands for is its own too; a third name in the label is not */
+        const two = pack({
+            choices: [{ label: 'Besk and Arl', locationId: 'besk', revealWhen: story(3) }],
+        });
+        expect(labelsNamingUnseen(two, [sample()]).problems).toEqual([]);
+        const third = pack({
+            choices: [{ label: 'Besk and Snowhead', locationId: 'besk', revealWhen: story(3) }],
+        });
+        expect(labelsNamingUnseen(third, [sample()]).problems).toEqual([
+            expect.stringContaining('names "Snowhead"'),
+        ]);
+    });
+
+    it('reads typographic quotes and a leading article as the plain ones', () => {
+        const cat = pack({
+            choices: [{ label: "Pirates' Fortress", locationId: 'fort', revealWhen: story(3) }],
+        });
+        expect(labelsNamingUnseen(cat, [sample()]).problems).toEqual([]);
+        const elsewhere = pack({
+            choices: [{ label: "Pirates' Fortress", locationId: 'arl', revealWhen: story(3) }],
+        });
+        expect(labelsNamingUnseen(elsewhere, [sample()]).problems).toHaveLength(1);
+    });
+
+    it('takes a place the choice opens at (its own `revealWhen`) as part of its area', () => {
+        const reveal = { any: [{ at: 'snow' }, story(3)] };
+        const region = pack({
+            choices: [{ label: 'Snowhead Mountains', locationId: 'arl', revealWhen: reveal }],
+        });
+        expect(labelsNamingUnseen(region, [sample({ visitedAreas: ['Arl'] })]).problems).toEqual(
+            [],
+        );
+        const unopened = pack({
+            choices: [{ label: 'Snowhead Mountains', locationId: 'arl', revealWhen: story(3) }],
+        });
+        expect(
+            labelsNamingUnseen(unopened, [sample({ visitedAreas: ['Arl'] })]).problems,
+        ).toHaveLength(1);
+    });
+});
+
+describe('TEMPLATE-57: a tab that is the heading of its own page is no leak', () => {
+    const headings = [{ section: 'Extra Fights', revealWhen: story(5) }];
+
+    it('skips a held name that is only a heading equal to the tab, and still catches a title of a thing', () => {
+        const heading = pack({ headings, tabs: [{ title: 'Extra fights' }] });
+        const found = labelsNamingUnseen(heading, [at(4)]);
+        expect(found.labels).toBe(1);
+        expect(found.problems).toEqual([]);
+        /* a tab that adds a name to the heading is not excused */
+        const more = pack({ headings, tabs: [{ title: 'Extra fights, and Orrin' }] });
+        expect(labelsNamingUnseen(more, [at(4)]).problems).toHaveLength(1);
+        /* the title of a Ref entry is a thing, not a heading: the tab "Orrin" is still caught (TEMPLATE-39) */
+        const person = pack({ headings, tabs: [{ title: 'Orrin' }] });
+        expect(labelsNamingUnseen(person, [at(4)]).problems).toHaveLength(1);
+        /* a heading named by a different tab is not the tab's own */
+        const other = pack({ headings, tabs: [{ title: 'Fights of Extra Fights' }] });
+        expect(labelsNamingUnseen(other, [at(4)]).problems).toHaveLength(1);
+    });
+});
+
+describe('TEMPLATE-58: the choices that stand for no place are told', () => {
+    it('lists each drawn choice with no place, once, and names a town the places give', () => {
+        const cat = pack({
+            choices: [
+                { label: 'Kalm to Junon' },
+                { label: 'Arl', locationId: 'arl' },
+                { label: 'Hidden one', revealWhen: story(9) },
+            ],
+            kinds: ['Bosses'],
+        });
+        const sample = at(0, { areaNames: { arl: 'Arl' }, unvisitedAreas: ['Kalm', 'Junon'] });
+        const found = labelsNamingUnseen(cat, [sample, { ...sample, name: 'again' }]);
+        /* a row of kinds has no place to stand for: "Bosses" is not told */
+        expect(found.unplaced).toEqual(['choice enemies/where/c0 "Kalm to Junon"']);
+        /* the town is nameable once its place is given: Kalm is held back in both states */
+        expect(found.problems).toEqual([
+            'story 0: choice enemies/where/c0 "Kalm to Junon" names "Kalm", which is held back in this state',
+            'again: choice enemies/where/c0 "Kalm to Junon" names "Kalm", which is held back in this state',
+        ]);
+        const none = labelsNamingUnseen(cat, [at(0)]);
+        expect(none.problems).toEqual([]);
+        expect(none.unplaced).toEqual(found.unplaced);
     });
 });
