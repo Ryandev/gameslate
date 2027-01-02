@@ -31,7 +31,7 @@ empty file, `~/.local/share/mabel/updates-start-off`, before the first start. Th
    `bin/ngc-mabel`, `bin/dreamcast-mabel`, `bin/ps3-mabel`,
    `bin/xbox360-mabel`) into `~/.local/bin`.
 4. Start it: `~/.local/bin/mabel daemon`. At first it answers only this PC
-   (`http://localhost:4310/`): to open it on your phone, run `mabel connect` (it opens that page with a
+   (`http://localhost:4310/`): to open it on your phone, run `~/.local/bin/mabel connect` (it opens that page with a
    code to scan), or turn on "Let other devices on this network connect" in its Settings → Share
    with another device, in a browser on this PC.
    `~/.local/bin/mabel status` then prints the link to open on your phone (`http://mabel-<pc>.local:4310/`),

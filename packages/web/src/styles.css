@@ -1858,7 +1858,7 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
 .unpaired-help section + section {
     border-top: 1px solid var(--border);
 }
-.unpaired-help :is(h2, h4) {
+.unpaired-help :is(h2, h3, h4) {
     margin: 0;
 }
 .unpaired-question {
@@ -7443,10 +7443,6 @@ button.guide-need {
     font-size: 12px;
     color: var(--muted);
 }
-.update-notes > p {
-    white-space: pre-wrap;
-}
-.update-notes > span,
 .update-ask-name {
     font-weight: 600;
 }
@@ -7454,8 +7450,7 @@ button.guide-need {
     margin: 2px 0 8px;
     padding-left: 18px;
 }
-.update-lines > p,
-.update-lines .update-notes > p {
+.update-lines > p {
     margin: 0 0 6px;
 }
 .update-lines > p:last-child {
@@ -7474,9 +7469,19 @@ button.guide-need {
     font-size: 13px;
     font-weight: 600;
 }
-.update-notes ul {
-    margin: 2px 0 6px;
-    padding-left: 18px;
+/* UPDATES-42: what's new, a row that opens like Help's; an area's name over its bullets */
+.update-lines .update-notes {
+    margin: 10px 0;
+}
+.unpaired-help .update-area {
+    margin: 14px 0 4px;
+    font-size: inherit;
+    font-weight: 600;
+    color: var(--ink);
+}
+/* the size of the page's other lines */
+.update-notes .unpaired-answer {
+    font-size: 13px;
 }
 .update-primary {
     display: flex;

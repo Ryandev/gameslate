@@ -28,6 +28,10 @@ export function saysNoUpdates({ name, from, to }, words) {
         : [];
 }
 
+/** What's new while it is shut, as it is at first (UPDATES-42): pressed before its lines are read. */
+export const SHUT_NOTES = '.update-notes button[aria-expanded="false"]';
+const PRESS_MS = 2000;
+
 /** Settings → Updates as it stands, or null while it isn't there. Run in the browser from its source
  * text, so it holds its selectors as literals and nothing from this module. */
 export function readUpdatesPage(doc) {
@@ -47,12 +51,12 @@ export function readUpdatesPage(doc) {
         plugins: heading < 0 ? null : sentencesOf(parts.slice(heading, rows)),
         warnings: [...section.querySelectorAll('.update-warning')].map(wordsOf),
         notes: notes && {
-            title: wordsOf(notes.querySelector('span')),
-            items: [...notes.querySelectorAll('li')].map(wordsOf),
+            title: wordsOf(notes.querySelector('button')),
+            items: [...notes.querySelectorAll('.unpaired-answer :is(p, h4, li)')].map(wordsOf),
         },
-        buttons: [...section.querySelectorAll('button:not([role="switch"])')].map(
-            button => `${wordsOf(button)}${button.disabled ? ' (greyed)' : ''}`,
-        ),
+        buttons: [...section.querySelectorAll('button:not([role="switch"])')]
+            .filter(button => !button.closest('.update-notes'))
+            .map(button => `${wordsOf(button)}${button.disabled ? ' (greyed)' : ''}`),
     };
 }
 
@@ -165,6 +169,8 @@ export async function openUpdatesPage(browser) {
     const section = page.locator('.updates-section');
     const read = async () => {
         try {
+            const shut = page.locator(SHUT_NOTES);
+            if ((await shut.count()) > 0) await shut.click({ timeout: PRESS_MS });
             return await page.evaluate(`(${readUpdatesPage.toString()})(document)`);
         } catch {
             /* Recovered: the page is between two documents; asked again within the budget */

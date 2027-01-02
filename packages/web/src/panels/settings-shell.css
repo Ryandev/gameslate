@@ -502,6 +502,8 @@ html[data-input='pad'] .settings-popup :focus {
 }
 html .settings-own .text-link-btn:focus-visible,
 html .settings-list :focus-visible,
+html .settings-own .update-notes button:focus-visible,
+html[data-input='pad'] .settings-own .update-notes button:focus,
 html[data-input='pad'] .settings-own .text-link-btn:focus,
 html[data-input='pad'] .settings-list :focus {
     outline-offset: -3px;

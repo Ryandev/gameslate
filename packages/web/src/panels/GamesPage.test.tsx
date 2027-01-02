@@ -469,7 +469,8 @@ describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why
             reply(os);
             const r = await pageOf({ lookedFor });
             await act(async () => void (await new Promise(done => setTimeout(done, 0))));
-            expect(r.text().includes('mabel extract-assets soh')).toBe(said);
+            expect(r.text().includes('~/.local/bin/mabel extract-assets soh')).toBe(said);
+            expect(r.text().includes('extract-assets')).toBe(said);
             r.unmount();
         }
         vi.unstubAllGlobals();

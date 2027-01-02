@@ -24,7 +24,7 @@ export const RESET_WORDS = {
         'No device is paired, there is no primary device and no pairing code is waiting: there is nothing to reset.',
     kept: 'Nothing changed.',
     removed: FACTORY_RESET_DONE,
-    failed: `${PRODUCT_NAME} couldn't be reset. Nothing changed. Try again, or run \`mabel pairing reset\` over SSH.`,
+    failed: `${PRODUCT_NAME} couldn't be reset. Nothing changed. Try again, or run \`~/.local/bin/mabel pairing reset\` over SSH.`,
     /* the request may have reached the PC before the connection dropped */
     unanswered: `${PRODUCT_NAME} didn't answer, so this page can't tell whether it was reset: open it again to see what ${PRODUCT_NAME} holds.`,
     close: 'To close this, press the Steam button and choose Exit Game.',

@@ -60,7 +60,12 @@ function pageOf(view: Pick<UpdaterView, 'on' | 'installed' | 'status'>, outcome?
         installed,
         says: sentences.map(({ text }) => text).join('\n'),
         warnings: sentences.filter(({ warn }) => warn).map(({ text }) => text),
-        notes,
+        notes: notes && {
+            version: notes.version,
+            items: notes.blocks.flatMap(block =>
+                block.kind === 'bullets' ? block.items : [block.text],
+            ),
+        },
         press: primary ? [primary.label] : [],
     };
 }

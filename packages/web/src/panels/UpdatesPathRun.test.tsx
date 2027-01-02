@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
     guardNotNull,
@@ -12,6 +13,7 @@ import {
     PLUGINS_WRONG_MS,
     pluginsSentences,
     readUpdatesPage,
+    SHUT_NOTES,
     updatesPageLooks,
     updatesPageProblems,
     waitsForGame,
@@ -33,7 +35,8 @@ import {
  * on the page's own markup: a word, a button or a class that changes fails here first.
  */
 
-const NOTES = 'A test build.';
+const NOTES = 'A test build.\n\nThe Map:\n- One thing.';
+const ITEMS = ['A test build.', 'The Map', 'One thing.'];
 const PLUGINS = { lastCheckAt: 1, lastSuccessAt: 1, failure: null };
 const PUT_BACK =
     "Mabel 2.7.0 didn't start, so Mabel 2.6.0 was put back. It won't install by itself again.";
@@ -60,6 +63,8 @@ function seen(status: UpdateStatus, on: boolean, shown: Shown = {}) {
     render(<UpdatesSection data={data} error={error} act={() => {}} mayChange plugins={list} />, {
         attached: true,
     });
+    /* as the run does: a shut list says nothing of its lines */
+    act(() => document.querySelector<HTMLElement>(SHUT_NOTES)?.click());
     return readUpdatesPage(document);
 }
 
@@ -96,10 +101,19 @@ const ASKS = { wants: [{ key: 'files:["~/New","*.iso"]', label: 'Read files' }],
 describe('WINDOWS-34: Settings → Updates as the Windows run reads it', () => {
     it('with the switch on has nothing to press, and says what is new in the version that runs', () => {
         const page = seen({ kind: 'up-to-date' }, true, { installedNotes: NOTES });
-        const notes = { version: '2.6.0', items: [NOTES] };
+        const notes = { version: '2.6.0', items: ITEMS };
         expect(updatesPageProblems(page, expected({ notes }))).toEqual([]);
         expect(updatesPageProblems(page, expected({}))).toHaveLength(1);
         expect(updatesPageProblems(page, expected({ notes, on: false }))).toHaveLength(1);
+    });
+
+    it('opens the notes to read them, and is wrong of a page that still has them shut', () => {
+        seen({ kind: 'up-to-date' }, true, { installedNotes: NOTES });
+        act(() => document.querySelector<HTMLElement>('.update-notes button')?.click());
+        const shut = readUpdatesPage(document);
+        const notes = { version: '2.6.0', items: ITEMS };
+        expect(shut?.notes).toEqual({ title: "What's new in 2.6.0", items: [] });
+        expect(updatesPageProblems(shut, expected({ notes }))).toHaveLength(1);
     });
 
     it('with the switch off names the version found, what is new in it, and Install', () => {
@@ -107,7 +121,7 @@ describe('WINDOWS-34: Settings → Updates as the Windows run reads it', () => {
         const found = expected({
             on: false,
             says: 'Mabel 2.7.0 is available.',
-            notes: { version: '2.7.0', items: [NOTES] },
+            notes: { version: '2.7.0', items: ITEMS },
             press: ['Install'],
         });
         expect(updatesPageProblems(page, found)).toEqual([]);

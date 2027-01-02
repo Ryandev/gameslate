@@ -8,6 +8,8 @@ const COPIED_FROM = [
     'packages/web/src/**/*.tsx',
     'packages/web/src/**/*.ts',
     'packages/daemon/src/attach/direct-attach.ts',
+    /* the page a factory reset opens, which the PC draws itself */
+    'packages/daemon/src/pairing/reset-page.ts',
     'deploy/linux/*.sh',
     'deploy/linux/*.mjs',
     'tools/site/*.mjs',
@@ -17,6 +19,13 @@ const COPIED_FROM = [
     ':!*.test.tsx',
 ];
 /* a code comment is read by nobody who plays */
+/* any command at all, whatever follows its name (#1618 listed four, and a page showed a fifth); only the
+ * installer's own "the mabel command" is no line to type. The product's name has its capital. */
+const BARE_COMMAND = /(?<![\w/.@-])mabel(?=\s+(?!command\b)[\w<{$%-])/g;
+const bareCommandsIn = (text: string) =>
+    [...text.matchAll(BARE_COMMAND)]
+        .map(({ index }) => text.slice(text.lastIndexOf('\n', index) + 1).split('\n')[0] ?? '')
+        .filter(line => !COMMENT.test(line));
 const COMMENT = /^\s*(?:\/?\*|\/\/|#(?!#))/;
 
 /* SHELL-71: the line the no-game page shows is the one the daemon's notice gives and the manual says */
@@ -46,16 +55,21 @@ describe('the Steam launch option', () => {
             .trim()
             .split('\n');
         const short = files.flatMap(file =>
-            readFileSync(file, 'utf8')
-                .split('\n')
-                .filter(
-                    line =>
-                        /(?<![\w/])mabel (?:run|status|pairing|certificate)\b/.test(line) &&
-                        !COMMENT.test(line),
-                )
-                .map(line => `${file}: ${line.trim()}`),
+            bareCommandsIn(readFileSync(file, 'utf8')).map(line => `${file}: ${line.trim()}`),
         );
         expect(files.length).toBeGreaterThan(5);
         expect(short).toEqual([]);
+    });
+
+    it.each([
+        'with: mabel extract-assets {gameId}',
+        "'mabel anything-new'",
+        '`mabel ${command}`',
+        'Run mabel\n            <b>x</b>',
+        'mabel --help',
+    ])('LINUXINSTALL-79: a command of any name is seen without its folder: %s', text => {
+        expect(bareCommandsIn(text)).toHaveLength(1);
+        expect(bareCommandsIn(text.replace('mabel', '~/.local/bin/mabel'))).toEqual([]);
+        expect(bareCommandsIn(text.replace('mabel', 'Mabel'))).toEqual([]);
     });
 });
