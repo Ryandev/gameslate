@@ -48,8 +48,8 @@ interface DrawnLabel {
     /** where it stands: `choice <list>/<filter>/<choice>` or `tab <section>` */
     where: string;
     label: string;
-    /** the names its own area or page may say (as `foldName` folds them): a choice's places, the places its
-     * `revealWhen` opens at, and a tab's own heading */
+    /** the names its own area or page may say (as `foldName` folds them): the places its `revealWhen` opens
+     * at, and a tab's own heading */
     own: ReadonlySet<string>;
     /** a choice that stands for no place */
     unplaced: boolean;
@@ -73,25 +73,25 @@ const isOfPlaces = ({ id, label, choices }: ActorFilter): boolean =>
     PLACE_WORDS.test(id) ||
     PLACE_WORDS.test(label);
 
-/* the names of the places a choice stands for and opens at, folded: its own area, whose name it may say */
+/* The names of the places a choice opens at, folded: its own area, whose name it may say (TEMPLATE-56). Only a place its
+ * `revealWhen` opens at (`{ at }`) counts: the choice is offered only once the player has been there, so it is reached
+ * by construction. A place the choice merely stands for (`locationId`, `locationIds`) does not: a label shown before its
+ * area is reached still tells the player the area, and once the sample has been there its name is no held name at all
+ * (SPOILERS-86), so nothing is left to excuse. */
 function ownNames(
-    choice: Pick<ActorFilterChoice, 'locationId' | 'locationIds' | 'revealWhen'>,
-    areaNames: Readonly<Record<string, string>>,
+    { revealWhen }: Pick<ActorFilterChoice, 'revealWhen'>,
+    { areaNames = {} }: NamedSample,
 ): ReadonlySet<string> {
-    const places = [...choicePlaces(choice), ...opensAt(choice.revealWhen)];
     return new Set(
-        places.flatMap(place =>
+        opensAt(revealWhen).flatMap(place =>
             Object.hasOwn(areaNames, place) ? [foldName(areaNames[place] ?? '')] : [],
         ),
     );
 }
 
 /* The choices the app offers (`offeredChoices`): unmet and unknown both hold one back. */
-function drawnChoices(
-    cat: Catalogue,
-    { state, areaNames = {} }: NamedSample,
-    ctx: EvaluationContext,
-): DrawnLabel[] {
+function drawnChoices(cat: Catalogue, sample: NamedSample, ctx: EvaluationContext): DrawnLabel[] {
+    const { state } = sample;
     const enemies = cat.actorNotes?.reference;
     const lists = [
         ...(enemies ? [enemies] : []),
@@ -107,7 +107,7 @@ function drawnChoices(
                 .map(choice => ({
                     where: `choice ${id}/${filter.id}/${choice.id}`,
                     label: choice.label,
-                    own: ownNames(choice, areaNames),
+                    own: ownNames(choice, sample),
                     unplaced: ofPlaces && choicePlaces(choice).length === 0,
                 }));
         }),

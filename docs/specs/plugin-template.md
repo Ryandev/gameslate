@@ -171,13 +171,16 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   then could be held against a place not visited. The template's test gives a pack's own place names in `PLACES_GIVEN` and the names a label may say
   in `ALLOWED_NAMES` (empty; a reason beside each), by pack id. _(the lead session's review of #1593, 2027-01-02: a check over Final Fantasy VII passed
   with its two old labels put back, and Pikmin's 183 steps gave no state)_
-- **TEMPLATE-56** (#1647) `labelsNamingUnseen` does not take the area a choice stands for as a leak: a held-back name equal to the name of a place the
-  choice stands for (`locationId`, `locationIds`), or to one its own `revealWhen` opens at (`{ at }`), is left out of the label's check, with
-  typographic quotes and a leading article read as the plain ones (`Pirates’ Fortress`, `The village`), so that a choice offered in a state the
-  steps made up does not name its own area. A choice that names another area still unseen is still found ("Arl to Besk" standing for Arl), and so is
-  a third name beside its own. Each sample carries the places' names as `areaNames`, which `storySamples` fills. It answers the measured false alarms of #1647
-  (Demon's Souls 32, 2 Ship 16, Resident Evil 4 1, Super Mario Sunshine 1). Held by: `labels-naming-unseen.test.ts`, `story-samples.test.ts`.
-  _(#1647; the lead, 2027-01-02)_
+- **TEMPLATE-56** (#1647, #1651) `labelsNamingUnseen` lets a choice say the area it opens at, and no other: a held-back name equal to the name of a
+  place its own `revealWhen` opens at (`{ at }`) is left out of the label's check, with typographic quotes and a leading article read as the plain
+  ones (`Pirates’ Fortress`, `The village`). The choice is offered only once the player has been at that place, so the area is reached by construction
+  (2 Ship's "Snowhead Mountains"). A place the choice merely stands for (`locationId`, `locationIds`) is not let off: a label shown before its area is
+  reached stays caught, and once the sample has been to the area its name is no held name at all (SPOILERS-86), so nothing is left to excuse. A choice
+  that names another area still unseen is found ("Arl to Besk" standing for Arl), and so is a third name beside its own. Each sample carries the places'
+  names as `areaNames`, which `storySamples` fills. It answers the false alarms of #1647 that the reveal of an area explains (2 Ship 16); the lead's
+  ruling on #1651 keeps the rest (Demon's Souls' "Tutorial, part 1", Resident Evil 4's "The village", Super Mario Sunshine's "Delfino Plaza") as
+  hits, to be mended in the packs. Held by: `labels-naming-unseen.test.ts`, `story-samples.test.ts`.
+  _(#1647; the lead, 2027-01-02, and on #1651)_
 - **TEMPLATE-57** (#1647) A tab of Ref whose title is only a heading (a section of the missions, held back until its own gate) is not a leak for its
   title: the tab and the heading are one topic ("Best weapons"). A title of a thing (a Ref entry, an item, a mission, a chapter) is never excused,
   nor a heading that a longer tab title merely contains. It answers the 127 of Final Fantasy VII. Held by: `labels-naming-unseen.test.ts`.

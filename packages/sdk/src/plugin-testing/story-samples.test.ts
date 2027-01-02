@@ -94,8 +94,9 @@ describe('TEMPLATE-40: storySamples', () => {
             labelsNamingUnseen(withChoice(label), storySamples(withChoice(label), farther))
                 .problems;
         expect(problems('Cull')).toEqual([]);
-        /* a choice naming the place it stands for is no leak (TEMPLATE-56); one naming another not yet visited is */
-        expect(problems('Cull and beyond')).toEqual([]);
+        /* a label shown before its area is reached stays caught (TEMPLATE-56): the choice is offered from story 1, the area
+         * reached at its step */
+        expect(problems('Cull and beyond').length).toBeGreaterThan(0);
         expect(problems('Cull and Dorn').length).toBeGreaterThan(0);
     });
 

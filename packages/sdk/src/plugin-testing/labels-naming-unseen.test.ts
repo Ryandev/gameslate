@@ -152,64 +152,72 @@ describe('TEMPLATE-39: labelsNamingUnseen', () => {
     });
 });
 
-describe('TEMPLATE-56: a label that names the area it stands for is no leak', () => {
+describe('TEMPLATE-56: a label that names the area it stands for is no leak once that area is reached', () => {
     const areaNames = { arl: 'Arl', besk: 'Besk', fort: 'The Pirates’ Fortress', snow: 'Snowhead' };
     const sample = (areas: Partial<NamedSample> = {}) =>
         at(3, {
             areaNames,
             unvisitedAreas: ['Besk', 'The Pirates’ Fortress', 'Snowhead'],
+            visitedAreas: ['Arl'],
             ...areas,
         });
 
-    it('skips a held name equal to a place the choice stands for, and still catches another unseen one', () => {
+    it('catches a held name equal to a place the choice stands for while that place is not reached', () => {
         const own = pack({
             choices: [{ label: 'Besk', locationId: 'besk', revealWhen: story(3) }],
         });
-        expect(labelsNamingUnseen(own, [sample()]).problems).toEqual([]);
-        const other = pack({
-            choices: [{ label: 'Arl to Besk', locationId: 'arl', revealWhen: story(3) }],
-        });
-        expect(labelsNamingUnseen(other, [sample({ visitedAreas: ['Arl'] })]).problems).toEqual([
-            expect.stringContaining('"Arl to Besk" names "Besk"'),
+        expect(labelsNamingUnseen(own, [sample()]).problems).toEqual([
+            expect.stringContaining('"Besk" names "Besk"'),
         ]);
-        /* one of two places it stands for is its own too; a third name in the label is not */
+        /* reached: the player has been there, so the area's own name is no leak */
+        const reached = sample({ visitedAreas: ['Arl', 'Besk'] });
+        expect(labelsNamingUnseen(own, [reached]).problems).toEqual([]);
+        /* one of two places it stands for, reached, is its own too; a third name in the label is not */
         const two = pack({
             choices: [{ label: 'Besk and Arl', locationId: 'besk', revealWhen: story(3) }],
         });
-        expect(labelsNamingUnseen(two, [sample()]).problems).toEqual([]);
+        expect(labelsNamingUnseen(two, [reached]).problems).toEqual([]);
         const third = pack({
             choices: [{ label: 'Besk and Snowhead', locationId: 'besk', revealWhen: story(3) }],
         });
-        expect(labelsNamingUnseen(third, [sample()]).problems).toEqual([
+        expect(labelsNamingUnseen(third, [reached]).problems).toEqual([
             expect.stringContaining('names "Snowhead"'),
+        ]);
+        /* a choice that names another area still unseen is found, as before */
+        const other = pack({
+            choices: [{ label: 'Arl to Besk', locationId: 'arl', revealWhen: story(3) }],
+        });
+        expect(labelsNamingUnseen(other, [sample()]).problems).toEqual([
+            expect.stringContaining('"Arl to Besk" names "Besk"'),
         ]);
     });
 
-    it('reads typographic quotes and a leading article as the plain ones', () => {
+    it('reads typographic quotes and a leading article as the plain ones, for a place the choice opens at', () => {
         const cat = pack({
-            choices: [{ label: "Pirates' Fortress", locationId: 'fort', revealWhen: story(3) }],
+            choices: [
+                { label: "Pirates' Fortress", revealWhen: { any: [{ at: 'fort' }, story(3)] } },
+            ],
         });
         expect(labelsNamingUnseen(cat, [sample()]).problems).toEqual([]);
+        /* a choice that opens at another place is not excused */
         const elsewhere = pack({
-            choices: [{ label: "Pirates' Fortress", locationId: 'arl', revealWhen: story(3) }],
+            choices: [
+                { label: "Pirates' Fortress", revealWhen: { any: [{ at: 'snow' }, story(3)] } },
+            ],
         });
         expect(labelsNamingUnseen(elsewhere, [sample()]).problems).toHaveLength(1);
     });
 
-    it('takes a place the choice opens at (its own `revealWhen`) as part of its area', () => {
+    it('takes a place the choice opens at (its own `revealWhen`) as reached by construction', () => {
         const reveal = { any: [{ at: 'snow' }, story(3)] };
         const region = pack({
             choices: [{ label: 'Snowhead Mountains', locationId: 'arl', revealWhen: reveal }],
         });
-        expect(labelsNamingUnseen(region, [sample({ visitedAreas: ['Arl'] })]).problems).toEqual(
-            [],
-        );
+        expect(labelsNamingUnseen(region, [sample()]).problems).toEqual([]);
         const unopened = pack({
             choices: [{ label: 'Snowhead Mountains', locationId: 'arl', revealWhen: story(3) }],
         });
-        expect(
-            labelsNamingUnseen(unopened, [sample({ visitedAreas: ['Arl'] })]).problems,
-        ).toHaveLength(1);
+        expect(labelsNamingUnseen(unopened, [sample()]).problems).toHaveLength(1);
     });
 });
 
