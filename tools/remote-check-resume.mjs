@@ -169,9 +169,12 @@ const CUT_OFF_BY = {
 };
 
 function restartLine({ run, why, again }) {
-    return why === 'unrecorded'
-        ? `run ${run} was cut off, and the PC has no whole record of it: no part was kept, all ran again`
-        : `run ${run} was cut off (${CUT_OFF_BY[why]}); started again: ${again.join(', ') || 'nothing had begun'}`;
+    if (why === 'unrecorded')
+        return `run ${run} was cut off, and the PC has no whole record of it: no part was kept, all ran again`;
+    /* none half-way: nothing had begun, or each part begun had passed and was kept */
+    const parts =
+        again.length === 0 ? 'no part was under way' : `started again: ${again.join(', ')}`;
+    return `run ${run} was cut off (${CUT_OFF_BY[why]}); ${parts}`;
 }
 
 /** The lines that say what was started again and why, for a run's last words. */

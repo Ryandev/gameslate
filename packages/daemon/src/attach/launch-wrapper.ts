@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import path from 'node:path';
 import net from 'node:net';
 import { plainPluginText, type GameState, type ProblemRecord } from '@mabelguide/sdk';
@@ -21,6 +20,7 @@ import { openedForWrapper, type RefusalNotice } from './open-first.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
+import { startGame } from './start-game.js';
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
@@ -431,34 +431,6 @@ export class WrappedGame {
     }
 }
 
-/** The failure to say for a child's 'error' event, or null when the child had started (it has a
- * pid): such an error, a signal that could not be delivered say, does not end the run. */
-export function unstartedFailure(
-    pid: number | undefined,
-    command: string,
-    err: { code?: string; message: string },
-): { text: string; exit: number } | null {
-    return pid === undefined ? startFailure(command, err) : null;
-}
-
-/** What to say when the game could not be started (FIRSTRUN-24): what went wrong in a
- * player's words, not a stack trace; the exit code the shell expects (127 not found, 126 not run). */
-export function startFailure(
-    command: string,
-    err: { code?: string; message: string },
-): { text: string; exit: number } {
-    if (err.code === 'ENOENT') {
-        const here = command.includes('/') ? '' : ` If it's in this folder, type ./${command}`;
-        return { text: `Couldn't find ${command}.${here}`, exit: 127 };
-    }
-    if (err.code === 'EACCES')
-        return {
-            text: `${command} isn't allowed to run. If it's a file you downloaded, make it runnable first: chmod +x ${command}`,
-            exit: 126,
-        };
-    return { text: `Couldn't start ${command}: ${err.message}`, exit: 126 };
-}
-
 /**
  * `mabel run -- <command> [args...]`
  * Spawns the game as a direct descendant so Yama `ptrace_scope=1` permits reading `/proc/<pid>/mem`
@@ -480,20 +452,7 @@ export async function runLaunchWrapper(
         console.error('Usage: mabel run -- <executable> [args...]');
         return 2;
     }
-    const child = spawn(command, rest, {
-        stdio: 'inherit',
-        env: { ...process.env, MABEL_WRAPPED: '1' },
-    });
-    const forwardSig = (sig: NodeJS.Signals) => {
-        if (!child.pid || child.exitCode !== null) return;
-        try {
-            child.kill(sig);
-        } catch {
-            /* Recovered: the game exited between the check and the signal. */
-        }
-    };
-    process.on('SIGTERM', () => forwardSig('SIGTERM'));
-    process.on('SIGINT', () => forwardSig('SIGINT'));
+    const { pid, ended } = startGame(command, rest);
 
     let game: WrappedGame | null = null;
     const link = new DaemonLink(socketPath, () => {
@@ -504,29 +463,15 @@ export async function runLaunchWrapper(
     game = new WrappedGame(reading, link);
     const timer = setInterval(() => {
         link.keepConnected();
-        if (child.pid)
-            game.tick(child.pid).catch((e: unknown) =>
+        if (pid !== undefined)
+            game.tick(pid).catch((e: unknown) =>
                 console.error(`mabel run: ${e instanceof Error ? e.message : String(e)}`),
             );
     }, POLL_MS);
 
-    return await new Promise<number>(resolve => {
-        /* the game never started (no pid): say why, once, and end as the exit would; an error
-         * after it started (a signal that can't be delivered) is not the end of the run */
-        child.on('error', err => {
-            const failure = unstartedFailure(child.pid, command, err);
-            if (failure === null) return;
-            console.error(`mabel run: ${failure.text}`);
-            clearInterval(timer);
-            game.stop();
-            link.end();
-            resolve(failure.exit);
-        });
-        child.on('exit', code => {
-            clearInterval(timer);
-            game.stop();
-            link.end();
-            resolve(code ?? 0);
-        });
-    });
+    const code = await ended;
+    clearInterval(timer);
+    game.stop();
+    link.end();
+    return code;
 }
