@@ -12,6 +12,7 @@ import {
 } from '@mabelguide/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
+import { drawnPinOnMap } from './drawn-pin.js';
 import { projectOnCameraFloor } from '../map/camera-view.js';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
 import type { ImageExt } from '../widgets/common.js';
@@ -40,12 +41,25 @@ export interface StepArtDeps {
      * (MISSIONS-73) */
     level: SpoilerLevel;
     ctx?: EvaluationContext;
+    /** the pack hides a pin now (MAP-381): a step's picture is cut from a pin the Map draws (ITEMS-112) */
+    isHidden?: (lm: MapLandmark) => boolean;
 }
 
 const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
     deps.gameId && deps.localMaps?.has(layerId)
         ? `/local-assets/${deps.gameId}/maps/${layerId}.${deps.imageExt}${deps.rev ? `?r=${deps.rev}` : ''}`
         : null;
+
+/* ITEMS-110, 112: the pin the Map draws, else the first of that id as before */
+function stepPin(deps: StepArtDeps, map: LocationMap, pinId: string) {
+    const drawn = drawnPinOnMap(map, pinId, {
+        isHidden: deps.isHidden ?? (() => false),
+        level: deps.level,
+        state: deps.state ?? null,
+        ctx: deps.ctx,
+    });
+    return drawn ?? findPinOnMap(map, lm => lm.id === pinId);
+}
 
 /**
  * The place: the Render picture of the pin's floor with the pin's spot in it; a step with no pin
@@ -57,7 +71,7 @@ function placeOf(
     map: LocationMap,
     pinId: string | undefined,
 ): PlacePicture | null {
-    const found = pinId === undefined ? null : findPinOnMap(map, lm => lm.id === pinId);
+    const found = pinId === undefined ? null : stepPin(deps, map, pinId);
     const layer = found
         ? map.layers.find(l => l.id === found.layerId)
         : map.layers.find(

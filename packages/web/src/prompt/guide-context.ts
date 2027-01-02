@@ -17,6 +17,7 @@ import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { makeIconUrl, type ImageExt } from '../widgets/common.js';
 import type { PlacePicture, StepArt } from '../widgets/step-art.js';
+import { drawnPinOnMap } from './drawn-pin.js';
 import { pinPlaceOf, stepArtFor, subjectsOf, type Shows, type StepArtDeps } from './step-art.js';
 
 /** ITEMS-102: the stand-in of a step's pin on a map: a pin there whose `goal` names the step's pin */
@@ -99,6 +100,9 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         deps.catalogue && deps.gameState
             ? createEvaluationContext(deps.catalogue, deps.gameState)
             : {};
+    /* MAP-381, ITEMS-75: a pin the pack hides now is not there, as on the Map, here or elsewhere */
+    const isHidden = (lm: MapLandmark) =>
+        isLandmarkHidden(lm, deps.gameState, deps.catalogue?.pinRules ?? []);
     const artDeps = (here: string | undefined): StepArtDeps => ({
         gameId: deps.gameId,
         imageExt: deps.imageExt,
@@ -112,14 +116,13 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         state: deps.gameState ?? null,
         level: deps.level,
         ctx: evalCtx,
+        isHidden,
     });
     const stepArt = (step: WalkthroughStep, chapterLocationId: string | undefined) => {
         const here = deps.gameState?.locationId;
         return stepArtFor(artDeps(here), step, step.locationId ?? chapterLocationId ?? here);
     };
-    /* MAP-381, ITEMS-75: a pin the pack hides now is not there, as on the Map, here or elsewhere */
-    const isHidden = (lm: MapLandmark) =>
-        isLandmarkHidden(lm, deps.gameState, deps.catalogue?.pinRules ?? []);
+    const drawnRules = { isHidden, level: deps.level, state: deps.gameState, ctx: evalCtx };
     return {
         iconFor: itemId => iconSrc(items.get(itemId)?.icon),
         iconSrc,
@@ -127,16 +130,15 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         pinHere: (pinId, locationId) => {
             const here = deps.gameState?.locationId;
             if (!deps.locMap || (locationId !== undefined && locationId !== here)) return null;
-            const lm = findPinOnMap(deps.locMap, m => m.id === pinId)?.lm;
-            return !lm || isHidden(lm) ? null : lm;
+            return drawnPinOnMap(deps.locMap, pinId, drawnRules)?.lm ?? null;
         },
         otherArea: (pinId, locationId) => {
             const area = deps.locationNames?.[locationId];
             const { showInArea } = deps;
             if (!showInArea || !area?.map || !area.name) return null;
             if (deps.gameState?.locationId === locationId) return null;
-            const found = findPinOnMap(area.map, m => m.id === pinId);
-            if (!found || isHidden(found.lm)) return null;
+            const found = drawnPinOnMap(area.map, pinId, drawnRules);
+            if (!found) return null;
             return () => showInArea(locationId, found.lm, found.layerId);
         },
         ringPin: (pinId, locationId) => ringPinOf(deps, isHidden, { pinId, locationId }),

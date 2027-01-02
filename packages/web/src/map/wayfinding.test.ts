@@ -60,6 +60,43 @@ describe('wayfinding on a screen without the map', () => {
     });
 });
 
+describe('ITEMS-111: a route goes to the floor of the pin it was given', () => {
+    const near = { id: 'ring', label: 'Ring', world: [1, 0, 0] as [number, number, number] };
+    const far = { id: 'ring', label: 'Ring', world: [2, 0, 0] as [number, number, number] };
+    const map = {
+        viewBox: [10, 10],
+        hysteresisMs: 0,
+        layers: [
+            { id: 'f1', landmarks: [near] },
+            { id: 'f2', landmarks: [far] },
+        ],
+    } as never;
+
+    it('the second pin of one id routes to its own floor', () => {
+        const trails: (MapTrail | null)[] = [];
+        const way = wayfinding({
+            gameState: { locationId: 'keep', position: null } as never,
+            positionRef: { current: null },
+            locMap: map,
+            customPinsForLocation: [],
+            pinName: () => 'Ring',
+            landmarkName: lm => lm.label,
+            next: null,
+            send: () => undefined,
+            showSpotlight: () => undefined,
+            broadcastTrail: trail => trails.push(trail),
+            mapShown: true,
+            activePanel: 'map',
+            setActivePanel: () => undefined,
+            connectedClients: 1,
+            flashToast: () => undefined,
+            closeNudgeCard: () => undefined,
+        });
+        way.plotRouteToLandmark(far);
+        expect(trails.at(-1)?.waypoints.map(w => w.layerId)).toEqual(['f2']);
+    });
+});
+
 describe('MAP-624: a route starts from the player as a world point', () => {
     type Way = ReturnType<typeof wayfinding>;
     const lm = { id: 'door', label: 'Door', world: [1055, 0, 0] as [number, number, number] };

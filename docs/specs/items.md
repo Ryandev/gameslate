@@ -438,3 +438,12 @@
   opened them; seven more lists in other pinned plugins were reported)_
 - **ITEMS-104** A game's `missions.collectibles` mark counts only lists that can be opened (ITEMS-103): a
   game whose every list is out of reach counts none. _(#1403)_
+- **ITEMS-110** A step whose id is on several pins of its place's map (each on a floor of its own, shown under its
+  own condition) is pointed at the first of them the Map would draw now: not hidden (MAP-381), on a floor the
+  list names at the player's level (SPOILERS-36). One choice serves the button, the floor and the picture
+  (ITEMS-111, ITEMS-112); with none drawn, the button is absent as before and the picture is cut from the first
+  pin. _(#1535)_ Held by: `prompt/step-pins.test.ts`.
+- **ITEMS-111** "Show on map" on such a step routes to the floor of the pin it chose, never to the floor of another
+  pin with the same id. _(#1535)_ Held by: `map/wayfinding.test.ts`.
+- **ITEMS-112** Such a step's picture is cut from the floor of the pin it chose. _(#1535)_ Held by:
+  `prompt/step-pins.test.ts`.
