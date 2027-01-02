@@ -349,7 +349,7 @@
   and a test that the line is the daemon's. A line for a game started from Heroic, Lutris
   or a shortcut is not part of this until the lead has tried it; one for a terminal is SHELL-84.
 - **SHELL-83** Where the PC says it isn't Windows, the line under "Ready when you are" is "On Linux, start your game
-  through Mabel and it'll appear here. “How do I set up Mabel with my game?” says how.", never "Start a
+  through Mabel and it'll appear here.", never "Start a
   game and it'll appear here." alone: there Mabel reads only a game its launch wrapper started, whatever
   `ptrace_scope` is. A Windows PC's page, and one whose PC hasn't answered, keep the old line. The page goes by
   `pcOs` of `/api/network`, which it reads already (SHELL-59): nothing new leaves the PC. _(#1618)_
@@ -357,6 +357,14 @@
   game's own command after it and press Enter.", the line `~/.local/bin/mabel run --` and a Copy button,
   which writes it with the space the command follows. It is marked `data-launch-line` as Steam's is, so the
   Linux steps hold two and the Windows steps none. _(#1618: a newcomer's walk started their game with it)_
+- **SHELL-85** A game started without Mabel (the PC's notice "Launch <title> through Mabel to read it", SHELL-73,
+  SETTINGS-532, 910) is said in the strip under the bar as "<title> is running, but Mabel can't read it. Close it, then
+  start it through Mabel." and a button, **Show me how**; no command stands there, where it can't be copied. Under it is the whole
+  no-game page (SHELL-57), not an empty one, and the button opens "How do I set up Mabel with my game?" on it, in
+  view and with the focus. With Settings or a guide in front it opens the same steps in Settings → Help (SETTINGS-901). A
+  game in an emulator whose console has a launcher of its own (`Platform.launcherHint`) has it first in the Linux steps, under "In an
+  emulator": "For ChimeraOS's N64 launcher, use ~/.local/bin/n64-mabel. Start the game itself, not the emulator's menu."
+  The page takes the title and the launcher out of the notice, so nothing new leaves the PC. _(#1618, the lead, 2027-01-02)_
 - **SHELL-57** With no game live (and no known game in an unchecked version to say, SHELL-32), the
   page's body is the round piece of map from Mabel's icon with the cursor on it, "Ready when you
   are", "Start a game and it'll appear here." (on Linux SHELL-83's line; the word PC left out on purpose: a Steam Deck's
@@ -369,7 +377,7 @@
   the bar's "Settings → Plugins", PLUGINS-94). The question icons and the games link are in the
   page's accent text, the gold of the approved picture. A
   game running that is not read, or waits for an answer or is about to show, has none of this
-  (FIRSTRUN-22, 27, SHELL-60). _(#707; replaced by the maintainer's approved page, 2026-12-31, #1317)_
+  (FIRSTRUN-22, 27, SHELL-60), but one started without Mabel has it all (SHELL-85). _(#707; replaced by the maintainer's approved page, 2026-12-31, #1317)_
 - **SHELL-76** "How do I set up Mabel with my game?" opens on two buttons, always in the same place
   and with the same words: "Show Windows Steps" and "Show Linux Steps". The one whose steps are
   shown is greyed out (its edge too, and it does not light up under a pointer), still readable (at

@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { OUTSIDE_STEAM_HINT } from '../packages/daemon/src/attach/linux-command-line.js';
 import { OUTSIDE_STEAM_LINE, STEAM_LAUNCH_LINE } from '../packages/web/src/banners/NoGameSteps.js';
 
 /* where a player copies a line from: the app, the installer, the site and the guides to both */
@@ -9,7 +8,6 @@ const COPIED_FROM = [
     'packages/web/src/**/*.tsx',
     'packages/web/src/**/*.ts',
     'packages/daemon/src/attach/direct-attach.ts',
-    'packages/daemon/src/attach/linux-command-line.ts',
     'deploy/linux/*.sh',
     'deploy/linux/*.mjs',
     'tools/site/*.mjs',
@@ -30,8 +28,7 @@ describe('the Steam launch option', () => {
         expect(manual).toContain(`\`${STEAM_LAUNCH_LINE}\``);
     });
 
-    it('SHELL-84, LINUXINSTALL-79: the line for a terminal is the same in the page, the notice, the installer, the manual and the site, and never the short form', () => {
-        expect(OUTSIDE_STEAM_HINT).toContain(`type ${OUTSIDE_STEAM_LINE} in a terminal`);
+    it('SHELL-84, LINUXINSTALL-79: the line for a terminal is the same in the page, the installer, the manual and the site, and never the short form', () => {
         for (const file of [
             'deploy/linux/install-release.sh',
             'docs/install-linux-manual.md',

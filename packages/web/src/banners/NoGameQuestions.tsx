@@ -1,7 +1,9 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { GAMES_LIST_URL } from '../settings/appConfig.js';
 import { IconChat, IconChevronDown, IconGamepad, IconWrench } from '../icons.js';
 import type { PcRead } from '../hooks/usePcOs.js';
+import { useSetupAsk } from './SetupAsk.js';
 import { BrowserLink, SetupAnswer, StuckAnswer } from './SetupHelp.js';
 
 type QuestionId = 'supported' | 'setup' | 'stuck';
@@ -58,15 +60,34 @@ function SupportedAnswer() {
     );
 }
 
+/* "Show me how" in the line over this page (SHELL-85): the steps open, in view and with the focus */
+function useOpenedByLine(openSetup: () => void) {
+    const { openHere } = useSetupAsk();
+    const box = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        openHere.current = () => {
+            flushSync(openSetup);
+            const asked = box.current?.querySelector<HTMLElement>('[aria-expanded="true"]');
+            asked?.focus({ preventScroll: true });
+            asked?.closest('section')?.scrollIntoView?.({ block: 'nearest' });
+        };
+        return () => {
+            openHere.current = null;
+        };
+    });
+    return box;
+}
+
 /** The three questions of the no-game page (SHELL-57): all closed at first, one open at a time. */
 export function NoGameQuestions(props: { pc: PcRead | undefined }) {
     const [open, setOpen] = useState<QuestionId | null>(null);
+    const box = useOpenedByLine(() => setOpen('setup'));
     const ask = (id: QuestionId) => ({
         open: open === id,
         onToggle: () => setOpen(open === id ? null : id),
     });
     return (
-        <div className="no-game-questions">
+        <div className="no-game-questions" ref={box}>
             <Question title="Is my game supported?" icon={<IconGamepad />} {...ask('supported')}>
                 <SupportedAnswer />
             </Question>

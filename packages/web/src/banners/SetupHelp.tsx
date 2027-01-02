@@ -6,6 +6,7 @@ import { IconExternal } from '../icons.js';
 import { CopyButton } from '../panels/CopyButton.js';
 import { ProblemSheetFromPage } from '../panels/ProblemSheetFromPage.js';
 import type { PcRead } from '../hooks/usePcOs.js';
+import { useSetupAsk } from './SetupAsk.js';
 
 /** Steam's launch options for a game Mabel reads (SHELL-71): the daemon's `STEAM_LAUNCH_OPTION`
  * and docs/install-linux-manual.md say the same, and tests/steam-launch-option.test.ts holds them. */
@@ -17,8 +18,7 @@ const emulatorStep = (read: PcRead | undefined): string | null =>
         ? 'Start a PlayStation game in RetroArch or DuckStation. The first time, Mabel asks to read it.'
         : null;
 
-/** What goes before a game's own command in a terminal (SHELL-84), for one that isn't in Steam: the
- * daemon's notice says the same, held by the same test. */
+/** What goes before a game's own command in a terminal (SHELL-84), for one that isn't in Steam. */
 export const OUTSIDE_STEAM_LINE = '~/.local/bin/mabel run --';
 
 type System = 'windows' | 'linux';
@@ -58,8 +58,19 @@ function LaunchLine({ line, copied = line }: { line: string; copied?: string }) 
 }
 
 function LinuxSteps() {
+    /* the game that runs, started without Mabel in an emulator with a launcher of its own */
+    const { hint } = useSetupAsk();
     return (
         <>
+            {hint !== null && (
+                <>
+                    <h4 className="no-game-step-title">In an emulator</h4>
+                    <p>
+                        {hint.charAt(0).toUpperCase() + hint.slice(1)}. Start the game itself, not
+                        the emulator&apos;s menu.
+                    </p>
+                </>
+            )}
             <h4 className="no-game-step-title">From Steam</h4>
             <p>Paste this into the game&apos;s launch options.</p>
             <LaunchLine line={STEAM_LAUNCH_LINE} />
@@ -70,9 +81,11 @@ function LinuxSteps() {
             </p>
             {/* the space the game's command follows */}
             <LaunchLine line={OUTSIDE_STEAM_LINE} copied={`${OUTSIDE_STEAM_LINE} `} />
-            <p className="no-game-note">
-                Using an emulator? Start the game itself, not the emulator&apos;s menu.
-            </p>
+            {hint === null && (
+                <p className="no-game-note">
+                    Using an emulator? Start the game itself, not the emulator&apos;s menu.
+                </p>
+            )}
         </>
     );
 }

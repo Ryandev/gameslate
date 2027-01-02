@@ -655,7 +655,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   runs the slow start was one timer, over at once after the standstill, so they don't show the time given back. The
   page said each.
 
-- **LINUXINSTALL-79** Every `mabel` command the pages of the app, its launch notices, the installer, the site, the
+- **LINUXINSTALL-79** Every `mabel` command the pages of the app, the PC's launch notices, the installer, the site, the
   README or the Linux guide gives a player is written `~/.local/bin/mabel …`, never `mabel …`: the folder isn't on a fresh install's `PATH`, and a
   newcomer who typed the installer's own line got "command not found". The line for a game outside Steam is the same
   in all of them. _(#1618, 2027-01-02)_

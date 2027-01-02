@@ -53,7 +53,7 @@ vi.mock('@mabelguide/sources', async importOriginal => {
 });
 
 const { DirectAttach, launchThroughMabel } = await import('./direct-attach.js');
-const { linuxGameOnCommandLine, OUTSIDE_STEAM_HINT } = await import('./linux-command-line.js');
+const { linuxGameOnCommandLine } = await import('./linux-command-line.js');
 
 const BUILD = '7c'.repeat(20);
 const SHOOTER_NAME = 'old-shooter';
@@ -67,7 +67,7 @@ const shooter: PinnedSource = {
     createSession: () => null,
     pins: new Map([[BUILD, { kind: 'program' }]]),
 };
-const NOTICE = launchThroughMabel('Old Shooter', OUTSIDE_STEAM_HINT);
+const NOTICE = launchThroughMabel('Old Shooter');
 const BLOCKED = 'Not read: Old Shooter is blocked in Settings.';
 
 /* the smallest ELF64 that carries a build id: its header, the id's note and two section headers */
@@ -164,18 +164,13 @@ describe('a Linux game started without Mabel, under the installed service', () =
         table.set(6735, args);
         table.set(6740, args);
         const { look } = scanning();
+        look();
         expect(look()).toBe(NOTICE);
         expect(memoryOpened).toEqual([]);
         expect(logged).toEqual([]);
         expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(APPIMAGE);
         table.clear();
         expect(look()).toBeNull();
-    });
-
-    it('SETTINGS-910: the notice says how for a game in Steam and for one that isn’t', () => {
-        expect(NOTICE).toBe(
-            "Launch Old Shooter through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command% (outside Steam, type ~/.local/bin/mabel run -- in a terminal, then the game's own command)",
-        );
     });
 
     it('SETTINGS-910: a blocked one is said to be blocked, not how to launch it', () => {
@@ -195,7 +190,46 @@ describe('a Linux game started without Mabel, under the installed service', () =
         expect(said).toEqual([]);
         /* the same two with no wrapper above either are the game started without it */
         parents.clear();
+        table.delete(6661);
+        look();
         expect(look()).toBe(NOTICE);
+    });
+
+    it.each([
+        ['as typed', []],
+        ['behind a program Steam puts first', ['/home/user/steam-runtime/run', '--']],
+    ])(
+        'SETTINGS-913: nor when a script inside the AppImage started the game by another command (%s)',
+        (_how, before) => {
+            const args = iconStarts(put(APPIMAGE, fakeAppImage()));
+            table.set(6661, ['node', 'mabel.mjs', 'run', '--', ...before, ...args]);
+            table.set(6735, ['/tmp/.mount_old-shAbC123/usr/bin/game-main', ...args.slice(1)]);
+            table.set(6740, args);
+            parents.set(6735, 6661);
+            const { look, said } = scanning([{ pid: 6661, startTime: '6661' }]);
+            look();
+            look();
+            expect(said).toEqual([]);
+            /* another copy, started with a command of its own, is still said */
+            table.set(6800, [args[0] ?? '', '-iwad', 'another.wad']);
+            look();
+            expect(look()).toBe(NOTICE);
+        },
+    );
+
+    it('SETTINGS-915: one look isn’t enough: a game on its way up through Mabel, or on its way out, is never said', () => {
+        const args = iconStarts(put(APPIMAGE, fakeAppImage()));
+        table.set(6735, args);
+        const { look, said } = scanning();
+        look();
+        table.clear();
+        look();
+        table.set(6735, args);
+        look();
+        expect(said).toEqual([]);
+        expect(look()).toBe(NOTICE);
+        table.clear();
+        expect(look()).toBeNull();
     });
 });
 
@@ -297,7 +331,16 @@ describe('linuxGameOnCommandLine takes no name at its word', () => {
             expect(claims(hint, put(`${hint}-1.0.AppImage`, fakeAppImage()))).toBeNull();
             expect(claims(hint, `/tmp/.mount_x/usr/bin/${hint}`)).toBeNull();
             expect(claims(hint, put(hint, fakeElf(BUILD)))).toBeNull();
+            /* the file is judged by the program's own name, whatever the declared one holds */
+            for (const file of [`${hint}-1.0`, `${hint}-1.0.AppImage`, `${hint}-x86_64.AppImage`]) {
+                expect(claims(file, put(file, fakeElf(BUILD)))).toBeNull();
+                expect(claims(file, `/tmp/.mount_x/usr/bin/${file}`)).toBeNull();
+            }
+            expect(claims(`${hint}-1`, put(`${hint}-1-2.AppImage`, fakeAppImage()))).toBeNull();
         }
+        /* and a game whose own name has a version in it is still named */
+        const second = put('old-shooter-2', fakeElf(BUILD));
+        expect(claims('old-shooter-2', second)).not.toBeNull();
         expect(claims(SHOOTER_NAME, put(APPIMAGE, fakeAppImage()), new Map())).toBeNull();
     });
 

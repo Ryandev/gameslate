@@ -13,18 +13,13 @@ import type { FoundVersion } from '../unsupported-version.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
 import { isMabelProcess, logRefused, neverReadNotice } from './never-read.js';
-import {
-    gameOnCommandLine,
-    matchPluginForPid,
-    type NoticeGame,
-    type PluginMatch,
-} from './process-match.js';
+import { gameOnCommandLine, matchPluginForPid, type NoticeGame } from './process-match.js';
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
 import { afterOpen, openStep } from './open-step.js';
 import { LOOP_TASK } from '../loop-watch.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
-import { linuxGameOnCommandLine, OUTSIDE_STEAM_HINT } from './linux-command-line.js';
+import { linuxGameOnCommandLine, wasGiven } from './linux-command-line.js';
 import { windowsGameOnCommandLine } from './windows-command-line.js';
 import type { MabelDaemon } from '../server.js';
 
@@ -51,13 +46,6 @@ export const STEAM_LAUNCH_OPTION = '~/.local/bin/mabel run -- %command%';
 export function launchThroughMabel(title: string, launcherHint?: string): string {
     const steam = `Launch ${title} through Mabel to read it: in Steam, set its launch options to ${STEAM_LAUNCH_OPTION}`;
     return launcherHint ? `${steam} (${launcherHint})` : steam;
-}
-
-/* How a game is started when it isn't in Steam: an emulated one's platform may say; a Windows one has
- * no way of its own here (Proton is Steam's) */
-function launchHintOf(match: PluginMatch): string | undefined {
-    if (match.console) return match.console.platform.launcherHint;
-    return match.peExePath === undefined ? OUTSIDE_STEAM_HINT : undefined;
 }
 
 /** A game that runs but isn't read, and what the player is told. */
@@ -95,6 +83,8 @@ export class DirectAttach {
     private lastAttachError: string | null = null;
     /* whether the notice up now is this scan's "Launch <game> through Mabel" */
     private launchNoticeShown = false;
+    /* what the look before this one found started without Mabel */
+    private launchSeen: string | null = null;
     /* the notice this scan last put up, so it takes back only that one */
     private said: string | null = null;
     private enrichInterval = { gameId: '', ms: ENRICH_SCAN_INTERVAL_MS };
@@ -161,13 +151,16 @@ export class DirectAttach {
         const bridge = this.daemon.hasIpcBridge();
         /* its wrapper disconnected: nothing of it may be read any more */
         if (!bridge && this.session) this.close();
-        if (this.daemon.activeGame() !== null) return;
+        if (this.daemon.activeGame() !== null) {
+            this.launchSeen = null;
+            return;
+        }
         const now = monotonicMs();
         if (now - this.lastScanAt < SCAN_INTERVAL_MS) return;
         this.lastScanAt = now;
         let found: UnreadGame | null;
         try {
-            found = this.unreadGame();
+            found = this.seenTwice(this.unreadGame());
         } catch (e) {
             /* Reported: a timer's throw would stop the daemon: say so, rather than leave an old notice up */
             const message = logIfNew(this.lastAttachError, 'Process scan failed', e);
@@ -190,6 +183,14 @@ export class DirectAttach {
             this.launchNoticeShown = false;
             this.say(null);
         }
+    }
+
+    /* A game started without Mabel is said only once two looks in a row find it (SETTINGS-915): one
+     * starting through Mabel is there before its wrapper has connected, and one closing outlives it */
+    private seenTwice(found: UnreadGame | null): UnreadGame | null {
+        const before = this.launchSeen;
+        this.launchSeen = found?.kind === 'not-launched' ? found.notice : null;
+        return this.launchSeen === null || this.launchSeen === before ? found : null;
     }
 
     /* what the scan found, or nothing; a known game in an unchecked version says which (SHELL-37) */
@@ -246,8 +247,14 @@ export class DirectAttach {
                 if (notice) return notice;
                 continue;
             }
-            const { plugin, unsupportedDetail, unsupportedVersion, refused, refusedProgram } =
-                matched.match;
+            const {
+                plugin,
+                console: emulated,
+                unsupportedDetail,
+                unsupportedVersion,
+                refused,
+                refusedProgram,
+            } = matched.match;
             /* never read (SETTINGS-104, 105): named, never opened; the scan goes on to the rest */
             if (refused) {
                 if (refusedProgram !== undefined) {
@@ -260,7 +267,7 @@ export class DirectAttach {
                 const title = this.host.titleOf(plugin.gameId);
                 return {
                     kind: 'not-launched',
-                    notice: launchThroughMabel(title, launchHintOf(matched.match)),
+                    notice: launchThroughMabel(title, emulated?.platform.launcherHint),
                 };
             }
             if (unsupported === null && unsupportedDetail !== undefined) {
@@ -333,15 +340,24 @@ export class DirectAttach {
     }
 
     /* Whether a connected wrapper launched the same command: an AppImage's runtime leaves a second
-     * process, outside the wrapper's tree, with the game's own command line (SETTINGS-913) */
+     * process, outside the wrapper's tree, with the command line it was started by (SETTINGS-913). The
+     * game's own can differ from it (a script inside started it), so the wrapper's is asked too. */
     private runsUnderWrapper(pid: number): boolean {
         const wrappers = this.daemon.launchWrappers();
         if (wrappers.length === 0) return false;
         const processes = processesOf(currentOs());
-        const commandOf = (id: number) => processes.commandLine(id).join('\0');
-        const command = commandOf(pid);
+        const command = processes.commandLine(pid);
+        const given = wrappers.some(
+            wrapper =>
+                this.readStat(wrapper.pid)?.startTime === wrapper.startTime &&
+                wasGiven(processes.commandLine(wrapper.pid), command),
+        );
+        if (given) return true;
+        const same = command.join('\0');
         return this.ownProcessIds().some(
-            id => commandOf(id) === command && wrapperOf(id, wrappers, this.readStat) !== null,
+            id =>
+                processes.commandLine(id).join('\0') === same &&
+                wrapperOf(id, wrappers, this.readStat) !== null,
         );
     }
 

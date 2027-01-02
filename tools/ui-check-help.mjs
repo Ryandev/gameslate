@@ -3,7 +3,7 @@
  * Offline check of the no-game page (docs/specs/shell.md, SHELL-57, 77, 78, 81; first-run.md,
  * FIRSTRUN-01) and of Settings → Help (settings.md, SETTINGS-846, 901), in the built CSS with
  * the app's own typeface, in Chromium and WebKit, on two phones and an iPad: every question is opened
- * in turn, and every control is a finger's size, clear of the next one, inside the window and with its
+ * in turn (the steps also by the line over the page that a game runs without Mabel, SHELL-85), and every control is a finger's size, clear of the next one, inside the window and with its
  * words unbroken. `--out <folder>` keeps a picture of each; `--and-css <rules>` adds rules to the built
  * CSS, to prove that a breakage fails. Run `yarn build:web` first.
  */
@@ -35,6 +35,10 @@ const UNDER_LIST_PX = 8;
 const LETTER_GAP_PX = 2;
 
 const NO_GAME = ['Is my game supported?', 'How do I set up Mabel with my game?', 'Still stuck?'];
+
+/* the PC's longest notice of a game started without Mabel: an emulator's, with a launcher of its own */
+const NOTICE =
+    "Launch The Legend of Zelda: Majora's Mask through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command% (for RPCS3, use ~/.local/bin/ps3-mabel <game folder>)";
 
 const UNSAFE = 'The browser says it isn’t safe';
 const HELP = [
@@ -76,6 +80,8 @@ const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { NoGameSteps } from './packages/web/src/banners/NoGameSteps.tsx';
+import { SetupAskProvider } from './packages/web/src/banners/SetupAsk.tsx';
+import { UnreadGameBanner } from './packages/web/src/banners/UnreadGameBanner.tsx';
 import { SettingsPage } from './packages/web/src/panels/SettingsPage.tsx';
 import { listProps } from './tools/ui-check-settings-list-fixture.mjs';
 import { NetworkProvider } from './packages/web/src/panels/NetworkSwitch.tsx';
@@ -83,6 +89,14 @@ import { NetworkProvider } from './packages/web/src/panels/NetworkSwitch.tsx';
 const PC = { asker: 'pc', devices: [], pending: [], main: 'pc' };
 const SCENES = {
     'no-game': () => <NoGameSteps pairing={PC} away={0} />,
+    'not-launched': () => (
+        <SetupAskProvider notice={${JSON.stringify(NOTICE)}}>
+            <div className="fm-shell is-tabbed-shell">
+                <UnreadGameBanner detail={${JSON.stringify(NOTICE)}} gameRunning={false} />
+                <NoGameSteps pairing={PC} away={0} />
+            </div>
+        </SetupAskProvider>
+    ),
     help: () => <SettingsPage {...listProps(true)} />,
 };
 let root;
@@ -194,6 +208,30 @@ async function checkConnect(page) {
     return out;
 }
 
+/** SHELL-85: the line's button opens the steps whole and in view, with the emulator's way first. */
+async function checkShowMeHow(page, shot) {
+    await page.evaluate(() => window.mountScene('not-launched'));
+    await page.waitForTimeout(100);
+    await page.getByRole('button', { name: 'Show me how' }).click();
+    await page.waitForTimeout(100);
+    if (shot) await page.screenshot({ path: shot });
+    const out = judge(await page.evaluate(measure), [NO_GAME[1]]);
+    const at = await page.evaluate(() => {
+        const first = document.querySelector('.no-game-q-body .no-game-step-title');
+        const line = document.querySelector('.not-launched').getBoundingClientRect();
+        const box = first?.getBoundingClientRect();
+        return {
+            words: first?.textContent ?? null,
+            seen: box !== undefined && box.top >= line.bottom && box.bottom <= window.innerHeight,
+            focus: document.activeElement?.textContent ?? '',
+        };
+    });
+    if (at.words !== 'In an emulator') out.push(`the steps begin with "${at.words}"`);
+    if (!at.seen) out.push('the first step is out of view');
+    if (at.focus !== NO_GAME[1]) out.push(`the focus is on "${at.focus.slice(0, 40)}"`);
+    return out.map(wrong => `Show me how: ${wrong}`);
+}
+
 /* the page scrolls inside its own box, so a picture of the whole of it needs a taller window */
 async function picture(page, file) {
     if (!file) return;
@@ -246,6 +284,7 @@ async function main() {
             const wrong = [
                 ...(await checkScene(page, 'no-game', NO_GAME, { shotAt })),
                 ...(await checkConnect(page)),
+                ...(await checkShowMeHow(page, shotAt('show-me-how'))),
                 ...(await checkScene(help, 'help', HELP, { shotAt })),
             ];
             failures.push(...wrong.map(w => `${at}: ${w}`));

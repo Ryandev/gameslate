@@ -84,13 +84,11 @@ describe('NoGameSteps: the page while no game runs', () => {
         expect(r.container.querySelector('a, ol, input')).toBeNull();
     });
 
-    it('SHELL-83: on a Linux PC it says to start the game through Mabel, and which question says how', async () => {
+    it('SHELL-83: on a Linux PC it says to start the game through Mabel', async () => {
         const sub = (drawn: Awaited<ReturnType<typeof page>>) =>
             drawn.r.container.querySelector('.no-game-sub')?.textContent;
         const linux = sub(await page(network('other', true)));
-        expect(linux).toBe(
-            `On Linux, start your game through Mabel and it'll appear here. “${QUESTIONS[1]}” says how.`,
-        );
+        expect(linux).toBe("On Linux, start your game through Mabel and it'll appear here.");
         expect(linux).not.toMatch(/\bPC\b/);
         expect(sub(await page(network('windows', true)))).toBe(
             "Start a game and it'll appear here.",

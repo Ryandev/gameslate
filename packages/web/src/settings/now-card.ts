@@ -1,9 +1,6 @@
 import type { NoPluginsLine, StreamStatus } from '../banners/NoGameBanner.js';
-import {
-    consentHoldsGame,
-    consentReadingGame,
-    consentSpeaksOf,
-} from '../banners/ConsentBanners.js';
+import { consentHoldsGame, consentReadingGame } from '../banners/ConsentBanners.js';
+import { wantsSetUp } from '../banners/launch-notice.js';
 import type { ConsentState } from '../session/consent-messages.js';
 
 /** What the card at the top of Settings says is happening now (SETTINGS-167, 896 to 899). */
@@ -53,17 +50,6 @@ const card = (title: string, more: Partial<NowCard> = {}): NowCard => ({
     ...more,
 });
 
-/* A COPY of the two fixed ends of the daemon's `launchThroughMabel` (attach/direct-attach.ts), whose
- * notice says a game was started without Mabel: tests/now-card-launch.test.ts fails when they drift. */
-const STARTED_WITHOUT_MABEL = /^Launch .+ through Mabel to read it/s;
-
-/** Whether how to set up a game is the way on: the game was started without Mabel, and no line of its
- * own (a pause, a question) says something else about it. */
-const wantsSetUp = (f: NowFacts): boolean =>
-    f.unreadNotice !== null &&
-    STARTED_WITHOUT_MABEL.test(f.unreadNotice) &&
-    !consentSpeaksOf(f.consent, f.unreadNotice);
-
 /* a game runs that isn't shown: it waits for an answer, is blocked, can't be read, or its plugin stopped */
 const runsUnread = (f: NowFacts): boolean =>
     f.unreadNotice !== null ||
@@ -107,7 +93,7 @@ export function nowCard(f: NowFacts): NowCard {
     if (reading !== null) return card(`Waiting for ${reading}…`);
     if (runsUnread(f))
         return card('A game is running, but Mabel isn’t reading it', {
-            action: wantsSetUp(f) ? 'set-up' : 'no-show',
+            action: wantsSetUp(f.consent, f.unreadNotice) ? 'set-up' : 'no-show',
         });
     if (f.noPlugins !== null) return pluginsCard(f.noPlugins);
     return card('No game running', {
