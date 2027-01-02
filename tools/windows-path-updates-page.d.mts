@@ -40,3 +40,13 @@ export function updatesPageProblems(
     seen: UpdatesPageSeen | null,
     expected: UpdatesPageExpected,
 ): string[];
+export const PLUGINS_WRONG_MS: number;
+export function updatesPageLooks(
+    from: {
+        read: () => Promise<UpdatesPageSeen | null>;
+        /** null while Mabel doesn't answer */
+        listPlugins: () => Promise<{ plugins: readonly PluginView[] } | null>;
+        now?: () => number;
+    },
+    expected: Omit<UpdatesPageExpected, 'plugins'>,
+): () => Promise<{ seen: UpdatesPageSeen | null; problems: string[]; fails: string | null }>;

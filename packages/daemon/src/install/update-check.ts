@@ -8,7 +8,13 @@ import {
 } from '@mabelguide/sdk';
 import { addedHere } from '../config/permissions-here.js';
 import type { FileGrants } from '../plugins/file-grants.js';
-import { fetchPluginSource, githubHost, NetworkFailure, type FetchFn } from './fetch-plugin.js';
+import {
+    fetchPluginSource,
+    guardHost,
+    hostsOfLink,
+    NetworkFailure,
+    type FetchFn,
+} from './fetch-plugin.js';
 import type { InstalledPlugin } from './install-state.js';
 import {
     takenBackFor,
@@ -93,7 +99,9 @@ export async function checkedEntry(
 ): Promise<CheckedEntry> {
     const url = index ? latestManifestUrl(index.repo) : entry.url;
     try {
-        const fetched = await fetchPluginSource(deps.fetch, url, index ? githubHost : undefined);
+        /* an index plugin's link is on github.com, as the core made it */
+        const hostOk = hostsOfLink(url);
+        const fetched = await fetchPluginSource(deps.fetch, url, hostOk);
         guard(fetched.kind === 'manifest', `${url} now serves a zip`);
         const { manifest } = fetched;
         if (manifest.id !== id) throw new WrongPlugin(`${url} now serves ${manifest.id}`);
@@ -103,6 +111,8 @@ export async function checkedEntry(
                   sha256: fetched.bundle.sha256,
               }
             : fetched.bundle;
+        /* said at the check, not first when the zip is asked for */
+        guardHost(bundle.url, url, hostOk);
         /* a version or zip the index takes back is never offered (PLUGINS-99) */
         const taken = takenBackFor(entry.kind, withdrawnBy ?? index, {
             version: manifest.version,

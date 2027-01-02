@@ -100,6 +100,7 @@ const waiting = (version: string, wants: string[] = []) => ({
     sha256: 'a'.repeat(64),
     wants,
     automatic: false,
+    shown: 'c'.repeat(64),
     waitingForGame: false,
 });
 function withPlugins(list: object[]): PluginsApi {

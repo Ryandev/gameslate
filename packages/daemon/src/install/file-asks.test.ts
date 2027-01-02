@@ -67,7 +67,7 @@ describe('FILES-48: a plugin found at its link', () => {
         const update = cardOf(installer)?.update;
         expect(labels(update?.wants)).toEqual(['Read every file in ~/Games/More to build maps']);
         expect(update?.automatic).toBe(false);
-        await installer.update('demo', update?.sha256 ?? '', fileLineKeys(update?.wants ?? []));
+        await installer.update('demo', update?.shown ?? '', fileLineKeys(update?.wants ?? []));
         expect(versionOn()).toBe('1.1.0');
         const left = grants.getUnaccepted(makeRelease({ folders: [GAMES, MORE] }).manifest);
         expect(left.map(g => g.folder)).toEqual([GAMES]);
