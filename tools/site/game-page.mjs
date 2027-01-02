@@ -15,6 +15,7 @@ export const NEEDS_NEXT = `Needs the next ${NAME}`;
 const NEXT_LINE = {
     all: `${NEEDS_NEXT}.`,
     some: `Some of this needs the next ${NAME}.`,
+    windows: `On Windows, some of this needs the next ${NAME}.`,
 };
 
 export const gamePath = entry => `games/${entry.slug}/`;

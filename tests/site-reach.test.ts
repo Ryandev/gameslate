@@ -10,7 +10,13 @@ import { renderGamePage } from '../tools/site/game-page.mjs';
 import { siteGames, windowsPcGames } from '../tools/site/games.mjs';
 import { renderSitePage } from '../tools/site/page.mjs';
 import { heldWithMabel } from '../packages/daemon/src/install/held-with-mabel.js';
-import { HELD_WITH_MABEL, UPDATES_PLUGINS_SINCE, needsNext } from '../tools/site/reach.mjs';
+import { guardNotNull } from '@mabelguide/sdk';
+import {
+    HELD_WITH_MABEL,
+    UPDATES_PLUGINS_SINCE,
+    needsNext,
+    systemOf,
+} from '../tools/site/reach.mjs';
 import { READ_AGAINST, renderSohPage } from '../tools/site/soh.mjs';
 import { readSupport, type SupportData, type SupportGame } from '../tools/site/support.mjs';
 
@@ -188,7 +194,10 @@ describe('what needs the next Mabel', () => {
         const support = {
             release: 'v2.7.0',
             sdk: '0.70.0',
-            brings: [plugin('1.0.0', [game(listed.gameId)], listed.pluginId)],
+            brings: [
+                plugin('1.0.0', [game(listed.gameId)], listed.pluginId),
+                plugin('1.0.0', [game(listed.gameId)], 'n64'),
+            ],
             plugins: [plugin('1.1.0', [newer], listed.pluginId)],
         };
         const [entry] = support.plugins;
@@ -196,7 +205,7 @@ describe('what needs the next Mabel', () => {
             needsNext(support, { plugin: entry, game: newer, builds }, '2.7.0');
         expect(says([fresh('Windows')])).toBe('all');
         expect(says([fresh('Linux')])).toBe('');
-        expect(says(newer.builds)).toBe('some');
+        expect(says(newer.builds)).toBe('windows');
         /* the page: the line stands at the Windows version alone */
         const soh = readSupport({}).plugins.filter(item => item.id === 'shipofharkinian');
         const page = parse(
@@ -230,7 +239,60 @@ describe('what needs the next Mabel', () => {
                 { plugin: free, game: newer, builds: [fresh('Windows')] },
                 '2.7.0',
             ),
-        ).toBe('all');
+        ).toBe('');
+    });
+
+    it('SITE-60: a released list whose games have no features still builds the pages', () => {
+        const { features: _features, ...older } = game('old');
+        const support = now({ brings: [plugin('1.0.0', [older as SupportGame])] });
+        expect(() => siteGames(support, READS)).not.toThrow();
+        expect(siteGames(support, READS).entries.length).toBeGreaterThan(0);
+    });
+
+    it('SITE-68: the system is read from the label’s end, a version after it too', () => {
+        const build = (label: string) => ({ id: 'x', label, verification: 'live_route' });
+        expect(systemOf(build('Steam, Windows 1.5.12620'))).toBe('Windows');
+        expect(systemOf(build('Steam, Linux 1.5.12620'))).toBe('Linux');
+        expect(systemOf(build('Game 1.0 (Windows x64)'))).toBe('Windows');
+        expect(systemOf(build('Steam 1.5.12620'))).toBe('Linux');
+    });
+
+    it('SITE-68: a game’s page says On Windows where Windows alone waits, for a new feature and a new version', () => {
+        const base = readSupport({}).plugins.find(item => item.id === 'shipofharkinian');
+        guardNotNull(base, 'no Ship of Harkinian plugin');
+        const [first] = base.games;
+        const fresh = (system: string) => ({
+            id: (system === 'Windows' ? 'e' : 'f').repeat(32),
+            label: `Ship of Harkinian 99.0.0, ${system}`,
+            verification: 'live_route',
+        });
+        const poorer = { yes: [], partial: {}, no: [], na: [] };
+        const pages = (brought: SupportGame, newer: SupportGame) => {
+            const support = {
+                release: 'v2.7.0',
+                sdk: '0.70.0',
+                brings: [{ ...base, version: '0.1.0', minSdk: '0.63.0', games: [brought] }],
+                plugins: [{ ...base, version: '0.2.0', minSdk: '0.63.0', games: [newer] }],
+            };
+            const { entries } = siteGames(support, READS);
+            expect(entries.length).toBeGreaterThan(0);
+            return entries
+                .filter(entry => entry.gameId === first.gameId)
+                .map(entry =>
+                    words(parse(renderGamePage(entry, undefined)).querySelector('.game > .next')),
+                );
+        };
+        /* a new feature, on builds both systems had */
+        /* the game's cartridge entry beside it says nothing: the app updates that one by itself */
+        expect(pages({ ...first, features: poorer }, first).sort()).toEqual([
+            '',
+            'On Windows, some of this needs the next Mabel.',
+        ]);
+        /* a new Windows version, beside a Linux one the app updates by itself */
+        const had = { ...first, builds: [fresh('Linux')] };
+        expect(pages(had, { ...first, builds: [fresh('Linux'), fresh('Windows')] })).toEqual([
+            'On Windows, some of this needs the next Mabel.',
+        ]);
     });
 
     it('SITE-68: the plugins the site holds are those the app holds on a Windows PC', () => {

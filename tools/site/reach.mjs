@@ -23,8 +23,10 @@ export const HELD_WITH_MABEL = new Set(
 
 /* how the records write where a build runs: "(Linux x64)", or ", Windows (not run)" */
 export const ON_LABEL = /(?: \((Linux|Windows) x64\)|, (Linux|Windows)(?: \(not run\))?)$/;
+/* a Steam build's label ends in the game's own version: ", Windows 1.5.12620" */
+const ON_WITH_VERSION = /, (Linux|Windows) \d[\d.]*$/;
 export const systemOf = build => {
-    const on = ON_LABEL.exec(build.label);
+    const on = ON_LABEL.exec(build.label) ?? ON_WITH_VERSION.exec(build.label);
     return on?.[1] ?? on?.[2] ?? 'Linux';
 };
 
@@ -49,22 +51,25 @@ function getsIt({ release, sdk, brings }, plugin, updatesSince) {
 }
 
 /* a game a release listed with no `features` (an older list) brought none (SITE-60) */
-const NO_FEATURES = { yes: [], partial: {}, no: [] };
+export const NO_FEATURES = { yes: [], partial: {}, no: [] };
 
 const degree = ({ yes, partial }, id) => (yes.includes(id) ? 2 : id in partial ? 1 : 0);
 
-/** What of `builds` of a game needs the next Mabel: 'all', 'some', or '' for nothing. A plugin the app keeps at
- * Mabel's pin on Windows never updates by itself there: its Windows builds wait for the next Mabel, its others
- * don't (SITE-68). */
+/** What of `builds` of a game needs the next Mabel: 'all', 'some', 'windows' (its Windows builds alone, the
+ * others update by themselves), or '' for nothing. A plugin the app keeps at Mabel's pin on Windows never
+ * updates by itself there: its Windows builds wait for the next Mabel, its others don't (SITE-68). */
 export function needsNext(support, of, updatesSince = UPDATES_PLUGINS_SINCE) {
     if (!HELD_WITH_MABEL.has(of.plugin.id)) return needsNextOf(support, of, updatesSince);
     const windows = of.builds.filter(build => systemOf(build) === 'Windows');
     const others = of.builds.filter(build => systemOf(build) !== 'Windows');
-    const found = [
-        ...(windows.length ? [needsNextOf(support, { ...of, builds: windows }, null)] : []),
-        ...(others.length ? [needsNextOf(support, { ...of, builds: others }, updatesSince)] : []),
-    ];
-    return found.every(kind => kind === found[0]) ? (found[0] ?? '') : 'some';
+    const onWindows = windows.length ? needsNextOf(support, { ...of, builds: windows }, null) : '';
+    const elsewhere = others.length
+        ? needsNextOf(support, { ...of, builds: others }, updatesSince)
+        : '';
+    if (!others.length || !onWindows) return others.length ? elsewhere : onWindows;
+    /* Windows alone waits: Linux players get it by themselves, so the page must say which */
+    if (!elsewhere) return 'windows';
+    return elsewhere === 'all' && onWindows === 'all' ? 'all' : 'some';
 }
 
 function needsNextOf(support, { plugin, game, builds }, updatesSince) {

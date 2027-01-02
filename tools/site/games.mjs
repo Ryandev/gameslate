@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { ON_LABEL, needsNext, systemOf } from './reach.mjs';
+import { NO_FEATURES, ON_LABEL, needsNext, systemOf } from './reach.mjs';
 import { FEATURE_LIST, supportGroups, supportStars, worksWhere } from './sdk.mjs';
 
 const DAEMON = path.resolve(import.meta.dirname, '../../packages/daemon/src');
@@ -306,9 +306,17 @@ function placed(entries, held) {
 }
 
 function addressed(support, { readsEmulators }) {
+    /* a game of an older release's list may have no `features`: it brought none (SITE-60) */
     const entriesIn = plugins =>
         plugins.flatMap(p =>
-            p.games.flatMap(g => entriesOf({ support, plugin: p, game: g, readsEmulators })),
+            p.games.flatMap(g =>
+                entriesOf({
+                    support,
+                    plugin: p,
+                    game: { ...g, features: g.features ?? NO_FEATURES },
+                    readsEmulators,
+                }),
+            ),
         );
     const held = placed(entriesIn(support.brings ?? []), new Map()).at;
     const entries = entriesIn(support.plugins);
