@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { Place } from '../app-props.js';
 import { useFloorsFit, watchFloorsFitByLayout } from '../hooks/useFloorsFit.js';
+import { moveAlongButtons } from '../widgets/groupArrows.js';
 
 const AREA = 'area';
 
@@ -32,7 +33,12 @@ export function MapViewedTabs({
                 ))}
             </div>
             {fits ? (
-                <div className="seg-floors seg-viewed" role="tablist" aria-label="Map">
+                <div
+                    className="seg-floors seg-viewed"
+                    role="tablist"
+                    aria-label="Map"
+                    onKeyDown={moveAlongButtons}
+                >
                     {viewed.tabs.map(tab => (
                         <button
                             key={tab.id}

@@ -1,5 +1,6 @@
 import { DoneMark, UnknownMark } from '../widgets/GuideBits.js';
 import { AskGuideButton } from '../widgets/AskGuideButton.js';
+import { SubTabs, type MissionsSubTab } from './MissionsSubTabs.js';
 import type {
     CustomMapPin,
     GameManifest,
@@ -25,7 +26,7 @@ import type { GuideContext } from '../prompt/guide-context.js';
 import { Walkthrough } from '../widgets/Walkthrough.js';
 import { PackPending } from '../widgets/PackPending.js';
 
-export type MissionsSubTab = 'main' | 'side';
+export type { MissionsSubTab };
 
 interface MissionsPanelProps extends PanelChromeProps {
     pack: PackData | undefined;
@@ -277,32 +278,6 @@ function PersonalNotes(props: MissionsPanelProps) {
                     );
                 })}
             </div>
-        </div>
-    );
-}
-
-/* Main and Side Quests, only when Side has something: a dead tab is noise (MISSIONS-10) */
-export function SubTabs(props: {
-    subTab: MissionsSubTab;
-    onChange: (next: MissionsSubTab) => void;
-    sideEmpty: boolean;
-}) {
-    const tab = (id: MissionsSubTab, label: string) => (
-        <button
-            type="button"
-            role="tab"
-            aria-selected={props.subTab === id}
-            className={`inv-subtab ${props.subTab === id ? 'active' : ''}`}
-            onClick={() => props.onChange(id)}
-        >
-            <span>{label}</span>
-        </button>
-    );
-    if (props.sideEmpty) return null;
-    return (
-        <div className="inv-subtabs" role="tablist" aria-label="Missions Views">
-            {tab('main', 'Main Quests')}
-            {tab('side', 'Side Quests')}
         </div>
     );
 }

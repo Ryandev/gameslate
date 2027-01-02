@@ -195,6 +195,17 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   loaded takes the focus from the crumb the page before it placed (#1100). Held by
   `packages/web/src/panels/SettingsDoublePress.test.tsx` and `SettingsPagesInside.test.tsx`; jsdom
   can't draw, so the look of it is the demo's. _(the lead, #1100, 2026-12-29)_
+- **STEAMENTRY-33** **A row of buttons that says it is tabs or a choice moves with the arrow keys.**
+  On Chat's Hint style, the Map's floors and viewed places, the Missions tabs and a checklist's
+  Missing | All filter, Left and Right move the focus to the next or previous button, wrapping from
+  the last to the first and back, and Home and End go to the first and the last. It moves the focus
+  only, picks nothing, and every button stays reachable by Tab. It acts only while a button of the
+  row has the focus, so the Map's own arrows stay the map's; Up and Down, a modified arrow and a
+  controller's arrows (which move the focus through the page as STEAMENTRY-03 says) are left as
+  they were. One shared handler (`packages/web/src/widgets/groupArrows.ts`). Held by
+  `packages/web/src/widgets/groupArrows.test.tsx` (each of four groups, through its own component) and
+  `packages/web/src/widgets/ChecklistSheet.test.tsx` (the filter); the controller's way is
+  `packages/web/src/gamepad/arrowFocus.test.ts` and `SettingsPad.test.tsx`, unchanged. _(#1659, #1652)_
 
 ## The sizes
 

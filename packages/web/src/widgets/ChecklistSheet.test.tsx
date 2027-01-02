@@ -19,6 +19,7 @@ import type { LocationMap } from '../chat/nudge.js';
 import { render, spokenText } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { ChecklistSheet } from './ChecklistSheet.js';
+import { focusButton, focusedLabel, pressOnFocus } from '../testing/groupKeys.js';
 
 const SET: CollectibleSet = { id: 'jars', title: 'Jars', noun: 'jar' };
 const NO_EXTRAS = {
@@ -1472,5 +1473,49 @@ describe('ITEMS-48 to ITEMS-51: a row opens its pin on the map', () => {
         if (!f1 || !f2) throw new Error('no floors');
         for (const nav of [null, { layerAt: () => 'f1' }, { layerAt: () => null }])
             expect(waypointLayer(first, twoFloors.layers, f1, nav).id).toBe('f2');
+    });
+});
+
+describe('the Missing | All filter by keyboard', () => {
+    it('STEAMENTRY-33: Left and Right, Home and End move the focus between Missing and All, picking nothing, and a controller’s arrows are left alone', () => {
+        const r = render(
+            underSpoilers(
+                <ChecklistSheet
+                    set={SET}
+                    entries={ENTRIES}
+                    state={state({ flags: { got: true, gone: false } })}
+                    locationName={e => `${e.name} place`}
+                    currentLocationName={undefined}
+                    findWayfind={() => null}
+                    {...NO_EXTRAS}
+                    hideFound={false}
+                    onAsk={() => undefined}
+                    onClose={() => undefined}
+                />,
+                scopeAt('all', {}),
+            ),
+            { attached: true },
+        );
+        const missing = r.button('Missing');
+        const all = r.button('All');
+        focusButton(missing);
+        expect(pressOnFocus('ArrowRight').defaultPrevented).toBe(true);
+        expect(focusedLabel()).toBe('All');
+        pressOnFocus('ArrowRight');
+        expect(focusedLabel()).toBe('Missing');
+        pressOnFocus('ArrowLeft');
+        expect(focusedLabel()).toBe('All');
+        pressOnFocus('Home');
+        expect(focusedLabel()).toBe('Missing');
+        pressOnFocus('End');
+        expect(focusedLabel()).toBe('All');
+        /* only the focus moved: the filter is still Missing's */
+        expect(r.container.querySelector('.quickref-count-label')?.textContent).toMatch(
+            /still to find/,
+        );
+        focusButton(missing);
+        pressOnFocus('ArrowRight', { pad: true });
+        expect(document.activeElement).toBe(missing);
+        expect([missing, all].every(button => button?.tabIndex === 0)).toBe(true);
     });
 });

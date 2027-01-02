@@ -14,6 +14,7 @@ import { LIMIT_NEEDED_MESSAGE } from '../ai/ai-settings.js';
 import { NoAiNote } from './AiHelp.js';
 import type { SettingsPageId } from '../settings/settings-route.js';
 import { useChatOff } from '../chat/chatOff.js';
+import { moveAlongButtons } from '../widgets/groupArrows.js';
 import { activeWaypointWords } from '../map/route-words.js';
 
 type ContextualPrompt = ContextualPromptChip;
@@ -76,7 +77,12 @@ function HintStyleBar(props: { options: ChatOptions; onChange: (next: ChatOption
     return (
         <div className="chat-config-bar">
             <span>Hint style</span>
-            <div className="depth-pills" role="radiogroup" aria-label="Hint style">
+            <div
+                className="depth-pills"
+                role="radiogroup"
+                aria-label="Hint style"
+                onKeyDown={moveAlongButtons}
+            >
                 {HINT_TIERS.map(([tier, label]) => (
                     <button
                         key={tier}
