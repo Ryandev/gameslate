@@ -364,9 +364,9 @@ describe('InventoryLayouts', () => {
                 ],
             });
             const opened = (cat: ReturnType<typeof listed>, level: SpoilerLevel = 'all') => {
-                const r = renderLayouts(cat, {}, ['sword'], { level });
-                r.click(r.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[1]);
-                return factLines(r.container.querySelector('.mm-mask-detail'));
+                const view = renderLayouts(cat, {}, ['sword'], { level });
+                view.click(view.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[1]);
+                return factLines(view.container.querySelector('.mm-mask-detail'));
             };
 
             it("draws the row's lines under the list's own words", () => {

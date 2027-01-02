@@ -74,12 +74,12 @@ export interface FactLinesProps {
  * `FactLines` and for a card that must not say a line twice (ITEMS-106).
  */
 export function factsDrawn(
-    p: Pick<FactLinesProps, 'where' | 'needsText' | 'needItems' | 'reward'>,
+    props: Pick<FactLinesProps, 'where' | 'needsText' | 'needItems' | 'reward'>,
 ): { where: boolean; needs: boolean; reward: boolean } {
     return {
-        where: Boolean(p.where),
-        needs: Boolean(p.needsText) || Boolean(p.needItems),
-        reward: Boolean(p.reward),
+        where: Boolean(props.where),
+        needs: Boolean(props.needsText) || Boolean(props.needItems),
+        reward: Boolean(props.reward),
     };
 }
 

@@ -749,8 +749,12 @@ describe('ITEMS-32: a row’s facts each on a labelled line, Where, Needs, Rewar
         [undefined, ['Where', 'Needs', 'Reward']],
     ] as const)('ITEMS-105: a list with factLabels %s labels them %j', (factLabels, labels) => {
         const rows = facts(ALL, { ...SET, factLabels });
-        expect(rows.map(([l]) => l)).toEqual(labels);
-        expect(rows.map(([, v]) => v)).toEqual(['In the shell.', 'Adulthammer', 'A bigger quiver']);
+        expect(rows.map(([label]) => label)).toEqual(labels);
+        expect(rows.map(([, value]) => value)).toEqual([
+            'In the shell.',
+            'Adulthammer',
+            'A bigger quiver',
+        ]);
     });
 });
 

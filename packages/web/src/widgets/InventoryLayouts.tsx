@@ -191,7 +191,7 @@ function SlotMark({ status }: { status: CollectibleStatus }) {
 function SlotDetail({
     item,
     entry,
-    rowFacts,
+    facts,
     status,
     state,
     ctx,
@@ -202,7 +202,7 @@ function SlotDetail({
     item: CatalogueItem;
     entry: ReferenceEntry | undefined;
     /** the facts of the list row with this item's id (ITEMS-106); what its guide entry does not already say */
-    rowFacts: TileRowFacts | undefined;
+    facts: TileRowFacts | undefined;
     state: GameState;
     ctx: EvaluationContext;
     guide: GuideContext;
@@ -211,7 +211,7 @@ function SlotDetail({
     onAsk: AskGuide;
 }) {
     const ref = useScrolledIntoView<HTMLDivElement>(item.id, true);
-    const source = sourceBeyondWhere(item.source, [entry?.where, rowFacts?.where]);
+    const source = sourceBeyondWhere(item.source, [entry?.where, facts?.where]);
     return (
         <div className="mm-mask-detail" ref={ref}>
             <div className="mm-mask-detail-top">
@@ -240,9 +240,7 @@ function SlotDetail({
                     </div>
                 </div>
             )}
-            {rowFacts && (
-                <TileRowFactLines facts={rowFacts} state={state} ctx={ctx} guide={guide} />
-            )}
+            {facts && <TileRowFactLines facts={facts} state={state} ctx={ctx} guide={guide} />}
             {source && <div className="bomber-meta">{source}</div>}
             {status === 'missing' && (
                 <AskOnly>
@@ -357,7 +355,7 @@ function SlotGrid({
                 <SlotDetail
                     item={item}
                     entry={entry}
-                    rowFacts={tileCardFacts({
+                    facts={tileCardFacts({
                         source: tileRows,
                         catalogue,
                         itemId: item.id,

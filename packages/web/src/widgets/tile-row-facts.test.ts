@@ -131,10 +131,10 @@ describe('ITEMS-107: a list may hold a row for each stage of one item; the card 
         expect(facts([setOf([first, second])])?.where).toBe('First stage.');
     });
     it('takes the first in list order when both apply', () => {
-        const a = stage('ring_a', 'A.', { flag: 'open' });
-        const b = stage('ring_b', 'B.', { flag: 'open' });
-        expect(facts([setOf([a, b])], { flags: { open: true } })?.where).toBe('A.');
-        expect(facts([setOf([b, a])], { flags: { open: true } })?.where).toBe('B.');
+        const first = stage('ring_a', 'A.', { flag: 'open' });
+        const second = stage('ring_b', 'B.', { flag: 'open' });
+        expect(facts([setOf([first, second])], { flags: { open: true } })?.where).toBe('A.');
+        expect(facts([setOf([second, first])], { flags: { open: true } })?.where).toBe('B.');
     });
     it('a row with no `item` is the item of its own id, as before', () => {
         const plain = { ...ROW, id: 'ring_9' };

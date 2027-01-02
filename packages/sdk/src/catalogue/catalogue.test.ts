@@ -673,7 +673,7 @@ describe('checkCatalogue', () => {
 describe('ITEMS-105: a list names the words its facts stand under, from a closed set', () => {
     const withLabels = (factLabels: unknown) => ({
         ...valid,
-        collectibles: valid.collectibles.map(c => ({ ...c, factLabels })),
+        collectibles: valid.collectibles.map(set => ({ ...set, factLabels })),
     });
 
     it.each([

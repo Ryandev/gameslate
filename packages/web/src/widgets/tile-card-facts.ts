@@ -29,17 +29,17 @@ export interface TileRowSource {
     placeName: (entry: CollectibleEntry) => string;
 }
 
-export function tileRowSource(o: {
+export function tileRowSource(options: {
     pack: Pick<PackData, 'catalogue'>;
     load: CollectibleLoad;
     manifest: GameManifest | null;
 }): TileRowSource {
-    const loaded = o.load.status === 'ready' ? o.load.bySet : {};
-    const sets = o.pack.catalogue.collectibles.flatMap(set => {
+    const loaded = options.load.status === 'ready' ? options.load.bySet : {};
+    const sets = options.pack.catalogue.collectibles.flatMap(set => {
         const entries = set.entries ?? loaded[set.id];
         return entries ? [{ ...set, entries }] : [];
     });
-    return { sets, placeName: entryPlaceName(o.manifest) };
+    return { sets, placeName: entryPlaceName(options.manifest) };
 }
 
 /** the row's lines the entry does not already say: the same kind of line under the same words */
@@ -69,7 +69,7 @@ function beyondEntry(facts: TileRowFacts, entry: ReferenceEntry): TileRowFacts |
 }
 
 /** the row facts a tile's card draws under its guide entry (if it has one) */
-export function tileCardFacts(o: {
+export function tileCardFacts(options: {
     source: TileRowSource | undefined;
     catalogue: Catalogue;
     itemId: string;
@@ -78,11 +78,11 @@ export function tileCardFacts(o: {
     entry: ReferenceEntry | undefined;
 }): TileRowFacts | undefined {
     const facts = tileRowFacts({
-        catalogue: { collectibles: o.source?.sets ?? o.catalogue.collectibles },
-        itemId: o.itemId,
-        state: o.state,
-        scope: o.scope,
-        ...(o.source ? { placeName: o.source.placeName } : {}),
+        catalogue: { collectibles: options.source?.sets ?? options.catalogue.collectibles },
+        itemId: options.itemId,
+        state: options.state,
+        scope: options.scope,
+        ...(options.source ? { placeName: options.source.placeName } : {}),
     });
-    return facts && o.entry ? beyondEntry(facts, o.entry) : facts;
+    return facts && options.entry ? beyondEntry(facts, options.entry) : facts;
 }

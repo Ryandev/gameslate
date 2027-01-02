@@ -80,15 +80,15 @@ const cardLines = (over: {
             />,
             scopeAt(over.level ?? 'all', { manifest, visited: over.visited ?? [] }),
         );
-    const r = render(view(over.load));
-    r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
+    const shown = render(view(over.load));
+    shown.click(shown.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
     const lines = () =>
-        [...r.container.querySelectorAll('.mm-mask-detail .facts > dt')].map(dt => [
+        [...shown.container.querySelectorAll('.mm-mask-detail .facts > dt')].map(dt => [
             dt.textContent,
             dt.nextElementSibling?.textContent,
         ]);
-    const foot = () => r.container.querySelector('.mm-mask-detail .bomber-meta')?.textContent;
-    return { lines, foot, later: (load: CollectibleLoad) => r.rerender(view(load)) };
+    const foot = () => shown.container.querySelector('.mm-mask-detail .bomber-meta')?.textContent;
+    return { lines, foot, later: (load: CollectibleLoad) => shown.rerender(view(load)) };
 };
 
 describe('ITEMS-106: rows loaded from a set’s local file', () => {

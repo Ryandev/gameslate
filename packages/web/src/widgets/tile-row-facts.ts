@@ -24,10 +24,13 @@ export interface TileRowFacts {
     reward: Reward | undefined;
 }
 
-export const hasFacts = (f: TileRowFacts): boolean =>
-    Boolean(f.where) || f.needsText !== null || f.needItems.length > 0 || Boolean(f.reward);
+export const hasFacts = (facts: TileRowFacts): boolean =>
+    Boolean(facts.where) ||
+    facts.needsText !== null ||
+    facts.needItems.length > 0 ||
+    Boolean(facts.reward);
 
-export function tileRowFacts(o: {
+export function tileRowFacts(options: {
     catalogue: { collectibles: readonly CollectibleSet[] };
     itemId: string;
     state: GameState;
@@ -35,20 +38,22 @@ export function tileRowFacts(o: {
     /** the name of the place heading the row's group; the row's own name when the list has none */
     placeName?: (entry: CollectibleEntry) => string;
 }): TileRowFacts | undefined {
-    const placeName = o.placeName ?? ((entry: CollectibleEntry) => entry.name);
-    for (const set of o.catalogue.collectibles) {
+    const placeName = options.placeName ?? ((entry: CollectibleEntry) => entry.name);
+    for (const set of options.catalogue.collectibles) {
         /* ITEMS-106: only a list of things (factLabels: thing) speaks to a card */
         if (set.factLabels !== 'thing') continue;
         /* ITEMS-107: the rows of the item, in list order; the first one the list shows now is it */
         const rows = checklistRows({
-            scope: o.scope,
+            scope: options.scope,
             setId: set.id,
             namesSafe: set.namesSafe,
-            entries: (set.entries ?? []).filter(e => (e.item ?? e.id) === o.itemId),
-            state: o.state,
+            entries: (set.entries ?? []).filter(
+                entry => (entry.item ?? entry.id) === options.itemId,
+            ),
+            state: options.state,
             placeName,
         });
-        const row = rows.find(r => r.view === 'shown');
+        const row = rows.find(candidate => candidate.view === 'shown');
         if (!row) continue;
         const { entry } = row;
         const facts: TileRowFacts = {
