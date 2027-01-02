@@ -25,7 +25,9 @@ import {
     downloadKnownZip,
     fetchPluginSource,
     githubHost,
+    hostsOfLink,
     sha256Of,
+    type Fetched,
 } from './fetch-plugin.js';
 import { checkedZip } from './install-checks.js';
 import type { InstallerOptions } from './install-options.js';
@@ -43,7 +45,13 @@ import {
 import { PLUGINS_SUBDIR, removeFolders, unpackToStaging } from './install-files.js';
 import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
-import { oursAsFetched, resolveAddress, type AddressPreview } from './address.js';
+import {
+    oursAsFetched,
+    resolveAddress,
+    type AddressPreview,
+    type ResolvedAddress,
+} from './address.js';
+import { shownOnAdd, shownOnUpdate } from './shown.js';
 import { UPDATES_WITH_MABEL } from './held-with-mabel.js';
 import { checkedEntry, pinnedEntry, type CheckFailureKind } from './update-check.js';
 import {
@@ -170,6 +178,7 @@ export class PluginInstaller {
                 ? {
                       version: pending.manifest.version,
                       sha256: pending.bundle.sha256,
+                      shown: shownOnUpdate(entry, pending),
                       wants: this.wantsNow(pending),
                       automatic,
                       waitingForGame: automatic && this.opts.isRunning(this.gamesOf(id, entry)),
@@ -240,8 +249,9 @@ export class PluginInstaller {
     }
 
     /** What `address` holds, for the player to confirm. Nothing is installed. */
-    async preview(address: string): Promise<PluginPreview> {
-        return (await this.previewAddress(address)).preview;
+    async preview(address: string): Promise<PluginPreview & { shown: string }> {
+        const { preview, shown } = await this.previewAddress(address);
+        return { ...preview, shown };
     }
 
     /** `preview`, with what Mabel will fetch and, when the plugin's id is already installed from
@@ -249,22 +259,41 @@ export class PluginInstaller {
      * request; one of ours is shown from the index and fetches nothing. */
     async previewAddress(address: string): Promise<AddressPreview> {
         const at = resolveAddress(address, this.index);
-        return this.serial(async () => {
-            const hostOk = at.host === 'github.com' ? githubHost : undefined;
-            const fetched = at.ours
-                ? oursAsFetched(at.ours)
-                : await fetchPluginSource(this.opts.fetch, at.url, hostOk);
-            const { id } = fetched.manifest;
-            const here = this.opts.loaded().find(p => p.manifest.id === id);
-            const replaces = here
-                ? { version: here.manifest.version, preset: this.info(id, here.dir) === null }
-                : null;
-            const knownAs = known.knownEntry(id, this.index)?.manifest.name;
-            return {
-                preview: previewOf(fetched, replaces, knownAs),
-                fetches: { url: at.url, host: at.host, replacesUrl: this.addressOf(id, at.url) },
-            };
-        });
+        return this.serial(async () => (await this.lookAt(at)).answer);
+    }
+
+    /* what is at the address now, and all a card says of it; Add draws it and Install compares it */
+    private async lookAt(
+        at: ResolvedAddress,
+    ): Promise<{ fetched: Fetched; answer: AddressPreview }> {
+        const fetched = at.ours
+            ? oursAsFetched(at.ours)
+            : await fetchPluginSource(this.opts.fetch, at.url, hostsOfLink(at.url));
+        const { id } = fetched.manifest;
+        const here = this.opts.loaded().find(p => p.manifest.id === id);
+        const replaces = here
+            ? { version: here.manifest.version, preset: this.info(id, here.dir) === null }
+            : null;
+        const knownAs = known.knownEntry(id, this.index)?.manifest.name;
+        const drawn = {
+            preview: previewOf(fetched, replaces, knownAs),
+            fetches: {
+                url: at.url,
+                host: at.host,
+                replacesUrl: this.addressOf(id, at.url),
+                replacesNoAddress: this.noAddressOf(id, replaces),
+            },
+        };
+        return { fetched, answer: { ...drawn, shown: shownOnAdd(fetched, drawn) } };
+    }
+
+    /* why the copy in use has no address to name, or null when it has one or there is none */
+    private noAddressOf(
+        id: string,
+        replaces: PluginPreview['replaces'],
+    ): AddressPreview['fetches']['replacesNoAddress'] {
+        if (replaces === null || this.find(id)) return null;
+        return replaces.preset ? 'built-in' : 'unknown';
     }
 
     /* the address an installed plugin is checked at, when it isn't `newUrl`: an index install's is
@@ -277,22 +306,21 @@ export class PluginInstaller {
         return old === newUrl ? null : old;
     }
 
-    /** Installs what `address` holds, provided its zip is still the one the player confirmed. One
-     * of ours installs the index's plugin at the index's pin, never what a link serves. */
-    async install(address: string, sha256: string): Promise<void> {
+    /** Installs what `address` holds, provided all of it is still what the card showed (`shown`,
+     * PLUGINS-112; a page that sends none is refused). One of ours installs the index's plugin at
+     * the index's pin, never what a link serves. */
+    async install(address: string, shown: string | undefined): Promise<void> {
         const at = resolveAddress(address, this.index);
-        if (at.ours) return this.installKnown(at.ours.id, sha256);
         return this.serial(async () => {
-            const hostOk = at.host === 'github.com' ? githubHost : undefined;
-            const fetched = await fetchPluginSource(this.opts.fetch, at.url, hostOk);
-            const confirmed = fetched.kind === 'manifest' ? fetched.bundle.sha256 : fetched.sha256;
+            const { fetched, answer } = await this.lookAt(at);
             guard(
-                confirmed === sha256,
+                answer.shown === shown,
                 'the plugin changed since you looked at it: look it up again',
             );
+            if (at.ours) return this.installPin(at.ours.id, at.ours.sha256);
             const zip =
                 fetched.kind === 'manifest'
-                    ? await downloadBundle(this.opts.fetch, fetched.bundle, hostOk)
+                    ? await downloadBundle(this.opts.fetch, fetched.bundle, hostsOfLink(at.url))
                     : fetched.zip;
             const previous = this.find(fetched.manifest.id);
             await this.activate(
@@ -308,25 +336,24 @@ export class PluginInstaller {
      * zip at the index's URL and nothing else is fetched, and only when its sha256 is the one the
      * player was shown (SETTINGS-89 to 93, 95). */
     installKnown(id: string, sha256: string, fileKeys?: readonly string[]): Promise<void> {
-        return this.serial(async () => {
-            const kept = this.kept(id);
-            const held = this.find(id) ?? (kept && { kind: 'index', version: kept.version });
-            const pin = known.knownToInstall(this.index, { id, sha256 }, held, this.opts.loaded());
-            /* an update's yes covers the lines its card listed; a first install's preview lists
-             * them all (FILES-48) */
-            const lines = held ? this.linesShown(pin.manifest, fileKeys) : undefined;
-            guard(
-                !held || lines,
-                () => `${id}'s update changed since you looked at it: look again`,
-            );
-            const zip = await downloadKnownZip(this.opts.fetch, pin);
-            await this.activate(
-                zip,
-                pin.manifest,
-                { url: pin.url, kind: 'index', autoUpdate: false },
-                { how: held ? 'confirmed' : 'added', lines: lines ?? undefined },
-            );
-        });
+        return this.serial(() => this.installPin(id, sha256, fileKeys));
+    }
+
+    private async installPin(id: string, sha256: string, fileKeys?: readonly string[]) {
+        const kept = this.kept(id);
+        const held = this.find(id) ?? (kept && { kind: 'index', version: kept.version });
+        const pin = known.knownToInstall(this.index, { id, sha256 }, held, this.opts.loaded());
+        /* an update's yes covers the lines its card listed; a first install's preview lists
+         * them all (FILES-48) */
+        const lines = held ? this.linesShown(pin.manifest, fileKeys) : undefined;
+        guard(!held || lines, () => `${id}'s update changed since you looked at it: look again`);
+        const zip = await downloadKnownZip(this.opts.fetch, pin);
+        await this.activate(
+            zip,
+            pin.manifest,
+            { url: pin.url, kind: 'index', autoUpdate: false },
+            { how: held ? 'confirmed' : 'added', lines: lines ?? undefined },
+        );
     }
 
     /** Why the installer's choice can't be read, or null (PLUGINS-61): shown at Settings → Plugins. */
@@ -362,14 +389,15 @@ export class PluginInstaller {
         });
     }
 
-    /** Installs the pending update the player saw (its zip's sha256) and records as allowed the
+    /** Installs the pending update the player saw (`shown`, PLUGINS-112) and records as allowed the
      * file lines the card listed (`fileKeys`), no other: refused if another version has been found
      * since, whose permissions they haven't seen, or if the update now asks for a line not among
      * them (FILES-48). */
-    update(id: string, sha256: string, fileKeys?: readonly string[]): Promise<void> {
+    update(id: string, shown: string | undefined, fileKeys?: readonly string[]): Promise<void> {
         return this.serial(async () => {
+            const entry = this.entry(id);
             guard(
-                this.entry(id).pending?.bundle.sha256 === sha256,
+                entry.pending !== null && shownOnUpdate(entry, entry.pending) === shown,
                 `${id}'s update changed since you looked at it: look again`,
             );
             await this.applyPending(id, 'confirmed', fileKeys);
@@ -682,12 +710,13 @@ export class PluginInstaller {
             });
             throw new Error(`${id}'s update changed since you looked at it: look again`);
         }
-        /* an index plugin's zip stays on GitHub's hosts, at the address the core made (PLUGINS-97) */
+        /* an index plugin's zip stays on GitHub's hosts, at the address the core made (PLUGINS-97), and
+         * one added by its github.com link stays there too (PLUGINS-104) */
         const onIndex = entry.kind === 'index';
         const zip = await downloadBundle(
             this.opts.fetch,
             pending.bundle,
-            onIndex ? githubHost : undefined,
+            onIndex ? githubHost : hostsOfLink(entry.url),
         );
         const source = onIndex ? { ...entry, url: pending.bundle.url } : entry;
         if (!stillAllowed()) return;

@@ -6,6 +6,7 @@ import { readSignal } from './readTimeout.js';
 import {
     PluginPreviewSchema,
     PluginsResponseSchema,
+    Sha256Schema,
     type FileGrant,
     type PluginPreview,
     type PluginsResponse,
@@ -18,7 +19,25 @@ import {
  * the daemon. Opening the cog also asks the daemon to check plugins added by URL for updates.
  */
 
-const PreviewResponseSchema = z.object({ preview: PluginPreviewSchema });
+/* an address as the PC writes it: one unbroken run of plain characters, so none can turn the text
+ * round, break the line or hide a part */
+const PlainAddressSchema = z.string().regex(/^https:\/\/[!-~]+$/, 'not a plain https address');
+
+const PreviewResponseSchema = z.object({
+    preview: PluginPreviewSchema.extend({ url: PlainAddressSchema }),
+    fetches: z.object({
+        replacesUrl: PlainAddressSchema.nullable(),
+        replacesNoAddress: z.enum(['built-in', 'unknown']).nullable(),
+    }),
+    shown: Sha256Schema,
+});
+
+/** Where the copy a plugin takes the place of came from: another address, or none that Mabel has. */
+export type ReplacedFrom = { url: string } | 'built-in' | 'unknown';
+
+/** What an address holds, where the copy it replaces came from when that changes (PLUGINS-104), and
+ * the hash of it all that Install sends back (PLUGINS-112). */
+export type PreviewToAdd = PluginPreview & { cameFrom: ReplacedFrom | null; shown: string };
 
 /** Said after a change this page made, so every reader of the PC's plugins here reads again now
  * (a Not now on the pop-up is a button on the Map a moment later), not at its next poll. */
@@ -48,15 +67,15 @@ export interface PluginsApi {
      * `feature:<plugin>:<feature>`): it says "Saving…" and waits (SETTINGS-645) */
     isSaving: (key: string) => boolean;
     /** what a URL holds, for the player to confirm; throws the daemon's reason */
-    preview: (url: string) => Promise<PluginPreview>;
+    preview: (url: string) => Promise<PreviewToAdd>;
     /** throws the daemon's reason */
-    install: (url: string, sha256: string) => Promise<void>;
+    install: (url: string, shown: string) => Promise<void>;
     /** installs a known plugin of the core's index, or its newer pin (its zip's sha256); for a pin,
      * `fileKeys` are the keys of the file lines its card listed: the yes covers those (FILES-48) */
     installKnown: (pluginId: string, sha256: string, fileKeys?: string[]) => Promise<void>;
-    /** installs the pending update the player saw (its zip's sha256), allowing the file lines its
+    /** installs the pending update the player saw (its `shown`), allowing the file lines its
      * card listed (`fileKeys`) and no other (FILES-48) */
-    update: (pluginId: string, sha256: string, fileKeys?: string[]) => Promise<void>;
+    update: (pluginId: string, shown: string, fileKeys?: string[]) => Promise<void>;
     remove: (pluginId: string) => Promise<void>;
     setHidden: (pluginId: string, hidden: boolean) => Promise<void>;
     setAutoUpdate: (pluginId: string, on: boolean) => Promise<void>;
@@ -270,13 +289,18 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
         listPlugins: readPlugins,
         cancelJob: () => post('/api/jobs/cancel', {}),
         ...switches(post),
-        preview: async url =>
-            PreviewResponseSchema.parse(await request('/api/plugins/preview', { url })).preview,
-        install: (url, sha256) => send('/api/plugins/install', { url, sha256 }),
+        preview: async url => {
+            const answer = await request('/api/plugins/preview', { url });
+            const { preview, fetches, shown } = PreviewResponseSchema.parse(answer);
+            const { replacesUrl, replacesNoAddress } = fetches;
+            const cameFrom = replacesUrl === null ? replacesNoAddress : { url: replacesUrl };
+            return { ...preview, cameFrom, shown };
+        },
+        install: (url, shown) => send('/api/plugins/install', { url, shown }),
         installKnown: (pluginId, sha256, fileKeys) =>
             send('/api/plugins/install-known', { pluginId, sha256, fileKeys }),
-        update: (pluginId, sha256, fileKeys) =>
-            post('/api/plugins/update', { pluginId, sha256, fileKeys }),
+        update: (pluginId, shown, fileKeys) =>
+            post('/api/plugins/update', { pluginId, shown, fileKeys }),
         remove: pluginId => post('/api/plugins/remove', { pluginId }),
         setHidden: (pluginId, hidden) => post('/api/plugins/hide', { pluginId, hidden }),
         acceptFiles: (pluginId, grants, gameId) =>

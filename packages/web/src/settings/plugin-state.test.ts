@@ -34,6 +34,7 @@ const update = (over = {}) => ({
     sha256: sha,
     wants: [],
     automatic: false,
+    shown: 'c'.repeat(64),
     waitingForGame: false,
     ...over,
 });

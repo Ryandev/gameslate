@@ -112,7 +112,7 @@ async function foundUpdate(from: GameBuild[], to: GameBuild[], onWindows: boolea
     const routes = new Map<string, FakeRoute>();
     publish(routes, '1.0.0', from);
     const installer = installerOver(routes);
-    await installer.install(LATEST, (await installer.preview(LATEST)).sha256);
+    await installer.install(LATEST, (await installer.preview(LATEST)).shown);
     publish(routes, '1.1.0', to);
     return { installer, routes };
 }
