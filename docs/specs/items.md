@@ -443,4 +443,5 @@
   name or picture stays in the middle of the slot. A screen reader reads the slot as "<name>, in
   use". A slot of another item, and a state with nothing equipped or the field left out, draw no
   rim. _(the maintainer, 2027-01-02: "a rim around the thing in use, no EQ tag"; found in Paper
-  Mario: The Thousand-Year Door, where no partner was marked, 2027-01-01)_
+  Mario: The Thousand-Year Door, where no partner was marked, 2027-01-01; the maintainer, 2027-01-02, shown the rim
+  in the games' own colours: "yes, use the rim in every game")_

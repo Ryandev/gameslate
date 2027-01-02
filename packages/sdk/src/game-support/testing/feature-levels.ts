@@ -17,7 +17,7 @@ export const FEATURE_LEVELS: Readonly<Record<string, number>> = {
     'state.objectives=*': 3,
     'strip.icon=*': 2,
     'strip.tone=*': 2,
-    'theme.colors.*': 22,
+    'theme.colors.*': 23,
     'theme.frame=*': 3,
     'theme.headingFont=*': 1,
     'theme.tabIcons.*': 5,
