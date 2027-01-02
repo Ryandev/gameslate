@@ -301,5 +301,24 @@ and the step stay the maintainer's.
   out to a place with no built map it says by name and doesn't refuse: a build of one disc of several has them, and a tap there opens
   its card. The app never refuses a player's maps for either. _(2027-01-01, mabelguide-ps1#20: 458 ways out of two games
   named their place in a link, and a tap opened nothing)_
+- **SUPPORT-62** `support --maps <folder>` refuses a `no` on `map.routes` where the app draws its line: the game shows its player
+  on a map (`map.playerPosition` is `yes` or `partial`, or its count has at least one) and a built map holds a pin. The app draws a
+  straight line from the player to any pin of their place in every game, and a straight line alone is a half (`map.routes`), so
+  the message gives `partial` and says why. Without built maps it can't know a pin is there, so it says that in what it could not
+  check. _(2027-01-02, #1557: six Super Nintendo and two PlayStation records said `partial`, four others `no` with a note
+  describing that same line)_
+- **SUPPORT-63** `node tools/support-compare.mjs [--dir <folder>]... [--offline]` reads every pinned plugin's `support.json` files
+  (`dist/plugins/<id>` when built here, else the pinned release through `gh`; a release whose file list GitHub cut short stops the run)
+  and each folder given (a branch in progress, of the plugin its folder is named for), and lists each feature where the same note, or
+  nearly the same, stands beside different marks: the feature, the note, and the games under each mark. Two notes are nearly the same
+  when the words of three letters or more that they share are at least 60% of all the words in either; notes joined by a chain of such
+  pairs are one note, so the read order changes nothing, and the output is sorted. A game is its plugin's id and its game id, never its
+  title: two games of one title in two plugins are two, one game read twice counts once, and where a branch and a release both hold it
+  the branch's record is read and the release's is said to be dropped. It says "nothing to compare" when no note stands beside another
+  game's, names each pin it could not read (not built here with `--offline`) and each README that keeps its marks in a table by its game's
+  folder (a table keeps marks and no notes), and ends with a line saying how many sources were not read. An argument it does not know, or
+  a `--dir` with no folder, prints the usage and exits 2. Exit 1 while it lists a finding; 2 when nothing could be compared (every pin
+  unbuilt with `--offline`, nothing to compare, a release it could not read); 0 only when something was compared and nothing differs.
+  _(2027-01-02, #1557)_
 - _SUPPORT-53 (not built: #1372) A plugin's release runs `support --maps` on the games it releases, and a mark higher than
   the code finds stops it._

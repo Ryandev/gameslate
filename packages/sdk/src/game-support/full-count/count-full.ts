@@ -14,7 +14,7 @@ import type { FullFeatureDef } from '../full-list/feature-def.js';
 import { COUNTED_WITH_MAPS } from './counted-ids.js';
 import { countLists } from './count-lists.js';
 import { countManual } from './count-manual.js';
-import { countPins, findEnemyPin } from './count-pins.js';
+import { countPins, findEnemyPin, hasAnyPin } from './count-pins.js';
 import type { BuiltGame, FoundCount, FoundCounts, FullCountInput } from './count-input.js';
 
 /**
@@ -168,6 +168,30 @@ export function fightsByChanceProblems(
         .map(
             ([id]) => `${id} is "na" for "${says}", but the built maps mark an enemy: ${pin.label}`,
         );
+}
+
+/** A `no` on `map.routes` in a game that shows its player on a map: the case a pin would make wrong. */
+export function isNoBesidePlayer({ features }: Pick<SupportFile, 'features'>): boolean {
+    const position = features['map.playerPosition'];
+    const isShown =
+        position !== undefined &&
+        (position.state === 'yes' ||
+            position.state === 'partial' ||
+            (position.count?.have ?? 0) > 0);
+    return isShown && features['map.routes']?.state === 'no';
+}
+
+/** `map.routes` marked `no` where the app draws its line (SUPPORT-62): the game shows its player on a map
+ * and a built map has a pin, and the app draws a straight line from the one to any of the other, which
+ * the list counts as a half. Without built maps a pin can't be known, so nothing is said. */
+export function straightLineProblems(
+    file: Pick<SupportFile, 'features'>,
+    built: BuiltGame | undefined,
+): string[] {
+    if (!isNoBesidePlayer(file) || built === undefined || !hasAnyPin(built)) return [];
+    return [
+        'map.routes is "no", but the app draws a straight line from the player to any pin of their place, and a straight line alone is a half: "partial" at least',
+    ];
 }
 
 /** The marks nothing was compared with, by id: those the built maps would settle, and those no code
