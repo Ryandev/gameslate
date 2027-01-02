@@ -55,6 +55,16 @@ are `tools/demo-open-daemon.mjs`'s, the spoiler seed is `tools/demo-spoilers.mjs
   under its own home, whatever the player's environment holds; only what the tool itself names is added. The
   environment is never printed. `tools/demo-open-daemon.mjs` takes it from the same function, so the demo's
   daemons are as apart from the player's.
+- **PACKSHOW-18** The copy of the maps the daemon of its own reads has a build record beside it
+  (`.last-build.json`) that names the plugin given as the one that built them, in the form the daemon keeps
+  (`tools/demo-build-record.mjs`'s): so a sheet's picture carries no "has an update" or "Rebuild" strip and no
+  "built with an older version" note. A plugin that builds no maps gets no record. A record the copy already
+  held, a link included, is replaced and never written through.
+- **PACKSHOW-19** The folder given with `--maps` is never changed: what the command holds is a copy made with
+  its links followed, and the record is written into the copy alone. A test with a fake folder holds that no
+  file of it differs afterwards, and that a record that is a link out of it leaves what it pointed at as it was.
+- _PACKSHOW-20 (not built: as PACKSHOW-12) On a run by hand, no sheet picture carries the update strip or the
+  older-version note._
 
 ## The sheets
 

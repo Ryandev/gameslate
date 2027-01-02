@@ -75,6 +75,22 @@ export interface Sheet {
     cells: { row: number; column: number; label: string; tab: string; x: number; y: number }[];
 }
 export type SheetPicture = { kind: 'picture'; url: string } | { kind: 'note'; text: string };
+export interface MapsManifest {
+    id: string;
+    name: string;
+    version: string;
+    assets?: { sha256: string };
+    wasm?: { file: string; sha256: string }[];
+}
+export interface BuildRecord {
+    schemaVersion: 1;
+    builtAt: string;
+    builtWith: { pluginId: string; name: string; version: string; sha256: string };
+}
+export function buildRecordFor(
+    manifest: MapsManifest,
+    builtAt: string,
+): { kind: 'record'; record: BuildRecord } | { kind: 'none' };
 export function sheetPlan(input: {
     gameId: string;
     level: string;

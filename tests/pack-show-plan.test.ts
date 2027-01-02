@@ -1,9 +1,14 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { SPOILER_LEVELS } from '@mabelguide/sdk';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { openDaemonEnv } from '../tools/demo-open-daemon.mjs';
+import { stageMaps } from '../tools/pack-show-maps.mjs';
 import {
     absoluteOptions,
+    buildRecordFor,
     dataFolderProblem,
     folderProblems,
     notEmptyProblem,
@@ -15,6 +20,33 @@ import {
     sheetPlan,
     slugOf,
 } from '../tools/pack-show-plan.mjs';
+
+const madeFolders: string[] = [];
+afterEach(() => {
+    for (const dir of madeFolders.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+/* a made-up maps folder in a temporary place, and where to stage its copy */
+function fakeFolders() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-maps-test-'));
+    madeFolders.push(root);
+    const maps = path.join(root, 'maps');
+    fs.mkdirSync(path.join(maps, 'maps'), { recursive: true });
+    fs.writeFileSync(path.join(maps, 'maps', 'a.svg'), '<svg/>');
+    fs.writeFileSync(path.join(maps, 'manifest.json'), '{}');
+    return { root, maps, staged: path.join(root, 'staged') };
+}
+
+/* every file of a folder by its path below it, with its text */
+function snapshotOf(dir: string): Record<string, string> {
+    const found: Record<string, string> = {};
+    for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const file = path.join(entry.parentPath, entry.name);
+        found[path.relative(dir, file)] = fs.readFileSync(file, 'utf8');
+    }
+    return found;
+}
 
 const WHOLE = [
     '--plugin',
@@ -593,5 +625,102 @@ describe('pack-show: the sheets', () => {
         const [phone] = screens(['map'], ['A', 'B']);
         if (phone === undefined) throw new Error('no sheet');
         expect(() => sheetHtml(phone, [pictureOf('x')])).toThrow(/2 cells.*1 pictures/);
+    });
+});
+
+const MAPS_MANIFEST = {
+    id: 'resident-evil',
+    name: 'Resident Evil',
+    version: '1.4.2',
+    games: [{ id: 'resident-evil-3' }],
+    assets: { sha256: 'a'.repeat(64) },
+    wasm: [
+        { file: 'z.wasm', sha256: 'c'.repeat(64) },
+        { file: 'b.wasm', sha256: 'b'.repeat(64) },
+    ],
+};
+const BUILT_AT = '2027-01-02T10:00:00.000Z';
+const RECORD_NAME = '.last-build.json';
+
+describe('pack-show: the build record of the maps', () => {
+    const stage = (maps: string, staged: string) =>
+        stageMaps({
+            maps,
+            assetsDir: staged,
+            gameId: 'resident-evil-3',
+            manifest: MAPS_MANIFEST,
+            builtAt: BUILT_AT,
+        });
+
+    it('PACKSHOW-18: the record names the given plugin and its asset code, in the daemon’s form', () => {
+        const modules = [`b.wasm:${'b'.repeat(64)}`, `z.wasm:${'c'.repeat(64)}`];
+        const codeHash = createHash('sha256')
+            .update(JSON.stringify(['a'.repeat(64), modules]))
+            .digest('hex');
+        expect(buildRecordFor(MAPS_MANIFEST, BUILT_AT)).toEqual({
+            kind: 'record',
+            record: {
+                schemaVersion: 1,
+                builtAt: BUILT_AT,
+                builtWith: {
+                    pluginId: 'resident-evil',
+                    name: 'Resident Evil',
+                    version: '1.4.2',
+                    sha256: codeHash,
+                },
+            },
+        });
+    });
+
+    it('PACKSHOW-18: a plugin with no asset code gets no record', () => {
+        const { assets: _assets, ...plain } = MAPS_MANIFEST;
+        expect(buildRecordFor(plain, BUILT_AT)).toEqual({ kind: 'none' });
+    });
+
+    it('PACKSHOW-18: the staged copy holds the maps and a record naming the plugin', () => {
+        const { maps, staged } = fakeFolders();
+        stage(maps, staged);
+        const copy = path.join(staged, 'resident-evil-3');
+        const record = JSON.parse(fs.readFileSync(path.join(copy, RECORD_NAME), 'utf8'));
+        expect(record.builtWith.pluginId).toBe('resident-evil');
+        expect(fs.readFileSync(path.join(copy, 'maps', 'a.svg'), 'utf8')).toBe('<svg/>');
+    });
+
+    it('PACKSHOW-18: a record the copy held is replaced', () => {
+        const { maps, staged } = fakeFolders();
+        fs.writeFileSync(path.join(maps, RECORD_NAME), '{"old":true}');
+        stage(maps, staged);
+        const record = JSON.parse(
+            fs.readFileSync(path.join(staged, 'resident-evil-3', RECORD_NAME), 'utf8'),
+        );
+        expect(record.old).toBeUndefined();
+        expect(record.schemaVersion).toBe(1);
+    });
+
+    it('PACKSHOW-19: the folder given is byte for byte as it was', () => {
+        const { maps, staged } = fakeFolders();
+        const before = snapshotOf(maps);
+        stage(maps, staged);
+        expect(snapshotOf(maps)).toEqual(before);
+    });
+
+    it('PACKSHOW-19: a record that is a link out of the folder leaves what it pointed at as it was', () => {
+        const { root, maps, staged } = fakeFolders();
+        const outside = path.join(root, 'outside.json');
+        fs.writeFileSync(outside, '{"keep":1}');
+        fs.symlinkSync(outside, path.join(maps, RECORD_NAME));
+        stage(maps, staged);
+        expect(fs.readFileSync(outside, 'utf8')).toBe('{"keep":1}');
+        const written = path.join(staged, 'resident-evil-3', RECORD_NAME);
+        expect(fs.lstatSync(written).isSymbolicLink()).toBe(false);
+    });
+
+    it('PACKSHOW-19: a folder given as a link is copied as files, and left without a record', () => {
+        const { root, maps, staged } = fakeFolders();
+        const link = path.join(root, 'maps-link');
+        fs.symlinkSync(maps, link);
+        stage(link, staged);
+        expect(fs.lstatSync(path.join(staged, 'resident-evil-3')).isSymbolicLink()).toBe(false);
+        expect(fs.existsSync(path.join(maps, RECORD_NAME))).toBe(false);
     });
 });

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { assetCodeHash } from './demo-build-record.mjs';
 
 /*
  * The parts of `tools/pack-show.mjs` that can be wrong without a browser (docs/specs/pack-show.md):
@@ -325,6 +326,28 @@ function sheetOf({ gameId, level, tabs, labels }, [screen, size]) {
         columns,
         rows,
         cells,
+    };
+}
+
+/**
+ * The build record the daemon keeps beside built maps, naming `manifest`'s plugin as the one that built
+ * them, or `{ kind: 'none' }` for a plugin with no asset code, which builds no maps and so has nothing for the
+ * app to compare (PACKSHOW-18). Without it the app says the maps are older than the plugin on every picture.
+ */
+export function buildRecordFor(manifest, builtAt) {
+    if (manifest.assets === undefined) return { kind: 'none' };
+    return {
+        kind: 'record',
+        record: {
+            schemaVersion: 1,
+            builtAt,
+            builtWith: {
+                pluginId: manifest.id,
+                name: manifest.name,
+                version: manifest.version,
+                sha256: assetCodeHash(manifest),
+            },
+        },
     };
 }
 

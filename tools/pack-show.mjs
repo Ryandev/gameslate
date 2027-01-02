@@ -7,6 +7,7 @@ import { chromium, webkit } from 'playwright';
 import { portPicker } from './demo-daemon.mjs';
 import { startOpenDaemon } from './demo-open-daemon.mjs';
 import { launchWebkit } from './demo-webkit.mjs';
+import { stageMaps } from './pack-show-maps.mjs';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import {
     absoluteOptions,
@@ -136,10 +137,11 @@ const launchEngine = engine => (engine === 'chromium' ? chromium.launch() : laun
 async function show({ options, gameId, states, home }) {
     const port = await portPicker()();
     const assets = path.join(home, 'local-assets');
-    fs.cpSync(options.maps, path.join(assets, gameId), { recursive: true });
     const manifest = JSON.parse(
         fs.readFileSync(path.join(options.plugin, 'manifest.json'), 'utf8'),
     );
+    /* a copy with the build record of this plugin beside it: the player's folder is never written (PACKSHOW-18, 19) */
+    stageMaps({ maps: options.maps, assetsDir: assets, gameId, manifest });
     const demo = await startOpenDaemon({
         root: ROOT,
         plugin: manifest.id,
