@@ -118,7 +118,8 @@ export function didNotInstall({ installed, version }) {
 
 const isOfPlugins = problem => problem.startsWith('plugins: ');
 
-/** Opens it in a tab of its own. `shows` waits until it is as expected, its plugins' line as the PC
+/** Opens it in a tab of its own: of the browser, a new device's, or of a profile, beside its others.
+ * `shows` waits until it is as expected, its plugins' line as the PC
  * lists them, and returns what it showed. That line may not be there yet; a wrong one fails at once. */
 export async function openUpdatesPage(browser) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

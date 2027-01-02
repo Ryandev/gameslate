@@ -221,7 +221,7 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   all as they were, after another restart too. The uninstall leaves no process, no entry in Windows' Apps
   list and no app. A part that isn't there before the update fails the run: nothing was compared. Where
   the release it starts from is still the newest, the run installs nothing and warns that the update was
-  not seen. It publishes nothing and holds no key.
+  not seen, and its job is named so. It publishes nothing and holds no key.
 
   Not seen by it: Setup's own pages (the install is silent), whether the browser window Mabel opens by
   itself shows (its log says it opens one, and the claim may be that page's), a press on the Updates
@@ -241,6 +241,10 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   nothing is lost. Started again it looks, is told of 999.0.3 once more, and doesn't fetch it. The
   signing keys are in the script's memory only. The https certificate's key is in a temporary folder
   on that machine until the end of the run. Nothing built is uploaded.
+
+  The list of paths that starts it holds every tool file it loads, Mabel's updater, its installer and the
+  Windows folder. The rest of Mabel, which it builds too, doesn't start it: by hand before a release
+  (`docs/signing.md`).
 
   Not seen by it: the release workflow's own signing, and what WINDOWS-29 doesn't see.
 
@@ -293,8 +297,11 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 - **WINDOWS-36** An install that Windows refuses, in the same run: a program sits in Mabel's `app` folder,
   so the launcher can't move it and starts the version before. Settings → Updates says "Mabel 999.1.3
   didn't install. You still have 999.1.2.", to close any window open in Mabel's folder, and Try again, and
-  says so still four minutes on, after the next checks (UPDATES-43). The program gone, Try again installs
-  it.
+  says so still four minutes on, after the next check, which GitHub must have been asked for
+  (UPDATES-43). The program gone, Try again installs it.
+
+  Not seen by it: a refusal by anything else (a security program, a full disk), and the sentence after a
+  second check, which comes a day later.
 
 - **WINDOWS-32** What Setup does about updates, with the same kind of build. A plain first install
   has "Keep Mabel up to date" ticked and leaves no `updates-start-off`; started with nothing

@@ -106,6 +106,13 @@ export const requestsIn = log =>
         .map(line => JSON.parse(line))
         .filter(({ from }) => from === 'here' || from === 'GitHub');
 
+/** How many of `requests` asked Mabel's own releases, served here, for a file ending so. */
+export const askedHere = (requests, ending) =>
+    requests.filter(({ from, pathname }) => from === 'here' && pathname.endsWith(ending)).length;
+
+/** How often a Mabel looked for a newer version of itself: every look reads this one file. */
+export const looksIn = requests => askedHere(requests, '/update-manifest.json');
+
 /** Answers one request. It is noted before it is answered: read any later, "no request" would also be
  * true of one still waiting for the real GitHub. */
 export const answerWith =

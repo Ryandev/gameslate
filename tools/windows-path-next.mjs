@@ -25,6 +25,7 @@ import {
     firstCheck,
     namedNewest,
 } from './windows-path-follow.mjs';
+import { askedHere, looksIn } from './windows-path-github.mjs';
 import * as mabel from './windows-path-mabel.mjs';
 import { githubHere } from './windows-path-network.mjs';
 import { wordsOfPlugins } from './windows-path-page.mjs';
@@ -164,14 +165,7 @@ async function theYes(places) {
 }
 
 const settle = ms => new Promise(resolve => setTimeout(resolve, ms));
-const ownRequests = github =>
-    github
-        .requests()
-        .filter(({ from }) => from === 'here')
-        .map(({ pathname }) => pathname);
-const asksFor = (pathnames, ending) =>
-    pathnames.filter(pathname => pathname.endsWith(ending)).length;
-const zipsAsked = (github, version) => asksFor(ownRequests(github), `Mabel-${version}-windows.zip`);
+const zipsAsked = (github, version) => askedHere(github.requests(), `Mabel-${version}-windows.zip`);
 const pluginRequests = github => github.requests().filter(({ from }) => from === 'GitHub').length;
 
 const notesOf = version => ({ version, items: [throwaway.TEST_NOTES] });
@@ -238,14 +232,14 @@ async function brokenIsPutBack(places, github, used) {
         if (!log.includes(line)) throw new Error(`Mabel's log doesn't say "${line}"`);
     const tries = zipsAsked(github, BROKEN);
     if (tries !== 1) throw new Error(`${BROKEN} was fetched ${tries} times before it was put back`);
-    const askedBefore = ownRequests(github).length;
+    const lookedBefore = looksIn(github.requests());
     await steps.restart(places);
     await settle(LONG_ENOUGH_MS);
     const again = await steps.lookAround(places, used.phone);
     if (again.installed !== TODAY) throw new Error(`runs as ${again.installed}`);
     steps.nothingLost(used.before, again, 'after the version that did not start');
     /* it looked, was told of the broken one again, and left it: else this says nothing */
-    const looked = asksFor(ownRequests(github).slice(askedBefore), '/update-manifest.json');
+    const looked = looksIn(github.requests()) - lookedBefore;
     if (looked === 0) throw new Error(`started again, it never looked for a newer version`);
     if (zipsAsked(github, BROKEN) !== tries)
         throw new Error(`${BROKEN} was fetched again after it was put back`);

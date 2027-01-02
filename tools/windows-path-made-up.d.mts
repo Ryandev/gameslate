@@ -27,7 +27,7 @@ export const MADE_UP: {
     folder: string;
     disc: string;
 };
-export function madeUpParts(): Promise<MadeUpParts>;
+export function madeUpParts(root?: string): Promise<MadeUpParts>;
 export function makeDisc(parts: MadeUpParts): MadeUpDisc;
 export function makePlugin(parts: MadeUpParts, disc: MadeUpDisc, version: string): MadeUpPlugin;
 export function publishPlugin(folder: string, plugin: MadeUpPlugin): void;
@@ -35,4 +35,5 @@ export function placeDisc(home: string, disc: MadeUpDisc): void;
 export function startEmulator(
     parts: MadeUpParts,
     disc: MadeUpDisc,
+    root?: string,
 ): { ready: Promise<void>; pid: number; close: () => Promise<void> };

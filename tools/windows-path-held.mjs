@@ -17,7 +17,7 @@ import {
     pluginsNow,
     startedADayOn,
 } from './windows-path-days.mjs';
-import { MADE_UP_FOLDER, MADE_UP_REPO } from './windows-path-github.mjs';
+import { looksIn, MADE_UP_FOLDER, MADE_UP_REPO } from './windows-path-github.mjs';
 import * as mabel from './windows-path-mabel.mjs';
 import * as madeUp from './windows-path-made-up.mjs';
 import { githubHere } from './windows-path-network.mjs';
@@ -109,7 +109,8 @@ async function gameIsRead(places, used, game) {
 async function heldWhileRead(places, github, used, game) {
     const emulator = await gameIsRead(places, used, game);
     github.release(HELD);
-    const page = await openUpdatesPage(used.open.browser);
+    /* a tab beside the page that answered: a new device would be asked how much to show, over Settings */
+    const page = await openUpdatesPage(used.open.profile);
     try {
         await page.press('Check now');
         const waits = waitsForGame({ installed: FIRST, version: HELD });
@@ -121,6 +122,9 @@ async function heldWhileRead(places, github, used, game) {
         if (still.installed !== FIRST || still.staged?.version !== HELD)
             throw new Error(`a game is read, yet: ${JSON.stringify(still)}`);
         if ((await gameRead()) !== MADE_UP.game) throw new Error('the game was no longer read');
+        for (const tab of used.open.profile.pages())
+            if ((await tab.getByRole('dialog').count()) > 0)
+                throw new Error('a tab asks something again that was answered');
         say(`${LONG_ENOUGH_MS / 1000} s on, ${HELD} still waits and the game is still read`);
         await emulator.close();
         await steps.updatesByItself(FIRST, HELD);
@@ -176,9 +180,15 @@ async function refusedThenTriedAgain(places, github, used) {
         const first = await page.shows('the install refused', failed);
         say(`Settings → Updates, the install refused: ${first}`);
         await page.shot(used.picture('updates-refused'));
+        const lookedBefore = looksIn(github.requests());
         await settle(LONG_ENOUGH_MS);
-        const later = await page.shows('the install refused, after the next checks', failed);
-        say(`Settings → Updates, ${LONG_ENOUGH_MS / 1000} s on: ${later}`);
+        const looked = looksIn(github.requests()) - lookedBefore;
+        if (looked === 0)
+            throw new Error('no check came while the refusal stood: nothing was seen');
+        const later = await page.shows('the install refused, after the next check', failed);
+        say(
+            `Settings → Updates, ${LONG_ENOUGH_MS / 1000} s on, Mabel having looked ${looked} time(s): ${later}`,
+        );
         await holder.letGo();
         await page.press('Try again');
         await mabel.waitFor(

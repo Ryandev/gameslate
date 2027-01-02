@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { zipEntries } from '../packages/sdk/build/zip.mjs';
+import { REMOVE_AFTER_EXIT } from './remove-after-exit.mjs';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 /* four letters no PlayStation disc's number opens with */
@@ -25,19 +26,24 @@ export const MADE_UP = {
     disc: 'made-up.bin',
 };
 
-/** The packages' own fakes, which are TypeScript: bundled into a new folder, and loaded. */
-export async function madeUpParts() {
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-made-up-'));
-    const outfile = path.join(folder, 'parts.mjs');
-    await esbuild.build({
-        entryPoints: [path.join(TOOLS, 'windows-path-made-up-parts.ts')],
-        outfile,
-        bundle: true,
-        platform: 'node',
-        format: 'esm',
-        logLevel: 'warning',
-    });
-    return import(pathToFileURL(outfile).href);
+/** The packages' own fakes, which are TypeScript: bundled into a new folder, loaded, and the folder
+ * removed. */
+export async function madeUpParts(root = os.tmpdir()) {
+    const folder = fs.mkdtempSync(path.join(root, 'mabel-made-up-parts-'));
+    try {
+        const outfile = path.join(folder, 'parts.mjs');
+        await esbuild.build({
+            entryPoints: [path.join(TOOLS, 'windows-path-made-up-parts.ts')],
+            outfile,
+            bundle: true,
+            platform: 'node',
+            format: 'esm',
+            logLevel: 'warning',
+        });
+        return await import(pathToFileURL(outfile).href);
+    } finally {
+        fs.rmSync(folder, REMOVE_AFTER_EXIT);
+    }
 }
 
 /** The disc, its game's code, and how Mabel knows it: its build id and its whole file's sha1. */
@@ -151,9 +157,9 @@ export function placeDisc(home, { image }) {
 }
 
 /** Node, copied to the name of an emulator Mabel opens, holding a PlayStation's memory with the game
- * in it. It reads no disc and draws nothing. */
-export function startEmulator(parts, { exe }) {
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-made-up-emulator-'));
+ * in it. It reads no disc and draws nothing. `close` ends it and removes the copy, over 100 MB. */
+export function startEmulator(parts, { exe }, root = os.tmpdir()) {
+    const folder = fs.mkdtempSync(path.join(root, 'mabel-made-up-emulator-'));
     const program = path.join(folder, EMULATOR);
     fs.copyFileSync(process.execPath, program);
     fs.writeFileSync(path.join(folder, 'memory.bin'), parts.fakePsxEmulator(exe).ram);
@@ -172,10 +178,14 @@ export function startEmulator(parts, { exe }) {
         ready,
         pid: child.pid,
         close: async () => {
-            const gone = new Promise(resolve => child.once('exit', resolve));
             child.removeAllListeners('error');
-            child.kill();
-            await gone;
+            /* one that ended by itself says so no more: waited for, it would never come */
+            if (child.exitCode === null && child.signalCode === null) {
+                const gone = new Promise(resolve => child.once('exit', resolve));
+                child.kill();
+                await gone;
+            }
+            fs.rmSync(folder, REMOVE_AFTER_EXIT);
         },
     };
 }

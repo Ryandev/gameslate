@@ -9,6 +9,8 @@ export interface NotedRequest {
     pathname: string;
 }
 export function requestsIn(log: string): NotedRequest[];
+export function askedHere(requests: NotedRequest[], ending: string): number;
+export function looksIn(requests: NotedRequest[]): number;
 export function answerWith(deps: {
     releases: string;
     note: (line: { at: number; from: string; pathname: string; status?: number }) => void;

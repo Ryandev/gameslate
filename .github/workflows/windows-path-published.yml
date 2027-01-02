@@ -26,8 +26,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # so that a start with nothing newer to become says so by its name, not green as if it had
+  newest:
+    name: Which release is the newest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.ask.outputs.version }}
+    steps:
+      - name: Ask the public releases page
+        id: ask
+        run: |
+          address=$(curl -fsS -o /dev/null -w '%{redirect_url}' https://github.com/mabelguide/mabelguide/releases/latest)
+          [[ "$address" =~ /tag/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
   published:
-    name: Published ${{ matrix.from }} updates itself (${{ matrix.os }})
+    name: ${{ matrix.from == needs.newest.outputs.version && format('NOT SEEN, {0} is the newest', matrix.from) || format('Published {0} updates itself', matrix.from) }} (${{ matrix.os }})
+    needs: newest
     strategy:
       fail-fast: false
       matrix:

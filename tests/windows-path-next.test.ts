@@ -26,6 +26,8 @@ import {
 } from '../tools/windows-path-follow.mjs';
 import {
     answerWith,
+    askedHere,
+    looksIn,
     MADE_UP_FOLDER,
     MADE_UP_REPO,
     ownReleaseFile,
@@ -235,6 +237,20 @@ describe("WINDOWS-30: what stands in for GitHub on the run's machine", () => {
         await answered;
         expect(log).toContain('"status":302');
         expect(requestsIn(log)).toHaveLength(1);
+    });
+
+    it("counts Mabel's own looks for a newer version, not a plugin's nor a file fetched (WINDOWS-36)", () => {
+        const at = 1;
+        const look = {
+            at,
+            from: 'here' as const,
+            pathname: '/mabelguide/mabelguide/releases/latest/download/update-manifest.json',
+        };
+        const zip = { ...look, pathname: '/mabelguide/mabelguide/Mabel-999.1.3-windows.zip' };
+        const others = [zip, { ...look, from: 'GitHub' as const }];
+        expect(looksIn(others)).toBe(0);
+        expect(looksIn([look, ...others, look])).toBe(2);
+        expect(askedHere(others, 'Mabel-999.1.3-windows.zip')).toBe(1);
     });
 });
 

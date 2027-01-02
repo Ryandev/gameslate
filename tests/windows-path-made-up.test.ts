@@ -32,7 +32,7 @@ let parts: MadeUpParts;
 let disc: MadeUpDisc;
 beforeAll(async () => {
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-made-up-test-'));
-    parts = await madeUpParts();
+    parts = await madeUpParts(folder);
     disc = makeDisc(parts);
 });
 afterAll(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -43,6 +43,10 @@ function discRead() {
     if (read === null) throw new Error('not a disc');
     return read;
 }
+
+/* what the made-up game's own folders are called: a copy of Node is over 100 MB, so none may stay */
+const foldersLeft = () =>
+    fs.readdirSync(folder).filter(name => /^mabel-made-up-(parts|emulator)-/.test(name));
 
 describe('WINDOWS-35: the made-up game', () => {
     it('is a disc Mabel identifies where the plugin looks, by the build and sha1 the plugin names', async () => {
@@ -96,12 +100,16 @@ describe('WINDOWS-35: the made-up game', () => {
         expect(fs.readFileSync(path.join(releases, 'latest'), 'utf8')).toBe('1.1.0');
     });
 
-    it('its emulator runs under the name Mabel opens, until it is closed', async () => {
-        const emulator = startEmulator(parts, disc);
+    it('its emulator runs under the name Mabel opens, until it is closed, and leaves no folder', async () => {
+        /* the bundled parts' folder went as they were loaded */
+        expect(foldersLeft()).toEqual([]);
+        const emulator = startEmulator(parts, disc, folder);
         await emulator.ready;
+        expect(foldersLeft()).toHaveLength(1);
         expect(() => process.kill(emulator.pid, 0)).not.toThrow();
         await emulator.close();
         expect(() => process.kill(emulator.pid, 0)).toThrow();
+        expect(foldersLeft()).toEqual([]);
         expect(psxPlatform.windowsEmulators).toContain('retroarch.exe');
     });
 });
