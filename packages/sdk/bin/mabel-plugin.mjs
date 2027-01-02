@@ -84,12 +84,13 @@ const USAGE = [
 
 /* Every file to check is read before any is checked, so a file that can't be read is named (one
  * line each, exit 2) and no check passes text it never read (#633). */
-function readCheckedFiles(files) {
+function readCheckedFiles(files, problems, isPdf, pdfProblem) {
     const texts = new Map();
-    const problems = [];
     for (const file of files) {
         try {
-            texts.set(file, fs.readFileSync(file, 'utf8'));
+            const text = fs.readFileSync(file, 'utf8');
+            if (isPdf(file, text)) problems.push(pdfProblem(file));
+            else texts.set(file, text);
         } catch (error) {
             if (error?.code === 'ENOENT') problems.push(`overlap: no such file: ${file}`);
             else if (error?.code === 'EISDIR' || error?.code === 'EACCES')
@@ -118,18 +119,28 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         MIN_SOURCE_SITES,
         sourceSites,
         isCodeFile,
+        isPdf,
+        pdfProblem,
+        comparing,
+        paraphraseClosing,
+        SAME_ORDER_MISSED,
     } = await import('../lib/host/index.js');
     const minWords = values.words ? Number(values.words) : OVERLAP_MIN_WORDS;
     if (!Number.isInteger(minWords) || minWords < 2)
         throw new Error(`--words ${values.words}: a whole number, 2 or more`);
     const sources = new Map();
+    const refused = [];
     for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
         if (!entry.isFile()) continue;
         const full = path.join(entry.parentPath, entry.name);
-        sources.set(path.relative(dir, full), fs.readFileSync(full, 'utf8'));
+        const body = fs.readFileSync(full, 'utf8');
+        /* a PDF read as text filled the memory (OVERLAP-18): named with the files that can't be read */
+        if (isPdf(entry.name, body)) refused.push(pdfProblem(full));
+        else sources.set(path.relative(dir, full), body);
     }
-    if (sources.size === 0) throw new Error(`${dir}: no source files to check against`);
-    const texts = readCheckedFiles(positionals.slice(2));
+    if (sources.size === 0 && refused.length === 0)
+        throw new Error(`${dir}: no source files to check against`);
+    const texts = readCheckedFiles(positionals.slice(2), refused, isPdf, pdfProblem);
     let total = 0;
     if (values.order) {
         for (const name of sourcesWithFewSentences(sources))
@@ -148,13 +159,18 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         process.exit(0);
     }
     if (values.paraphrase) {
-        for (const file of positionals.slice(2)) {
+        const files = positionals.slice(2);
+        for (const [at, file] of files.entries()) {
+            console.error(comparing(file, at + 1, files.length));
             for (const c of findParaphrases(texts.get(file), sources, isCodeFile(file))) {
                 total++;
                 console.log(formatParaphrase(file, c));
             }
         }
-        console.log(`${total} sentence(s) to read against ${sources.size} source file(s)`);
+        console.log(
+            paraphraseClosing({ listed: total, texts: files.length, sources: sources.size }),
+        );
+        console.log(`note: ${SAME_ORDER_MISSED}`);
         process.exit(0);
     }
     for (const file of positionals.slice(2)) {
@@ -167,6 +183,7 @@ if (command === 'overlap' && dir && positionals.length > 2) {
     console.log(
         `${total} shared run(s) of ${minWords}+ words against ${sources.size} source file(s) from ${sites.length} site(s): ${sites.join(', ')}`,
     );
+    console.log(`note: ${SAME_ORDER_MISSED}`);
     const fewSites = sites.length < MIN_SOURCE_SITES;
     if (fewSites)
         console.log(

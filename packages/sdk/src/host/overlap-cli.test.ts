@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { pdfProblem, SAME_ORDER_MISSED } from './overlap-report.js';
 import { insertGameSupportBlock } from '../game-support/support-render.js';
 import { SAMPLE_BODY } from '../game-support/testing/sample-game.js';
 import { sampleFile } from '../game-support/testing/sample-file.js';
@@ -47,16 +48,17 @@ describe('mabel-plugin overlap --paraphrase', () => {
         spawnSync(process.execPath, [bin, 'overlap', ...args], { encoding: 'utf8' });
 
     it(
-        'OVERLAP-03: prints the sentence, its source sentence, the shared words and the count, and exits 0',
+        'OVERLAP-03, OVERLAP-19: prints the sentence, its source sentence, the shared words and the count, says which file it is on and that it is done, and exits 0',
         () => {
             const guide = path.join(tmp, 'guide.md');
             const r = run(path.join(tmp, 'sources'), guide, '--paraphrase');
-            expect(r.stderr).toBe('');
+            expect(r.stderr).toBe(`overlap: comparing ${guide} (1 of 1)\n`);
             expect(r.stdout.split('\n')).toEqual([
                 `${guide}:2: "A wizard of darkness stole the sleeping kingdom's golden relic, long ago."`,
                 '    follows wiki-a.txt: "Long ago, a dark wizard stole the golden relic from the sleeping kingdom."',
                 '    shared 8 (89%): ago golden kingdom long relic sleep stole wizard',
-                '1 sentence(s) to read against 1 source file(s)',
+                '1 sentence(s) to read, from 1 text(s) compared against 1 source file(s): done',
+                `note: ${SAME_ORDER_MISSED}`,
                 '',
             ]);
             expect(r.status).toBe(0);
@@ -70,6 +72,65 @@ describe('mabel-plugin overlap --paraphrase', () => {
             const same = path.join(tmp, 'same.md');
             fs.writeFileSync(same, 'a dark wizard stole the golden relic');
             expect(run(path.join(tmp, 'sources'), same).status).toBe(1);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+});
+
+describe('mabel-plugin overlap: the default mode says what it misses', () => {
+    it(
+        'OVERLAP-20: ends with the note that a retelling in the source order passes',
+        () => {
+            const clean = path.join(tmp, 'clean20.md');
+            fs.writeFileSync(clean, 'nothing in common with anything at all here');
+            const done = spawnSync(
+                process.execPath,
+                [bin, 'overlap', path.join(tmp, 'sources'), clean],
+                {
+                    encoding: 'utf8',
+                },
+            );
+            expect(done.stdout.split('\n')).toContain(`note: ${SAME_ORDER_MISSED}`);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+});
+
+describe('mabel-plugin overlap with a PDF', () => {
+    const run = (...args: string[]) =>
+        spawnSync(process.execPath, [bin, 'overlap', ...args], { encoding: 'utf8' });
+
+    it(
+        'OVERLAP-18: a PDF to check is refused by name, exit 2, nothing printed',
+        () => {
+            const pdf = path.join(tmp, 'ff7-guide.pdf');
+            fs.writeFileSync(pdf, '%PDF-1.7 not text');
+            const done = run(path.join(tmp, 'sources'), path.join(tmp, 'guide.md'), pdf);
+            expect(done.stderr).toBe(pdfProblem(pdf) + '\n');
+            expect(done.stdout).toBe('');
+            expect(done.status).toBe(2);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+
+    it(
+        'OVERLAP-18: a PDF among the sources is refused too, whatever it is called, and every one is named',
+        () => {
+            const dir = path.join(tmp, 'pdf-sources');
+            fs.mkdirSync(dir);
+            fs.writeFileSync(path.join(dir, 'wiki-a.txt'), 'Plain words of a source here.');
+            fs.writeFileSync(path.join(dir, 'scan.pdf'), 'x');
+            fs.writeFileSync(path.join(dir, 'disguised.txt'), '%PDF-1.4\n');
+            const done = run(dir, path.join(tmp, 'guide.md'), '--paraphrase');
+            expect(done.stderr.split('\n').sort()).toEqual(
+                [
+                    pdfProblem(path.join(dir, 'disguised.txt')),
+                    pdfProblem(path.join(dir, 'scan.pdf')),
+                    '',
+                ].sort(),
+            );
+            expect(done.stdout).toBe('');
+            expect(done.status).toBe(2);
         },
         SPAWN_TEST_TIMEOUT_MS,
     );

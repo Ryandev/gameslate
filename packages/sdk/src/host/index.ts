@@ -25,5 +25,6 @@ export * from './wasm-host.js';
 export * from './validate.js';
 export * from './overlap.js';
 export * from './overlap-order.js';
+export * from './overlap-report.js';
 export * from './fake-console.js';
 export type { SandboxCall } from './sandbox-problems.js';
