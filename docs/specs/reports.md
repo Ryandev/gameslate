@@ -395,3 +395,25 @@ Beside REPORTS-25, from its security review (#137):
 - _REPORTS-24 (not built: needs a pinned source map in the plugin's manifest, an `SDK_API` bump)
   A plugin frame is named through the plugin's own pinned source map. Today it's the line in the
   released `live.js`, which the author has at the release's tag._
+- _REPORTS-58 (not built: #1596, waits for the maintainer's yes, since it changes REPORTS-25's words) While
+  Mabel will try again by itself, the line under the tabs says "Mabel lost track of <game>. Your game isn't
+  affected, and Mabel is trying again." When the next try is a minute or more away it ends "and Mabel tries
+  again in 4 minutes.", counted down by the page, rounded up. It is in the bar's ordinary colour, not red, since
+  nobody has to do anything. Details stays beside it, and opens the problem's row, which names the plugin. The
+  plugin's name is not in the line: five plugins have their one game's name ("Doom stopped reading Doom.")._
+- _REPORTS-59 (not built: #1596) When Mabel won't try again until the game is started again (PLUGINLOAD-32), the
+  line is red and says "Mabel can't read <game> any more. Your game isn't affected. To try again, save and
+  restart <game>.", then Details. A wait, however long, never says this._
+- _REPORTS-60 (not built: #1596) A game that runs and has not been read once since the page opened has a page of its
+  own in place of the empty one (FIRSTRUN-27): "<game> is running" over "Mabel can't read it yet, and is trying
+  again. It'll appear here by itself.", with the minutes as in REPORTS-58. Given up, it says REPORTS-59's
+  sentences under "Mabel can't read <game>". Details is under the words, and the line under the tabs is not there
+  too: one place says it. The game's first state takes its place. Settings' first card (SETTINGS-897) says the
+  same title and words, not "A game is running, but Mabel isn't reading it"._
+- _REPORTS-61 (not built: #1596) What goes out for this is one more field beside the line's names: how long until
+  the next try, in milliseconds (0 for a read that failed without a switch-off, tried again at once), or that there
+  is none until the game starts again. The core sets it, from its own count of restarts; the plugin sends no part of
+  it. It goes to the paired screens, and from a launch wrapper to the PC's Mabel over the socket of REPORTS-31, again
+  each time the wait changes. A wrapper or service from before the field says no time, and the line then ends "is
+  trying again". It ships in the sdk version whose page draws it. The late reads that Mabel passes over by itself
+  (#1627) are not told at all, so none of these words come for them._
