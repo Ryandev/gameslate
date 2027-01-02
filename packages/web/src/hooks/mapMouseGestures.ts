@@ -46,8 +46,7 @@ export function onMouseMove(ctx: GestureCtx, e: MouseEvent): void {
         const nextPitch = env.canTiltRef.current
             ? Math.max(30, Math.min(90, env.angles3dRef.current.pitchDeg + dy * 0.35))
             : env.angles3dRef.current.pitchDeg;
-        env.angles3dRef.current = { yawDeg: nextYaw, pitchDeg: nextPitch };
-        env.setAngles3d(env.angles3dRef.current);
+        env.turnTo({ yawDeg: nextYaw, pitchDeg: nextPitch });
         return;
     }
     if (!g.mouseDown) return;

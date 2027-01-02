@@ -36,6 +36,8 @@ export interface SupportData {
     /** The sdk of the release, and the plugins it was built with, where `plugins` are newer (SITE-53). */
     sdk?: string;
     brings?: SupportPlugin[];
+    /** The build ids of the core's Windows programs at the release's tag (SITE-61); absent: the checkout's own. */
+    windowsBuilds?: string[];
     /** The plugins' newest releases the site couldn't list, and when it tried (SITE-52). */
     refused?: Record<string, { version: string; at: number }>;
 }

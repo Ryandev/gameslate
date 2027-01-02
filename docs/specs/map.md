@@ -318,7 +318,7 @@
   `hiddenWhen` follows its objective as before. _(#99 item 6: a Doom thing absent on the current
   skill states so itself)_
 - **MAP-54** While a build's parts land, the PC says `assets:updated` for a game at most once per 500 ms: the first announcement goes out at once (the player's place draws as soon as its part is stored), those that follow within the window become one, sent when the window ends, so none is lost and the last one always goes. A game's window does not hold back another game's. _(#164, from the review of #163: a Freedoom 1 build of 38 parts made a screen reload its map data up to 38 times)_
-- **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo builds only the places it is asked for (DEMO-51, DEMO-52). A plugin that names no places, a place no part names, and a game that isn't being read keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in builds as before.)_
+- **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo builds only the places it is asked for (DEMO-51, DEMO-52). A part that names no places is told by its own id (MAP-651); a place no part builds, and a game that isn't being read, keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in was left in its listed order until MAP-651.)_
 - **MAP-52** A place's map is listed as its part lands, not when the whole build ends: the writer writes the locations index (`manifest.json`) and the asset index (`assets-manifest.json`) after each part it stores, merged into what an earlier run left, and the run's end is still the final, complete write (it drops what no current part built). The PC says `assets:updated` for each part that wrote a place, while the job still runs, so the Map draws the player's place while the rest build, and a place whose part isn't stored yet keeps MAP-45's words for that place only. The browser demo does the same: the Worker tells the page each part's files as it stores it (`extractToStore`'s `onStored`) and the page answers them and says `assets:updated`; a build that then fails takes them back (DEMO-21). _(#133, 4: both places; each part's announcement is not coalesced, so a Freedoom 1 build of 38 parts makes a screen reload its map data up to 38 times)_
 - **MAP-53** While the PC (or the demo page) builds the maps of any game, the cog shows the bar
   (NOTICE-01) and Settings starts with its row (NOTICE-07), from the same job as MAP-45; nothing
@@ -2142,3 +2142,24 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   to a pin stays with "Show on map" and the Map's own pan. Safari before 16 does not know `clip` and keeps `hidden` (the browser check lets in 15.4, BROWSER-09): the fault stays there, and nothing is clipped wrongly.
 - **MAP-649** The words a note of the player's own offers at a tap fit any game: "Locked", "Come back", "Can't reach
   yet" and "Need an item". Its empty field names no one game's things either. _(the lead, 2027-01-01)_
+- **MAP-650** Turning or tilting the Map with two fingers keeps what is between them where it is, as a pinch does, at
+  every level past the whole map and anywhere on the floor, its corners too, flat or in 3D. Turned with the North or
+  Tilt button or with the mouse, what is in the middle of the page stays there. _(Found in an iPad's engine, 2027-01-01:
+  at 8 times the map turned about its drawing's middle, far off the page, and the place looked at was gone.)_
+  - The floor's edge still holds the map as far in as it does when dragged, measured on the floor as it is turned; a
+    place on the page never leaves the page by it. The whole map turns about its own middle and stays there.
+  - With Follow on, the player's arrow stays where it is on the page as the map turns about it, and Follow keeps it in
+    the middle, but where the floor's edge holds the map: there the arrow moves on the page, on its own spot of the
+    floor.
+  - The player's arrow, a partner, a live enemy or person, a note and a group of pins turn with the map, each on its
+    spot of the floor, in the corners too. One past the floor's picture is drawn at the edge of the floor as it is turned.
+  - A floor that lays a tilted map flat, or a turned one straight, keeps the place in the middle of the page.
+  - On a tilted map the spot is the one at the height the map turns about. A place above or below it moves by a part
+    of its height.
+- **MAP-651** A build part that names no place (MAP-51) counts as building the place whose id is its own, at the
+  start of a build and when the player moves while it runs (MAP-330). A part that names any builds those and no
+  other, whatever its id. An id counts only when it is the place's, letter for letter: a part that builds two
+  places under a name of its own, or whose id only holds a place's, says nothing by it and keeps its listed
+  order, as does one that names none and isn't a place. So in a game whose outlines name nothing and whose
+  pictures do, both of the player's place come first, in their listed order. _(#1521: 24 Nintendo 64 games and
+  Perfect Dark's outlines, while the website says "the place you're in comes first")_

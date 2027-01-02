@@ -61,6 +61,12 @@ describe('SETTINGS-870: the Tabs page’s waiting Chat row has a 44 px link', ()
     it('makes the link a 44 px box', () => {
         expect(rule(shell, '.settings-own .tabs-waiting a')).toMatch(/min-height:\s*44px/);
     });
+
+    it('SETTINGS-870: draws it in the app’s link colour, not the browser’s blue', () => {
+        expect(rule(shell, '.settings-own .tabs-waiting a')).toMatch(
+            /color:\s*var\(--accent-text\)/,
+        );
+    });
 });
 
 describe('SETTINGS-861: the Report a problem button is 44 px high', () => {

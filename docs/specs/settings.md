@@ -3226,4 +3226,5 @@ pictures), as drawn in the real app.
   them.
 - **SETTINGS-870** The Chat row of the Tabs page, while it waits for an AI, reads like the rows above
   it: the name, then its state as a mark and a word ("○ Hidden until you set up an AI."), and its
-  **Set up an AI** link is a touch box 44 px high.
+  **Set up an AI** link is a touch box 44 px high, in the app's own link colour. _(Found in an iPad's engine,
+  2027-01-01: it was the browser's dark blue on the dark card, 1.8:1.)_

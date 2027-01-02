@@ -198,6 +198,20 @@ describe('the landing page', () => {
         expect(text).not.toContain('Profile Downloaded');
     });
 
+    it("PAIRING-148: on Android, says first that opening the file won't work, and that the certificate isn't needed", () => {
+        openAs(UA.android, 5);
+        const section = document.querySelector('[data-for="android computer"]');
+        expect(section?.firstElementChild?.textContent).toBe('Continue to the secure app');
+        const text = section?.textContent ?? '';
+        const wontWork = text.indexOf("Opening the downloaded file won't work");
+        const settings = text.indexOf('search for "CA certificate"');
+        expect(wontWork).toBeGreaterThan(-1);
+        expect(settings).toBeGreaterThan(wontWork);
+        expect(text).toContain('"must be installed in Settings"');
+        expect(text).toContain('Mabel works without the certificate');
+        expect(text).toContain("the browser then can't check it's really your PC");
+    });
+
     it('PAIRING-04: is titled "Set up this device", says why, and continues to the https link', () => {
         openAs(UA.windows, 0);
         expect(document.querySelector('h1')?.textContent).toBe('Set up this device');

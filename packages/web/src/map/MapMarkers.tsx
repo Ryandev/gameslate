@@ -11,7 +11,8 @@ import {
     type PinCategory,
     type PinRule,
 } from '@mabelguide/sdk';
-import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { markPlace } from './held-on-floor.js';
 import { autoDoneWord, isStillAPlace } from './pinDone.js';
 import { MapPinButton, NotePin, noteLandmark, pinLabel, pinNumber } from './MapPins.js';
 import type { NextPin } from './next-pin.js';
@@ -87,8 +88,6 @@ export function pinTokenUrl(
         ? `/local-assets/${art.gameId}/${picture.folder}/${picture.id}.${art.imageExt}`
         : null;
 }
-
-const pct = mapPercent;
 
 const pointOf = (lm: MapLandmark, view: MapView3D) =>
     projectWorldToMap3D(view, {
@@ -254,7 +253,7 @@ function ClusterBubble(props: {
             className="map-cluster"
             data-count={n}
             aria-label={`${n} pins here: zoom in`}
-            style={{ left: pct(cluster.drawn.u, view.vbW), top: pct(cluster.drawn.v, view.vbH) }}
+            style={markPlace(view, cluster.drawn)}
             onClick={() => props.onZoomTo(cluster.u, cluster.v)}
         >
             {n}
@@ -454,12 +453,7 @@ export function MapMarkers(props: {
             />
 
             {/* Where the note being written will go */}
-            {noteDraft && (
-                <div
-                    className="custom-pin-preview"
-                    style={{ left: pct(noteDraft.u, view.vbW), top: pct(noteDraft.v, view.vbH) }}
-                />
-            )}
+            {noteDraft && <div className="custom-pin-preview" style={markPlace(view, noteDraft)} />}
 
             <PartnerPins partners={props.partners} view={view} />
             <PlayerPin pinRef={props.playerPinRef} />

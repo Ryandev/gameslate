@@ -115,6 +115,12 @@ describe('the extraction the Worker runs', () => {
         expect(parts.map(p => p.at(-1))).toEqual(['maps/m2.svg', 'maps/m1.svg']);
     });
 
+    it('MAP-651, DEMO-51: a part that names no place is built alone for the place of its own id', async () => {
+        const run = createRunner(deps);
+        await run(request());
+        expect(await run(level('a'))).toMatchObject({ matched: 1, built: 1, failed: [] });
+    });
+
     it('DEMO-07: a thrown error, a message of the wrong shape, a place asked for before the code is open and a sandbox that will not load are error replies', async () => {
         const failing: JobDeps = { loadQuickJs: () => Promise.reject(new Error('no wasm')) };
         expect(await createRunner(failing)(request())).toEqual({

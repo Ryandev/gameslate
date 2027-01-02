@@ -70,6 +70,7 @@ import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
 import { withChat } from './demo-ai.mjs';
 import { checkDoomChat } from './ui-check-chat.mjs';
 import { checkWindWaker } from './ui-check-wind-waker.mjs';
+import { watchLinks } from './demo-links.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
@@ -88,6 +89,7 @@ import { gameParts, openedLines, pluginsToOpen } from './ui-check-every-game.mjs
 import { counterRowUnreached } from './ui-check-counters.mjs';
 import { checkNoGuide } from './ui-check-missions-no-guide.mjs';
 import { untilSo } from './ui-check-still.mjs';
+import { checkSetUpLink } from './ui-check-set-up-link.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -366,6 +368,7 @@ async function checkZeldaPanels(page, game) {
         'Settings still lists page switches',
     );
     expect(game, (await panelTabs(page)).includes('Ref'), 'Ref tab missing');
+    await checkSetUpLink(page, game, expect);
 }
 
 const games = (
@@ -375,7 +378,13 @@ const games = (
 /* Safari's engine through launchWebkit: here, or the laptop's from the gaming PC (#254); a missing
  * install fails there, naming the fix, rather than skipping */
 const launch = async engine =>
-    showingEverything(await (engine === webkit ? launchWebkit(engine) : engine.launch()), games);
+    showingEverything(
+        /* DEMO-82 */
+        watchLinks(await (engine === webkit ? launchWebkit(engine) : engine.launch()), where =>
+            expect('links', false, `DEMO-82: a link in the browser's own colour: ${where}`),
+        ),
+        games,
+    );
 const safari = await launch(webkit);
 const webkitUse = watchWebkit(safari.raw);
 
