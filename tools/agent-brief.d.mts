@@ -2,7 +2,14 @@ interface Ticket {
     number: number;
     title: string;
     body: string | null;
-    comments: { author?: { login?: string } | null; createdAt?: string; body?: string | null }[];
+    url?: string;
+    author?: { login?: string } | null;
+    comments: {
+        author?: { login?: string } | null;
+        authorAssociation?: string;
+        createdAt?: string;
+        body?: string | null;
+    }[];
 }
 interface GhRan {
     status: number | null;
@@ -12,6 +19,7 @@ interface GhRan {
 }
 
 export const HEADER: string;
+export const TRUST_LINE: string;
 export const USAGE: string;
 
 /** The brief's ticket text: the header, title, body and every comment. */
