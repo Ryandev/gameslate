@@ -263,7 +263,7 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   16 (`MAX_RUNNING_FILES`, the files vitest runs at once). An earlier stop (the typecheck, the first
   seconds of the tests) names files still queued, which never ran: it records none. The record is written whole: to a temporary file that is renamed over it, since up to three
   checks run at once.
-- **REMOTE-43** A test run makes one temporary folder, `gs-suite-<pid>-<start>`, in the machine's
+- **REMOTE-43** A test run makes one temporary folder, `gs-suite-<pid>-<start in base 36>` (short: a Unix socket's path holds 104 letters on macOS), in the machine's
   temp folder, points `TMPDIR`, `TEMP` and `TMP` at it before any worker starts (so a test's
   `os.tmpdir()`, and the children it spawns, use it), and removes it whole when the run ends, on a
   pass and on a failure. A full `yarn test` leaves no more entries in the temp folder than it

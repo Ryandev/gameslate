@@ -10,7 +10,7 @@ import path from 'node:path';
  */
 
 /** The mark of a folder this suite made: the prefix, the run's pid and its start in milliseconds. */
-export const SUITE_TEMP_MARK = /^gs-suite-\d+-\d+$/;
+export const SUITE_TEMP_MARK = /^gs-suite-\d+-[0-9a-z]+$/;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -39,7 +39,7 @@ export function removeRunFolder(folder: string): void {
     } catch (error) {
         /* Recovered: the next run clears the marked folder once it is a day old; a line says which one stayed. */
         console.warn(
-            `the suite's temporary folder ${folder} could not be removed yet: ${String(error)}`,
+            `the suite's temporary folder ${folder} could not be removed yet (a test left a file it cannot remove, or still holds one open): ${String(error)}`,
         );
     }
 }
@@ -47,7 +47,7 @@ export function removeRunFolder(folder: string): void {
 export default function setup(): () => void {
     const parent = os.tmpdir();
     clearStaleSuiteFolders(parent, Date.now());
-    const marked = path.join(parent, `gs-suite-${process.pid}-${Date.now()}`);
+    const marked = path.join(parent, `gs-suite-${process.pid}-${Date.now().toString(36)}`);
     fs.mkdirSync(marked);
     /* os.tmpdir() reads TMPDIR on Linux and macOS, TEMP and TMP on Windows; workers and the children
      * a test spawns inherit the environment as it is when they start, after this setup */
