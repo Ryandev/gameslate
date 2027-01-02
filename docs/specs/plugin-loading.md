@@ -444,10 +444,34 @@ much". Only one game is played at a time.
 - **PLUGINLOAD-44** **A thread that fails is a failed check, with a message, never a hang of the daemon.** One that throws,
   one that ends, and one that doesn't answer within its limit (`INSTALL_THREAD_LIMIT_MS`, the check's own 60 seconds and 30 more, stopped from outside, and the
   daemon goes on) each refuse the plugin's install with a line that says which. Held by: `install-check-worker.test.ts`.
-- _PLUGINLOAD-45 (not built: the reload that follows an install still opens each plugin, and its asset code's games, on the
-  daemon's own thread, about 1 s to 2 s for the biggest plugin. The asset code's games are needed there: they say which
-  games have a map build, so they can't be left out; a thread for the reload, or handing on what the install check found, is
-  for the lead, as another branch changes how a plugin's games are opened)_
+- **PLUGINLOAD-45** **The reload's own open of a plugin runs on a thread too.** A reload opens each plugin (its live code's
+  `describe`, its asset code's games, the registry and file checks), about 2 s of one stretch of the daemon's thread for the
+  biggest plugin, so the reload that follows an install stalled the daemon's pages. It is done on a thread of the daemon's entry
+  file, as the installer's check is, wherever the plugin's sessions go through the opener (`route`) and its games are not
+  opened in the loading process (`gamesOpenHere`): the daemon. The start's load, `run` and the extractions open in their own
+  thread, as before.
+  - **What moves, and what stays.** The thread opens the plugin with the same `inspectPlugin`, sandboxes, limits and clock, and gives back
+    plain data: what `describe` said as text, the asset code with its games and WebAssembly, the registry's games and manifests,
+    the warnings and the problems the open met. It keeps no live sandbox: the opener makes its own engine for each session and
+    each view (PLUGINLOAD-14), and the loader already replaced every function of the sandbox's packs and sources with the
+    opener's (`describedModule` is those packs and sources with no sandbox behind them; each function that would call into the
+    code refuses). A plugin by game keeps its `OpenGames` (the games, opened one at a time, running none of their code)
+    in the daemon's thread: no code runs to make it.
+  - Held by: `open-plugin-worker.test.ts`: the turns of the daemon's loop during the reload's open of a real plugin (at least 200 with the
+    thread, under 50 without it); the plugins, packs, sources, asset games, registry, refusals and words a load gives, the same
+    with the thread and without it, for a plugin that loads, one the core refuses, one whose code throws and one by game; the
+    thread used only where the opener serves the sessions; the thread's order and reply read as data, with a refusal's words cut at 500.
+- **PLUGINLOAD-46** **A thread that fails says nothing of the zip's bytes.** The installer marks a zip's hash as failed (PLUGINS-38) only
+  for a verdict of the check about the bytes: a plugin's own code that threw, or a reason the core gave. A thread that could not
+  start, died, timed out, or was cut off by a stop of the service leaves the hash unmarked and is said as another failure
+  (`Mabel couldn't run its checks on it`), tried again at the next check. The mark written before the check (PLUGINS-40) holds no hash
+  until the check has passed; a stop in the middle of the check settles with nothing recorded. Held by: `install-settle-late.test.ts`, each
+  of the three failures, the stop of the service mid-check, and a plugin's own fault still marking its hash.
+- **PLUGINLOAD-47** **The daemon's entry runs plugin code on these threads.** The installer's `inspect` and the reload's `openPlugin`
+  are the ones `pluginThreads` gives, and the entry's job dispatch starts a thread for each kind; the tests of the threads bundle an
+  entry of their own and would stay green if the entry went back to running the code itself. Held by: `tests/plugin-threads-wired.test.ts`
+  (the source of the entry, which fails when `cli.ts` goes back to the in-process check), and `plugin-threads.test.ts` (each function
+  starts a thread of its own kind).
   - On Linux: Windows has no launch wrapper, and `run` there says so (OSDIR-05).
   - Held by: `run-cli.test.ts`, `unread-run.test.ts`, `tests/node-floor.test.ts`, `tests/linux-install-command.test.ts`.
     _(#1513; the lead, 2027-01-01)_

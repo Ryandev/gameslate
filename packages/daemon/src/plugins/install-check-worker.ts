@@ -1,10 +1,11 @@
-import { parentPort, Worker, workerData } from 'node:worker_threads';
+import { parentPort, workerData } from 'node:worker_threads';
 import { guard, PluginManifestSchema, type PluginManifest } from '@mabelguide/sdk';
 import { INSTALL_CHECK_LIMIT_MS } from '@mabelguide/sdk/host';
 import { z } from 'zod';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { inspectInOwnEngine } from './install-check.js';
 import { reasonOf } from './loader.js';
+import { callThread, THREAD_WORDS_CHARS } from './worker-call.js';
 
 /*
  * The installer's check of a plugin, on a thread of its own (PLUGINLOAD-43): opening a plugin's code
@@ -35,8 +36,17 @@ type CheckOrder = z.infer<typeof CheckOrderSchema>;
 const CheckReplySchema = z.object({
     lines: z.array(z.string()),
     answer: z.discriminatedUnion('kind', [
-        z.object({ kind: z.literal('done'), problem: z.string().nullable() }),
-        z.object({ kind: z.literal('failed'), why: z.string() }),
+        z.object({
+            kind: z.literal('done'),
+            problem: z
+                .string()
+                .transform(words => words.slice(0, THREAD_WORDS_CHARS))
+                .nullable(),
+        }),
+        z.object({
+            kind: z.literal('failed'),
+            why: z.string().transform(words => words.slice(0, THREAD_WORDS_CHARS)),
+        }),
     ]),
 });
 type CheckReply = z.infer<typeof CheckReplySchema>;
@@ -83,8 +93,9 @@ export interface InstallCheckThreadOptions {
 
 /**
  * The installer's check on a thread: why the plugin can't run, or null. A thread that throws, ends
- * or doesn't answer in time is a check that failed, told in words (PLUGINLOAD-44), and the thread
- * is stopped in every case.
+ * or doesn't answer in time is a check that failed, told in words (PLUGINLOAD-44) as a `ThreadFailure`,
+ * which says nothing of the plugin's bytes (PLUGINLOAD-46); the thread is stopped in every case. What the
+ * plugin's own code threw, which the thread reports, is an ordinary error, as it is in the daemon's thread.
  */
 export async function inspectOnThread(
     dir: string,
@@ -98,45 +109,20 @@ export async function inspectOnThread(
         coreVersion: opts.coreVersion,
         home: opts.home,
     };
-    const worker = new Worker(opts.entryFile, { workerData: order });
-    /* it never keeps the daemon running */
-    worker.unref();
-    let limit: ReturnType<typeof setTimeout> | undefined;
-    try {
-        const reply = await new Promise<{ lines: string[]; problem: string | null }>(
-            (resolve, reject) => {
-                const limitMs = opts.limitMs ?? INSTALL_THREAD_LIMIT_MS;
-                limit = setTimeout(
-                    () => reject(new Error(`the check of ${manifest.id} did not end in time`)),
-                    limitMs,
-                );
-                limit.unref();
-                worker.once('message', message => {
-                    const parsed = CheckReplySchema.safeParse(message);
-                    if (!parsed.success) {
-                        reject(
-                            new Error(`the check of ${manifest.id} gave an answer nobody can read`),
-                        );
-                        return;
-                    }
-                    const { lines, answer } = parsed.data;
-                    if (answer.kind === 'failed') reject(new Error(answer.why));
-                    else resolve({ lines, problem: answer.problem });
-                });
-                worker.once('error', fault =>
-                    reject(new Error(`the check of ${manifest.id} failed: ${reasonOf(fault)}`)),
-                );
-                worker.once('exit', code =>
-                    reject(new Error(`the check of ${manifest.id} stopped (exit ${code})`)),
-                );
-            },
-        );
-        for (const line of reply.lines) opts.log(line);
-        return reply.problem;
-    } finally {
-        clearTimeout(limit);
-        /* its exit is all it says now, and nobody waits for it */
-        void worker.terminate();
-        opts.engineDropped();
+    const reply = await callThread({
+        entryFile: opts.entryFile,
+        order,
+        reply: CheckReplySchema,
+        limitMs: opts.limitMs ?? INSTALL_THREAD_LIMIT_MS,
+        what: `the check of ${manifest.id}`,
+        over: opts.engineDropped,
+    });
+    for (const line of reply.lines) opts.log(line);
+    const { answer } = reply;
+    switch (answer.kind) {
+        case 'failed':
+            throw new Error(answer.why);
+        case 'done':
+            return answer.problem;
     }
 }

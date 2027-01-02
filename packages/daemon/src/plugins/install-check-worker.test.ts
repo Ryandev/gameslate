@@ -1,4 +1,3 @@
-import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readPluginManifest } from '@mabelguide/sdk/host';
 import type { PluginManifest } from '@mabelguide/sdk';
 import { newRigRoot, writeRigPlugin } from '../testing/open-rig.js';
+import { bundledWorkerEntry } from '../testing/worker-entry.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { inspectInOwnEngine } from './install-check.js';
 import { inspectOnThread } from './install-check-worker.js';
@@ -13,8 +13,6 @@ import { inspectOnThread } from './install-check-worker.js';
 /* The installer's check on a thread of its own (PLUGINLOAD-43, PLUGINLOAD-44): the daemon's loop goes on
  * while a plugin's code is opened, the answer is the one the check gives here, and a thread that
  * fails is a failed check with words. */
-
-const repo = path.resolve(import.meta.dirname, '../../../..');
 
 let home = '';
 let root = '';
@@ -27,44 +25,7 @@ afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
 });
 
-/* the daemon's entry as far as this thread goes: the worker, bundled as the daemon is, with the
- * engine's file beside it as the bundle has it */
-async function entryFile(): Promise<string> {
-    const outfile = path.join(home, 'entry.mjs');
-    const worker = JSON.stringify(path.join(import.meta.dirname, 'install-check-worker.ts'));
-    await esbuild.build({
-        stdin: {
-            contents: `import { workerData } from 'node:worker_threads';
-import { isInstallCheckWorker, runInstallCheckWorker } from ${worker};
-if (isInstallCheckWorker(workerData)) await runInstallCheckWorker();`,
-            resolveDir: import.meta.dirname,
-            loader: 'ts',
-        },
-        outfile,
-        bundle: true,
-        platform: 'node',
-        format: 'esm',
-        external: ['koffi'],
-        banner: {
-            js: "import { createRequire as requireFrom } from 'node:module'; const require = requireFrom(import.meta.url);",
-        },
-        alias: {
-            '@mabelguide/sdk/assets-core': path.join(repo, 'packages/sdk/src/host/assets-core.ts'),
-            '@mabelguide/sdk/host': path.join(repo, 'packages/sdk/src/host/index.ts'),
-            '@mabelguide/sdk/plugin': path.join(repo, 'packages/sdk/src/plugin/index.ts'),
-            '@mabelguide/sdk': path.join(repo, 'packages/sdk/src/index.ts'),
-            '@mabelguide/sources': path.join(repo, 'packages/sources/src/index.ts'),
-        },
-    });
-    fs.copyFileSync(
-        path.join(
-            repo,
-            'node_modules/@jitl/quickjs-wasmfile-release-sync/dist/emscripten-module.wasm',
-        ),
-        path.join(home, 'quickjs.wasm'),
-    );
-    return outfile;
-}
+const entryFile = () => bundledWorkerEntry(home);
 
 /* a thread's file of its own, for the ways a thread can fail */
 function stubEntry(source: string): string {

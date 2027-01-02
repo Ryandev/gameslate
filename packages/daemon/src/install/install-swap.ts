@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import createDebug from 'debug';
 import { guard, type PluginManifest } from '@mabelguide/sdk';
 import { readPluginManifest } from '@mabelguide/sdk/host';
+import { ThreadFailure } from '../plugins/thread-failure.js';
 import { RejectedVersion } from './install-rejected.js';
 import { settleInstall } from './install-recovery.js';
 import type { InstallState } from './install-state.js';
@@ -60,6 +61,18 @@ async function checkStaged(
     try {
         problem = await deps.inspect(staged, manifest);
     } catch (e) {
+        /* Reported: the thread that runs the check failed, which says nothing of the zip's bytes, so
+         * its hash is not marked and the next check may try it again (PLUGINLOAD-46) */
+        if (e instanceof ThreadFailure) {
+            log("%s %s: the checks couldn't be run: %s", id, version, e.message);
+            throw new RejectedVersion({
+                kind: 'unchecked',
+                version,
+                detail: e.message,
+                id,
+                ofBytes: false,
+            });
+        }
         /* Reported: a failed check, in the core's words at the plugin; what the plugin's code
          * threw goes to the log only (PLUGINS-35) */
         log('%s %s threw while it was checked: %s', id, version, errorText(e));
@@ -119,9 +132,13 @@ export async function swapAndLoad(
     dropWorkingCopy(deps.root, id);
     try {
         /* the mark first, before any of the plugin's code runs: a crash while it is checked or
-         * while the new one loads leaves it for the next start (PLUGINS-40) */
-        deps.write({ ...job.before, loading: { id, working, next: version, sha256: job.sha256 } });
+         * while the new one loads leaves it for the next start (PLUGINS-40). The zip's hash joins it
+         * once the check passed: the check runs on a thread, and a stop of the service in the middle of
+         * it is no verdict about the zip (PLUGINLOAD-46) */
+        const marked = { id, working, next: version };
+        deps.write({ ...job.before, loading: { ...marked, sha256: null } });
         await checkStaged(deps, job.staged, manifest);
+        deps.write({ ...job.before, loading: { ...marked, sha256: job.sha256 } });
         /* whether a working copy was kept isn't needed: settling finds it by its folder */
         void swapIn(deps.root, job.staged, id, { keep: working !== null });
         try {

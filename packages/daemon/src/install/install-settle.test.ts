@@ -36,6 +36,8 @@ describe('PLUGINS-31: the order of an install, as it happens', () => {
             'record mark=none demo=1.0.0',
             'delete working/demo',
             MARKED,
+            /* the zip's hash joins the mark once its check passed (PLUGINLOAD-46) */
+            MARKED,
             'delete working/demo',
             KEPT,
             SWAPPED_IN,
