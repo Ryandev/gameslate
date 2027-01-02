@@ -420,10 +420,13 @@ Beside REPORTS-25, from its security review (#137):
 - **REPORTS-66** **A plugin near the limit leaves Mabel its share.** Each tick of a reader is followed by a rest at least as
   long as the tick worked, counted from its end, with all that it did: the poll, the views of what was read, a plugin's
   restart, a session's start. So a reader holds its thread for half of the time at most.
+  - **The views of a launch wrapper's states rest in the same way**: Mabel's own process works them out as the states
+    come. A change of place, items or flags within the rest waits for its end and then shows the latest state, so it is
+    late by the rest at most and never lost. An ordinary one still goes at once.
   - **Every timer that reads goes by it** (`runTicks`, `TickPace`): the launch wrapper's, those of the daemon's own readers,
     and RetroArch's. Mabel's own read that fills in what a wrapper leaves out gives its last answer within its rest.
   - **An ordinary tick still comes every 200 ms**: its rest is over long before.
-  - Held by: `tick-pace.test.ts`, `direct-attach-scan.test.ts`. _(the lead, 2027-01-02, #1627)_
+  - Held by: `tick-pace.test.ts`, `direct-attach-scan.test.ts`, `views.test.ts`. _(the lead, 2027-01-02, #1627)_
 - **REPORTS-42** Settling the row into view (REPORTS-25) scrolls to it again whenever it is off
   screen, whether or not its top moved since the last frame: a scroll cut short while the page
   below was not laid out leaves the row off screen and still, and the page then grows below it
