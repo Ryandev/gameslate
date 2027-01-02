@@ -72,6 +72,7 @@ export const SPEC_PREFIXES = [
     'OSPROC',
     'OUTLIM',
     'OVERLAP',
+    'PACKSHOW',
     'PACKXFER',
     'PADREF',
     'PAIRING',

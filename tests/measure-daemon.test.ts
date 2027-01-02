@@ -173,6 +173,16 @@ describe('measuredEnv', () => {
         }
     });
 
+    it('PACKSHOW-23: the Windows home and app-data folders are under the temporary home too, whatever the caller set', () => {
+        const windows = measuredEnv(
+            { USERPROFILE: 'C:\\Users\\player', APPDATA: 'C:\\Users\\player\\AppData\\Roaming' },
+            '/tmp/m',
+            {},
+        );
+        for (const key of ['USERPROFILE', 'APPDATA', 'LOCALAPPDATA'])
+            expect(windows[key], key).toMatch(/^\/tmp\/m(\/|$)/);
+    });
+
     it('drops any other MABEL_ setting of the caller, keeps the rest, and adds its own', () => {
         expect(env.MABEL_SOMETHING_ELSE).toBeUndefined();
         expect(env.PATH).toBe('/usr/bin');

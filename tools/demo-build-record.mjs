@@ -5,7 +5,7 @@ import { DEMO_OLDER_MAPS } from './demo-games.mjs';
 import { writeDemoCloseUps } from './make-demo-closeups.mjs';
 
 /* packages/daemon/src/assets/build-record.ts `assetCodeHash`, the same way */
-function assetCodeHash(manifest) {
+export function assetCodeHash(manifest) {
     const modules = (manifest.wasm ?? []).map(w => `${w.file}:${w.sha256}`).sort();
     return createHash('sha256')
         .update(JSON.stringify([manifest.assets.sha256, modules]))
