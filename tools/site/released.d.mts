@@ -12,6 +12,7 @@ export function newestRelease(options: {
     sdk: string;
     support: SupportData;
     windowsBuilds: string[];
+    manifestBuilds: { id: string; name: string; kind?: string }[];
 }>;
 export function runGh(args: string[], exec?: typeof execFileSync): string;
 export function siteData(options: {

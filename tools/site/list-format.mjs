@@ -1,5 +1,5 @@
 /*
- * The format of what the site reads from a release's tag (docs/specs/site.md, SITE-60, 61): the games list
+ * The format of what the site reads from a release's tag (docs/specs/site.md, SITE-60, 61, 63): the games list
  * (`tools/site/support.json`) and the core's list of Windows programs. The tag's file was written by that
  * release's code, and the code that reads it is `main`'s, so each file is checked for what is read of it before
  * anything reads it, and one that doesn't fit is said in one line naming the release and the first thing wrong.
@@ -65,4 +65,48 @@ export function windowsBuildsOf(list, tag) {
             `the Windows programs listed at ${tag} are not in the format this site reads`,
         );
     return list.map(p => p.buildId);
+}
+
+/* what is read of a build in the plugins' list the core ships: its id and name, and its kind when it has one */
+const isBuild = b =>
+    isObject(b) && isText(b.id) && isText(b.name) && (b.kind === undefined || isText(b.kind));
+
+/** The first place in the core's plugins list that isn't in the format read, as `plugins.0.manifest.games.1.builds`. */
+export function problemWithPlugins(file) {
+    if (!isObject(file) || !(Array.isArray(file.plugins) || isObject(file.plugins)))
+        return 'plugins';
+    for (const [key, plugin] of Object.entries(file.plugins)) {
+        const at = `plugins.${key}.manifest.games`;
+        if (
+            !isObject(plugin) ||
+            !isObject(plugin.manifest) ||
+            !Array.isArray(plugin.manifest.games)
+        )
+            return at;
+        for (const [g, game] of plugin.manifest.games.entries()) {
+            if (!isObject(game)) return `${at}.${g}`;
+            if (
+                game.builds !== undefined &&
+                !(Array.isArray(game.builds) && game.builds.every(isBuild))
+            )
+                return `${at}.${g}.builds`;
+        }
+    }
+    return undefined;
+}
+
+/** The builds (`{ id, name, kind }`) of the plugins the core ships at a tag, or an error naming the release. */
+export function manifestBuildsOf(file, tag) {
+    const problem = problemWithPlugins(file);
+    if (problem)
+        throw new Error(
+            oneLine(
+                `the plugins listed at ${tag} are not in the format this site reads: ${problem}`,
+            ),
+        );
+    return Object.values(file.plugins).flatMap(p =>
+        p.manifest.games.flatMap(g =>
+            (g.builds ?? []).map(({ id, name, kind }) => ({ id, name, ...(kind ? { kind } : {}) })),
+        ),
+    );
 }

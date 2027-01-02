@@ -13,7 +13,7 @@ const DAEMON = path.resolve(import.meta.dirname, '../../packages/daemon/src');
 const json = file => JSON.parse(fs.readFileSync(path.join(DAEMON, file), 'utf8'));
 /* every build of the pinned plugins' manifests, by its id: the program's name says its system. A plugin's
  * own newest release brings its programs with it (SITE-52) */
-const MANIFEST_BUILDS = new Map(
+const MAIN_MANIFEST_BUILDS = new Map(
     Object.values(json('install/known-plugins.json').plugins).flatMap(p =>
         p.manifest.games.flatMap(g => (g.builds ?? []).map(b => [b.id, b])),
     ),
@@ -205,10 +205,14 @@ const windowsRow = (entry, readsEmulators) => {
     };
 };
 
-/** Whether its one way onto Linux is a Windows program, which Proton runs (SITE-48), by the core's list `listed`. */
-const throughProton = (builds, programs, listed) => {
+/** Whether its one way onto Linux is a Windows program, which Proton runs (SITE-48), by the core's list `listed`
+ * (SITE-61, 62); the programs a plugin's own release doesn't name come from the release's plugins' list (SITE-63). */
+const throughProton = (builds, programs, listed, manifestBuilds) => {
+    const known = manifestBuilds
+        ? new Map(manifestBuilds.map(b => [b.id, b]))
+        : MAIN_MANIFEST_BUILDS;
     const where = worksWhere(
-        builds.flatMap(b => programs.find(p => p.id === b.id) ?? MANIFEST_BUILDS.get(b.id) ?? []),
+        builds.flatMap(b => programs.find(p => p.id === b.id) ?? known.get(b.id) ?? []),
         id => listed.has(id),
     );
     return where !== undefined && where.includes('proton') && !where.includes('linux');
@@ -242,7 +246,7 @@ function entryOf(
     const listed = windowsListOf(support);
     entry.windows =
         missing?.tested ?? (builds.some(b => runsOnWindows(b, listed)) ? 'In testing' : 'Missing');
-    entry.proton = throughProton(builds, plugin.programs ?? [], listed);
+    entry.proton = throughProton(builds, plugin.programs ?? [], listed, support.manifestBuilds);
     entry.needsNext = needsNext(support, { plugin, game, builds });
     return entry;
 }

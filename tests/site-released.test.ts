@@ -22,7 +22,17 @@ const SDK = { [sdkAt('v2.6.0')]: { version: '0.60.0' }, [sdkAt('v2.5.0')]: { ver
 const programsAt = (tag: string) =>
     `https://api.github.com/repos/mabelguide/mabelguide/contents/packages/daemon/src/attach/windows-programs.json?ref=refs/tags/${tag}`;
 const WINDOWS = [{ buildId: 'b-one' }, { buildId: 'b-two' }];
-const PROGRAMS = { [programsAt('v2.6.0')]: WINDOWS, [programsAt('v2.5.0')]: WINDOWS };
+/* the plugins' list the core ships at a tag (SITE-63), as the release had it */
+const manifestAt = (tag: string) =>
+    `https://api.github.com/repos/mabelguide/mabelguide/contents/packages/daemon/src/install/known-plugins.json?ref=refs/tags/${tag}`;
+const BUILD = { id: 'p-one', name: 'Game.exe', kind: 'program' };
+const KNOWN = { plugins: [{ id: 'x', manifest: { games: [{ builds: [BUILD] }] } }] };
+const PROGRAMS = {
+    [programsAt('v2.6.0')]: WINDOWS,
+    [programsAt('v2.5.0')]: WINDOWS,
+    [manifestAt('v2.6.0')]: KNOWN,
+    [manifestAt('v2.5.0')]: KNOWN,
+};
 /* a games list in the format the code reads (SITE-60) */
 const listOf = (release: string) => ({
     release,
@@ -91,8 +101,14 @@ describe('the release the site offers', () => {
             sdk: '0.60.0',
             support: { release: 'v2.6.0', plugins: ['kept here'] },
             windowsBuilds: ['b-one', 'b-two'],
+            manifestBuilds: [BUILD],
         });
-        expect(asked).toEqual([LATEST, sdkAt('v2.6.0'), programsAt('v2.6.0')]);
+        expect(asked).toEqual([
+            LATEST,
+            sdkAt('v2.6.0'),
+            programsAt('v2.6.0'),
+            manifestAt('v2.6.0'),
+        ]);
     });
 
     it.each([
@@ -107,6 +123,7 @@ describe('the release the site offers', () => {
             sdk: '0.50.0',
             support: old,
             windowsBuilds: ['b-one', 'b-two'],
+            manifestBuilds: [BUILD],
         });
     });
 
@@ -283,6 +300,47 @@ describe('the release the site offers', () => {
         await expect(at([{ exe: 'x' }])).rejects.toThrow(
             /the Windows programs listed at v2\.6\.0 are not in the format this site reads/,
         );
+    });
+
+    it.each<[string, unknown]>([
+        ['no list', {}],
+        ['plugins that are no list', { plugins: 'x' }],
+        ['a plugin with no manifest', { plugins: [{ id: 'x' }] }],
+        ['a game with no builds list', { plugins: [{ manifest: { games: [{ builds: 1 }] } }] }],
+        [
+            'a build with no id',
+            { plugins: [{ manifest: { games: [{ builds: [{ name: 'n' }] }] } }] },
+        ],
+        [
+            'a build with no name',
+            { plugins: [{ manifest: { games: [{ builds: [{ id: 'i' }] }] } }] },
+        ],
+    ])(
+        'SITE-63: the plugins’ list at the tag with %s stops with one line naming the release',
+        async (_what, file) => {
+            const said = await newest({
+                [LATEST]: out('2.6.0'),
+                [manifestAt('v2.6.0')]: file,
+            }).release.then(
+                () => '',
+                (e: Error) => e.message,
+            );
+            expect(said).toMatch(
+                /^the plugins listed at v2\.6\.0 are not in the format this site reads: /,
+            );
+            expect(said).not.toContain('\n');
+        },
+    );
+
+    it('SITE-63: the builds are the tag’s own, a game with none brings none, and a tag with no such file brings none and goes on', async () => {
+        const some = { plugins: { a: { manifest: { games: [{ builds: [BUILD] }, {}] } } } };
+        const { release } = newest({ [LATEST]: out('2.6.0'), [manifestAt('v2.6.0')]: some });
+        expect((await release).manifestBuilds).toEqual([BUILD]);
+        const lacking = newest({
+            [LATEST]: out('2.6.0'),
+            [manifestAt('v2.6.0')]: new Response('', { status: 404 }),
+        });
+        expect((await lacking.release).manifestBuilds).toEqual([]);
     });
 
     it('SITE-53: the sdk of the release must come, and be a version', async () => {
