@@ -284,7 +284,9 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   renamed one is its old self: only the lines it changed are new, and a pure rename brings nothing; a file
   gone from the disk is not linted). `max-lines` and `max-lines-per-function` measure the whole file or
   function, so they refuse only what HEAD's copy did not already have: an edit inside a function that was
-  already too long goes through. The message names each as `file:line  rule`. A problem on a line the commit leaves alone doesn't refuse: the caps
+  already too long goes through. A rename git has not been told of (the old file deleted, the new one not
+  added) reads as a new file and counts all new, and with the whole tree in the diff a new file that looks like
+  one deleted elsewhere may be taken for its rename: the caps still hold what slips through. The message names each as `file:line  rule`. A problem on a line the commit leaves alone doesn't refuse: the caps
   hold those, and the PC's check stays the one that counts (#1615). _(2027-01-02: two commits in a row lost a
   round on the PC to a one-letter name, a function a line too long and a test too complex)_
 - **REMOTE-49** That lint runs without type information: the rules it exists for (`id-length`,

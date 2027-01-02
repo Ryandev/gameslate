@@ -575,11 +575,18 @@ describe('a renamed file, in a real repo through real git and ESLint', () => {
     const OLD_WARNING = 'var old = 1;';
     const BODY = ['const a = 1;', 'const b = 2;', 'const c = 3;', OLD_WARNING, 'const d = 4;'];
 
+    /* Git's own variables name a repo, a work tree and an index: inside a commit hook of a linked worktree they name the
+     * developer's repo, and a scratch repo that inherited them would commit there. None reaches a scratch repo. */
+    const withoutGitVariables = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv =>
+        Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith('GIT_')));
+
     /* `yarn eslint` run as this repo's own ESLint, so a scratch repo needs no install */
-    const spawn = (cmd: string, args: readonly string[], options: object) =>
-        cmd === 'yarn'
-            ? spawnSync(process.execPath, [ESLINT_BIN, ...args.slice(1)], options)
-            : spawnSync(cmd, [...args], options);
+    const spawn = (cmd: string, args: readonly string[], options: { env?: NodeJS.ProcessEnv }) => {
+        const clean = { ...options, env: withoutGitVariables(options.env) };
+        return cmd === 'yarn'
+            ? spawnSync(process.execPath, [ESLINT_BIN, ...args.slice(1)], clean)
+            : spawnSync(cmd, [...args], clean);
+    };
 
     function scratchRepo(): string {
         const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'mabel-test-rename-')));
@@ -587,7 +594,7 @@ describe('a renamed file, in a real repo through real git and ESLint', () => {
             const run = spawnSync('git', ['-C', dir, ...args], {
                 encoding: 'utf8',
                 env: {
-                    ...process.env,
+                    ...withoutGitVariables(),
                     GIT_AUTHOR_NAME: 'test',
                     GIT_AUTHOR_EMAIL: 'test@example.com',
                     GIT_COMMITTER_NAME: 'test',
@@ -634,5 +641,34 @@ describe('a renamed file, in a real repo through real git and ESLint', () => {
         } finally {
             rmSync(cwd, { recursive: true, force: true });
         }
+    });
+    it('REMOTE-48: git variables naming another repo (a commit hook of a linked worktree) reach no scratch repo, and that repo is left untouched', () => {
+        const other = realpathSync(mkdtempSync(path.join(tmpdir(), 'mabel-test-other-')));
+        const inOther = (...args: string[]) =>
+            spawnSync('git', ['-C', other, ...args], {
+                encoding: 'utf8',
+                env: withoutGitVariables(),
+            });
+        expect(inOther('init', '-q').status).toBe(0);
+        const saved = { dir: process.env.GIT_DIR, tree: process.env.GIT_WORK_TREE };
+        process.env.GIT_DIR = path.join(other, '.git');
+        process.env.GIT_WORK_TREE = other;
+        let cwd = '';
+        try {
+            cwd = scratchRepo();
+            expect(newLintProblems({ paths: ['new-name.mjs'], cwd }, spawn)).toBeUndefined();
+        } finally {
+            const restore = (name: string, value: string | undefined) => {
+                if (value === undefined) delete process.env[name];
+                else process.env[name] = value;
+            };
+            restore('GIT_DIR', saved.dir);
+            restore('GIT_WORK_TREE', saved.tree);
+            if (cwd) rmSync(cwd, { recursive: true, force: true });
+        }
+        /* no commit, and nothing staged or added, in the repo the variables named */
+        expect(inOther('rev-parse', '--verify', '-q', 'HEAD').status).not.toBe(0);
+        expect(inOther('status', '--porcelain').stdout).toBe('');
+        rmSync(other, { recursive: true, force: true });
     });
 });
