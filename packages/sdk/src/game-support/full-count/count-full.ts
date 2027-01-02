@@ -181,7 +181,7 @@ export function isNoBesidePlayer({ features }: Pick<SupportFile, 'features'>): b
     return isShown && features['map.routes']?.state === 'no';
 }
 
-/** `map.routes` marked `no` where the app draws its line (SUPPORT-56): the game shows its player on a map
+/** `map.routes` marked `no` where the app draws its line (SUPPORT-62): the game shows its player on a map
  * and a built map has a pin, and the app draws a straight line from the one to any of the other, which
  * the list counts as a half. Without built maps a pin can't be known, so nothing is said. */
 export function straightLineProblems(

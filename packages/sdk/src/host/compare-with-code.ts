@@ -39,7 +39,7 @@ export function compareWithCode(
     const found = countFullList({ catalogue, theme, built });
     const counts = compareWithFullCount(file, found, id => isHeldToFullList(id, file.featureList));
     const open = uncheckedMarks(file, found, Object.keys(counted));
-    /* a pin decides it, and only the built maps hold pins (SUPPORT-56) */
+    /* a pin decides it, and only the built maps hold pins (SUPPORT-62) */
     const isRoutesOpen = !built && isNoBesidePlayer(file);
     const needMaps = isRoutesOpen ? [...open.needMaps, 'map.routes'] : open.needMaps;
     const { uncounted } = open;
@@ -71,9 +71,9 @@ export function compareWithCode(
 export function compareOrSay(...args: Parameters<typeof compareWithCode>): Compared {
     try {
         return compareWithCode(...args);
-    } catch (e) {
+    } catch (error) {
         /* Recovered: reported as a problem of this record, never passed over. */
-        const why = e instanceof Error ? e.message : String(e);
+        const why = error instanceof Error ? error.message : String(error);
         return { problems: [`the count failed: ${why}`], notes: [], unchecked: [] };
     }
 }

@@ -166,7 +166,7 @@ describe('a game read from its support.json', () => {
         /* a folder without this game's build checks nothing either */
         const empty = path.join(maps([]), 'sample-game');
         expect(verifyWith(madeUp, empty).unchecked).toEqual(notChecked);
-        /* the sample's "no" on routes beside its player position waits for a pin (SUPPORT-56) */
+        /* the sample's "no" on routes beside its player position waits for a pin (SUPPORT-62) */
         expect(verifyWith(sampleFile()).unchecked).toEqual([
             expect.stringMatching(/maps.*: map\.routes$/),
         ]);
@@ -243,7 +243,7 @@ describe('a game read from its support.json', () => {
         expect(problems(dir).join()).toContain('but the built maps mark an enemy: Imp');
     });
 
-    it('SUPPORT-56: a "no" on routes beside a player on a map falls where the given maps hold a pin', () => {
+    it('SUPPORT-62: a "no" on routes beside a player on a map falls where the given maps hold a pin', () => {
         const file = withMarks({
             'map.routes': { state: 'no' },
             'map.playerPosition': { state: 'yes', seen: 'a run' },
@@ -255,6 +255,29 @@ describe('a game read from its support.json', () => {
         const without = compareWithCode(file, SAMPLE_CONTEXT, undefined);
         expect(without.problems.join()).not.toContain(said);
         expect(without.unchecked.join()).toMatch(/not checked.*: map\.routes$/);
+    });
+
+    it('SUPPORT-62: maps given with no pin on any of them leave routes alone, and a pin of any kind counts', () => {
+        const file = withMarks({
+            'map.routes': { state: 'no' },
+            'map.playerPosition': { state: 'yes', seen: 'a run' },
+        });
+        const said = 'map.routes is "no", but the app draws a straight line';
+        /* the sample's built map holds no pin at all */
+        const bare = compareWithCode(file, SAMPLE_CONTEXT, maps([]));
+        expect(bare.problems.join()).not.toContain(said);
+        expect(bare.unchecked.join()).not.toContain('map.routes');
+        /* a pin of another kind than an enemy is a pin too */
+        const dir = maps([]);
+        markAnEnemy(dir);
+        const manifest = path.join(dir, 'sample-game', 'manifest.json');
+        const built = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+        const layer = built.locations.keep.map.layers[0];
+        /* a layer wants three pins: the enemy becomes a place of interest */
+        for (const pin of layer.landmarks) pin.kind = pin.kind === 'enemy' ? 'poi' : pin.kind;
+        fs.writeFileSync(manifest, JSON.stringify(built));
+        expect(fs.readFileSync(manifest, 'utf8')).not.toContain('"enemy"');
+        expect(compareWithCode(file, SAMPLE_CONTEXT, dir).problems.join()).toContain(said);
     });
 
     describe('SUPPORT-54: where the links of the given maps lead', () => {

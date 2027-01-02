@@ -379,7 +379,7 @@ describe('a record against the count', () => {
         expect(fightsByChanceProblems({ ...file, notInGameReasons: {} }, built)).toEqual([]);
     });
 
-    describe('SUPPORT-56: the straight line the app draws to any pin', () => {
+    describe('SUPPORT-62: the straight line the app draws to any pin', () => {
         const seen = 'a run';
         const record = (routes: Features[string], position: Features[string]) => ({
             features: { 'map.routes': routes, 'map.playerPosition': position },
