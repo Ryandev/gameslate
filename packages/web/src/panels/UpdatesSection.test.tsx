@@ -323,7 +323,6 @@ describe('UpdatesSection: the switch on (UPDATES-41)', () => {
             mabel({ kind: 'ready', version: '2.7.0', notes: NOTES }),
             'Mabel 2.7.0 installs once you stop playing.',
         ],
-        ['Windows: found by a check', mabel(found()), 'Mabel 2.7.0 is available.'],
         [
             'Windows: a staged build after a failed check',
             mabel(
@@ -373,6 +372,15 @@ describe('UpdatesSection: the switch on (UPDATES-41)', () => {
             'Asking the updater…',
         ],
     ];
+    it('Windows: a version held back has the sentence, no notes, and Try again in place of Install', () => {
+        const s = section(mabel(found()));
+        expect(lines(s)).toContain('Mabel 2.7.0 is available.');
+        expect(s.text()).not.toContain("What's new");
+        expect(s.button('Install')).toBeUndefined();
+        s.click(s.button('Try again'));
+        expect(s.acts).toEqual([{ route: 'install', body: {} }]);
+    });
+
     it.each(states)('%s: the sentence, no notes, no Install', (_name, data, sentence) => {
         const s = section(data);
         expect(lines(s)).toContain(sentence);
@@ -572,7 +580,11 @@ describe('UpdatesSection: a version that did not install (UPDATES-43, UPDATES-26
                 const warnings = [...s.container.querySelectorAll('.update-warning')];
                 const [first, second, ...rest] = warnings.map(line => line.textContent);
                 expect(first).toContain('Mabel 2.7.0 didn');
-                expect(second).toBe("The check couldn't reach GitHub. It tries again later.");
+                expect(second).toMatch(
+                    on
+                        ? /GitHub\. It tries again later\.$/
+                        : /GitHub\. Press Check now to try again\.$/,
+                );
                 expect(rest).toEqual([]);
                 expect(s.button('Try again')).toBeDefined();
                 s.unmount();
