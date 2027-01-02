@@ -206,7 +206,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   that holds the rest of the page inert and takes the focus), so its buttons are reached by scrolling
   on a short screen (`tools/ui-check-build-question.mjs`). The PC decides whether to ask and from
   where: `GET /api/plugins` carries, per game, the folder a build would use (MAP-88's rule, a folder
-  that holds the game's files, never a partial one), whether the player said Not now, and how the
+  that holds the game's files, a partial one only as MAP-662 says), whether the player said Not now, and how the
   last run of this asset code ended; the page only draws it. Nothing is asked where map building is
   turned off (that is the player's choice), where the plugin's files are already allowed (the PC
   builds by itself as the game starts, MAP-80), after a cancelled or failed build (MAP-81, over a

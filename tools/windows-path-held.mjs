@@ -61,11 +61,11 @@ function makeBuilds(releases) {
     return setup;
 }
 
-/** The made-up plugin from its address, confirmed by the hash the page would show. */
+/** The made-up plugin from its address, confirmed by the hash the page sends back. */
 async function addPlugin() {
     const url = `https://github.com/${MADE_UP_REPO}`;
-    const { preview } = await mabel.askMabel('/api/plugins/preview', { url });
-    await mabel.askMabel('/api/plugins/install', { url, sha256: preview.sha256 });
+    const { shown } = await mabel.askMabel('/api/plugins/preview', { url });
+    await mabel.askMabel('/api/plugins/install', { url, shown });
     const added = (await pluginsNow()).find(({ id }) => id === MADE_UP.plugin);
     if (added?.version !== PLUGIN) throw new Error(`added: ${JSON.stringify(added)}`);
     say(`the made-up plugin was added from its address, ${PLUGIN}`);

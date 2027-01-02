@@ -7,6 +7,7 @@ import { makeRelease, type ReleaseOptions } from '../testing/plugin-release.js';
 import { root, versionOn } from '../testing/install-harness.js';
 import { PluginInstaller } from './installer.js';
 import { isWithdrawn, latestManifestUrl, releaseZipUrl, type KnownEntry } from './known-plugins.js';
+import { shownOnUpdate } from './shown.js';
 import { readInstallState, STATE_FILE } from './install-state.js';
 import { WITHDRAWN_NOTICE } from './withdrawn.js';
 
@@ -268,7 +269,10 @@ describe('PLUGINS-99: what the index takes back holds however the version is wri
         writeFileSync(file, JSON.stringify(state));
         const taken: KnownEntry = { ...pin.entry, withdrawn: { versions: ['1.1.0'], sha256: [] } };
         const later = new PluginInstaller({ ...rig.s.options(), known: [taken] });
-        await expect(later.update('demo', sha256)).rejects.toThrow(/taken back/);
+        const waiting = readInstallState(root).plugins['demo'];
+        if (!waiting?.pending) throw new Error('no update waiting');
+        const shown = shownOnUpdate(waiting, waiting.pending);
+        await expect(later.update('demo', shown)).rejects.toThrow(/taken back/);
         expect(versionOn()).toBe('1.0.0');
         expect(readInstallState(root).plugins['demo']?.pending).toBeNull();
     });

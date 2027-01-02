@@ -1,13 +1,7 @@
-import type {
-    InstalledInfo,
-    JobStatus,
-    PluginPreview,
-    PluginsResponse,
-    PluginView,
-} from '@mabelguide/sdk';
+import type { InstalledInfo, JobStatus, PluginsResponse, PluginView } from '@mabelguide/sdk';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PluginsApi } from '../hooks/usePlugins.js';
+import type { PluginsApi, PreviewToAdd } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
 import { prompt } from '../testing/consent.js';
 import { consentState } from '../testing/consent.js';
@@ -421,7 +415,9 @@ const installedInfo = (over: Partial<InstalledInfo> = {}): InstalledInfo => ({
     ...over,
 });
 
-const preview: PluginPreview = {
+const preview: PreviewToAdd = {
+    cameFrom: null,
+    shown: 'c'.repeat(64),
     url: 'https://example.com/latest/download/manifest.json',
     kind: 'manifest',
     id: 'n64',
@@ -472,7 +468,7 @@ describe('a plugin page: plugins added by URL', () => {
         expect(listed.map(li => li.textContent)).toEqual(preview.permissions.map(p => p.label));
         expect(r.text()).toContain('Updates come from this address.');
         await clickAsync(r.button('Install'));
-        expect(a.install).toHaveBeenCalledWith(preview.url, preview.sha256);
+        expect(a.install).toHaveBeenCalledWith(preview.url, preview.shown);
         expect(r.text()).not.toContain('Games: Mario Kart 64');
     });
 
@@ -516,7 +512,13 @@ describe('a plugin page: plugins added by URL', () => {
 
     it('asks before an update that wants more, naming what it wants', () => {
         const wants = [{ key: 'memory:b', label: "Read Game B's memory while it runs" }];
-        const update = { version: '1.1.0', sha256: 'b'.repeat(64), wants, automatic: false };
+        const update = {
+            version: '1.1.0',
+            sha256: 'b'.repeat(64),
+            shown: 'c'.repeat(64),
+            wants,
+            automatic: false,
+        };
         const info = installedInfo({ update: { ...update, waitingForGame: false } });
         const a = api({ data: data([{ ...plugin, installed: info }]) });
         const r = render(<OnPluginPage mayChange api={a} />);
@@ -524,7 +526,7 @@ describe('a plugin page: plugins added by URL', () => {
         expect(r.text()).toContain("Read Game B's memory while it runs");
         expect(r.text()).not.toContain('Installs itself');
         r.click(r.button('Allow and update'));
-        expect(a.update).toHaveBeenCalledWith('idtech1', 'b'.repeat(64), []);
+        expect(a.update).toHaveBeenCalledWith('idtech1', 'c'.repeat(64), []);
     });
 
     /* Review fix: a version the daemon won't install by itself was shown as installing itself */
@@ -533,6 +535,7 @@ describe('a plugin page: plugins added by URL', () => {
             version: '1.1.0',
             sha256: 'b'.repeat(64),
             wants: [],
+            shown: 'c'.repeat(64),
             waitingForGame: false,
         };
         const show = (automatic: boolean) =>
@@ -562,6 +565,7 @@ describe('a plugin page: plugins added by URL', () => {
             sha256: 'b'.repeat(64),
             wants,
             automatic: false,
+            shown: 'c'.repeat(64),
             waitingForGame: false,
         };
         const index = { version: '0.3.6', sha256: 'b'.repeat(64), wants, blocked: null };
@@ -574,7 +578,7 @@ describe('a plugin page: plugins added by URL', () => {
             [...r.container.querySelectorAll('button')].filter(b => /update/i.test(b.textContent)),
         ).toHaveLength(2);
         await clickAsync(r.button('Allow and update'));
-        expect(a.update).toHaveBeenCalledWith('idtech1', 'b'.repeat(64), []);
+        expect(a.update).toHaveBeenCalledWith('idtech1', 'c'.repeat(64), []);
         expect(a.installKnown).not.toHaveBeenCalled();
     });
 
@@ -584,6 +588,7 @@ describe('a plugin page: plugins added by URL', () => {
             sha256: 'a'.repeat(64),
             wants: [],
             automatic: false,
+            shown: 'c'.repeat(64),
             waitingForGame: false,
         };
         const index = { version: '0.3.6', sha256: 'b'.repeat(64), wants: [], blocked: null };
@@ -605,6 +610,7 @@ describe('a plugin page: plugins added by URL', () => {
             sha256: 'b'.repeat(64),
             wants: [],
             automatic: true,
+            shown: 'c'.repeat(64),
             waitingForGame: true,
         };
         const r = render(
@@ -651,6 +657,7 @@ describe('a plugin page: plugins added by URL', () => {
             sha256: 'b'.repeat(64),
             wants: [],
             automatic: false,
+            shown: 'c'.repeat(64),
             waitingForGame: false,
         },
     });

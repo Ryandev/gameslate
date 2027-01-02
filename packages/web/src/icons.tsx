@@ -205,6 +205,14 @@ export function IconZoom({ out = false, size = 18 }: { out?: boolean; size?: num
     );
 }
 
+export function IconPlus({ size = 20 }: { size?: number }) {
+    return (
+        <StrokeIcon size={size} strokeWidth="2">
+            <path d="M12 5v14M5 12h14" />
+        </StrokeIcon>
+    );
+}
+
 export function IconClose({ size = 13 }: { size?: number }) {
     return (
         <StrokeIcon size={size} strokeWidth="2">

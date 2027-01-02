@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { PluginManifest, ReadPlace } from '@mabelguide/sdk';
+import { declaredFiles, type PluginManifest, type ReadPlace } from '@mabelguide/sdk';
 import {
     gameFolderChoices,
     inputLocationFor,
@@ -31,11 +31,28 @@ export interface FolderChecked {
     /** the offered folders a build could read all the maps from, as the disk holds them, in the
      * order they are offered; the ones the player blocked are not taken out here */
     buildable: string[];
+    /** the offered folders holding files that build some of the maps and are of the same kind as the
+     * ones that build them all (`hasWholeKind`), in the order they are offered (MAP-662) */
+    someMaps: string[];
     /** the real folders the files of each offered folder are in, for the list to know when all of them
      * are switched off (FILES-43); none for a folder that holds none, or can't be read */
     readFrom: Array<[string, string[]]>;
     /** every folder the game's maps are built from, and whether each is there (FIRSTRUN-95) */
     places: ReadPlace[];
+}
+
+/** Whether a location marked `partial` takes only files that one building all of the game's maps takes
+ * too (Freedoom's WADs beside Steam's): it builds maps, only fewer. One that takes other files (a ROM
+ * "for icons") may build none. Only for a location that names its files (MAP-662). */
+export function hasWholeKind(game: Game, location: Game['inputs'][number]): boolean {
+    if (location.partial !== true || !location.files) return false;
+    const files = declaredFiles(location);
+    return game.inputs.some(
+        whole =>
+            whole.partial !== true &&
+            whole.files !== undefined &&
+            files.every(file => declaredFiles(whole).includes(file)),
+    );
 }
 
 /** One look at a game's folders. A folder the player agreed to is named by an id the manifest
@@ -47,9 +64,12 @@ export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): Fold
         const location = inputLocationFor(game, folder, pc, owner.pluginId);
         const readable = location ? readableInputs(folder, location, pc) : '';
         const dirs = typeof readable === 'string' ? [] : inputDirs(readable);
-        return { folder, dirs, whole: location?.partial !== true };
+        const wholeKind = location !== undefined && hasWholeKind(game, location);
+        return { folder, dirs, whole: location?.partial !== true, wholeKind };
     });
-    const buildable = held.filter(h => h.whole && h.dirs.length > 0).map(h => h.folder);
+    const holding = held.filter(source => source.dirs.length > 0);
+    const buildable = holding.filter(source => source.whole).map(source => source.folder);
+    const someMaps = holding.filter(source => source.wholeKind).map(source => source.folder);
     const readFrom = held.map((h): [string, string[]] => [h.folder, h.dirs]);
     /* by where they lead: an offered folder may be listed under a second name (FILES-40) */
     const read = new Set(choices.sources.map(s => resolvedFolder(s.folder, pc)));
@@ -61,7 +81,7 @@ export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): Fold
             ? { ...place, unused: 'other' as const }
             : place;
     });
-    return { choices, offerDir, buildable, readFrom, places };
+    return { choices, offerDir, buildable, someMaps, readFrom, places };
 }
 
 /* the real folders a folder's files are in */

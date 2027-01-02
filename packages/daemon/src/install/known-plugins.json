@@ -3,14 +3,14 @@
         {
             "id": "blasphemous",
             "repo": "mabelguide/mabelguide-blasphemous",
-            "version": "0.4.1",
-            "url": "https://github.com/mabelguide/mabelguide-blasphemous/releases/download/v0.4.1/blasphemous-0.4.1.zip",
-            "sha256": "8aa6a7874bddc97fe35aca7644bd438c0b953615376789c3ed6545c5820895d4",
+            "version": "0.4.2",
+            "url": "https://github.com/mabelguide/mabelguide-blasphemous/releases/download/v0.4.2/blasphemous-0.4.2.zip",
+            "sha256": "f106a720df3ef0e235639231ca1850b54caa29d4f2e891d5fe34a8d9747fdffd",
             "manifest": {
                 "id": "blasphemous",
                 "name": "Blasphemous",
                 "author": "Ryandev",
-                "version": "0.4.1",
+                "version": "0.4.2",
                 "sdkApi": 5,
                 "minSdk": "0.54.0",
                 "credits": [],
@@ -69,14 +69,14 @@
         {
             "id": "dreamcast",
             "repo": "mabelguide/mabelguide-dreamcast",
-            "version": "0.3.6",
-            "url": "https://github.com/mabelguide/mabelguide-dreamcast/releases/download/v0.3.6/dreamcast-0.3.6.zip",
-            "sha256": "932da2625a8466cc83121df5a0f4a2fcaf42b427b87dfeb78fc750bf322ed919",
+            "version": "0.3.7",
+            "url": "https://github.com/mabelguide/mabelguide-dreamcast/releases/download/v0.3.7/dreamcast-0.3.7.zip",
+            "sha256": "590a7d461187abf354ff46b59ba5d16108e24b642ccd579746efa3eb0404db41",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
                 "author": "Ryandev",
-                "version": "0.3.6",
+                "version": "0.3.7",
                 "sdkApi": 5,
                 "minSdk": "0.36.0",
                 "credits": [
@@ -176,14 +176,14 @@
         {
             "id": "gamecube",
             "repo": "mabelguide/mabelguide-gamecube",
-            "version": "0.19.0",
-            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.19.0/gamecube-0.19.0.zip",
-            "sha256": "a0f878266cbc6b91abf0199abb518009f42817c6331e58084ee91764f8b06241",
+            "version": "0.20.0",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.20.0/gamecube-0.20.0.zip",
+            "sha256": "f7deea4856b6080620aaad76db173931e5b312f3320813892f5921948397866f",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.19.0",
+                "version": "0.20.0",
                 "minSdk": "0.65.0",
                 "sdkApi": 5,
                 "credits": [
@@ -353,7 +353,7 @@
                     },
                     {
                         "id": "resident-evil-4",
-                        "mapsSince": "0.18.0",
+                        "mapsSince": "0.20.0",
                         "title": "Resident Evil 4",
                         "aliases": [
                             "re4"
@@ -391,7 +391,7 @@
                     },
                     {
                         "id": "super-mario-sunshine",
-                        "mapsSince": "0.18.0",
+                        "mapsSince": "0.20.0",
                         "title": "Super Mario Sunshine",
                         "aliases": [
                             "sms"
@@ -485,7 +485,7 @@
                     },
                     {
                         "id": "pikmin-2",
-                        "mapsSince": "0.15.0",
+                        "mapsSince": "0.20.0",
                         "title": "Pikmin 2",
                         "aliases": [],
                         "inputs": [
@@ -519,7 +519,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "9f5d9359985030639240f5b03288ee54d673f4644cd535bbe89e732b2202b46c"
+                    "sha256": "fa6dc33c759a3c8c35186ce3497c69e65a39d113a041ee13a79a7c1f3ace2fea"
                 },
                 "wasm": [
                     {
@@ -533,7 +533,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "6d331382214580353b4537190208dba3a590618bbef082ec15d740794b06d55f"
+                    "sha256": "cdce5787dc3bf5577bcd01a7f9a41686dc9da4d5b17f55ce066604f25991e9b8"
                 }
             }
         },
@@ -1780,14 +1780,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.26.1",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.26.1/ps1-0.26.1.zip",
-            "sha256": "fafc8b931c015eafbcc5010f1fa20dec9a3c7978162e10d6184fd026128d69c9",
+            "version": "0.27.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.27.0/ps1-0.27.0.zip",
+            "sha256": "e3c2c997f929a8f190515eab9716d477432b841c363c50bfe1216b2fac71babd",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.26.1",
+                "version": "0.27.0",
                 "sdkApi": 5,
                 "minSdk": "0.67.0",
                 "games": [
@@ -2040,7 +2040,7 @@
                         "aliases": [
                             "ff7"
                         ],
-                        "mapsSince": "0.26.0",
+                        "mapsSince": "0.27.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
@@ -2408,7 +2408,7 @@
                                 ]
                             }
                         ],
-                        "mapsSince": "0.22.0"
+                        "mapsSince": "0.27.0"
                     },
                     {
                         "id": "suikoden-ii",
@@ -2780,11 +2780,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "47a1278e4274cacc6616438d7e53ed43c5a55355b962be5fdd325c83ab9f1bc6"
+                    "sha256": "942dbfdec05d02d17233292c496c86ee12cb89797c213adc22327b1b8827a2e9"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "5f462935a1cb83c1b3bab592f59422c6ff751e1b340c30ca6c137cd3f5e43a97"
+                    "sha256": "44c2d8d9502e09885c4e7b00e81222b5706f17596eda1746cbff15ee9d02a62e"
                 }
             }
         },
@@ -3200,14 +3200,14 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.12.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.12.0/snes-0.12.0.zip",
-            "sha256": "779b927ee7ef4d73799b6bf875873d467d1741eb9ffc63b0e232aadc07bec271",
+            "version": "0.13.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.13.0/snes-0.13.0.zip",
+            "sha256": "a856a59b71a688d048c0ea31005e9990c0da72e1e6e7a34a4612a9895f68f8d3",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.12.0",
+                "version": "0.13.0",
                 "sdkApi": 5,
                 "minSdk": "0.65.0",
                 "credits": [
@@ -3348,7 +3348,7 @@
                     },
                     {
                         "id": "super-metroid",
-                        "mapsSince": "0.10.0",
+                        "mapsSince": "0.13.0",
                         "title": "Super Metroid",
                         "aliases": [
                             "sm"
@@ -3516,11 +3516,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "a36e8c5207b5f7ee516a6900a99d38e4ae510c0cedc0463f7b0a36cc5eeaf53c"
+                    "sha256": "7a6bf02231f1a1fbf68c3bcce28cd93115dded28b5e5f014f9caca893e72e1a0"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "30663923796baa07b085104cf0375fd15654a26a1cc2532bb8a932be881abc12"
+                    "sha256": "7323a8f1b1241588097707e3a2f1a0b854c3e67d19f37f3b86af31e754dfd541"
                 }
             }
         },
