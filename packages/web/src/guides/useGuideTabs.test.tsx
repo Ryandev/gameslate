@@ -87,19 +87,19 @@ describe('useGuideTabs', () => {
     /** A PC that answers a save when `answer()` is called; the add is sent from an open box. */
     async function askingSite(game: { id: string | null }) {
         let release: () => void = () => {};
-        const asking = new Promise<void>(r => (release = r));
+        const asking = new Promise<void>(resolve => (release = resolve));
         vi.stubGlobal('fetch', (_u: string, init?: RequestInit) => {
             if (init?.method !== 'POST') return json({ guides: { oot: [] }, frameOrigins: [] });
             return asking.then(() =>
                 json({ guide: IGN, guides: { oot: [IGN] }, frameOrigins: ['https://www.ign.com'] }),
             );
         });
-        const h = renderHook(() => useGuideTabs(game.id, 0, ''));
+        const hook = renderHook(() => useGuideTabs(game.id, 0, ''));
         await flush();
-        act(() => h.result.current.setAdding(true));
+        act(() => hook.result.current.setAdding(true));
         let sent: Promise<boolean> = Promise.resolve(false);
         act(() => {
-            sent = h.result.current.add('https://www.ign.com/g', '');
+            sent = hook.result.current.add('https://www.ign.com/g', '');
         });
         const answer = async () => {
             await act(async () => {
@@ -108,29 +108,29 @@ describe('useGuideTabs', () => {
             });
             return sent;
         };
-        return { h, answer };
+        return { hook, answer };
     }
 
     it('GUIDES-20: an add answered after the game changed or stopped only lists the guide', async () => {
         const game: { id: string | null } = { id: 'oot' };
         const pc = await askingSite(game);
         game.id = null;
-        pc.h.rerender();
+        pc.hook.rerender();
         expect(await pc.answer()).toBe(false);
-        expect(pc.h.result.current.openId).toBeNull();
+        expect(pc.hook.result.current.openId).toBeNull();
     });
 
     it('GUIDES-20: an add whose box has gone from the screen only lists the guide', async () => {
         const pc = await askingSite({ id: 'oot' });
-        act(() => pc.h.result.current.boxGone());
+        act(() => pc.hook.result.current.boxGone());
         expect(await pc.answer()).toBe(false);
-        expect(pc.h.result.current.openId).toBeNull();
+        expect(pc.hook.result.current.openId).toBeNull();
     });
 
     it('GUIDES-20: "+" pressed again behind the open box is no new box: the add still closes it', async () => {
         const pc = await askingSite({ id: 'oot' });
-        act(() => pc.h.result.current.setAdding(true));
+        act(() => pc.hook.result.current.setAdding(true));
         expect(await pc.answer()).toBe(true);
-        expect(pc.h.result.current.openId).toBe('g1');
+        expect(pc.hook.result.current.openId).toBe('g1');
     });
 });

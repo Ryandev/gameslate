@@ -273,13 +273,13 @@ describe('a guide’s page', () => {
                 onRemove={() => Promise.resolve(true)}
             />
         );
-        const r = render(page(true));
-        expect(r.button('Show it here')?.disabled).toBe(true);
-        r.click(r.button('Show it here'));
+        const view = render(page(true));
+        expect(view.button('Show it here')?.disabled).toBe(true);
+        view.click(view.button('Show it here'));
         expect(loads).toBe(0);
-        r.rerender(page(false));
-        expect(r.button('Show it here')?.disabled).toBe(false);
-        r.click(r.button('Show it here'));
+        view.rerender(page(false));
+        expect(view.button('Show it here')?.disabled).toBe(false);
+        view.click(view.button('Show it here'));
         expect(loads).toBe(1);
     });
 });

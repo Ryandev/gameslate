@@ -51,10 +51,10 @@ async function shown() {
     const screen = (game: string | null, slot: boolean) => (
         <Screen game={game} slot={slot} tabs={tabs} />
     );
-    const r = render(screen('oot', true), { attached: true });
+    const view = render(screen('oot', true), { attached: true });
     await pc.last('GET /api/guides').answer({ guides: { oot: [], ice: [] }, frameOrigins: [] });
-    const address = () => r.container.querySelector<HTMLInputElement>('input[type="url"]');
-    const open = () => r.click(r.button('plus'));
+    const address = () => view.container.querySelector<HTMLInputElement>('input[type="url"]');
+    const open = () => view.click(view.button('plus'));
     const typeAddress = (value: string) => {
         const input = address();
         guardNotNull(input, 'no add box');
@@ -62,7 +62,7 @@ async function shown() {
     };
     const submit = () =>
         act(() => {
-            r.container
+            view.container
                 .querySelector('form.guide-add')
                 ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
         });
@@ -74,7 +74,7 @@ async function shown() {
         guardNotNull(tabs.now, 'no shell');
         return tabs.now;
     };
-    return { r, screen, address, open, typeAddress, submit, answerAdd, pc, guard };
+    return { view, screen, address, open, typeAddress, submit, answerAdd, pc, guard };
 }
 
 beforeEach(() => {
@@ -87,7 +87,7 @@ describe('the add box goes with its slot and its game', () => {
         const page = await shown();
         page.open();
         const sent = page.guard().add(`${SITE}/g1`, '');
-        page.r.rerender(page.screen('oot', false));
+        page.view.rerender(page.screen('oot', false));
         await page.answerAdd();
         expect(await sent).toBe(false);
         expect(reload.count).toBe(0);
@@ -100,9 +100,9 @@ describe('the add box goes with its slot and its game', () => {
         page.open();
         page.typeAddress(`${SITE}/g1`);
         page.submit();
-        page.r.rerender(page.screen('oot', false));
+        page.view.rerender(page.screen('oot', false));
         await page.answerAdd();
-        page.r.rerender(page.screen('oot', true));
+        page.view.rerender(page.screen('oot', true));
         expect(page.address()).toBeNull();
         expect(page.guard().adding).toBe(false);
         expect(page.guard().openId).toBeNull();
@@ -114,7 +114,7 @@ describe('the add box goes with its slot and its game', () => {
         page.open();
         page.typeAddress(`${SITE}/g1`);
         page.submit();
-        page.r.rerender(page.screen('ice', true));
+        page.view.rerender(page.screen('ice', true));
         expect(page.address()).toBeNull();
         await page.answerAdd();
         expect(page.address()).toBeNull();
@@ -128,8 +128,8 @@ describe('the add box goes with its slot and its game', () => {
         const page = await shown();
         page.open();
         page.typeAddress('https://half.exa');
-        page.r.rerender(page.screen(null, true));
-        page.r.rerender(page.screen('oot', true));
+        page.view.rerender(page.screen(null, true));
+        page.view.rerender(page.screen('oot', true));
         expect(page.address()).toBeNull();
         page.open();
         expect(page.address()?.value).toBe('');
