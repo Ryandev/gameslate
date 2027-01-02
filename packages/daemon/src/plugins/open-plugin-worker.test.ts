@@ -202,6 +202,26 @@ describe('PLUGINLOAD-45: the reload opens a plugin on a thread', () => {
     });
 });
 
+describe('PLUGINLOAD-46: a failure the open met keeps whether the plugin goes on', () => {
+    it('PLUGINLOAD-46: the thread’s reply carries goesOn with each problem, so the daemon’s side is told the same as in its own thread', async () => {
+        writeRigPlugin(root, { id: 'first', game: 'first-game' });
+        const record = "{ source: 'daemon', kind: 'uncaught-exception', frames: [] }";
+        const told: boolean[] = [];
+        for (const goesOn of [true, false]) {
+            const entry = stubEntry(
+                answering(
+                    `{ lines: [], problems: [{ record: ${record}, call: 'poll', goesOn: ${goesOn} }], answer: { kind: 'refused', reason: 'x' } }`,
+                ),
+            );
+            await load({
+                openPlugin: threadOpener({ worker: workerOn(entry) }),
+                onProblem: (_problem, _said, _call, goesOn) => told.push(goesOn),
+            });
+        }
+        expect(told).toEqual([true, false]);
+    });
+});
+
 describe('PLUGINLOAD-46: only a thread that failed is told apart from the plugin’s own fault', () => {
     const failedAfter = async (entry: string) => {
         writeRigPlugin(root, { id: 'first', game: 'first-game' });

@@ -44,18 +44,18 @@ const FileSchema = z.object({ checks: z.record(PluginIdSchema, EntrySchema) });
 function readEntries(root: string): Record<string, Entry> {
     const file = path.join(root, CHECK_STOPS_FILE);
     if (!fs.existsSync(file)) return {};
-    if (fs.statSync(file).size > MAX_FILE_BYTES) {
-        debug('%s is too large: no stops counted', file);
-        return {};
-    }
-    const text = fs.readFileSync(file, 'utf8');
     let raw: unknown;
     try {
-        raw = JSON.parse(text);
+        if (fs.statSync(file).size > MAX_FILE_BYTES) {
+            debug('%s is too large: no stops counted', file);
+            return {};
+        }
+        raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (fault) {
-        /* Recovered: the count is only a count, and none leaves a cut-off check tried again as its first */
+        /* Recovered: the count is only a count; a file that cannot be read or is not JSON counts nothing, and a
+         * cut-off check is tried again as its first */
         debug(
-            '%s is not JSON: no stops counted (%s)',
+            '%s cannot be read as JSON: no stops counted (%s)',
             file,
             fault instanceof Error ? fault.message : String(fault),
         );

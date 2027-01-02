@@ -74,6 +74,13 @@ describe('PLUGINLOAD-51: the checks a stop cut off are counted by hash', () => {
         }
     });
 
+    it('PLUGINLOAD-51: a file that cannot be read at all counts as no stops, and a check can still be begun', () => {
+        /* a folder where the file should be: it exists, and reading it fails with the system's own error */
+        fs.mkdirSync(file());
+        expect(stoppedTwice(root, { id: 'demo', version: '1.1.0' })).toBeNull();
+        expect(() => endCheck(root, 'demo')).not.toThrow();
+    });
+
     it('PLUGINLOAD-51: the file keeps at most the newest 100 plugins, written whole, with no temporary file left', () => {
         for (let count = 0; count < MAX_STOP_ENTRIES + 20; count++) {
             beginCheck(root, { id: `plugin-${count}`, version: '1.0.0', sha256: SHA_A });

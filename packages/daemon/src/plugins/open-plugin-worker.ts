@@ -56,6 +56,8 @@ const OpenReplySchema = z.object({
             record: ProblemRecordSchema,
             said: z.string().optional(),
             call: z.enum(['describe', 'createSession', 'poll', 'closeSession', 'views']),
+            /** whether the plugin's reading goes on after this failure (a poll that failed once, not stopped) */
+            goesOn: z.boolean(),
         }),
     ),
     answer: z.discriminatedUnion('kind', [
@@ -87,8 +89,8 @@ export async function openReplyOf(order: OpenOrder): Promise<OpenReply> {
             log: line => {
                 lines.push(line);
             },
-            onProblem: (record, said, call) => {
-                problems.push({ record, said, call });
+            onProblem: (record, said, call, goesOn) => {
+                problems.push({ record, said, call, goesOn });
             },
             onDescribed: text => {
                 described = text;
@@ -122,6 +124,7 @@ export interface OpenThreadOptions {
         record: z.infer<typeof ProblemRecordSchema>,
         said: string | undefined,
         call: OpenReply['problems'][number]['call'],
+        goesOn: boolean,
     ) => void;
     /** a test gives a short one */
     limitMs?: number;
@@ -142,7 +145,8 @@ export async function openOnThread(
         what: `the open of ${manifest.id}`,
     });
     for (const line of reply.lines) opts.log(line);
-    for (const { record, said, call } of reply.problems) opts.onProblem?.(record, said, call);
+    for (const { record, said, call, goesOn } of reply.problems)
+        opts.onProblem?.(record, said, call, goesOn);
     const { answer } = reply;
     switch (answer.kind) {
         case 'failed':
