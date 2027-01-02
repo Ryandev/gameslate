@@ -1316,6 +1316,13 @@ PAIRING-21):
   Install anyway, the file downloaded from Mabel's page on the player's own Wi-Fi; and only on their own
   devices, and why (PAIRING-21). Where the certificate to compare shows, it points to that line.
   _(#1347; the maintainer met it, 2026-12-31)_
+- **PAIRING-148** On Android, the landing page's steps for the certificate say first that opening
+  the downloaded file won't work, and that Android's own message says so ("must be installed in
+  Settings"): Android 11 and later install a certificate authority only from the Settings app.
+  Then come the Settings steps (search Settings for "CA certificate", as menu names differ by
+  maker). "Continue to the secure app" stays first, and the page says the certificate isn't needed
+  to use Mabel: it only stops the browser's warning. _(#1347; the maintainer met it, 2026-12-31.
+  Not yet read on a real Android phone.)_
 - **PAIRING-22** The device secret, pairing codes and both certificates' private
   keys never appear in the journal, `Mabel.log`, a problem report or any answer but their
   own: a code only in Add a device's answer to the PC, a secret only in the answer that sets the
