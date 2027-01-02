@@ -19,7 +19,7 @@ What it held until then is in `docs/`, word for word.
 - **README-04** Install names both Windows and Linux, the Windows installer by the name the release
   carries, and gives the one-line Linux install (`docs/specs/linux-install.md`) beside the manual
   steps, with no word that it is unfinished. It says that a Linux game is started through
-  `mabel run`, and that the phone is on the same network. Security names both things that can leave the PC, Chat
+  `~/.local/bin/mabel run`, and that the phone is on the same network. Security names both things that can leave the PC, Chat
   and a problem report.
 - **README-05** Every project `docs/credits.md` links is one a pinned plugin's manifest credits,
   by URL; nothing is credited that no plugin uses.

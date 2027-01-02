@@ -107,7 +107,7 @@ describe('PLUGINS-101: an update waits a day before it installs by itself', () =
         publish('1.1.0');
         await installer.checkForUpdates();
         expect(versionOn()).toBe('1.0.0');
-        await installer.update('demo', pendingOf()?.sha256 ?? '');
+        await installer.update('demo', pendingOf()?.shown ?? '');
         expect(versionOn()).toBe('1.1.0');
     });
 
@@ -332,7 +332,7 @@ describe('PLUGINS-110: off means off', () => {
     it('an explicit press installs with the switch off', async () => {
         const { installer, pendingOf } = await waitedOut();
         savePluginUpdateChecks(configDir, false);
-        await installer.update('demo', pendingOf()?.sha256 ?? '');
+        await installer.update('demo', pendingOf()?.shown ?? '');
         expect(versionOn()).toBe('1.1.0');
     });
 });

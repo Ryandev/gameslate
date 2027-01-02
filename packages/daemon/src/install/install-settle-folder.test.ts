@@ -62,7 +62,7 @@ async function folderWithoutRecord(inspect: (dir: string) => string | null) {
 describe('PLUGINS-45: a folder with no record is kept', () => {
     it('PLUGINS-45: a refused update puts the folder back, at the version its own manifest names', async () => {
         const { installer, preview } = await folderWithoutRecord(() => 'broken');
-        await expect(installer.install(LATEST, preview.sha256)).rejects.toThrow();
+        await expect(installer.install(LATEST, preview.shown)).rejects.toThrow();
         expect(versionOn()).toBe('1.0.0');
         expect(saved().loading).toBeNull();
     });
@@ -74,7 +74,7 @@ describe('PLUGINS-45: a folder with no record is kept', () => {
                 fs.cpSync(root, snap, { recursive: true });
                 return null;
             });
-            await installer.install(LATEST, preview.sha256);
+            await installer.install(LATEST, preview.shown);
             fs.rmSync(root, { recursive: true, force: true });
             fs.cpSync(snap, root, { recursive: true });
             settleAtStart(root);
@@ -87,7 +87,7 @@ describe('PLUGINS-45: a folder with no record is kept', () => {
     it("PLUGINS-45: a folder whose manifest can't be read is never lost: the update is refused first", async () => {
         const { installer, preview } = await folderWithoutRecord(() => null);
         fs.writeFileSync(path.join(root, 'plugins/demo/manifest.json'), '{ not json');
-        await expect(installer.install(LATEST, preview.sha256)).rejects.toThrow(
+        await expect(installer.install(LATEST, preview.shown)).rejects.toThrow(
             /folder that can't be read/,
         );
         expect(fs.existsSync(path.join(root, 'plugins/demo/manifest.json'))).toBe(true);

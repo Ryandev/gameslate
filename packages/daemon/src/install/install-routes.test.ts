@@ -94,12 +94,12 @@ describe('InstallRoutes', () => {
         expect(preview.status).toBe(200);
         const parsed = PluginPreviewSchema.parse(preview.body.preview);
         expect(parsed.id).toBe('demo');
-        expect((await post('/api/plugins/install', { url, sha256: '0'.repeat(64) })).status).toBe(
+        expect((await post('/api/plugins/install', { url, shown: '0'.repeat(64) })).status).toBe(
             409,
         );
-        expect((await post('/api/plugins/install', { url, sha256: parsed.sha256 })).status).toBe(
-            200,
-        );
+        expect(
+            (await post('/api/plugins/install', { url, shown: preview.body.shown })).status,
+        ).toBe(200);
         expect(fs.existsSync(path.join(root, 'plugins/demo/manifest.json'))).toBe(true);
     });
 
@@ -107,7 +107,12 @@ describe('InstallRoutes', () => {
         const { post } = await start();
         const url = `${BASE}/manifest.json`;
         const { body } = await post('/api/plugins/preview', { url });
-        expect(body.fetches).toEqual({ url, host: 'example.com', replacesUrl: null });
+        expect(body.fetches).toEqual({
+            url,
+            host: 'example.com',
+            replacesUrl: null,
+            replacesNoAddress: null,
+        });
         const refused = await post('/api/plugins/preview', {
             url: 'https://github.com/x/y?token=1',
         });
@@ -154,12 +159,12 @@ describe('InstallRoutes', () => {
         },
     );
 
-    it('refuses a sha256 that is not 64 lower-case hex digits', async () => {
+    it('refuses a hash that is not 64 lower-case hex digits', async () => {
         const { post } = await start();
         const url = `${BASE}/manifest.json`;
-        for (const sha256 of ['', 'F'.repeat(64), '0'.repeat(63)]) {
-            expect((await post('/api/plugins/install', { url, sha256 })).status).toBe(400);
-            expect((await post('/api/plugins/update', { pluginId: 'demo', sha256 })).status).toBe(
+        for (const shown of ['', 'F'.repeat(64), '0'.repeat(63)]) {
+            expect((await post('/api/plugins/install', { url, shown })).status).toBe(400);
+            expect((await post('/api/plugins/update', { pluginId: 'demo', shown })).status).toBe(
                 400,
             );
         }
@@ -177,10 +182,8 @@ describe('InstallRoutes', () => {
     it('the daily check: opening Settings asks when a check is due and the switch is on, and once a day', async () => {
         const { post, net, clock, switchOn } = await start();
         const url = `${BASE}/manifest.json`;
-        const preview = PluginPreviewSchema.parse(
-            (await post('/api/plugins/preview', { url })).body.preview,
-        );
-        await post('/api/plugins/install', { url, sha256: preview.sha256 });
+        const { shown } = (await post('/api/plugins/preview', { url })).body;
+        await post('/api/plugins/install', { url, shown });
         net.requests.length = 0;
         switchOn.on = false;
         await post('/api/plugins/check', {});

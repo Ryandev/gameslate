@@ -66,8 +66,8 @@ describe('PLUGINS-104: Add by address', () => {
         );
         s.routes.set(evil, theirs.zip);
         const installer = make();
-        const { preview } = await installer.previewAddress(STRANGER);
-        await expect(installer.install(STRANGER, preview.sha256)).rejects.toThrow(/refused/);
+        const { shown } = await installer.previewAddress(STRANGER);
+        await expect(installer.install(STRANGER, shown)).rejects.toThrow(/refused/);
     });
 
     it("the address of one of ours shows the index's pin with no request, and installs the index plugin", async () => {
@@ -75,11 +75,11 @@ describe('PLUGINS-104: Add by address', () => {
         /* what the address serves is not what is installed: the index's pin is */
         s.routes.set(latestManifestUrl('o/mabel-demo'), '{"id":"demo"}');
         const installer = make();
-        const { preview, fetches } = await installer.previewAddress(OURS);
+        const { preview, fetches, shown } = await installer.previewAddress(OURS);
         expect(requests).toEqual([]);
         expect(preview.sha256).toBe(pin.entry.sha256);
         expect(fetches.replacesUrl).toBeNull();
-        await installer.install(OURS, preview.sha256);
+        await installer.install(OURS, shown);
         expect(requests).toEqual([pin.entry.url]);
         expect(readInstallState(root).plugins['demo']?.kind).toBe('index');
     });
