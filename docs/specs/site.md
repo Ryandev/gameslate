@@ -368,7 +368,7 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   a plugin's newest release when the newest Mabel was built with it (or a later one), or when that Mabel was built with
   that plugin, updates its plugins by itself and has the sdk the release asks for (`minSdk`). Both halves end by
   themselves, when the next Mabel comes out. Which Mabel is the first to update its plugins is
-  one line (`UPDATES_PLUGINS_SINCE`, none yet, #1434), and a test that asks the app itself fails on the day it
+  one line (`UPDATES_PLUGINS_SINCE`, 2.7.0, #1434), and a test that asks the app itself fails on the day it
   does and the line isn't set. The same rule holds the PC games named as read on Windows, and the versions on the Ship of Harkinian
   page. _(the maintainer, 2027-01-01)_
 - **SITE-54** The site follows the plugins by itself. It states what it was made from in `made-from.json`: the version of

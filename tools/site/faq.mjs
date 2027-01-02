@@ -192,17 +192,18 @@ const cost = () => ({
 ${p('Chat is optional, and the one part that can cost money. It uses your own key for an AI service, and that service may charge you.')}`,
 });
 
-/* sources: UPDATES-08, 09, 21, install.sh (the signature is checked before the download is opened),
+/* sources: UPDATES-08, 09, 21, LINUXINSTALL-21, 54, 60, 73, #1316's decision (on by default), install.sh (the signature is checked before the download is opened),
  * SETTINGS-95 (a plugin's Update button) */
 const updates = () => ({
     id: 'updates',
     q: 'How does it update?',
-    a: `${p('On Windows it can update itself, if you turn that on. On Linux, run the install line again.')}
+    a: `${p(`From ${n} 2.7.0, by itself, on Windows and Linux. It asks GitHub for a new version about once a day.`)}
 ${ul(
-    'Windows: open Settings, then <b>Updates</b>. If a new version won’t start, the old one comes back.',
+    'To turn it off: Settings, then <b>Updates</b>. If a new version won’t start, the old one comes back.',
+    'With 2.6.0 or older: on Linux, run the install line once more; on Windows, turn it on once.',
     'Games: look for an update button in Settings, then <b>Plugins</b>.',
 )}
-${p(`Both ways, ${n} checks that the new version is really ours. ${link(SAFETY_URL.updates, 'How it checks')}`)}`,
+${p(`${n} checks that each one is really ours. ${link(SAFETY_URL.updates, 'How it checks')}`)}`,
 });
 
 /* sources: docs/how-ai-is-used.md, which holds the whole statement and its figures.

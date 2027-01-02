@@ -5,8 +5,14 @@ rewritten for players (#313). The one-line install does all of this for you: in 
 PC, run
 `curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/v2.7.0/deploy/linux/install.sh | sh`
 (it installs the latest release, and checks it before it runs anything:
-`docs/specs/linux-install.md`). These steps are for doing it by hand. The phone must be
-on the same network.
+`docs/specs/linux-install.md`). From Mabel 2.7.0 such an install keeps itself and its plugins up to
+date; one of 2.6.0 or older needs the line run once more first. Settings → Updates turns that off. To have it off
+from the start, end the line with `| sh -s -- --no-updates` in place of `| sh`. That also turns it off when it was
+on before, and Settings → Updates turns it on again.
+
+These steps are for doing it by hand, and an install by hand doesn't update Mabel itself: do them again for a
+newer release, or run the line, which goes in over it. Its plugins do update: for those to start off too, make an
+empty file, `~/.local/share/mabel/updates-start-off`, before the first start. The phone must be on the same network.
 
 1. Download `mabel-<version>.tar.gz` from the
    [releases](https://github.com/mabelguide/mabelguide/releases), check it against the `.sha256`
