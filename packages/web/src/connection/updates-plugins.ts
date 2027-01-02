@@ -75,7 +75,9 @@ export function pluginsPart(
         });
     else if (part.failure !== null)
         sentences.push({ text: PLUGIN_CHECK_FAILURE_WORDS[part.failure], warn: true });
-    const shown = part.lastSuccessAt !== null || sentences.length > 0;
+    /* a list not there yet, or never readable, says nothing: an empty one is "all up to date" only once it is known */
+    const listKnown = list !== undefined;
+    const shown = (part.lastSuccessAt !== null && listKnown) || sentences.length > 0;
     if (shown && sentences.length === 0) sentences.push({ text: 'All up to date.', warn: false });
     return {
         shown,
