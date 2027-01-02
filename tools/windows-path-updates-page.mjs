@@ -9,8 +9,8 @@ import { askIfThere, PAGE, waitFor } from './windows-path-mabel.mjs';
 const OPEN_MS = 60_000;
 /* an open page asks Mabel every 30 s, and a Mabel just started looks for updates a minute later */
 const SHOWS_MS = 150_000;
-/* the page says what its plugins need before their list has come, and comes right by itself */
-const PLUGINS_COME_RIGHT_MS = 10_000;
+/* the page says nothing of its plugins until their list has come (UPDATES-48) */
+const PLUGINS_COME_MS = 10_000;
 
 /** What a plugin that gets no updates says; the web app's own words, held equal by a test. */
 export const NO_UPDATES = 'No updates: added from a zip';
@@ -71,15 +71,15 @@ export function pluginsSentences(plugins, on) {
     return lines.length > 0 ? lines : ['All up to date.'];
 }
 
-/** How the page differs from what it should show: the switch, the version that runs and the sentence
- * under it, the plugins' line, any warning, the notes or none, and the buttons beside Check now
+/** How the page differs from what it should show: the switch, the version that runs and the sentence or
+ * sentences under it, the plugins' line, any warning, the notes or none, and the buttons beside Check now
  * (UPDATES-40 to 45). */
 export function updatesPageProblems(seen, expected) {
     if (seen === null) return ['Settings → Updates is not on the page'];
     const { on, installed, says, plugins, warnings = [], notes, press } = expected;
     const wanted = {
         on,
-        mabel: [`Mabel ${installed}`, says],
+        mabel: [`Mabel ${installed}`, ...[says].flat()],
         plugins,
         warnings,
         notes: notes && { title: `What's new in ${notes.version}`, items: notes.items },
@@ -93,10 +93,32 @@ export function updatesPageProblems(seen, expected) {
         );
 }
 
+/** The page while a game is read and a newer version is ready (UPDATES-41). */
+export const waitsForGame = ({ installed, version }) => ({
+    on: true,
+    installed,
+    says: `Mabel ${version} installs once you stop playing.`,
+    notes: null,
+    press: [],
+});
+
+/** The page after an install Windows refused (UPDATES-43). */
+export function didNotInstall({ installed, version }) {
+    const said = `Mabel ${version} didn't install. You still have ${installed}.`;
+    return {
+        on: true,
+        installed,
+        says: [said, "Close any window open in Mabel's folder, then try again."],
+        warnings: [said],
+        notes: null,
+        press: ['Try again'],
+    };
+}
+
 const isOfPlugins = problem => problem.startsWith('plugins: ');
 
 /** Opens it in a tab of its own. `shows` waits until it is as expected, its plugins' line as the PC
- * lists them, and returns what it showed: a plugins' line that was wrong at first is told too. */
+ * lists them, and returns what it showed. That line may not be there yet; a wrong one fails at once. */
 export async function openUpdatesPage(browser) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.goto(PAGE, { waitUntil: 'load', timeout: OPEN_MS });
@@ -117,7 +139,6 @@ export async function openUpdatesPage(browser) {
         shows: async (when, expected) => {
             let problems = [];
             let seen = null;
-            const wrongAtFirst = new Set();
             let othersRightAt = null;
             const isRight = async () => {
                 seen = await read();
@@ -126,10 +147,10 @@ export async function openUpdatesPage(browser) {
                 problems = updatesPageProblems(seen, { ...expected, plugins });
                 if (problems.length === 0) return true;
                 if (!problems.every(isOfPlugins)) return false;
+                if (seen.plugins !== null) throw new Error('the line of the plugins is wrong');
                 othersRightAt ??= performance.now();
-                wrongAtFirst.add(problems[0]);
-                if (performance.now() - othersRightAt > PLUGINS_COME_RIGHT_MS)
-                    throw new Error('the line of the plugins stayed wrong');
+                if (performance.now() - othersRightAt > PLUGINS_COME_MS)
+                    throw new Error('the line of the plugins never came');
                 return false;
             };
             try {
@@ -138,8 +159,7 @@ export async function openUpdatesPage(browser) {
                 const told = `${error.message}: ${problems.join('; ')}`;
                 throw new Error(`Settings → Updates, ${when}: ${told}`, { cause: error });
             }
-            const first = [...wrongAtFirst].map(wrong => `; at first ${wrong}`).join('');
-            return `${JSON.stringify(seen)}${first}`;
+            return JSON.stringify(seen);
         },
     };
 }

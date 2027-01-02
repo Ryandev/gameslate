@@ -211,8 +211,8 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 ### The whole path, with the published releases (the lead, 2027-01-01)
 
 - **WINDOWS-29** `.github/workflows/windows-path-published.yml` takes a player's whole path on both
-  images, by hand or when a change touches its own scripts: the published 2.5.0 is installed with no
-  question into the folder every player gets and started as Setup's last page starts it; its page is
+  images, by hand or when a change touches its own scripts: the published 2.5.0, and in a run of its own
+  2.6.0, is installed with no question into the folder every player gets and started as Setup's last page starts it; its page is
   opened in Edge, and a page on this computer makes it the primary device; the installer's plugins
   arrive; a stand-in phone pairs; Freedoom's maps are built; one plugin's switch is moved and one
   pin marked done; Mabel is quit from the tray and started from the Start menu. Then updates are
@@ -220,7 +220,8 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   running, the open page the new one by itself, and the plugins, switches, paired devices, maps and
   marks all as they were, after another restart too. The uninstall leaves no process, no entry in
   Windows' Apps list and no app. A part that isn't there before the update fails the run: nothing
-  was compared. It publishes nothing and holds no key.
+  was compared. Where the release it starts from is still the newest, the run installs nothing and warns
+  that the update was not seen. It publishes nothing and holds no key.
 
   Not seen by it: Setup's own pages (the install is silent), whether the browser window Mabel opens by
   itself shows (its log says it opens one, and the claim may be that page's), a press on the Updates
@@ -261,16 +262,39 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   or no release newer than the list.
 
 - **WINDOWS-34** The same run reads Settings → Updates in Edge at each state it can reach
-  (UPDATES-40 to 45). At each, the plugins' line must say what the PC's own plugin list does, within
-  10 seconds of the rest, and no warning may stand but the one named here. Switched on, after the
+  (UPDATES-40 to 45, 48). At each, the plugins' line must say what the PC's own plugin list does: it may
+  be missing for 10 seconds after the rest, and a wrong one fails at once. No warning may stand but the
+  one named here. Switched on, after the
   update: "Up to date.", "What's new in 999.0.2", and no button but Check now. Switched off: the
-  same. After 999.0.3 was put back: that it didn't start, and Try again. Then the switch is turned
+  same. After 999.0.3 was put back: that it didn't start, and Try again, which, pressed, fetches it once
+  more, and it is put back and said again. Then the switch is turned
   off by a press on the page, and Check now finds 999.0.4, which is today's code again: "Mabel
   999.0.4 is available.", "What's new in 999.0.4" and Install, and it hadn't been fetched when the
   page said so (one look). Install pressed, the page left open comes back by itself on 999.0.4 with
   "What's new in 999.0.4", no Install, the switch still off and nothing lost.
 
-  Not seen by it: the page while a game is read, an install that fails, and the yes a release may ask for.
+  Not seen by it: the yes a release may ask for.
+
+- **WINDOWS-35** What holds an update, with three more builds of the branch's code (999.1.1 to 999.1.3).
+  The game is made on the machine: a PlayStation disc with every byte written by the script, a plugin for
+  it, added from its address on the stand-in for github.com, and a copy of Node named `retroarch.exe` with
+  the console's memory in its own. None of it holds anything of a real game, and it stays there. First,
+  with no game, the page says "Ready when you are" and its three questions open one at a time, the setup
+  one on the Windows steps (SHELL-57 to 59, 76, 78); and a stand-in phone pairs by the eight digits, a
+  wrong one refused first (PAIRING-75). The game started, the page asks to read it, nothing is read
+  before Allow is pressed there, and then the tray names it. With it read, Check now fetches 999.1.2 and
+  the page says "Mabel 999.1.2 installs once you stop playing.", with no button; four minutes on it still
+  waits. The game closed, it installs by itself and the page says "Up to date." Last, a newer release of
+  the plugin waits on one day's check and installs on the next's (PLUGINS-101), the saved times moved.
+
+  Not seen by it: a real game or a real emulator, and "Waiting for <game>…" (FIRSTRUN-22), which passes
+  too quickly to be read.
+
+- **WINDOWS-36** An install that Windows refuses, in the same run: a program sits in Mabel's `app` folder,
+  so the launcher can't move it and starts the version before. Settings → Updates says "Mabel 999.1.3
+  didn't install. You still have 999.1.2.", to close any window open in Mabel's folder, and Try again, and
+  says so still four minutes on, after the next checks (UPDATES-43). The program gone, Try again installs
+  it.
 
 - **WINDOWS-32** What Setup does about updates, with the same kind of build. A plain first install
   has "Keep Mabel up to date" ticked and leaves no `updates-start-off`; started with nothing
@@ -281,7 +305,10 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   a restart too. Switched on in Settings, they stay on with the file still there, and after one more
   unticked Setup: a saved answer wins (UPDATES-08). The uninstall removes the file. Installed again
   unticked after updates were on, they are off for both, though a silent uninstall keeps the
-  plugins' older answer: the box is the last thing that person said. Before the unticked first
+  plugins' older answer: the box is the last thing that person said. Last, the published 2.6.0 is
+  installed and left untouched: its updates are off, and it saves that, so under today's Setup they stay
+  off for Mabel and its plugins, until the switch on the page is pressed once (the lead, 2027-01-02: a
+  saved off can't be told from a person's no). Before the unticked first
   install the run also removes the player's own folders, so that it is a first one.
 
 - **WINDOWS-33** Setup's own pages, pressed by an account made on the machine for the run, which

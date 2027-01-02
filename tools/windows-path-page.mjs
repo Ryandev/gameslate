@@ -30,6 +30,7 @@ export async function openPage(shotOf) {
     await page.locator('#app > *').first().waitFor({ timeout: OPEN_MS });
     return {
         browser,
+        page,
         said,
         loads: () => loads,
         build: () => buildOf(page),

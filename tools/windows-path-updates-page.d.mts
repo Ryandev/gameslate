@@ -13,7 +13,8 @@ export interface UpdatesPageSeen {
 export interface UpdatesPageExpected {
     on: boolean;
     installed: string;
-    says: string;
+    /** the sentence under the version, or each of them */
+    says: string | string[];
     plugins: string[];
     /** in the warning colour; none when left out */
     warnings?: string[];
@@ -28,6 +29,12 @@ export function saysNoUpdates(
     words: string,
 ): string[];
 export function readUpdatesPage(doc: Document): UpdatesPageSeen | null;
+export interface VersionAhead {
+    installed: string;
+    version: string;
+}
+export function waitsForGame(ahead: VersionAhead): Omit<UpdatesPageExpected, 'plugins'>;
+export function didNotInstall(ahead: VersionAhead): Omit<UpdatesPageExpected, 'plugins'>;
 export function updatesPageProblems(
     seen: UpdatesPageSeen | null,
     expected: UpdatesPageExpected,

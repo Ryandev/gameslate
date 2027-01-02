@@ -1,7 +1,8 @@
 name: Windows path
 
-# The next release before it is one, on a real Windows (docs/specs/windows.md, WINDOWS-30 to 33):
-# 2.6.0's source updated to today's code, what Setup does about updates, and Setup's own pages. By hand,
+# The next release before it is one, on a real Windows (docs/specs/windows.md, WINDOWS-30 to 36):
+# 2.6.0's source updated to today's code, what Setup does about updates, what holds an update, and Setup's
+# own pages. By hand,
 # and when a change touches what it runs: never on every push, for it builds Mabel and a game's maps. It
 # publishes nothing and holds no secret; its signing keys are made in the run, trusted by its own test
 # builds alone, and never written down. The published release's path is windows-path-published.yml.
@@ -11,6 +12,7 @@ on:
     paths:
       - '.github/workflows/windows-path.yml'
       - 'tools/windows-path-*.mjs'
+      - 'tools/windows-path-made-up-parts.ts'
       - 'deploy/windows/**'
       - 'tools/package-windows-*.mjs'
       - 'packages/daemon/src/updates/**'
@@ -139,6 +141,59 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-path-choices-${{ matrix.os }}
+          path: ${{ runner.temp }}/windows-path/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # WINDOWS-35, 36: three test builds of today's code; the game, its plugin and the emulator are made on
+  # the machine, and hold nothing of a real one
+  held:
+    name: A game or Windows holds an update (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - name: Checkout mabel
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Hold an update by a game and by Windows, then let go
+        run: node tools/windows-path-held.mjs "$RUNNER_TEMP/windows-path"
+
+      # a failed run says why in Mabel's own log; the machine is thrown away with the rest
+      - name: Show Mabel's log
+        if: always()
+        run: |
+          for log in Mabel.previous.log Mabel.log; do
+            echo "== $log"
+            cat "$LOCALAPPDATA/Programs/Mabel/$log" 2>/dev/null || echo 'not there'
+          done
+
+      - name: Keep the pictures of the page
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-path-held-${{ matrix.os }}
           path: ${{ runner.temp }}/windows-path/*.png
           if-no-files-found: ignore
           retention-days: 14
