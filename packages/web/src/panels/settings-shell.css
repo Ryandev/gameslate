@@ -483,7 +483,8 @@ html.settings-popup-open .settings-page {
  * dark shows on the pale, the light band on the dark. The band is a shadow 3 px either side of the
  * outline (it fills the gap the offset leaves, so the dark outline sits in the middle of it). Inside a
  * row the band is the 3 px outside the dark outline only (an inset 6 px): rows are padded 8 px, and
- * a band to 9 px reached into the text. A theme moves neither colour. */
+ * a band to 9 px reached into the text. A Help question's ring is inside too: the card round the questions clips
+ * (overflow: hidden) what is drawn outside it, so an outside ring was cut off at its sides. A theme moves neither colour. */
 :root {
     --ring-dark: #0d0d0c;
     --ring-light: #ffffff;
@@ -502,8 +503,10 @@ html[data-input='pad'] .settings-popup :focus {
 }
 html .settings-own .text-link-btn:focus-visible,
 html .settings-list :focus-visible,
+html .share-help .unpaired-question:focus-visible,
 html[data-input='pad'] .settings-own .text-link-btn:focus,
-html[data-input='pad'] .settings-list :focus {
+html[data-input='pad'] .settings-list :focus,
+html[data-input='pad'] .share-help .unpaired-question:focus {
     outline-offset: -3px;
     box-shadow: inset 0 0 0 6px var(--ring-light);
 }

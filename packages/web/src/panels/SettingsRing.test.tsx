@@ -60,9 +60,11 @@ describe('the focus ring is 3 px on every Settings page (STEAMENTRY-03)', () => 
                 if (document.activeElement !== el) continue;
                 const ring = el.matches('input[type="radio"]') ? el.closest('label') : el;
                 const got = ring ? ringOf(ring) : '';
-                /* a link-like button's and a list row's ring is inside its box, which nothing clips */
+                /* a link-like button's, a list row's and a Help question's ring is inside its box: the card round the
+                 * questions clips (overflow: hidden) what is outside it */
                 const inside =
-                    el.matches('.text-link-btn, .choice-row input') || el.closest('.settings-list');
+                    el.matches('.text-link-btn, .choice-row input, .unpaired-question') ||
+                    el.closest('.settings-list');
                 /* the band is a shadow, inside for an inside ring (the outline's dark sits in the middle of it) */
                 const band = bandOf(ring, inside);
                 if (!band || got !== `3px solid var(--ring-dark)|${inside ? '-3px' : '3px'}`)
