@@ -156,6 +156,33 @@ function serveFile(
     sendFile(req, res, file, headers);
 }
 
+/* A file or folder named with a leading dot (the build record, stamps and run times) is the PC's
+ * own and is never sent (MAP-656); judged on the decoded path, so `%2E` is no way round it. */
+function hiddenName(rel: string): boolean {
+    let decoded: string;
+    try {
+        decoded = decodeURIComponent(rel.split('?')[0] ?? '');
+    } catch {
+        /* Recovered: malformed percent-encoding names no file; safeStaticFile answers 404 for it */
+        return false;
+    }
+    return hasDotPart(decoded);
+}
+
+const hasDotPart = (text: string): boolean =>
+    text.split(/[\\/]/).some(part => part.startsWith('.') && part !== '.' && part !== '..');
+
+/* The same rule on the real name of a file that is there: its real path under the real root. */
+function hiddenRealName(root: string, file: string): boolean {
+    try {
+        const real = fs.realpathSync.native(file);
+        return hasDotPart(path.relative(fs.realpathSync.native(root), real));
+    } catch {
+        /* Recovered: a file whose real name cannot be read is not sent */
+        return true;
+    }
+}
+
 /* Maps, icons and renders extracted from the player's own files (never committed). Re-extraction
  * overwrites them under the same URL. */
 function serveLocalAsset(
@@ -164,7 +191,13 @@ function serveLocalAsset(
     root: string,
     rel: string,
 ): void {
-    serveRevalidated(req, res, safeStaticFile(root, rel), PLUGIN_FILES_HEADERS);
+    const file = hiddenName(rel) ? null : safeStaticFile(root, rel);
+    serveRevalidated(
+        req,
+        res,
+        file !== null && hiddenRealName(root, file) ? null : file,
+        PLUGIN_FILES_HEADERS,
+    );
 }
 
 /** A file whose content can change under the same URL: devices always ask again (a cheap 304 via

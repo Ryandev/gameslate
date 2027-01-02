@@ -2183,6 +2183,25 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   order, as does one that names none and isn't a place. So in a game whose outlines name nothing and whose
   pictures do, both of the player's place come first, in their listed order. _(#1521: 24 Nintendo 64 games and
   Perfect Dark's outlines, while the website says "the place you're in comes first")_
+- **MAP-653** A build that has ended, in any way (done, cancelled or failed), keeps its times in a file of its
+  own beside the maps, `.last-run-times.json`, on the PC only: when the run began, how long after that its
+  first place landed, how long after that the player's own place landed (none when no game was running, or
+  when that place was not built by this run), and how many builders worked. The run's clock starts at the
+  first line of the run, so the listing of the parts and the reading of the inputs are in the wait; what
+  comes before the run (a download, starting the worker) is not. The times are counted on the monotonic
+  clock, which on Linux leaves out the time the PC sleeps and on Windows counts it, as far as we know; the
+  start is a time of day. A run that has parts to build takes the earlier file away as it begins, so a run
+  that is cut short or throws leaves none rather than an earlier run's; a run with nothing to build leaves
+  the last good one. A file that cannot be written does not change how the run ended.
+  _(#1551: how long a new player waits from Build to the place they are in being drawn was not recorded)_
+- **MAP-654** The run's times are never put in `.last-build.json`: that file keeps exactly the keys it had, so
+  an older Mabel reads it as before (`.claude/rules/security-design.md`, "A file an older Mabel reads").
+- **MAP-655** A place counts as the player's own when the run was told it at its start, or when the player
+  entered it while the run went on (MAP-330); it lands when a part that builds it is stored. A place whose part
+  an earlier run stored, and this one kept as up to date, lands nothing and leaves that time empty; so does a
+  place that landed before the player walked into it.
+- **MAP-656** `/local-assets/` answers 404 for any file or folder whose name begins with a dot, so the times
+  (and the build record and stamps beside them) are never sent to a device.
 - **MAP-658** At "Where to go next" and "Everything", two places are joined to the player's by a **way by exits**:
   the place of Next's step, and a place the Map was opened on (MAP-660). The way is the shortest chain of exits
   from the player's place, by their `opensPlace`; of two as short, the one whose exits are listed first. An exit

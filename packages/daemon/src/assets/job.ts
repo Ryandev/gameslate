@@ -8,7 +8,8 @@ import {
 } from '@mabelguide/sdk';
 import { errorText, type BuiltAsset, type WasmFile } from '@mabelguide/sdk/host';
 import { monotonicMs } from '@mabelguide/sources';
-import { recordEnded, recordRun, recordStarted, type AssetCode } from './build-record.js';
+import { recordEnded, recordStarted, type AssetCode } from './build-record.js';
+import { recordJobRun, replacesIndex, runOutcome } from './job-record.js';
 import { currentLocationFirst, heldFailure, waitsForParts } from '@mabelguide/sdk/assets-core';
 import type { Held } from '@mabelguide/sdk/assets-core';
 import { engineKeeper, HeldUpError, putBack, patiently, TRY_AGAIN_MS, waitOut } from './held-up.js';
@@ -25,12 +26,13 @@ import {
 import { listAssets, openSandbox } from './job-listing.js';
 import { localBuilder, type AssetBuilder } from './renewing-sandbox.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
+import { dropEarlierTimes, RunClock } from './run-times.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
 import { AssetWriter } from './writer.js';
 import { daemonListsGap, TrailingFlush, type Later } from './trailing-flush.js';
 
-export { rest, restMs };
+export { rest, restMs, runOutcome };
 export type { AssetBuilder };
 const debug = createDebug('mabel:assets');
 
@@ -78,6 +80,9 @@ export interface AssetJob {
     gentle?: boolean;
     /** a monotonic clock in ms for the once-a-second write of the lists (ASSETS-71); a test steps it */
     now?: () => number;
+    /** a monotonic clock in ms for the run's kept times (MAP-653), apart from `now` so that
+     * counting its reads doesn't move the lists' writes; a test steps it */
+    timesNow?: () => number;
     /** runs `fn` after `ms` and returns what cancels it (the trailing write, ASSETS-73); a test
      * holds it. The default is an unref'd timer. */
     later?: Later;
@@ -119,13 +124,6 @@ export interface JobResult {
      * maps an earlier build left (kept after a failure, or by a run without stamps), which a
      * rebuild replaces */
     undeclaredPinCategories: Array<{ from: 'current' | 'earlier build'; line: string }>;
-}
-
-/** How a run ended. Any failed asset fails it: `extract-assets` exits 1, the cog says Failed.
- * Undeclared pin categories don't: they set only `extract-assets`' exit code (exitCodeOf). */
-export function runOutcome(r: JobResult): 'done' | 'failed' | 'cancelled' {
-    if (r.cancelled) return 'cancelled';
-    return r.failed > 0 ? 'failed' : 'done';
 }
 
 /** Builder threads: how many, and how to start one. */
@@ -172,6 +170,10 @@ interface Run {
     /** the waits between tries while the PC is too busy (ASSETS-76) */
     tryAgainMs: readonly number[];
     putOffIds: Set<string>;
+    /** the run's own waiting, kept when it ends (MAP-653) */
+    clock: RunClock;
+    /** how many parts were stale when the run began: none, and it keeps the earlier times */
+    staleParts: number;
 }
 
 /* One part built and stored, or failed; false when the PC was too busy for it, and it is neither. */
@@ -262,6 +264,7 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
     run.redo.delete(asset.id);
     run.builtIds.add(asset.id);
     run.hooks.onEvent(builtEvent(asset, doneCount(run), run.total, written.index));
+    run.clock.landed(written.index.locations);
     run.trailing.landed(written.index.locations.length + written.index.entries.length > 0);
     return true;
 }
@@ -396,41 +399,6 @@ function failUnjoinedNavs(run: Run, assets: readonly AssetDescriptor[], written:
     }
 }
 
-/* Whether the run lists exactly what it built. Without recorded entries (first run, or older
- * stamps) a failed asset's earlier listing isn't known, a partial source builds only some of the
- * game's assets, and a run with a failed part may have read the wrong files and listed too little
- * (ASSETS-78): each adds to the earlier index rather than replace it. */
-function replacesIndex(run: Run): boolean {
-    return runOutcome(run.result) === 'done' && run.stamps.knowIndex && !run.job.partial;
-}
-
-/* A partial run adds to the maps earlier ones left, so it replaces none of them; but a retry that
- * kept parts (up to date: stamped with this run's key, so by this code), whose stamps all carry
- * that key and cover every map the manifest now lists, holds only maps this code built or kept
- * (SETTINGS-190). So does a partial run that rebuilt every part, where the stamps say what each
- * earlier part listed. A cancelled run's stamps are only those of the parts it got to. */
-function keptOnlyThisCodesParts(run: Run, written: LocalManifest): boolean {
-    return (
-        !run.result.cancelled &&
-        run.stamps.knowIndex &&
-        run.stamps.allMatchKey() &&
-        run.stamps.coversLocations(Object.keys(written.locations))
-    );
-}
-
-/* Every map is this run's when it replaced the index, or when there were none before it. */
-function recordJobRun(run: Run, hadMaps: boolean, written: LocalManifest): void {
-    const { outDir, assetCode } = run.job;
-    const { result } = run;
-    const replacedAll = replacesIndex(run) || !hadMaps || keptOnlyThisCodesParts(run, written);
-    recordRun(
-        outDir,
-        { outcome: runOutcome(result), built: result.built, replacedAll },
-        assetCode,
-        new Date(),
-    );
-}
-
 /* What is to be built, and what an earlier run built from the same code and inputs, which is listed as it is. */
 function sortOut(run: Run, assets: readonly AssetDescriptor[]) {
     const stale: AssetDescriptor[] = [];
@@ -468,6 +436,8 @@ export async function runAssetJob(
     hooks: Hooks,
     { webp = null, parallel, tryAgainMs = TRY_AGAIN_MS }: RunOptions = {},
 ): Promise<JobResult> {
+    /* the run's first line: what comes after it (listing, hashing) is the player's wait too */
+    const clock = new RunClock(job.timesNow, job.firstLocation ?? null);
     const engine = engineKeeper(quickJs);
     const open = async () => openSandbox(await engine(), job, hooks.log);
     const opened = await patiently(open, hooks, tryAgainMs);
@@ -503,14 +473,23 @@ export async function runAssetJob(
             current: new Set(),
             tryAgainMs,
             putOffIds: new Set(),
+            clock,
+            staleParts: 0,
         };
         const { stale, kept } = sortOut(run, assets);
+        /* a run that builds replaces the times, so one cut short leaves none rather than an earlier
+         * run's; a run with nothing stale leaves the last good ones (MAP-653) */
+        run.staleParts = dropEarlierTimes(job.outDir, stale.length);
         /* the player's place first, so its map is stored while the rest build (MAP-51) */
         const queue = currentLocationFirst(stale, job.firstLocation);
-        hooks.watchPlace?.(place => bringForward(queue, place));
+        hooks.watchPlace?.(place => {
+            run.clock.enter(place);
+            bringForward(queue, place);
+        });
         const count = Math.min(parallel?.count ?? 1, queue.length);
         for (let i = 0; i < count; i++)
             builders.push(parallel ? parallel.spawn() : localBuilder(open, job.gameId));
+        run.clock.workers(builders.length);
         if (queue.length) await buildAndFlush(run, queue, kept, builders);
         const written = run.writer.finish({ complete: replacesIndex(run) });
         failUnjoinedNavs(run, assets, written);
