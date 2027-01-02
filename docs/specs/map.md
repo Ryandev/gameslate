@@ -309,7 +309,7 @@
   says the pin's category's done word ("Beaten.", MAP-305),
   `Opened` by default, never "collected" for all; `Beaten` is a done word, for a boss. For an
   enemy or a person the pin's own text (its pack context, or what it needs) is the card's line,
-  and the stock line ("NPC in …", MAP-354) stays only for a pin with none. That text is the
+  and a person with none has no stock line (MAP-652). That text is the
   pin as the level draws it (SPOILERS-19): a card a nudge opens (its banner, or a tap on its
   highlight) says no context the level holds back. _(#406, seen in Blasphemous)_
 - **MAP-47** While the game's difficulty isn't known, an objective's pin that carries its own
@@ -1237,8 +1237,8 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   is stored. The neighbouring levels are not built next: the plugin has no way to name them yet
   (#311 asks to leave it out unless cheap). _(#311)_
 - **MAP-354** The stock card line of any pin with no line from the pack (MAP-103) says what it is
-  and where, and nothing about the card's own buttons: "Enemy in Forest Temple.", "NPC in Forest
-  Temple.", "Exit in Forest Temple.", and for any other pin "In Forest Temple." (the place as the
+  and where, and nothing about the card's own buttons: "Enemy in Forest Temple.",
+  "Exit in Forest Temple.", and for any other pin "In Forest Temple." (the place as the
   manifest names it, else "this area": "In this area."). It names no Ask AI, Mark as done or Mark
   route: Ask AI needs a key most players haven't set up, and the buttons are on the card. The
   pin's name is the card's heading, so the line doesn't repeat it. A done word ("Opened.") stands
@@ -2183,6 +2183,14 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   order, as does one that names none and isn't a place. So in a game whose outlines name nothing and whose
   pictures do, both of the player's place come first, in their listed order. _(#1521: 24 Nintendo 64 games and
   Perfect Dark's outlines, while the website says "the place you're in comes first")_
+- **MAP-652** A person's card (a pin of kind `npc`, live or from the registry) says only what the pack gave it
+  (its context, or what it needs): with none it has no line at all, because its heading already gives the
+  name and the place. No card says "NPC": the word is ours, not the player's. A live person carries no line
+  of its own in the sdk today, so none is drawn for one. The word is not said on the Map either: the
+  options switch for them reads "People", and a live person's hover shows its name alone ("Someone"
+  with none). _(#1582, seen on Pikmin's ship parts)_
+- **MAP-657** A live person's card (its id is among the state's `npcs`) offers no "Mark as done": it only passes by,
+  and nothing can be done with it. A pin from the registry keeps the button. _(#1582)_
 - **MAP-658** At "Where to go next" and "Everything", two places are joined to the player's by a **way by exits**:
   the place of Next's step, and a place the Map was opened on (MAP-660). The way is the shortest chain of exits
   from the player's place, by their `opensPlace`; of two as short, the one whose exits are listed first. An exit

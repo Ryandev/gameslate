@@ -250,7 +250,7 @@ async function toggleMapOption(page, label) {
 
 async function checkActorToggles(page, report) {
     for (const [option, cls] of [
-        ['NPCs', '.is-live-npc'],
+        ['People', '.is-live-npc'],
         ['Enemies', '.is-live-enemy'],
     ]) {
         await toggleMapOption(page, option);
@@ -299,7 +299,7 @@ export async function checkLiveMarker(page, game, expect) {
         if (await dismiss.count()) await dismiss.click();
     }
 
-    // Map options: switching NPCs / Enemies off hides the live actors; back on shows them again
+    // Map options: switching People / Enemies off hides the live actors; back on shows them again
     if (game === '2ship2harkinian') await checkActorToggles(page, report);
 
     // A route marked from a pin's card is drawn from the player

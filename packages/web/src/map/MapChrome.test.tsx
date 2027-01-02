@@ -261,7 +261,7 @@ describe('MAP-33: Map Options in two groups, "Map view" and "POIs"', () => {
                 'Objective & item chests',
                 'Secrets & collectibles',
                 'Personal notes',
-                'NPCs',
+                'People',
                 'Enemies',
                 'Entrances & warps',
                 'Hide completed markers',

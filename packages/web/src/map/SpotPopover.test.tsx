@@ -1,4 +1,4 @@
-import type { PinCategory } from '@mabelguide/sdk';
+import type { GameState, PinCategory } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
@@ -87,6 +87,32 @@ describe('SpotPopover', () => {
         const { text, button } = card('doors', ['town:blue_door']);
         expect(text()).toContain('Done');
         expect(button('Mark route')).toBeUndefined();
+    });
+});
+
+describe('SpotPopover live people (MAP-657)', () => {
+    const carried = pin('carrier', { kind: 'npc', label: 'Carried part' });
+    const open = (npcs: NonNullable<GameState['npcs']>, landmark: typeof carried) => {
+        const { props } = card('doors');
+        const next: SpotPopoverProps = {
+            ...props,
+            gameState: state({ locationId: 'town', npcs }),
+            spotCard: {
+                ...props.spotCard,
+                payload: { title: landmark.label, tier1: '', landmark },
+            },
+        };
+        return render(<SpotPopover {...next} />);
+    };
+    it('MAP-657: a live person offers no Mark as done; a registry pin of the same kind does', () => {
+        const live = open([{ id: 'carrier', label: 'Carried part', x: 0, y: 0, z: 0 }], carried);
+        expect(live.button('Mark as done')).toBeUndefined();
+        const fixed = open([], carried);
+        expect(fixed.button('Mark as done')).toBeDefined();
+    });
+    it('MAP-652: a card with no line draws no empty paragraph', () => {
+        const live = open([], carried);
+        expect(live.container.querySelector('.spot-hint-copy')).toBeNull();
     });
 });
 

@@ -38,7 +38,7 @@ const POI_ROWS: readonly OptionRow[] = [
     ['showUncollected', 'Objective & item chests'],
     ['showSecrets', 'Secrets & collectibles'],
     ['showCustomNotes', 'Personal notes'],
-    ['showNpcs', 'NPCs'],
+    ['showNpcs', 'People'],
     ['showEnemies', 'Enemies'],
     ['showEntryExits', 'Entrances & warps'],
     ['hideCompleted', 'Hide completed markers'],

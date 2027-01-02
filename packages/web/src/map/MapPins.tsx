@@ -284,9 +284,16 @@ const foughtLook = (by: readonly string[] | undefined) => ({
     by: by?.join(' '),
 });
 
+/* A live person's hover shows its own name alone, and "Someone" with none (MAP-652). */
+const personTitle = (actor: PlacedActor) => (actor.label === '' ? 'Someone' : actor.label);
+
 const LIVE_ACTOR = {
-    npc: { className: 'kind-npc is-live-npc', ring: 'is-npc-ring', title: 'Live NPC' },
-    enemy: { className: 'kind-enemy is-live-enemy', ring: 'is-enemy-ring', title: 'Live' },
+    npc: { className: 'kind-npc is-live-npc', ring: 'is-npc-ring', title: personTitle },
+    enemy: {
+        className: 'kind-enemy is-live-enemy',
+        ring: 'is-enemy-ring',
+        title: (actor: PlacedActor) => `${actor.label} (Live)`,
+    },
 } as const;
 
 /* A live boss wears the boss pin's ring and size (MAP-374). One named "?" is drawn as any "?"
@@ -335,7 +342,7 @@ export function LiveActorPin(props: {
                 className={`map-landmark ${look.className}${isBoss ? ' is-live-boss' : ''} has-token${fill === null ? '' : ' has-health-bar'}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}`}
                 style={markPlace(view, p)}
                 data-actor-id={actor.id}
-                title={`${actor.label} (${look.title})`}
+                title={look.title(actor)}
                 onClick={e =>
                     openNearestPin(e, () =>
                         props.onOpen({
