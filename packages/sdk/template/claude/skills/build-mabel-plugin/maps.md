@@ -401,7 +401,8 @@ Anything with a place to move through, a track or a board still gets one.
 - **A room a step sends the player into must not ring its way back.** The step's place is the one outside, so its exit counts as the way there: give that
   exit `area`, not `opensPlace`, and mark who the player came in for (Majora's Moon trials, 2026-12-28). Every map also needs a way out: list those with none and say why.
 - **Every step has a pin, or a written reason it can't,** held by a test for each game. Look for a pin already there before writing the
-  reason; somebody who moves by the day needs one a day (2026-12-28).
+  reason; somebody who moves by the day needs one a day (2026-12-28). Take its id from the built maps: two
+  steps of Resident Evil 4 named ways out that the maps leave out (2027-01-01).
 - **A new kind of pin is drawn first on the fullest map, on a phone and an iPad,** names and all: Metroid Prime 2's lights, some 270
   of them, buried every door and item. Show such a kind near the player alone (a `hiddenWhen` on the room they are in and those a
   doorway joins to it), and where its names still crowd, off by default (2027-01-01).

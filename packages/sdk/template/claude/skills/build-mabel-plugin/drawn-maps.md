@@ -91,7 +91,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
 - **Look at one whole map of every kind for black or white shapes before the first release.** Super Mario Sunshine went out four ways
   wrong, every test green: crates and windmills in a stand-in picture (8 x 8, a cross), for the game dresses them from a second file; signs in
   black, for the stage's file gives their colour; ships and cups bleached, for the highlight's light was taken at full strength; sand
-  sculptures standing that start with no height. Have the code list each placed thing whose picture comes out 8 x 8, all white or all black (2027-01-01).
+  sculptures standing that start with no height. Have the code list each placed thing whose picture comes out 8 x 8, all white or all black, and look
+  at the sheet all the same: a thing with no picture at all passed that list (2027-01-01).
 - **Two lists of one kind side by side in a format: prove with numbers which is which before drawing.** The wrong one of Spyro's two colours a
   corner looked "a little strong" in 18 levels, and only the darkest gave it away. Through the picture one list gives the other, not the other way round (2026-12-31).
 - **A strange tile on water (a number, an arrow, a letter) is a picture the game copies in as it runs:** look for the list of copies in the map's header. It stood in 103 of

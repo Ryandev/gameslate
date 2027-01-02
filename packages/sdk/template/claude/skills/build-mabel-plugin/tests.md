@@ -277,7 +277,8 @@ Read before you write the plugin's tests.
   `mabel-plugin open-list plugin --built dist/<id> --maps <folder> --all` gives the numbers and names, on freshly built
   maps; add `featureList: 2` once every id is answered, then hold it with `mabel-plugin support` and the same folders, on
   built maps before each commit of a mark the tool counts: with no `--maps` it says only "not checked", and a half the maps refuse passed (EarthBound, 2027-01-01). Tell nobody
-  a score before it has: Metroid Prime's 60% was 59% once it refused the bosses, which no built map or recorded state holds (2027-01-01). A
+  a score before it has: Metroid Prime's 60% was 59% once it refused the bosses, which no built map or recorded state holds (2027-01-01). **Score a
+  game on every question, or its stars say nothing:** one left open and left out of the sum raises them (2027-01-02). A
   number typed by hand is stale the day work lands. A yes that comes from a changed counting rule is listed beside the
   yeses that moved, and a score never justifies a screen that tells the player less (2027-01-01). **A "yes" starts at 80%: do its two "Yes" parts too;** a bare one
   hid five of Metroid Prime's 72 enemies with no picture (2027-01-01). The new score is not published until the
@@ -438,7 +439,9 @@ Read before you write the plugin's tests.
 - **A puzzle's hint is played by the puzzle's own scripts, from the state the game leaves it in.** Four chests that flip each other begin with two open;
   guessed as all shut, a right hint looked wrong (Final Fantasy VIII, 2027-01-01).
 - **Two lists of ours that agree prove nothing.** One hand wrote the needs and their test: one need was missing and one wrong. Run the game's script for every value of the byte
-  it asks about, and compare each part of a row: one test held only the ids, and passed with a wrong place beside a right one (Final Fantasy VIII, 2027-01-01).
+  it asks about, and compare each part of a row: one test held only the ids, and passed with a wrong place beside a right one (Final Fantasy VIII, 2027-01-01). Nor can a typed list
+  show what it lacks: count from the disc's own tables. 24 typed totals hid nine people and five fights (Paper Mario: The Thousand-Year Door, 2027-01-01).
+- **A state is "recorded" only when the script that wrote it says so,** never by its file's name: two had been made by hand (2027-01-02).
 - **A made-up state breaks one thing at a time.** One fight's end cleared the enemies and the party together, so no test saw enemies stay on the Map
   (Breath of Fire IV, 2026-12-31).
 - **"Nobody you have met yet" is a promise:** hold it to the list of enemies the app shows, not to the disc's table. Five pages could never have kept it
