@@ -44,7 +44,7 @@ export type PreviewToAdd = PluginPreview & { cameFrom: ReplacedFrom | null; show
 export const CHANGED = 'mabel:plugins-changed';
 
 const JOB_POLL_MS = 1000;
-const IDLE_POLL_MS = 5000;
+export const IDLE_POLL_MS = 5000;
 
 export interface PluginsApi {
     data: PluginsResponse | null;
