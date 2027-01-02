@@ -83,6 +83,7 @@ function laptop(answers: Record<string, { status: number; stdout?: string }> = {
         repo,
         runId: RUN,
         log: line => void logs.push(line),
+        pause: ms => void events.push(`pause ${ms}`),
         fallback,
     };
     return { calls, deps, events, local, logs };
@@ -102,6 +103,33 @@ describe('remoteCheck', () => {
             `ssh run x ${RUN} ${HEAD} ${COMMIT} ${TREE} ${Buffer.from('a.ts').toString('base64')}`,
             `ssh result ${RUN}`,
         ]);
+    });
+
+    it('REMOTE-46: asks again for the record when the connection drops, and passes on the record alone', () => {
+        const { deps, events } = laptop();
+        const ssh = deps.ssh.bind(deps);
+        let drops = 2;
+        deps.ssh = (args, options) => {
+            if (args[0] !== 'result' || drops === 0) return ssh(args, options);
+            drops -= 1;
+            return { status: SSH_FAILED, stdout: '', why: 'exit 255' };
+        };
+        expect(remoteCheck(deps)(target)).toEqual({ passed: true });
+        expect(events.filter(event => event.startsWith('pause'))).toEqual([
+            'pause 15000',
+            'pause 15000',
+        ]);
+    });
+
+    it('REMOTE-46: a connection that stays down commits nothing, and an answer is never asked twice', () => {
+        const asks = (stdout: string, status: number) => {
+            const { calls, deps } = laptop({ 'ssh result': { status, stdout } });
+            const verdict = remoteCheck(deps)(target);
+            return [verdict.passed, calls.filter(call => call.startsWith('ssh result')).length];
+        };
+        expect(asks('', SSH_FAILED)).toEqual([false, 4]);
+        expect(asks('', 1)).toEqual([false, 1]);
+        expect(asks(JSON.stringify({ tree: TREE, status: 1 }), 0)).toEqual([false, 1]);
     });
 
     it.each([
@@ -604,6 +632,7 @@ describe('the tree sent is the tree committed', () => {
             repo: 'x',
             runId: RUN,
             log: () => {},
+            pause: () => {},
             fallback: () => ({ passed: false, reason: 'checked here' }),
         };
         const run = (cmd: string, args: readonly string[], env: Record<string, string> = {}) =>

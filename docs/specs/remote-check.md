@@ -274,3 +274,7 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
 - **REMOTE-45** A test file never makes a temporary folder in a place of its own (`mkdtemp` of a
   quoted absolute path): it makes it under `os.tmpdir()`, which the run's folder holds. A scan of
   the tracked and new test files fails on one that doesn't.
+- **REMOTE-46** When the connection drops as the laptop asks for the record of a run that ended well, it
+  asks again, four times in all, 15 s apart. Only the record makes a pass: none, or one that says
+  anything else, commits nothing, and an answer is never asked for twice. _(2027-01-02: two passed checks
+  were thrown away in one night, each on one dropped connection)_
