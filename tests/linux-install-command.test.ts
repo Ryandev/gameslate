@@ -79,6 +79,17 @@ describe('the mabel command', { timeout: 60_000 }, () => {
         expect(run('run', '--', path.join(home, 'gone')).status).toBe(127);
     });
 
+    it('PLUGINLOAD-42: a game whose name starts with a dash is run, not taken for an option', () => {
+        fs.rmSync(dataFile('mabel.mjs'));
+        fs.renameSync(game(), path.join(home, '-c'));
+        /* found by its name alone, as any command is */
+        const { status, stdout } = spawnSync('bash', [COMMAND, 'run', '--', '-c', 'a b'], {
+            encoding: 'utf8',
+            env: { ...process.env, HOME: home, PATH: `${home}:${process.env.PATH}` },
+        });
+        expect([status, stdout]).toEqual([7, 'game [a b] [] 1 1\n']);
+    });
+
     it('PLUGINLOAD-42: a closed log doesn’t stop the game', () => {
         fs.rmSync(dataFile('mabel.mjs'));
         /* stderr is a pipe nobody reads: a write to it would end the shell */

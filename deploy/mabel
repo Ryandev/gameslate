@@ -19,7 +19,7 @@ start_unread() {
   # in a shell of its own: a log nobody reads, or a full disk, ends that one
   (echo "mabel run: Mabel isn't all there, so this game runs unread." >&2)
   export MABEL_WRAPPED=1
-  exec "$@"
+  exec -- "$@"
   exit
 }
 # an exec that fails goes on to the next line, with its code

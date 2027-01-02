@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process';
 
 /* The game of `mabel run -- <game>`: started as the wrapper's own child, read or not. */
 
+export const RUN_USAGE = 'Usage: mabel run -- <executable> [args...]';
+
 /** The failure to say for a child's 'error' event, or null when the child had started (it has a
  * pid): such an error, a signal that could not be delivered say, does not end the run. */
 export function unstartedFailure(
@@ -30,16 +32,37 @@ export function startFailure(
     return { text: `Couldn't start ${command}: ${err.message}`, exit: 126 };
 }
 
-let running: Promise<number> | null = null;
-/** The exit code to come of the game this process has started; null before it has. */
-export const runningGame = (): Promise<number> | null => running;
+interface StartedGame {
+    pid: number | undefined;
+    /** its exit code, to come */
+    ended: Promise<number>;
+}
+let started: StartedGame | null = null;
 
-/** Starts the game on the wrapper's own terminal and passes SIGTERM and SIGINT on to it. `ended` is its exit
- * code; one that couldn't start says why, once, and ends as the exit would. */
-export function startGame(
-    command: string,
-    args: readonly string[],
-): { pid: number | undefined; ended: Promise<number> } {
+/** Starts the game on the wrapper's own terminal and passes SIGTERM and SIGINT on to it. One that couldn't
+ * start says why, once, and ends as the exit would. A process starts one game: asking again gives that one,
+ * as a fault and the start it didn't stop both ask (PLUGINLOAD-42). */
+export function startGame(command: string, args: readonly string[]): StartedGame {
+    started ??= launched(command, args);
+    return started;
+}
+
+function launched(command: string, args: readonly string[]): StartedGame {
+    try {
+        return spawned(command, args);
+    } catch (e) {
+        /* Recovered: a command Node won't even try (an empty name, too long a line) is a game that couldn't be
+         * started, as one that isn't there is */
+        const { text, exit } = startFailure(
+            command,
+            e instanceof Error ? e : { message: String(e) },
+        );
+        console.error(`mabel run: ${text}`);
+        return { pid: undefined, ended: Promise.resolve(exit) };
+    }
+}
+
+function spawned(command: string, args: readonly string[]): StartedGame {
     const child = spawn(command, args, {
         stdio: 'inherit',
         env: { ...process.env, MABEL_WRAPPED: '1' },
@@ -64,6 +87,5 @@ export function startGame(
         });
         child.on('exit', code => resolve(code ?? 0));
     });
-    running = ended;
     return { pid: child.pid, ended };
 }
