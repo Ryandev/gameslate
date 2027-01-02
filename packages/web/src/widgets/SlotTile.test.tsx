@@ -31,7 +31,7 @@ function slot(id: string, status: CollectibleStatus, built: ReadonlySet<string>,
     };
 }
 
-describe('ITEMS-114: the item in use', () => {
+describe('ITEMS-115: the item in use', () => {
     const inUse = (id: string, equipped: string | null | undefined) => {
         const drawn = render(
             <Slot

@@ -66,7 +66,7 @@ export function Slot({
     const label = it?.label ?? id;
     /* an owned, counted item whose count isn't read shows ×?: unknown, not none */
     const count = it?.count && has ? (findItemCount(it, state) ?? '?') : undefined;
-    /* ITEMS-114: the rim is drawn by the class, and only a screen reader is told in words */
+    /* ITEMS-115: the rim is drawn by the class, and only a screen reader is told in words */
     const inUse = state.equipped === id;
     return (
         <button

@@ -3604,7 +3604,7 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
     border-color: var(--border-strong);
 }
 
-/* ITEMS-114: the item in use is rimmed, half inside its slot and half on the card behind it, so the
+/* ITEMS-115: the item in use is rimmed, half inside its slot and half on the card behind it, so the
  * rim is seen against both; its name stays where it was. The grid in the selector outranks the
  * shadows a page frame, a missing slot and a selected one give the slot */
 .mm-mask-grid .mm-mask-slot.is-in-use {

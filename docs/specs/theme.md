@@ -33,7 +33,7 @@
   theme while it sets its own background. _(found on a Pixel, 2026-12-19: the app's page asked for
   a light cream bar, which could flash light as the dark app opened)_
 - **THEME-10** (#1507) A pack's theme may set `equippedRim`, the colour of the rim round the thing in
-  use on a slot grid (ITEMS-114). The colour belongs to the game: a theme that sets none gets its own
+  use on a slot grid (ITEMS-115). The colour belongs to the game: a theme that sets none gets its own
   accent, never one fixed gold. _(the maintainer, 2027-01-02)_
 - **THEME-11** (#1507) The rim is seen: 3:1 against the slot it rims and against the card behind the
   slot (the surface, or a page frame's top and bottom). `themeProblems` refuses a set `equippedRim`

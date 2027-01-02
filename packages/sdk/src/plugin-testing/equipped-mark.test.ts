@@ -26,7 +26,7 @@ const sample = (equipped: string | null | undefined, inventory = ['sword', 'bow'
     state: { ...newGame(pack(false)), inventory, equipped },
 });
 
-/* a slot grid draws the mark itself (ITEMS-114), so a grid's item is no longer a problem */
+/* a slot grid draws the mark itself (ITEMS-115), so a grid's item is no longer a problem */
 describe('TEMPLATE-43: equippedMarkProblems', () => {
     it('says nothing for an item a slot grid draws, which marks it with a rim', () => {
         expect(equippedMarkProblems(pack(true), [sample('sword')])).toEqual([]);

@@ -4,7 +4,7 @@ import type { LiveSample } from './live-labels.js';
 
 /*
  * For a plugin's own tests: a state whose `equipped` names an item that no page marks (TEMPLATE-43).
- * A slot grid rims the item in use (ITEMS-114) and Items' "Gear" list, which lists the inventory, tags
+ * A slot grid rims the item in use (ITEMS-115) and Items' "Gear" list, which lists the inventory, tags
  * it. So an equipped item is marked unless no slot grid holds it and the inventory doesn't list it.
  * (A Gear list also leaves out what a reference entry names, ITEMS-16; that isn't read here, so a
  * line is only ever a certain miss.)

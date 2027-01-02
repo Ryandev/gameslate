@@ -64,7 +64,7 @@ describe('THEME-10, THEME-11: the rim round the item in use', () => {
         expect(css).toMatch(/--equipped-rim:\s*var\(--accent\)/);
     });
 
-    it('ITEMS-114: the rim is drawn round the slot, outside and in, in that variable, with no tag', () => {
+    it('ITEMS-115: the rim is drawn round the slot, outside and in, in that variable, with no tag', () => {
         const css = fs
             .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
             .replace(/\/\*[\s\S]*?\*\//g, '');

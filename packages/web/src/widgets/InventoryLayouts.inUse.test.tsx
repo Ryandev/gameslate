@@ -47,7 +47,7 @@ function slots(equipped: string | null | undefined) {
     ]);
 }
 
-describe('ITEMS-114: a slot grid marks the item in use', () => {
+describe('ITEMS-115: a slot grid marks the item in use', () => {
     it('rims the partner that is out, and only that one', () => {
         expect(slots('koops')).toEqual([
             ['Gmb', false],

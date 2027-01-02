@@ -148,6 +148,6 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.
 - **TEMPLATE-43** (#1507) `@mabelguide/sdk/testing` exports `equippedMarkProblems(catalogue, samples)`: for each sample state (a name and a
   `GameState`) whose `equipped` names an item that no page marks, it gives a line naming the sample and the item. A slot grid rims
-  the item in use (ITEMS-114) and Items' "Gear" list, which lists the state's inventory, tags it, so an item is unmarked only when
+  the item in use (ITEMS-115) and Items' "Gear" list, which lists the state's inventory, tags it, so an item is unmarked only when
   no slot grid holds it and the inventory doesn't list it. A state with nothing equipped, or the field left out, gives no line. The
   rule names the page, not the pack. _(first built as "a slot grid draws it, so nothing marks it", before the grid drew the rim)_
