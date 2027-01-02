@@ -38,6 +38,12 @@ const tmp = (name: string) => {
     dirs.push(dir);
     return dir;
 };
+/* a socket's path holds 107 bytes, and on the PC's check runner the suite's own folder takes 68 of them */
+const socketHome = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 's-'));
+    dirs.push(dir);
+    return dir;
+};
 const sha256 = (text: string | Buffer) => createHash('sha256').update(text).digest('hex');
 
 /* git with no GIT_* of the outer repo (a pre-commit hook sets them) and a fixed identity */
@@ -502,7 +508,7 @@ describe("a remote demo's WebKit, on the laptop", () => {
             return child;
         };
         /* @ts-expect-error a fake spawn: only what serveWebkit reads */
-        const server = await serveWebkit('/home/user/core', tmp('serve'), fakeSpawn)(TOKEN);
+        const server = await serveWebkit('/home/user/core', socketHome(), fakeSpawn)(TOKEN);
         expect(server.socket).toMatch(/\/webkit-[^/]+\/webkit\.sock$/);
         server.close();
         expect(kills).toEqual(['SIGKILL']);
