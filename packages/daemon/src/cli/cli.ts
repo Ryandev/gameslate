@@ -82,6 +82,7 @@ const terminalFor = (paths: Paths) => ({
     appDir: TESTER.appDir,
     configDir: paths.configDir,
     say: (line: string) => console.log(line),
+    command: currentOs().mabelCommand(),
 });
 
 /* a plugin's download gives up after */
@@ -339,7 +340,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     pickOs(given);
     const paths = startPaths(dev);
     const args = process.argv.slice(2);
-    const sub = commandOf(args);
+    const sub = commandOf(args, currentOs().mabelCommand());
     if (typeof sub !== 'string') {
         console.error(sub.message);
         process.exit(sub.exit);

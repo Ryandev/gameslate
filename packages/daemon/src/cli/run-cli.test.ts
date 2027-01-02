@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
+import { osFor } from '@mabelguide/sources';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 /* PLUGINLOAD-42, with the real entry bundled and run as a process of its own, as the mabel command runs it. */
@@ -134,7 +135,9 @@ process.on = function (name, ...rest) {
     });
 
     it('PLUGINLOAD-42: no game named says how it is used, with its plugins broken too', async () => {
-        const usage = { code: 2, err: 'Usage: mabel run -- <executable> [args...]\n' };
+        /* the spawned program says the command of the system it runs on (LINUXINSTALL-80) */
+        const command = osFor(os.platform() === 'win32' ? 'win32' : 'linux').mabelCommand();
+        const usage = { code: 2, err: `Usage: ${command} run -- <executable> [args...]\n` };
         expect(await mabel(['run', '--'])).toEqual(usage);
         breakPlugins();
         expect(await mabel(['run', '--'])).toEqual(usage);

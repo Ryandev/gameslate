@@ -20,7 +20,7 @@ import { openedForWrapper, type RefusalNotice } from './open-first.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
-import { RUN_USAGE, startGame } from './start-game.js';
+import { runUsage, startGame } from './start-game.js';
 import { runTicks } from './tick-pace.js';
 import { notReadNotice } from './reading-blocks.js';
 import { nextTryOf, ToldTry, type NextTry } from './next-try.js';
@@ -474,7 +474,7 @@ export async function runLaunchWrapper(
     const socketPath = endpoint.path;
     const [command, ...rest] = cmdArgs;
     if (command === undefined) {
-        console.error(RUN_USAGE);
+        console.error(runUsage(currentOs().mabelCommand()));
         return 2;
     }
     const { pid, ended } = startGame(command, rest);

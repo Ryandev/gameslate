@@ -83,7 +83,7 @@ describe('mabel run when Mabel itself fails', { timeout: 30_000 }, () => {
 
     it('PLUGINLOAD-42: before the game has started, one line says why and it starts', async () => {
         const { runAfterFailure } = await fresh();
-        expect(await runAfterFailure(line(), broken)).toBe(7);
+        expect(await runAfterFailure(line(), broken, () => '~/.local/bin/mabel')).toBe(7);
         expect(ranWith()).toBe('1 game.z64');
         expect(said).toEqual([
             'mabel run: something in Mabel failed, so it may not read this game: no such thing',
@@ -95,11 +95,11 @@ describe('mabel run when Mabel itself fails', { timeout: 30_000 }, () => {
         const other = path.join(dir, 'other');
         const wait = `setTimeout(() => { require('fs').writeFileSync(process.argv[1], ''); process.exit(5) }, 300)`;
         void startGame(process.execPath, ['-e', wait, other]);
-        expect(await runAfterFailure(line(), broken)).toBe(5);
+        expect(await runAfterFailure(line(), broken, () => '~/.local/bin/mabel')).toBe(5);
         expect(fs.existsSync(other)).toBe(true);
         expect(ranWith()).toBeNull();
         /* a second failure says nothing more */
-        expect(await runAfterFailure(line(), broken)).toBe(5);
+        expect(await runAfterFailure(line(), broken, () => '~/.local/bin/mabel')).toBe(5);
         expect(said).toEqual([
             'mabel run: something in Mabel failed, so it may not read this game: no such thing',
         ]);
@@ -107,10 +107,11 @@ describe('mabel run when Mabel itself fails', { timeout: 30_000 }, () => {
 
     it('PLUGINLOAD-42: no game named says how it is used; another command’s failure stands', async () => {
         const { runAfterFailure } = await fresh();
-        expect(await runAfterFailure(['run', '--'], broken)).toBe(2);
-        expect(said).toEqual(['Usage: mabel run -- <executable> [args...]']);
+        const command = () => '~/.local/bin/mabel';
+        expect(await runAfterFailure(['run', '--'], broken, command)).toBe(2);
+        expect(said).toEqual(['Usage: ~/.local/bin/mabel run -- <executable> [args...]']);
         said.length = 0;
-        expect(await runAfterFailure(['extract-assets', 'x'], broken)).toBeNull();
+        expect(await runAfterFailure(['extract-assets', 'x'], broken, command)).toBeNull();
         expect(said).toEqual([]);
     });
 });

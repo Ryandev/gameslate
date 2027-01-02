@@ -1,5 +1,6 @@
 import type { Os, OpenRefused } from '../os.js';
 import { linuxDesktop } from './linux-desktop.js';
+import { LINUX_MABEL_COMMAND } from '../home-dirs.js';
 import { linuxDirs } from './linux-dirs.js';
 import { linuxNetwork } from './linux-network.js';
 import { linuxProcesses } from './linux-processes.js';
@@ -19,6 +20,7 @@ export const linuxOs: Os = {
     dirs: linuxDirs,
     refusalText: linuxRefusalText,
     isFileNamed: (filePath, name) => path.posix.basename(filePath) === name,
+    mabelCommand: () => LINUX_MABEL_COMMAND,
     ownReader: 'network-commands',
     bind: () => {},
 };

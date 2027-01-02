@@ -7,7 +7,7 @@ import {
     pluginPermissions,
 } from '@mabelguide/sdk';
 import { permissionContextFor } from '../config/build-pins.js';
-import { commandOf, USAGE } from '../cli/commands.js';
+import { commandOf, usageFor } from '../cli/commands.js';
 import { pinFor } from '../testing/first-start-rig.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
 import { installerOffer, offerJson } from './installer-offer.js';
@@ -74,13 +74,14 @@ describe('PLUGINS-84: the installer offer', () => {
             appDir: undefined,
             configDir: '/home/user/.config/mabel',
             say: line => said.push(line),
+            command: '~/.local/bin/mabel',
         });
         expect(code).toBe(0);
         expect(JSON.parse(said.join('\n'))).toEqual(installerOffer(KNOWN_PLUGINS));
     });
 
     it('PLUGINS-84: `mabel installer-offer` is a command, listed in the usage', () => {
-        expect(commandOf(['installer-offer'])).toBe('installer-offer');
-        expect(USAGE).toContain('installer-offer');
+        expect(commandOf(['installer-offer'], '~/.local/bin/mabel')).toBe('installer-offer');
+        expect(usageFor('~/.local/bin/mabel')).toContain('installer-offer');
     });
 });

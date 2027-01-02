@@ -27,7 +27,9 @@ const COMMANDS = [
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
-export const USAGE = `Usage: mabel [command]
+/** What `mabel` prints with no sense to make of its arguments; `command` is Mabel's command as this system
+ * has it (`Os.mabelCommand`, LINUXINSTALL-80). */
+export const usageFor = (command: string) => `Usage: ${command} [command]
   daemon            serve the web app and stream game state (the default)
   status            where Mabel stands: its links, certificate and paired devices
   open              open the Mabel running on this computer in the browser
@@ -38,22 +40,28 @@ export const USAGE = `Usage: mabel [command]
   certificate reset make a new Mabel's certificate: every device then installs it again
   run -- <game>     run a game under the launch wrapper
   extract-assets <game> [--input <file> ... | --input-dir <folder>] [--out-dir <folder>]
-  drive <command>   drive an emulator for verification (mabel drive --help)
+  drive <command>   drive an emulator for verification (${command} drive --help)
   installer-offer   print the plugins the Windows installer offers, as JSON (the installer's build reads it)
   apply-update      install the update Mabel asked for (mabel-update.service runs it on Linux)`;
 
 /* `pair` printed a pairing token's link until 2026-12-12; someone may still type it */
-const REMOVED: Readonly<Record<string, string>> = {
-    pair: '`mabel pairing` adds a device, and `mabel pairing reset` removes them all.',
-};
+const removedText = (command: string): Readonly<Record<string, string>> => ({
+    pair: `\`${command} pairing\` adds a device, and \`${command} pairing reset\` removes them all.`,
+});
 
 /** The command `args` names, or what to print and exit 2 with (an unknown one never starts a
  * daemon in the background of a typo). */
-export function commandOf(args: readonly string[]): Command | { exit: 2; message: string } {
+export function commandOf(
+    args: readonly string[],
+    command: string,
+): Command | { exit: 2; message: string } {
     const sub = args[0] ?? 'daemon';
     const known = COMMANDS.find(c => c === sub);
     if (known) return known;
-    return { exit: 2, message: REMOVED[sub] ?? `Unknown command "${sub}".\n${USAGE}` };
+    return {
+        exit: 2,
+        message: removedText(command)[sub] ?? `Unknown command "${sub}".\n${usageFor(command)}`,
+    };
 }
 
 /** The PC's own pairing view: its devices and pending codes. */
@@ -71,6 +79,7 @@ export function statusLines(
     network: NetworkAccessResponse,
     pairing: PairingView,
     port: number,
+    command: string,
 ): string[] {
     guard(pairing.asker === 'pc', NOT_THE_PC);
     const main = mainDeviceLine(pairing, port);
@@ -86,7 +95,9 @@ export function statusLines(
         ...(network.addressLink === null ? [] : [`  If that doesn't open: ${network.addressLink}`]),
         `  The secure app: ${network.secureLink}`,
         `  ${authorityText(network.authority)}`,
-        ...(network.authority.endsEarly ? [`  ${authorityEndingText(network.authority)}`] : []),
+        ...(network.authority.endsEarly
+            ? [`  ${authorityEndingText(network.authority, command)}`]
+            : []),
         `  ${main}`,
         `  ${devicesLine(pairing)}`,
         ...(network.checkProblem === null ? [] : [`  ${network.checkProblem}`]),

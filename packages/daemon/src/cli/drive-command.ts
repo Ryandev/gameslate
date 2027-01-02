@@ -23,7 +23,7 @@ export async function findDriveCommand(dir: string): Promise<DriveCommand> {
         return {
             kind: 'absent',
             message:
-                'mabel drive is a developer tool and is not part of this build. ' +
+                'The drive command is a developer tool and is not part of this build. ' +
                 'Build the repository (yarn build) and run node dist/mabel.mjs drive.',
         };
     }

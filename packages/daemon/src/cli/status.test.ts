@@ -33,6 +33,7 @@ function io(answers: Record<string, { status: number; body: unknown }>) {
         deps: {
             fetch: fetch as unknown as typeof globalThis.fetch,
             say: (l: string) => void lines.push(l),
+            command: '~/.local/bin/mabel',
         },
         lines,
         fetch,

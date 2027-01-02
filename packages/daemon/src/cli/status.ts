@@ -11,6 +11,8 @@ import { askRunningCopy, NoAnswerError } from '../pairing/cli.js';
 export interface StatusCliIo {
     fetch: typeof fetch;
     say: (line: string) => void;
+    /** Mabel's command as this system has it (`Os.mabelCommand`) */
+    command: string;
 }
 
 /** Prints where Mabel stands; the exit code. */
@@ -26,7 +28,7 @@ export async function runStatus(port: number, io: StatusCliIo): Promise<number> 
             io.say(unreadable(port));
             return 1;
         }
-        const lines = statusLines(network.data, pairing.data, port);
+        const lines = statusLines(network.data, pairing.data, port, io.command);
         for (const line of ['Mabel links:', ...lines]) io.say(line);
         return 0;
     } catch (e) {

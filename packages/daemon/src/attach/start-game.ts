@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 
 /* The game of `mabel run -- <game>`: started as the wrapper's own child, read or not. */
 
-export const RUN_USAGE = 'Usage: mabel run -- <executable> [args...]';
+/** `command` is Mabel's command as this system has it (`Os.mabelCommand`, LINUXINSTALL-80). */
+export const runUsage = (command: string) => `Usage: ${command} run -- <executable> [args...]`;
 
 /** The failure to say for a child's 'error' event, or null when the child had started (it has a
  * pid): such an error, a signal that could not be delivered say, does not end the run. */
