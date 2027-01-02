@@ -220,7 +220,10 @@ describe('a game that cannot be started (FIRSTRUN-24)', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsrun-'));
         const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
-            const code = await runLaunchWrapper(
+            /* a process starts one game, and another test here has started its own */
+            vi.resetModules();
+            const fresh = await import('./launch-wrapper.js');
+            const code = await fresh.runLaunchWrapper(
                 ['mabel-no-such-command'],
                 { kind: 'unix-socket', path: path.join(dir, 's') },
                 {

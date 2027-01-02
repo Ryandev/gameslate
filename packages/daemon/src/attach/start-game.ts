@@ -37,20 +37,14 @@ interface StartedGame {
     /** its exit code, to come */
     ended: Promise<number>;
 }
-let started: (StartedGame & { isOver: boolean }) | null = null;
-/** The exit code to come of the game this process has started; null before it has. */
-export const runningGame = (): Promise<number> | null => started?.ended ?? null;
+let started: StartedGame | null = null;
 
 /** Starts the game on the wrapper's own terminal and passes SIGTERM and SIGINT on to it. One that couldn't
- * start says why, once, and ends as the exit would. While a game runs, asking again gives that game: a fault
- * before the start and the start it didn't stop both ask (PLUGINLOAD-42). */
+ * start says why, once, and ends as the exit would. A process starts one game: asking again gives that one,
+ * as a fault and the start it didn't stop both ask (PLUGINLOAD-42). */
 export function startGame(command: string, args: readonly string[]): StartedGame {
-    if (started !== null && !started.isOver) return started;
-    const game = { ...launched(command, args), isOver: false };
-    started = game;
-    /* `ended` never fails, so there is nothing to catch: this only notes that it came */
-    void game.ended.then(() => (game.isOver = true));
-    return game;
+    started ??= launched(command, args);
+    return started;
 }
 
 function launched(command: string, args: readonly string[]): StartedGame {

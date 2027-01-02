@@ -422,13 +422,13 @@ much". Only one game is played at a time.
   - Mabel's own downloads bring a Node that will do: this is for a Node someone put there by hand.
   - Held by: `tests/node-floor.test.ts`, `unread-run.test.ts`. _(#1513; the lead, 2027-01-01)_
 - **PLUGINLOAD-42** **A player's game always starts under `mabel run`**, read or not.
-  - Whatever of Mabel fails before the game has started (a plugins folder that can't be read, say) is said in one
-    line, and the game starts unread. Once it has started it is never started again: a later failure, one in a
-    timer too, is said in one line, and the command still ends with the game, with its exit code.
+  - Whatever in Mabel fails, in a timer too, is said in one line: "something in Mabel failed, so it may not read
+    this game", and why. The game starts, read or not, and is never started twice. The command ends with the game,
+    with its exit code.
   - A line that can't be written (a full disk, a log nobody reads) stops nothing.
   - The `mabel` command starts the game itself when Mabel's Node can't be started or its program is gone, for good
     or while an update swaps them.
-  - With no game named it says how it is used, whatever of Mabel fails.
+  - With no game named it says how it is used, with its plugins broken too.
   - Not covered: a program file that is there and damaged, and a Mabel that hangs or is killed before the start.
   - On Linux: Windows has no launch wrapper, and `run` there says so (OSDIR-05).
   - Held by: `run-cli.test.ts`, `unread-run.test.ts`, `tests/node-floor.test.ts`, `tests/linux-install-command.test.ts`.

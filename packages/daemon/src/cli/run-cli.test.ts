@@ -92,7 +92,7 @@ describe('mabel run when Mabel itself fails', { timeout: 60_000 }, () => {
         expect(code).toBe(7);
         expect(played()).toBe('started ended ');
         expect(err).toMatch(
-            /^mabel run: Mabel can't read this game, so it runs unread: ENOTDIR.*\n$/,
+            /^mabel run: something in Mabel failed, so it may not read this game: ENOTDIR.*\n$/,
         );
     });
 
@@ -107,7 +107,9 @@ const timer = setInterval(() => {
         const { code, err } = await play(fault);
         expect(code).toBe(7);
         expect(played()).toBe('started ended ');
-        expect(err).toBe('mabel run: Mabel stopped reading this game: a late fault\n');
+        expect(err).toBe(
+            'mabel run: something in Mabel failed, so it may not read this game: a late fault\n',
+        );
     });
 
     it('PLUGINLOAD-42: one thrown before the game has started, with the start going on: it runs once', async () => {
@@ -121,7 +123,7 @@ process.on = function (name, ...rest) {
         expect(code).toBe(7);
         expect(played()).toBe('started ended ');
         expect(err).toBe(
-            "mabel run: Mabel can't read this game, so it runs unread: an early fault\n",
+            'mabel run: something in Mabel failed, so it may not read this game: an early fault\n',
         );
     });
 
