@@ -446,6 +446,10 @@
   lines, and which of them a row has, are as ITEMS-32 says. _(#1334)_
 - **ITEMS-106** A tapped tile in Inventory shows, under its name and mark, the facts of the row with
   the same id in a list the pack has, drawn as that list draws them (ITEMS-105) and under the row's
-  own spoiler rules: a row its `revealWhen` keeps back, or one its `when` leaves out, adds nothing to
-  the card. With no such row the card is as it was. _(#1334; the logic is held by
-  `tile-row-facts.test.ts`; the look waits for a picture)_
+  own spoiler rules: a row its `revealWhen` keeps back, one its `when` leaves out, or one whose
+  place is an area not visited (SPOILERS-07, the place named as the list names it) adds nothing to
+  the card. The rows are the list's own, including those a set loads from a local file; until they
+  have loaded the card adds nothing, then it does. A tile that also has a guide entry shows the
+  entry first, and the row adds only the lines the entry does not already draw under the same
+  label. With no such row the card is as it was. _(#1334; the logic is held by
+  `tile-row-facts.test.ts` and `tile-card-facts.test.tsx`; the look waits for a picture)_

@@ -1,4 +1,10 @@
-import type { Catalogue, CollectibleEntry, FactLabels, GameState, Reward } from '@mabelguide/sdk';
+import type {
+    CollectibleEntry,
+    CollectibleSet,
+    FactLabels,
+    GameState,
+    Reward,
+} from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { checklistRows } from './checklist-rows.js';
 import { formatNeeds } from './common.js';
@@ -18,11 +24,11 @@ export interface TileRowFacts {
     reward: Reward | undefined;
 }
 
-const hasFacts = (f: TileRowFacts): boolean =>
+export const hasFacts = (f: TileRowFacts): boolean =>
     Boolean(f.where) || f.needsText !== null || f.needItems.length > 0 || Boolean(f.reward);
 
 export function tileRowFacts(o: {
-    catalogue: Pick<Catalogue, 'collectibles'>;
+    catalogue: { collectibles: readonly CollectibleSet[] };
     itemId: string;
     state: GameState;
     scope: SpoilerScope;

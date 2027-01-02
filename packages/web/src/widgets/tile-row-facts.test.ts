@@ -1,7 +1,8 @@
-import type { CollectibleEntry, CollectibleSet, SpoilerLevel } from '@mabelguide/sdk';
+import type { CollectibleEntry, CollectibleSet, GameManifest, SpoilerLevel } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
+import { entryPlaceName } from './checklist-rows.js';
 import { tileRowFacts } from './tile-row-facts.js';
 
 /* ITEMS-106: a tapped tile shows the facts of the list row with its id, under the row's spoiler rules */
@@ -78,5 +79,22 @@ describe('ITEMS-106: the facts of the row a tile names', () => {
         expect(facts([setOf([held])], { level: 'left', flags: { ring: true } })?.where).toBe(
             'In the cellar.',
         );
+    });
+
+    it('says nothing of a row whose only hold is an area not visited (SPOILERS-07), until it is', () => {
+        const manifest = {
+            locations: { fire: { name: 'Fire Temple' } },
+        } as unknown as GameManifest;
+        const placed = { ...ROW, locationName: 'Fire Temple', revealWhen: { flag: 'seen' } };
+        const at = (visited: string[]) =>
+            tileRowFacts({
+                catalogue: { collectibles: [setOf([placed])] },
+                itemId: 'ring',
+                state: state({ flags: { ring: false, seen: true } }),
+                scope: scopeAt('left', { manifest, visited }),
+                placeName: entryPlaceName(manifest),
+            });
+        expect(at([])).toBeUndefined();
+        expect(at(['fire'])?.where).toBe('In the cellar.');
     });
 });

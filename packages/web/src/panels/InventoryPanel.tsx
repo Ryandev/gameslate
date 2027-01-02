@@ -14,6 +14,7 @@ import type { InventoryOptions } from '../settings/appConfig.js';
 import { humanizeId } from '../settings/appConfig.js';
 import { itemsShownElsewhere, makeIconUrl, type ImageExt } from '../widgets/common.js';
 import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
+import type { TileRowSource } from '../widgets/tile-card-facts.js';
 import { VitalsStrip } from '../widgets/VitalsStrip.js';
 import type { Vital } from '../vitals.js';
 import { levelProgressFor } from '../levelProgress.js';
@@ -55,6 +56,8 @@ interface InventoryPanelProps extends PanelChromeProps {
     localImageExt: ImageExt;
     /** the collectible sets whose checklists can open (their entries have loaded) */
     checklistSets: ReadonlySet<string>;
+    /** the lists' rows for a tapped tile's card (ITEMS-106) */
+    tileRows?: TileRowSource | undefined;
     guide: GuideContext;
     options: InventoryOptions;
     onChangeOptions: (next: InventoryOptions) => void;
@@ -334,6 +337,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         state={gameState}
                         iconUrl={makeIconUrl(gameId, localIcons, props.localImageExt)}
                         checklistSets={props.checklistSets}
+                        tileRows={props.tileRows}
                         guide={props.guide}
                         hideFound={options.hideFound}
                         onAsk={props.onAsk}

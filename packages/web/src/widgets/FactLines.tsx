@@ -69,6 +69,20 @@ export interface FactLinesProps {
     labels?: FactLabels | undefined;
 }
 
+/**
+ * Which of the lines these arguments draw: the one place that says when a Needs line stands, for
+ * `FactLines` and for a card that must not say a line twice (ITEMS-106).
+ */
+export function factsDrawn(
+    p: Pick<FactLinesProps, 'where' | 'needsText' | 'needItems' | 'reward'>,
+): { where: boolean; needs: boolean; reward: boolean } {
+    return {
+        where: Boolean(p.where),
+        needs: Boolean(p.needsText) || Boolean(p.needItems),
+        reward: Boolean(p.reward),
+    };
+}
+
 export function FactLines({
     where,
     droppedBy,
@@ -77,7 +91,7 @@ export function FactLines({
     reward,
     labels,
 }: FactLinesProps) {
-    const hasNeeds = Boolean(needsText) || Boolean(needItems);
+    const hasNeeds = factsDrawn({ needsText, needItems }).needs;
     if (!where && !droppedBy && !hasNeeds && !reward) return null;
     const words = factLabelWords(labels);
     return (

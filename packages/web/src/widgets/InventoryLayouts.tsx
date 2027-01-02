@@ -37,7 +37,7 @@ import { IconClose } from '../icons.js';
 import type { GuideContext } from '../prompt/guide-context.js';
 import type { AskGuide, IconUrl } from './common.js';
 import { DoneMark, InlineUnknownCount, UnknownMark } from './GuideBits.js';
-import { tileRowFacts, type TileRowFacts } from './tile-row-facts.js';
+import { tileCardFacts, type TileRowFacts, type TileRowSource } from './tile-card-facts.js';
 import { TileRowFactLines } from './TileRowFactLines.js';
 import { EntryPinAction } from './RowPinAction.js';
 import { EntryDetails } from './EntryDetails.js';
@@ -58,6 +58,8 @@ export interface InventoryLayoutsProps {
     guide: GuideContext;
     /** ITEMS-22: a held slot leaves its grid (a pick-one grid's choices stay) */
     hideFound: boolean;
+    /** the lists' rows for the tiles' cards (ITEMS-106); absent: the catalogue's declared rows */
+    tileRows?: TileRowSource | undefined;
 }
 
 /* Unread is unknown, not none (a dash read as "none"); a value the pack's own format can't show
@@ -198,7 +200,7 @@ function SlotDetail({
 }: {
     item: CatalogueItem;
     entry: ReferenceEntry | undefined;
-    /** the facts of the list row with this item's id (ITEMS-106); a guide entry's own lines win */
+    /** the facts of the list row with this item's id (ITEMS-106); what its guide entry does not already say */
     rowFacts: TileRowFacts | undefined;
     state: GameState;
     ctx: EvaluationContext;
@@ -236,7 +238,7 @@ function SlotDetail({
                     </div>
                 </div>
             )}
-            {!entry && rowFacts && (
+            {rowFacts && (
                 <TileRowFactLines facts={rowFacts} state={state} ctx={ctx} guide={guide} />
             )}
             {item.source && <div className="bomber-meta">{item.source}</div>}
@@ -307,6 +309,7 @@ function SlotGrid({
     onAsk,
     guide,
     hideFound,
+    tileRows,
 }: { layout: SlotGridLayout } & Omit<InventoryLayoutsProps, 'onOpenCounter'>) {
     const [selected, setSelected] = useState<string | null>(null);
     const { scope } = useSpoilers();
@@ -326,6 +329,7 @@ function SlotGrid({
     /* every slot belongs to other levels, or every one is found and hidden: no empty grid */
     if (grid.drawn.length === 0 && !grid.kept) return null;
     const item = chosen?.view === 'shown' && catalogue.items.find(i => i.id === chosen.id);
+    const entry = item ? findRevealedItemEntry(catalogue, item.id, state, ctx) : undefined;
     /* one card, its title inside it, as Missions' sections (ITEMS-20) */
     return (
         <div className="slot-section">
@@ -350,8 +354,15 @@ function SlotGrid({
             {chosen && item && (
                 <SlotDetail
                     item={item}
-                    entry={findRevealedItemEntry(catalogue, item.id, state, ctx)}
-                    rowFacts={tileRowFacts({ catalogue, itemId: item.id, state, scope })}
+                    entry={entry}
+                    rowFacts={tileCardFacts({
+                        source: tileRows,
+                        catalogue,
+                        itemId: item.id,
+                        state,
+                        scope,
+                        entry,
+                    })}
                     state={state}
                     ctx={ctx}
                     guide={guide}

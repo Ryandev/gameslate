@@ -5,6 +5,7 @@ import { MapHost } from '../map/MapSlot.js';
 import { makeActorPictureSrc } from '../notes/actorNotes.js';
 import type { PanelId } from '../settings/appConfig.js';
 import { vitalsFor } from '../vitals.js';
+import { tileRowSource } from '../widgets/tile-card-facts.js';
 import { loadedChecklistSets } from '../widgets/useCollectibleEntries.js';
 import { ChatBusySlot } from './AiBusyCard.js';
 import { ChatPanel } from './ChatPanel.js';
@@ -61,6 +62,7 @@ function InventorySlot({ app, chrome }: { app: AppModel; chrome: PanelChromeProp
             localIcons={localAssets.icons}
             localImageExt={localAssets.imageExt}
             checklistSets={loadedChecklistSets(collectibleLoad)}
+            tileRows={pack && tileRowSource({ pack, load: collectibleLoad, manifest })}
             guide={guideFor(app)}
             options={prefs.inventoryOptions}
             onChangeOptions={prefs.setInventoryOptions}
