@@ -107,6 +107,34 @@ describe('the parts a demo writes down', () => {
     });
 });
 
+describe('how long a failure waits to be believed', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('REMOTE-37: with no wait given, a failure is set aside for 250 ms, and real after', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout'] });
+        const root = tmp();
+        const progress = demoProgress({
+            parts: ['a'],
+            build: B1,
+            kept: {},
+            webkit: { inUse: () => false, answers: () => Promise.resolve(true) },
+            write: text => writeProgress(root, text),
+        });
+        const lists = () => {
+            const got = readProgress(root);
+            return [got?.failed.length, got?.setAside.length];
+        };
+        progress.failedAfter('[a] wrong');
+        expect(demoSide.STOP_HEARD_MS).toBe(250);
+        expect(lists()).toEqual([0, 1]);
+        await vi.advanceTimersByTimeAsync(demoSide.STOP_HEARD_MS - 1);
+        expect(lists()).toEqual([0, 1]);
+        await vi.advanceTimersByTimeAsync(1);
+        await progress.settled();
+        expect(lists()).toEqual([1, 0]);
+    });
+});
+
 describe('whose fault a failure is', () => {
     const failing = async (options: Options, stop = false) => {
         /* held until what was written before the verdict is read and the run told to stop: a few real

@@ -69,6 +69,13 @@ it(
             ? GameManifestSchema.parse(JSON.parse(fs.readFileSync(registry, 'utf8')))
             : { locations: {}, sharedLayers: [] };
         expect(unreadConditions(played.catalogue, state, { places, sharedLayers })).toEqual([]);
+        /* a pack with items reads the inventory: left out, the page says "The game isn't reporting its
+         * items right now." for good (Secret of Mana). `[]` is a game that holds nothing, not one unread */
+        if (played.catalogue.items.length > 0)
+            expect(
+                state.inventory,
+                'TEMPLATE-50: a pack with items sends `inventory`',
+            ).toBeDefined();
         /* maps built on the player's PC ask the pack's sets too, and aren't here to be asked */
         const { flagSets = {} } = state;
         expect(played.catalogue.flagSets.filter(s => !(s in flagSets))).toEqual([]);

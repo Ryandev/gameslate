@@ -25,4 +25,15 @@ describe('codeFiles', () => {
             'deploy/run-me',
         ]);
     });
+
+    it('a new folder that is a git repo of its own is no file to read, and what it holds is not listed', () => {
+        const inner = path.join(dir, 'inner');
+        fs.mkdirSync(inner);
+        execFileSync('git', ['init', '-q'], { cwd: inner });
+        fs.writeFileSync(path.join(inner, 'b.ts'), '');
+        fs.writeFileSync(path.join(dir, 'a.ts'), '');
+        const files = codeFiles(dir, () => false);
+        expect(files).toEqual(['a.ts']);
+        for (const file of files) expect(fs.statSync(path.join(dir, file)).isFile()).toBe(true);
+    });
 });

@@ -174,13 +174,14 @@ async function refusedThenTriedAgain(places, github, used) {
             async () => (await mabel.askIfThere('/api/updates'))?.status.kind === 'install-failed',
             5 * MINUTE_MS,
         );
+        /* the looks are counted from the refusal, not from after the page's words and its picture */
+        const lookedBefore = looksIn(github.requests());
         const log = fs.readFileSync(path.join(places.app, 'Mabel.log'), 'utf8');
         if (!log.includes("The update waits: the running build couldn't be moved aside."))
             throw new Error("Mabel's log doesn't say that its folder couldn't be moved");
         const first = await page.shows('the install refused', failed);
         say(`Settings → Updates, the install refused: ${first}`);
         await page.shot(used.picture('updates-refused'));
-        const lookedBefore = looksIn(github.requests());
         await settle(LONG_ENOUGH_MS);
         const looked = looksIn(github.requests()) - lookedBefore;
         if (looked === 0)
