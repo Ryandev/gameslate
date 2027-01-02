@@ -703,24 +703,4 @@ describe('pack-show: the build record of the maps', () => {
         stage(maps, staged);
         expect(snapshotOf(maps)).toEqual(before);
     });
-
-    it('PACKSHOW-19: a record that is a link out of the folder leaves what it pointed at as it was', () => {
-        const { root, maps, staged } = fakeFolders();
-        const outside = path.join(root, 'outside.json');
-        fs.writeFileSync(outside, '{"keep":1}');
-        fs.symlinkSync(outside, path.join(maps, RECORD_NAME));
-        stage(maps, staged);
-        expect(fs.readFileSync(outside, 'utf8')).toBe('{"keep":1}');
-        const written = path.join(staged, 'resident-evil-3', RECORD_NAME);
-        expect(fs.lstatSync(written).isSymbolicLink()).toBe(false);
-    });
-
-    it('PACKSHOW-19: a folder given as a link is copied as files, and left without a record', () => {
-        const { root, maps, staged } = fakeFolders();
-        const link = path.join(root, 'maps-link');
-        fs.symlinkSync(maps, link);
-        stage(link, staged);
-        expect(fs.lstatSync(path.join(staged, 'resident-evil-3')).isSymbolicLink()).toBe(false);
-        expect(fs.existsSync(path.join(maps, RECORD_NAME))).toBe(false);
-    });
 });

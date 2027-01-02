@@ -60,11 +60,36 @@ are `tools/demo-open-daemon.mjs`'s, the spoiler seed is `tools/demo-spoilers.mjs
   (`tools/demo-build-record.mjs`'s): so a sheet's picture carries no "has an update" or "Rebuild" strip and no
   "built with an older version" note. A plugin that builds no maps gets no record. A record the copy already
   held, a link included, is replaced and never written through.
-- **PACKSHOW-19** The folder given with `--maps` is never changed: what the command holds is a copy made with
-  its links followed, and the record is written into the copy alone. A test with a fake folder holds that no
-  file of it differs afterwards, and that a record that is a link out of it leaves what it pointed at as it was.
+- **PACKSHOW-19** The folder given with `--maps` is never changed: what the command holds is a copy, and the
+  record is written into the copy alone. A test with a fake folder holds that no file of it differs afterwards.
 - _PACKSHOW-20 (not built: as PACKSHOW-12) On a run by hand, no sheet picture carries the update strip or the
   older-version note._
+- **PACKSHOW-21** A link (a symbolic link, or a Windows junction) in the folder given with `--maps` or
+  `--plugin`, at any depth, or the folder itself being one, is refused before anything is copied, and the refusal
+  names the link and the flag: a link could lead into the player's own folders (their `local-assets` for a game,
+  say), and a copy that follows it, or a daemon that reads it, would read them. The refusal is listed with every
+  other problem before anything starts. The tests run on a real disk (a real link, a nested one, a link as the
+  folder itself, a record that is a link). `tools/demo-open-daemon.mjs` does this only when the tool asks
+  (`refuseLinks`, which `pack-show` passes); the demo's own runs leave it off, as they copy the repo's own fixtures.
+- **PACKSHOW-22** A command ended by SIGINT (Ctrl-C), SIGTERM (`kill`) or SIGHUP (the terminal closing) stops its
+  daemon, closes its browser and removes the temporary folder it made, in that order, and ends with the shell's
+  code for the signal (130, 143, 129). A folder given with `--data` is never removed, a second signal while the
+  first is answered changes nothing, and a stop that fails is said without keeping the others from running. A test
+  runs a stand-in tool that makes the same calls for its home, daemon and signals as the command does, kills it with
+  SIGTERM, and holds that no daemon, open port or temporary folder is left. A browser still starting when the signal
+  comes is not closed by the tool: it ends when its parent does.
+- **PACKSHOW-23** The environment of a daemon of its own (`measuredEnv`, shared with the measuring tool) puts the
+  Windows folders under its home as well: `USERPROFILE`, which is where Node on Windows reads the home folder, and
+  `APPDATA` and `LOCALAPPDATA`, whatever the player's are.
+- **PACKSHOW-24** The sheets are made from the player's game files, and the usage text says so. `--out` inside a git
+  work tree is refused when git does not ignore the sheets' paths (asked of `git check-ignore`), and inside git's own
+  folder always; outside any work tree, or with no git, it is allowed. A test asks through an injected runner, and
+  once of a real repo with a `.gitignore`.
+- **PACKSHOW-25** The command as a whole, run with a made-up home, ends with exit 1 for an `--out` that is the
+  player's own folder, names it, and makes no folder there.
+- **PACKSHOW-26** What a daemon of its own was given is read from a stand-in daemon started by the same function as the
+  command uses: none of the caller's `MABEL_*` settings, and no `XDG_*` setting of the caller's, and every folder under
+  its home.
 
 ## The sheets
 

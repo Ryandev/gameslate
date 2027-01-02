@@ -118,8 +118,9 @@ export function growth(samples) {
 
 /**
  * The environment of the measured daemon: nothing of the caller's `MABEL_*` or `XDG_*`, and every
- * folder it could read or write under the throwaway `home`, so the player's own folders (pairing
- * included) are never opened; then the tool's own `MABEL_*` on top.
+ * folder it could read or write under the throwaway `home` (on Windows too: its home is `USERPROFILE`, and its
+ * app data `APPDATA` and `LOCALAPPDATA`), so the player's own folders (pairing included) are never opened;
+ * then the tool's own `MABEL_*` on top (PACKSHOW-15, 23).
  */
 export function measuredEnv(callers, home, own) {
     const kept = Object.fromEntries(
@@ -128,6 +129,9 @@ export function measuredEnv(callers, home, own) {
     return {
         ...kept,
         HOME: home,
+        USERPROFILE: home,
+        APPDATA: `${home}/AppData/Roaming`,
+        LOCALAPPDATA: `${home}/AppData/Local`,
         XDG_CONFIG_HOME: `${home}/.config`,
         XDG_DATA_HOME: `${home}/.local/share`,
         XDG_CACHE_HOME: `${home}/.cache`,

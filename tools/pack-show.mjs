@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +8,11 @@ import { chromium, webkit } from 'playwright';
 import { portPicker } from './demo-daemon.mjs';
 import { startOpenDaemon } from './demo-open-daemon.mjs';
 import { launchWebkit } from './demo-webkit.mjs';
+import { linkProblems } from './links-in.mjs';
+import { outGitProblem } from './pack-show-git.mjs';
+import { makeHome } from './pack-show-home.mjs';
 import { stageMaps } from './pack-show-maps.mjs';
+import { stopOnSignals } from './stop-on-signals.mjs';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import {
     absoluteOptions,
@@ -29,13 +34,17 @@ import { openPanel, PANEL_LABEL, panelTabs } from './ui-check-nav.mjs';
  *   node tools/pack-show.mjs --plugin <dist/id> --states <file> --maps <folder> \
  *       --tabs map,inventory,missions,reference --spoilers found|left|all --out <folder> [--data <new folder>]
  *
+ * The sheets are made from the player's game files (their maps), so `--out` is refused inside a git work tree
+ * that does not ignore it, and a folder with a link in it is refused for `--maps` and `--plugin` (PACKSHOW-21, 24).
+ * Killed (Ctrl-C, `kill`, a closed terminal), it stops its daemon and removes its own temporary folder (PACKSHOW-22).
+ *
  * The states file is { "gameId": "<id>", "states": [ { "label": "<words>", "state": { ... } } ] }.
  * `--maps` is the folder of the built maps of that game (what `local-assets/<gameId>` holds on a player's PC).
  */
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const USAGE =
-    'usage: node tools/pack-show.mjs --plugin <dist/id> --states <file> --maps <folder> --tabs <map,inventory,missions,reference> --spoilers <found|left|all> --out <folder> [--data <new folder>]';
+    'usage: node tools/pack-show.mjs --plugin <dist/id> --states <file> --maps <folder> --tabs <map,inventory,missions,reference> --spoilers <found|left|all> --out <folder> [--data <new folder>]\nthe sheets are made from the player’s game files: keep --out outside any repo, or where git ignores it';
 /* as long as the app takes to draw a tab's pack once its state is here: a developer's tool waits, it doesn't poll for it */
 const SETTLE_MS = 1500;
 const PAGE_MS = 90_000;
@@ -65,6 +74,10 @@ function readyProblems({ options, gameId }) {
     ])
         if (!fs.existsSync(file)) problems.push(`${what} is not built: run yarn build`);
     if (!fs.existsSync(options.maps)) problems.push(`the maps folder ${options.maps} is not there`);
+    problems.push(
+        ...linkProblems('--maps', options.maps),
+        ...linkProblems('--plugin', options.plugin),
+    );
     const manifestFile = path.join(options.plugin, 'manifest.json');
     if (!fs.existsSync(manifestFile))
         return [...problems, `${options.plugin} has no manifest.json: it is not a built plugin`];
@@ -132,9 +145,18 @@ async function writeSheets(browser, { sheets, pictures, out }) {
 }
 
 /* Safari's engine, as on the devices; `--engine chromium` where Playwright has no WebKit (macOS 13) */
-const launchEngine = engine => (engine === 'chromium' ? chromium.launch() : launchWebkit(webkit));
+/* launched with none of Playwright's own signal handlers: it would end the process before ours has stopped the daemon */
+const OWN_SIGNALS = { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false };
+const withoutOwnSignals = engine => ({
+    launch: options => engine.launch({ ...options, ...OWN_SIGNALS }),
+    connect: (...asked) => engine.connect(...asked),
+});
+const launchEngine = name =>
+    name === 'chromium'
+        ? withoutOwnSignals(chromium).launch()
+        : launchWebkit(withoutOwnSignals(webkit));
 
-async function show({ options, gameId, states, home }) {
+async function show({ options, gameId, states, home, signals }) {
     const port = await portPicker()();
     const assets = path.join(home, 'local-assets');
     const manifest = JSON.parse(
@@ -149,11 +171,14 @@ async function show({ options, gameId, states, home }) {
         pluginDir: options.plugin,
         localAssetsDir: assets,
         homeDir: home,
+        refuseLinks: true,
+        onStarting: stop => signals.add(stop),
     });
     console.log(`pack-show: the daemon is up on port ${port}`);
     let browser;
     try {
         browser = await launchEngine(options.engine);
+        signals.add(() => browser.close());
         await claimMainScreen(browser, demo.url);
         console.log('pack-show: the browser is open');
         const sheets = sheetPlan({
@@ -190,6 +215,23 @@ async function show({ options, gameId, states, home }) {
     }
 }
 
+/* what git says about where the sheets go: the sheets' paths are asked of it, from the nearest folder that is there */
+const gitProblemOf = ({ options, gameId, states }) =>
+    outGitProblem({
+        out: options.out,
+        files: sheetPlan({
+            gameId,
+            level: options.level,
+            tabs: options.tabs,
+            labels: states.map(state => state.label),
+        }).map(sheet => path.join(options.out, sheet.file)),
+        run: (args, cwd) => {
+            const done = spawnSync('git', args, { cwd, encoding: 'utf8' });
+            return { status: done.status, stdout: done.stdout ?? '' };
+        },
+        exists: fs.existsSync,
+    });
+
 async function main() {
     const asked = parseArgs(process.argv.slice(2));
     if (asked.kind === 'bad') {
@@ -214,15 +256,19 @@ async function main() {
             entriesOf: dir => (fs.existsSync(dir) ? fs.readdirSync(dir) : undefined),
         }),
     );
+    const outProblem = gitProblemOf({ options, gameId, states });
+    if (outProblem !== undefined) problems.push(`--out: ${outProblem}`);
     if (problems.length > 0) {
         fail(problems);
         return;
     }
-    const home = options.data ?? fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-pack-show-'));
+    const signals = stopOnSignals();
+    const own = makeHome({ data: options.data, signals });
     try {
-        await show({ options, gameId, states, home });
+        await show({ options, gameId, states, home: own.home, signals });
     } finally {
-        if (options.data === undefined) fs.rmSync(home, { recursive: true, force: true });
+        own.release();
+        signals.remove();
     }
 }
 

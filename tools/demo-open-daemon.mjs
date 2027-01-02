@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { allowEveryGame, builtManifests } from './demo-consents.mjs';
+import { linkProblems } from './links-in.mjs';
 import { measuredEnv } from './measure-daemon-lib.mjs';
 
 /*
@@ -169,8 +170,22 @@ export function openDaemonEnv({ callers, home, port, socket, plugins, localAsset
 /** The daemon over one of `root`'s built plugins (all of them take it 20 s longer to start), on `port`:
  * `{ url, play(gameId, frame?), problems(), stop() }`. `pluginDir` is a built plugin's folder elsewhere than
  * `root`'s `dist/plugins/<plugin>`, `localAssetsDir` the folder of the games' maps it reads, and `homeDir` a
- * folder of the caller's (new or empty, left in place at the end) in place of a temporary one. */
-export async function startOpenDaemon({ root, plugin, port, pluginDir, localAssetsDir, homeDir }) {
+ * folder of the caller's (new or empty, left in place at the end) in place of a temporary one.
+ * `refuseLinks` ends the start, before any folder is made, when `pluginDir` holds a link or is one (PACKSHOW-21);
+ * the demo leaves it off, as its own fixtures are the repo's. `onStarting(stop)` is called the moment the
+ * daemon is spawned, with what stops it, so a tool killed while it is still starting can stop it (PACKSHOW-22). */
+export async function startOpenDaemon({
+    root,
+    plugin,
+    port,
+    pluginDir,
+    localAssetsDir,
+    homeDir,
+    refuseLinks = false,
+    onStarting,
+}) {
+    const links = refuseLinks && pluginDir !== undefined ? linkProblems('--plugin', pluginDir) : [];
+    if (links.length > 0) throw new Error(links.join('\n'));
     const home = homeDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-opens-'));
     fs.mkdirSync(home, { recursive: true });
     const configDir = path.join(home, '.config/mabel');
@@ -203,6 +218,7 @@ export async function startOpenDaemon({ root, plugin, port, pluginDir, localAsse
         if (daemon.exitCode === null && daemon.signalCode === null) await ended;
         if (homeDir === undefined) fs.rmSync(home, { recursive: true, force: true });
     };
+    onStarting?.(stopDaemon);
     let wrapper;
     try {
         await untilUp({ daemon, url, socket, log: () => said });
