@@ -967,7 +967,10 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   place's among them, don't fit one line the whole set is one dropdown, showing the place and
   listing every name in full: never a wrapped row. There is no Back button. It draws no player
   marker, no walked trail and no route or waypoint. Showing another place replaces the tab,
-  never two. _(#565 item 4, the maintainer's answer to the pictures of 8f187744)_
+  never two. "Show on map" opens it whole (the first of the five levels, MAP-43) with the pin lit, so its
+  ways out are on the screen; in the player's own place it goes close to the pin. _(#565 item 4, the
+  maintainer's answer to the pictures of 8f187744; whole: #1586. In a real browser:
+  `tools/ui-check-way-back.mjs`)_
 - **MAP-489** The tabs of MAP-310 are measured as they are drawn, each at least 44 px wide, so a
   set a few pixels too wide for the room is the dropdown, never a last tab cut ("Zora Ca") against
   the buttons beside it: at 390 px, with the tabs "1F", "1F", "B1" and the place, whatever the
@@ -1494,7 +1497,7 @@ The web half.
   that place as a visited place does (MAP-310), with no route; a pin with none has no such button,
   and a held-back pin stays "?" with no button. Below "Everything" a place not yet
   reached has none either: it is offered at "Everything", or where the place is visited, reached
-  in the save, or the player's own; Next's mark (MAP-502) is not held to this. On the player's own
+  in the save, or the player's own, or on a way by exits (MAP-658); Next's mark (MAP-502) is not held to this. On the player's own
   place, from the world map too, it shows their own floor with Follow on, and visits no place. A
   place visited is shown whole, with Follow off.
 - **MAP-500** A floor with a `viewBox` is drawn on a canvas of that shape, and the places' own
@@ -1547,8 +1550,8 @@ The web half.
   pin the level draws counts, and it lights once, from when it is first drawn.
 - **MAP-572** A way out that leads to a place the player has reached (MAP-499) is not held back for a
   name inside that place's own: "Exit to Impa's House" is drawn by name, and opens the house, though
-  Impa is not met. A label that names something else unseen stays a "?", as does a way out to a place not
-  reached. _(the maintainer, 2026-12-28, playing Majora's Mask: the town's map had no links to its buildings)_
+  Impa is not met. So is one to a place on a way by exits (MAP-658). A label that names something else unseen
+  stays a "?", as does a way out to any other place not reached. _(the maintainer, 2026-12-28, playing Majora's Mask: the town's map had no links to its buildings)_
 - **MAP-573** Next is never marked on the way back. Where Next's own pin is a way out, the map of the place it leads
   to marks no exit back to the place Next's step is in: with "Go south to the swamp" pinned to the town's south gate,
   the field beyond it marks no way back into town. Everywhere else, and on the Whole map, MAP-502 is as it was.
@@ -2163,3 +2166,26 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   order, as does one that names none and isn't a place. So in a game whose outlines name nothing and whose
   pictures do, both of the player's place come first, in their listed order. _(#1521: 24 Nintendo 64 games and
   Perfect Dark's outlines, while the website says "the place you're in comes first")_
+- **MAP-658** At "Where to go next" and "Everything", two places are joined to the player's by a **way by exits**:
+  the place of Next's step, and a place the Map was opened on (MAP-660). The way is the shortest chain of exits
+  from the player's place, by their `opensPlace`; of two as short, the one whose exits are listed first. An exit
+  its plugin holds back (its `revealWhen`, or a pin rule's, not met or not read) or says is not there
+  (`hiddenWhen`, or a pin rule's) is in no way. An exit that names only an `area` may end a way and is never passed through, for
+  the parts of such a place may not join. Each place on a way opens (MAP-499). Its name is told, reached or not,
+  at "Where to go next" and "Everything": on each exit to it and, once it is opened, on its tab. Such an exit
+  shows its own context line too, where that line names nothing unseen (SPOILERS-19). Nothing else there
+  changes: its other pins and exits stay as the level keeps them, and an exit whose words name something else
+  unseen stays "?". With no such chain nothing changes. At "Only what I've found" there is no way at all: no
+  place opens and no name is told by it. A pin rule tied to one place (`at`) is asked with the place the exit is
+  in, not the player's. _(#1586; the maintainer, playing Majora's Mask: at the ranch "the exit to overworld/other-maps did
+  not work")_
+- **MAP-659** On a map of a place on a way by exits, the exit to the next place towards Next has Next's ring and
+  words (MAP-502), and the exit to the place before it, towards the player, has the white ring of
+  `is-here-pin` and reads "<name>, the way back to you". Following the white rings ends on the player's own map.
+  The Map's "Next mark" switched off (MAP-425) takes away Next's ring alone: the ways stay open, and the
+  white rings stay. _(#1586; `tools/ui-check-way-back.mjs`, in Chromium and WebKit, at a phone and an iPad)_
+- **MAP-660** "Show on map" for any mission's pin gives the place it opens a way by exits, as Next's has. The way
+  stays while the player goes on by exits from that place, and over a reload, until they are back on their own
+  map. Only Next's own way is marked as Next's. _(#1586)_
+- **MAP-661** The card of a pin with no words of its own names the place the Map shows ("Exit in Romani Ranch."),
+  not the one the player is in. _(#1587)_

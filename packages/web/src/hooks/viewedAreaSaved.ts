@@ -13,6 +13,7 @@ const SavedAreaSchema = z.object({
     locationId: z.string(),
     wasFollowing: z.boolean(),
     layerId: z.string().optional(),
+    askedFor: z.string().optional(),
 });
 
 /** The area saved by this tab, or null: none, or one an older page wrote in another shape. */
@@ -51,6 +52,9 @@ export function saveViewedArea(
         storage.removeItem(VIEWED_AREA_KEY);
         return;
     }
-    const { gameId, locationId, wasFollowing, layerId } = area;
-    storage.setItem(VIEWED_AREA_KEY, JSON.stringify({ gameId, locationId, wasFollowing, layerId }));
+    const { gameId, locationId, wasFollowing, layerId, askedFor } = area;
+    storage.setItem(
+        VIEWED_AREA_KEY,
+        JSON.stringify({ gameId, locationId, wasFollowing, layerId, askedFor }),
+    );
 }
