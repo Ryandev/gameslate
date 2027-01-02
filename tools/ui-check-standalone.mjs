@@ -18,6 +18,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-floor-tags.mjs',
     'ui-check-goal-pins.mjs',
     'ui-check-whole-map.mjs',
+    'ui-check-way-back.mjs',
     'ui-check-exit-names.mjs',
     'ui-check-flat-sheet.mjs',
     'ui-check-map-opening.mjs',
