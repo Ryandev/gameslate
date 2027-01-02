@@ -192,32 +192,24 @@ describe('TEMPLATE-56: a label that names the area it stands for is no leak once
         ]);
     });
 
-    it('reads typographic quotes and a leading article as the plain ones, for a place the choice opens at', () => {
-        const cat = pack({
+    it('catches a held name equal to a place the choice opens at: the story shows the choice too', () => {
+        const opened = pack({
+            choices: [{ label: 'Besk', revealWhen: { any: [{ at: 'besk' }, story(3)] } }],
+        });
+        expect(labelsNamingUnseen(opened, [sample()]).problems).toEqual([
+            expect.stringContaining('"Besk" names "Besk"'),
+        ]);
+        const reached = sample({ visitedAreas: ['Arl', 'Besk'] });
+        expect(labelsNamingUnseen(opened, [reached]).problems).toEqual([]);
+    });
+
+    it('still reads typographic quotes and a leading article as the plain ones', () => {
+        const fort = pack({
             choices: [
                 { label: "Pirates' Fortress", revealWhen: { any: [{ at: 'fort' }, story(3)] } },
             ],
         });
-        expect(labelsNamingUnseen(cat, [sample()]).problems).toEqual([]);
-        /* a choice that opens at another place is not excused */
-        const elsewhere = pack({
-            choices: [
-                { label: "Pirates' Fortress", revealWhen: { any: [{ at: 'snow' }, story(3)] } },
-            ],
-        });
-        expect(labelsNamingUnseen(elsewhere, [sample()]).problems).toHaveLength(1);
-    });
-
-    it('takes a place the choice opens at (its own `revealWhen`) as reached by construction', () => {
-        const reveal = { any: [{ at: 'snow' }, story(3)] };
-        const region = pack({
-            choices: [{ label: 'Snowhead Mountains', locationId: 'arl', revealWhen: reveal }],
-        });
-        expect(labelsNamingUnseen(region, [sample()]).problems).toEqual([]);
-        const unopened = pack({
-            choices: [{ label: 'Snowhead Mountains', locationId: 'arl', revealWhen: story(3) }],
-        });
-        expect(labelsNamingUnseen(unopened, [sample()]).problems).toHaveLength(1);
+        expect(labelsNamingUnseen(fort, [sample()]).problems).toHaveLength(1);
     });
 });
 
@@ -238,6 +230,16 @@ describe('TEMPLATE-57: a tab that is the heading of its own page is no leak', ()
         /* a heading named by a different tab is not the tab's own */
         const other = pack({ headings, tabs: [{ title: 'Fights of Extra Fights' }] });
         expect(labelsNamingUnseen(other, [at(4)]).problems).toHaveLength(1);
+    });
+
+    it('catches a tab whose title is also the name of a place', () => {
+        const fights = pack({ headings, tabs: [{ title: 'Extra fights' }] });
+        const unvisited = at(4, { unvisitedAreas: ['Extra Fights'] });
+        expect(labelsNamingUnseen(fights, [unvisited]).problems).toEqual([
+            expect.stringContaining('tab t0 "Extra fights" names "Extra Fights"'),
+        ]);
+        const named = at(4, { areaNames: { ef: 'Extra Fights' } });
+        expect(labelsNamingUnseen(fights, [named]).problems).toHaveLength(1);
     });
 });
 

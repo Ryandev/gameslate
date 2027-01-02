@@ -20,7 +20,7 @@ export interface NamedSample {
     unvisitedAreas?: readonly string[];
     /** the names of those it has: a held-back name inside a longer one of them counts for nothing (SPOILERS-87) */
     visitedAreas?: readonly string[];
-    /** the names of the game's places by id, for a choice that stands for one: its own area's name is no leak (TEMPLATE-56) */
+    /** the names of the game's places by id, so a tab's title is no heading when a place has that name (TEMPLATE-57) */
     areaNames?: Readonly<Record<string, string>>;
 }
 
