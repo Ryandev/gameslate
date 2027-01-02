@@ -4,7 +4,7 @@
  */
 import { performance } from 'node:perf_hooks';
 import { openSettingsPage } from './ui-check-nav.mjs';
-import { askIfThere, PAGE, waitFor } from './windows-path-mabel.mjs';
+import { askIfThere, PAGE, waitFor } from './windows-path-ask.mjs';
 
 const OPEN_MS = 60_000;
 /* an open page asks Mabel every 30 s, and a Mabel just started looks for updates a minute later */

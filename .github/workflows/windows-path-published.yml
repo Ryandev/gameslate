@@ -1,7 +1,7 @@
 name: Windows path, published
 
 # A player's whole path on a real Windows with the published releases (docs/specs/windows.md,
-# WINDOWS-29): 2.5.0 installed, set up, updated by itself to the newest published release, and
+# WINDOWS-29): 2.5.0 or 2.6.0 installed, set up, updated by itself to the newest published release, and
 # uninstalled. Nothing of a branch's Mabel is in it, so it runs by hand, and when a change touches its
 # own tools. It publishes nothing and holds no secret and no key.
 on:
@@ -12,9 +12,11 @@ on:
       - 'tools/windows-path-published.mjs'
       - 'tools/windows-path-steps.mjs'
       - 'tools/windows-path-judge.mjs'
+      - 'tools/windows-path-ask.mjs'
       - 'tools/windows-path-mabel.mjs'
       - 'tools/windows-path-page.mjs'
       - 'tools/windows-path-phone.mjs'
+      - 'tools/windows-path-releases.mjs'
 
 permissions:
   contents: read
@@ -25,11 +27,12 @@ concurrency:
 
 jobs:
   published:
-    name: Published 2.5.0 updates itself (${{ matrix.os }})
+    name: Published ${{ matrix.from }} updates itself (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, windows-2022]
+        from: ['2.5.0', '2.6.0']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -55,7 +58,7 @@ jobs:
           yarn install --immutable
 
       - name: Install, use, update and uninstall the published Mabel
-        run: node tools/windows-path-published.mjs "$RUNNER_TEMP/windows-path"
+        run: node tools/windows-path-published.mjs "$RUNNER_TEMP/windows-path" ${{ matrix.from }}
 
       # a failed run says why in Mabel's own log; the machine is thrown away with the rest
       - name: Show Mabel's log
@@ -70,7 +73,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-path-${{ matrix.os }}
+          name: windows-path-${{ matrix.from }}-${{ matrix.os }}
           path: ${{ runner.temp }}/windows-path/*.png
           if-no-files-found: ignore
           retention-days: 14

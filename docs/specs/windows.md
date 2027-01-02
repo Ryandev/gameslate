@@ -211,16 +211,17 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 ### The whole path, with the published releases (the lead, 2027-01-01)
 
 - **WINDOWS-29** `.github/workflows/windows-path-published.yml` takes a player's whole path on both
-  images, by hand or when a change touches its own scripts: the published 2.5.0 is installed with no
-  question into the folder every player gets and started as Setup's last page starts it; its page is
-  opened in Edge, and a page on this computer makes it the primary device; the installer's plugins
-  arrive; a stand-in phone pairs; Freedoom's maps are built; one plugin's switch is moved and one
-  pin marked done; Mabel is quit from the tray and started from the Start menu. Then updates are
-  switched on and nothing else is pressed: it must become the newest published release, one Mabel
-  running, the open page the new one by itself, and the plugins, switches, paired devices, maps and
-  marks all as they were, after another restart too. The uninstall leaves no process, no entry in
-  Windows' Apps list and no app. A part that isn't there before the update fails the run: nothing
-  was compared. It publishes nothing and holds no key.
+  images, by hand or when a change touches its own scripts: the published 2.5.0, and in a run of its own
+  2.6.0, is installed with no question into the folder every player gets and started as Setup's last page
+  starts it; its page is opened in Edge, and a page on this computer makes it the primary device; the
+  installer's plugins arrive; a stand-in phone pairs; Freedoom's maps are built; one plugin's switch is
+  moved and one pin marked done; Mabel is quit from the tray and started from the Start menu. Then updates
+  are switched on and nothing else is pressed: it must become the newest published release, one Mabel
+  running, the open page the new one by itself, and the plugins, switches, paired devices, maps and marks
+  all as they were, after another restart too. The uninstall leaves no process, no entry in Windows' Apps
+  list and no app. A part that isn't there before the update fails the run: nothing was compared. Where
+  the release it starts from is still the newest, the run installs nothing and warns that the update was
+  not seen. It publishes nothing and holds no key.
 
   Not seen by it: Setup's own pages (the install is silent), whether the browser window Mabel opens by
   itself shows (its log says it opens one, and the claim may be that page's), a press on the Updates
@@ -281,7 +282,10 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   a restart too. Switched on in Settings, they stay on with the file still there, and after one more
   unticked Setup: a saved answer wins (UPDATES-08). The uninstall removes the file. Installed again
   unticked after updates were on, they are off for both, though a silent uninstall keeps the
-  plugins' older answer: the box is the last thing that person said. Before the unticked first
+  plugins' older answer: the box is the last thing that person said. Last, the published 2.6.0 is
+  installed and left untouched: its updates are off, and it saves that, so under today's Setup they stay
+  off for Mabel and its plugins, until the switch on the page is pressed once (the lead, 2027-01-02: a
+  saved off can't be told from a person's no). Before the unticked first
   install the run also removes the player's own folders, so that it is a first one.
 
 - **WINDOWS-33** Setup's own pages, pressed by an account made on the machine for the run, which
