@@ -7,7 +7,8 @@ import base from '../../vitest.config.ts';
  * the same file of the built and marked lib/ (TEMPLATE-41). `yarn workspace @mabelguide/sdk test:lib` makes that lib in
  * a temp folder (scripts/test-lib.mjs) and sets:
  *   SDK_LIB     the built lib/ folder
- *   SDK_TURNED  a file this config appends each source file it turned to lib/ (src/lib-turned.test.ts reads it) */
+ *   SDK_TURNED  a file this config appends each source file it turned to lib/ (src/lib-turned.test.ts reads it);
+ *               `<SDK_TURNED>.by-test` gets the test file that made each turn (scripts/test-lib.mjs checks every test file is there) */
 const sourceDir = path.resolve(import.meta.dirname, 'src');
 const libDir = process.env.SDK_LIB;
 const turnedFile = process.env.SDK_TURNED;
@@ -37,8 +38,15 @@ const toLib = {
         const wanted = id.startsWith('.') ? path.resolve(path.dirname(from), id) : entry;
         if (wanted === undefined || !wanted.startsWith(sourceDir)) return undefined;
         const built = path.join(libDir, path.relative(sourceDir, wanted).replace(/\.ts$/, '.js'));
-        if (!fs.existsSync(built)) return undefined;
+        /* what a test sets up with, or another test, stays source; any other file of the sdk must be in lib/ */
+        if (isTestFile(wanted) || wanted.includes('/testing/')) return undefined;
+        guard(
+            fs.existsSync(built),
+            () =>
+                `${path.relative(libDir, built)} is not in lib/: ${path.relative(sourceDir, from)} would run on the source`,
+        );
         fs.appendFileSync(turnedFile, `${path.relative(libDir, built)}\n`);
+        fs.appendFileSync(`${turnedFile}.by-test`, `${path.relative(sourceDir, from)}\n`);
         return built;
     },
 };

@@ -162,6 +162,10 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   (an IIFE), or a call on a name imported from another package or from `node:` (whatever the name, even one a builder of this
   package is also called); a call on a list (`parts.push(z.number())`); an initialiser that holds no call; and a file
   the package lists in `sideEffects`. A call inside a function is not judged: it runs later.
+  Only a list written out directly (an array literal of schemas, or a call spelled out in the file) is recognised: a list
+  built any other way (a name bound elsewhere, a spread of one, a call that returns a list) is not looked into, and what
+  it holds is left unmarked. The sdk's tests run on the built and marked `lib/` (`yarn workspace @mabelguide/sdk test:lib`,
+  a step of CI's `checks` job); a file missing from `lib/` fails that run.
 - **TEMPLATE-42** A plugin built with `buildPlugin` from the sdk's published `lib/` (not its `src/`) is the same plugin with the
   step and without it: the same built manifest but for the hash of its code, and a `live.js` that holds no zod when the plugin
   imports no function that needs it.
