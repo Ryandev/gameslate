@@ -103,8 +103,11 @@ export function cardNames(
         /* certain cases only: a card with a gate of its own may still open after the named thing (the gates can
          * be named conditions), so only a card that opens with no gate at all is reported */
         if (opensWithOf(card, items) !== null) continue;
+        const ownTitle = items.get(card.item ?? '')?.label.toLowerCase();
         for (const [id, other] of items) {
             if (!holdsNameBack(other, cards, bought)) continue;
+            /* two things with the same title (a card and the guardian it summons): the card names itself */
+            if (other.label.toLowerCase() === ownTitle) continue;
             const name = new RegExp(
                 `(^|[^\\p{L}\\p{N}])${escaped(other.label)}(?![\\p{L}\\p{N}])`,
                 'iu',
@@ -205,6 +208,18 @@ describe('the words of an item card', () => {
             cardNames(make({ summary: 'Shown on the Map. A Delicate Flower, an Orb, a Lantern.' })),
         ).toEqual([]);
         expect(cardNames(make({ summary: 'Nothing named.' }))).toEqual([]);
+    });
+
+    it('TEMPLATE-52: a thing whose own title is the same word as the one named is left out', () => {
+        const base = make({ summary: 'Call the dream nail.' });
+        const twin = {
+            ...base,
+            items: base.items.map(item =>
+                item.id === 'flower' ? { ...item, label: 'Dream Nail' } : item,
+            ),
+        };
+        expect(cardNames(base)).toEqual(['flower-card names nail']);
+        expect(cardNames(twin)).toEqual([]);
     });
 
     it('TEMPLATE-52: certain cases only: a card with a gate of its own, or whose item has one, is left to its author', () => {
