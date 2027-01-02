@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { currentLocationFirst } from './asset-order.js';
+import { buildsPlace, currentLocationFirst } from './asset-order.js';
 
 const part = (id: string, locations?: string[]) => ({ id, locations });
 const ids = (parts: Array<{ id: string }>) => parts.map(p => p.id);
+
+describe('buildsPlace', () => {
+    it.each<[string, string, string[] | undefined, boolean]>([
+        ['names it', 'map.temple', ['temple'], true],
+        ['names none, its id is the place’s', 'temple', undefined, true],
+        ['an empty list names none', 'temple', [], true],
+        ['names another: its id says nothing', 'temple', ['lake'], false],
+        ['names none, its id only holds the place’s', 'map.temple', undefined, false],
+        ['names none, its id is no place’s', 'icons', undefined, false],
+    ])('MAP-651: %s', (_, id, locations, builds) => {
+        expect(buildsPlace({ id, locations }, 'temple')).toBe(builds);
+    });
+});
 
 describe('currentLocationFirst', () => {
     const listed = [part('a', ['x']), part('b', ['y', 'z']), part('c'), part('d', ['y'])];

@@ -2142,3 +2142,10 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   to a pin stays with "Show on map" and the Map's own pan. Safari before 16 does not know `clip` and keeps `hidden` (the browser check lets in 15.4, BROWSER-09): the fault stays there, and nothing is clipped wrongly.
 - **MAP-649** The words a note of the player's own offers at a tap fit any game: "Locked", "Come back", "Can't reach
   yet" and "Need an item". Its empty field names no one game's things either. _(the lead, 2027-01-01)_
+- **MAP-651** A build part that names no place (MAP-51) counts as building the place whose id is its own, at the
+  start of a build and when the player moves while it runs (MAP-330). A part that names any builds those and no
+  other, whatever its id. An id counts only when it is the place's, letter for letter: a part that builds two
+  places under a name of its own, or whose id only holds a place's, says nothing by it and keeps its listed
+  order, as does one that names none and isn't a place. So in a game whose outlines name nothing and whose
+  pictures do, both of the player's place come first, in their listed order. _(#1521: 24 Nintendo 64 games and
+  Perfect Dark's outlines, while the website says "the place you're in comes first")_
