@@ -9,12 +9,15 @@ import {
 import {
     didNotInstall,
     NO_UPDATES,
+    PLUGINS_WRONG_MS,
     pluginsSentences,
     readUpdatesPage,
+    updatesPageLooks,
     updatesPageProblems,
     waitsForGame,
     type UpdatesPageExpected,
 } from '../../../../tools/windows-path-updates-page.mjs';
+import { IDLE_POLL_MS } from '../hooks/usePlugins.js';
 import { stateOf } from '../settings/plugin-state.js';
 import { pluginView } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
@@ -174,6 +177,91 @@ describe('WINDOWS-34: Settings → Updates as the Windows run reads it', () => {
 
     it('is a problem when it is not there', () => {
         expect(updatesPageProblems(readUpdatesPage(document), expected({}))).toHaveLength(1);
+    });
+});
+
+describe("WINDOWS-34: the plugins' line, look after look", () => {
+    const upToDate = { on: true, installed: '2.6.0', says: 'Up to date.', notes: null, press: [] };
+    const waiting = (count: number) =>
+        Array.from({ length: count }, (_, at) => plugin(`plugin-${at}`, {}));
+    const says = (count: number) => [`${count} updates install tomorrow.`];
+
+    /** Looks at a page and a list that change as the test says, the clock moved by hand. */
+    function looks() {
+        const state: { page: string[] | null; list: PluginView[] | null; ms: number } = {
+            page: says(2),
+            list: waiting(2),
+            ms: 0,
+        };
+        const page = {
+            ...{ on: true, mabel: ['Mabel 2.6.0', 'Up to date.'], warnings: [] },
+            ...{ notes: null, buttons: ['Check now'] },
+        };
+        const look = updatesPageLooks(
+            {
+                read: () => Promise.resolve({ ...page, plugins: state.page }),
+                listPlugins: () => Promise.resolve(state.list && { plugins: state.list }),
+                now: () => state.ms,
+            },
+            upToDate,
+        );
+        return { state, look };
+    }
+
+    it('waits for a page whose list grew between its read and the look at the list', async () => {
+        const { state, look } = looks();
+        state.list = waiting(3);
+        expect(await look()).toMatchObject({ fails: null, problems: [expect.any(String)] });
+        /* one more found each time the page has caught up, for longer than a wrong line may stand */
+        for (let count = 4; count < 9; count += 1) {
+            state.ms += IDLE_POLL_MS;
+            state.page = says(count - 1);
+            state.list = waiting(count);
+            expect((await look()).fails).toBeNull();
+        }
+        state.page = says(8);
+        expect(await look()).toMatchObject({ fails: null, problems: [] });
+    });
+
+    it('fails on a page that stays wrong while the list stands, and names both', async () => {
+        const { state, look } = looks();
+        state.list = waiting(3);
+        await look();
+        state.ms = PLUGINS_WRONG_MS;
+        expect((await look()).fails).toBeNull();
+        state.ms += 1;
+        const { fails, problems } = await look();
+        expect(fails).toBe('the line of the plugins stays wrong');
+        expect(problems.join()).toContain('3 updates install tomorrow.');
+        expect(problems.join()).toContain('2 updates install tomorrow.');
+    });
+
+    it('gives the page its time again once Mabel answers after a stop, and passes nothing unread', async () => {
+        const { state, look } = looks();
+        state.list = waiting(3);
+        await look();
+        state.ms = PLUGINS_WRONG_MS + 1;
+        state.list = null;
+        state.page = null;
+        expect(await look()).toMatchObject({ fails: null, problems: [expect.any(String)] });
+        state.list = waiting(3);
+        state.page = says(2);
+        expect((await look()).fails).toBeNull();
+        state.ms += PLUGINS_WRONG_MS + 1;
+        expect((await look()).fails).not.toBeNull();
+    });
+
+    it('fails on a line that never comes, however the list changes', async () => {
+        const { state, look } = looks();
+        state.page = null;
+        expect((await look()).fails).toBeNull();
+        state.ms = 10_001;
+        state.list = waiting(3);
+        expect((await look()).fails).toBe('the line of the plugins never came');
+    });
+
+    it('leaves an open page room for a slow answer before its next read', () => {
+        expect(PLUGINS_WRONG_MS).toBeGreaterThanOrEqual(2 * IDLE_POLL_MS);
     });
 });
 
