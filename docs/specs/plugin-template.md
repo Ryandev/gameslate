@@ -192,5 +192,11 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-59** (#1647) The template's `next-step.test.ts` takes `STORY` (pack id to the story its walkthrough waits for) beside `PLACES_GIVEN`, whose places may say
   `reachedWhen`, so a repo with a pack like Pikmin's does not edit a copied file; a pack with no entry is played as it is. Held by: `template-labels.test.ts`.
   _(#1647)_
+- **TEMPLATE-62** (#1647, #1651) `storySamples` begins with a brand-new game: its first state is before any step is done (counters at their start,
+  nothing held), with the player in the first step's place and nothing visited but that place and what the game marks there. A choice that
+  stands for that place and for a later one, and names the later one ("Delfino Plaza" over the airstrip, "The village" over the forest road), is
+  judged in it and caught there, and in no later state once the later place is reached. This is the state the walk's first step gives (TEMPLATE-40),
+  held here by name. A game that starts in a place its first step is not in (Demon's Souls' tutorial-1, before the first step's tutorial-2) is not
+  seen: no registry says where a new game starts. Held by: `story-samples.test.ts`. _(the lead, #1647)_
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.
