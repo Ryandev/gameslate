@@ -623,7 +623,7 @@ describe("a game's pictures", () => {
     });
 });
 
-describe('the Proton mark is the release’s own', () => {
+describe('the Proton and Windows marks are the release’s own', () => {
     /* one PC game whose only program is a Windows one, as a plugin's release brought it */
     const listed = WINDOWS_PROGRAMS[0].buildId;
     const withList = (id: string, windowsBuilds?: string[]): SupportData => ({
@@ -658,5 +658,26 @@ describe('the Proton mark is the release’s own', () => {
         /* main's list doesn't name it; the release's did */
         expect(protonOf(withList('not-on-main'))).toEqual([true]);
         expect(protonOf(withList('not-on-main', ['not-on-main']))).toEqual([false]);
+    });
+
+    it('SITE-62: the Windows mark and the PC games Windows reads follow the release’s list too', () => {
+        const windowsOf = (s: SupportData) =>
+            siteGames(s, { readsEmulators: false }).entries.map(e => e.windows);
+        const checked = (id: string, windowsBuilds?: string[]) => {
+            const s = withList(id, windowsBuilds);
+            Object.assign(s.plugins[0].games[0].builds[0], {
+                verification: 'live_route',
+                label: 'Blasphemous 1.0.0, Windows',
+            });
+            return s;
+        };
+        /* main's list names `listed`; the release's didn't */
+        expect(windowsOf(checked(listed))).toEqual(['In testing']);
+        expect(windowsOf(checked(listed, []))).toEqual(['Missing']);
+        expect(windowsPcGames(checked(listed, [])).length).toBe(0);
+        /* main's list doesn't name it; the release's did */
+        expect(windowsOf(checked('not-on-main'))).toEqual(['Missing']);
+        expect(windowsOf(checked('not-on-main', ['not-on-main']))).toEqual(['In testing']);
+        expect(windowsPcGames(checked('not-on-main', ['not-on-main'])).length).toBe(1);
     });
 });
