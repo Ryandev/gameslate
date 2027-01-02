@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { AppModel } from '../hooks/useAppModel.js';
+import { IconClose } from '../icons.js';
 import { rebuildDismissedKey } from '../settings/appConfig.js';
 
 /** Whether the player dismissed the strip for this game at this plugin version, on this device. */
@@ -79,7 +80,7 @@ export function RebuildStrip({
                     aria-label="Dismiss"
                     onClick={dismiss}
                 >
-                    ×
+                    <IconClose size={18} />
                 </button>
             </div>
         </div>

@@ -258,6 +258,12 @@ export class PluginControl {
         return this.job?.status ?? null;
     }
 
+    /** Whether `gameId`'s maps are being built here now. */
+    isBuilding(gameId: string): boolean {
+        const status = this.currentJob();
+        return status?.state === 'running' && status.gameId === gameId;
+    }
+
     setFeature(pluginId: string, feature: PluginFeature, on: boolean): string | null {
         return perm.setPluginFeature(this, pluginId, feature, on);
     }
