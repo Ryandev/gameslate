@@ -306,6 +306,22 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   share a clipboard, so a check holds it from its copy to its paste. A check's count of what it
   measured is its own; a module's count is only ever the whole run's. _(the first run in parts,
   2026-12-28: two parts pasted each other's report, and one's empty pages counted against another)_
+- **DEMO-82** **`yarn ui:demo` opens every game of the plugins it is run for** (#1552): the builds
+  `MABEL_LOCAL_PLUGINS` names, or, with none, the pinned plugins whose release isn't `origin/main`'s (on the gaming
+  PC, whose copy of a run has no `origin/main`, the last commit's, so a pin already committed isn't opened there: its
+  pull request's own run has `origin/main`). With no such plugin it says so. `MABEL_DEMO_OPEN=all` opens every
+  plugin's. Each game is opened once in Chromium and once in WebKit, at a phone's size, and every tab and sub-tab is
+  pressed and all that is folded there opened. An error in the page's console, a request that fails (but for a file a
+  plugin may leave out), a problem Mabel itself lists (a game's code that throws: no page shows it; one past its time
+  on a machine this busy, or at what the state below lacks, is said and not judged), a page with nothing on it under
+  its title, tabs that differ between the two engines, or a game that can't be opened fails the run under the game's
+  name.
+  **Its limit:** a released plugin carries no state of its games, so each is opened as one just begun: in play, at a
+  place its map data names, its counters at 0 and nothing held. It shows that every page opens and draws. It doesn't
+  show that a page is right, or that it draws with a full bag. _(the lead, 2027-01-02: a run over a plugin of 21 games
+  passed 10,429 checks and had opened none of them)_
+- **DEMO-83** The run says for each of those plugins how many of its games were opened, of how many, and one
+  none of whose games was opened fails it.
 - **DEMO-73** A demo on a checkout that isn't built stops at once, before it waits for the machine,
   naming what is missing and `yarn build`: the demo's daemon, the web app, or a pinned plugin whose
   folder isn't there or isn't its pinned release. One sent to the PC, which builds its own, needs only
