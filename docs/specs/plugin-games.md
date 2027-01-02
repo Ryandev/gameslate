@@ -277,9 +277,10 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 - **GAMECODE-36** What the build writes loads: the manifest passes the schema, and the real `openGame` opens one
   game from it, describing that game's pack and no other. Held by: `by-game-build.test.ts` (the real
   `PluginSandbox`, through `openGame`).
-- _GAMECODE-24 (not built) A plugin's work and letters at a load are limited for one game, not for the sum
-  of its games. Held by: the plugin template's load test, which fails on one game past the limit and not
-  on many below it._
+- **GAMECODE-24** A plugin's work and letters at a load are limited for one game, not for the sum
+  of its games: `mabel-plugin validate` loads each game's own file (TEMPLATE-34) and holds each to the limits. Held by:
+  `load-cost.test.ts` (the template's load test), which fails on one game past the limit, naming it, and not on
+  three games at 0.6 of the letters limit each.
 
 ## What crosses the boundary
 

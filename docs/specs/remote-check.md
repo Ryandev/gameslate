@@ -263,3 +263,18 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   16 (`MAX_RUNNING_FILES`, the files vitest runs at once). An earlier stop (the typecheck, the first
   seconds of the tests) names files still queued, which never ran: it records none. The record is written whole: to a temporary file that is renamed over it, since up to three
   checks run at once.
+- **REMOTE-43** A test run makes one temporary folder, `gs-suite-<pid>-<start in base 36>` (short: a Unix socket's path holds 104 letters on macOS), in the machine's
+  temp folder, points `TMPDIR`, `TEMP` and `TMP` at it before any worker starts (so a test's
+  `os.tmpdir()`, and the children it spawns, use it), and removes it whole when the run ends, on a
+  pass and on a failure. A full `yarn test` leaves no more entries in the temp folder than it
+  found (#1548). _(from 2026-12-24 to 2027-01-02 the suite left 174,664 folders, 15.3 GB)_
+- **REMOTE-44** A run's start clears the folders a killed run left: only real folders (never a
+  symlink) whose whole name is the suite's mark and whose age is over a day; nothing else in the
+  temp folder is touched.
+- **REMOTE-45** A test file never makes a temporary folder in a place of its own (`mkdtemp` of a
+  quoted absolute path): it makes it under `os.tmpdir()`, which the run's folder holds. A scan of
+  the tracked and new test files fails on one that doesn't.
+- **REMOTE-46** When the connection drops as the laptop asks for the record of a run that ended well, it
+  asks again, four times in all, 15 s apart. Only the record makes a pass: none, or one that says
+  anything else, commits nothing, and an answer is never asked for twice. _(2027-01-02: two passed checks
+  were thrown away in one night, each on one dropped connection)_

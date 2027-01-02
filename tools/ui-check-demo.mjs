@@ -15,7 +15,8 @@
  *   - the shell's part: the .local offer on the unpaired page, and the browser bar in the app (ui-check-host-switch)
  *   - the shell's part: the page of a device that isn't paired, its help and its errors (ui-check-unpaired)
  *   - the shell's part: Settings' focus ring keeps 3:1 against what is behind it, in both engines (ui-check-ring)
- * It runs in parts beside each other (demo-parts.mjs): one per game, and one for the shell's own.
+ *   - every game of the plugins a run is for, as one just begun: each tab and sub-tab (ui-check-every-game)
+ * It runs in parts beside each other (demo-parts.mjs): one per game, one for the shell's own, and some for the plugins' games.
  * Screenshots land in `.harness/demo-*.png`.
  */
 
@@ -69,6 +70,7 @@ import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
 import { withChat } from './demo-ai.mjs';
 import { checkDoomChat } from './ui-check-chat.mjs';
 import { checkWindWaker } from './ui-check-wind-waker.mjs';
+import { watchLinks } from './demo-links.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
@@ -82,10 +84,12 @@ import { demoRun, partsAtOnce, partsLine, verdict } from './demo-parts.mjs';
 import { progressHere, watchWebkit } from './demo-progress.mjs';
 import { reach, reachedBy } from './demo-reach.mjs';
 import { endDemo } from './demo-stamp.mjs';
-import { collectPageErrors } from './ui-check-csp.mjs';
+import { watchPage } from './demo-page-errors.mjs';
+import { gameParts, openedLines, pluginsToOpen, TWICE } from './ui-check-every-game.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
 import { checkNoGuide } from './ui-check-missions-no-guide.mjs';
 import { untilSo } from './ui-check-still.mjs';
+import { checkSetUpLink } from './ui-check-set-up-link.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -114,22 +118,7 @@ async function checkGame(browser, demo, { game, url }) {
         deviceScaleFactor: 2,
     });
     const page = await ctx.newPage();
-    const errors = [];
-    await collectPageErrors(page, errors);
-    page.on('console', m => {
-        // Resource failures are judged by URL below; the console line carries no URL.
-        if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))
-            errors.push(m.text());
-    });
-    page.on('response', r => {
-        // Optional local-assets files the demo doesn't extract: their 404s are expected. A notes
-        // file (check notes, a pack's actorNotes) is "not built" when missing (checkNotes.ts).
-        if (
-            r.status() >= 400 &&
-            !/\/local-assets\/[^/]+\/(assets-manifest|manifest|notes\/[\w.-]+)\.json$/.test(r.url())
-        )
-            errors.push(`${r.status()} ${r.url()}`);
-    });
+    const errors = await watchPage(page);
 
     await page.goto(url);
     await page.waitForSelector('[data-panel-tab]');
@@ -379,6 +368,7 @@ async function checkZeldaPanels(page, game) {
         'Settings still lists page switches',
     );
     expect(game, (await panelTabs(page)).includes('Ref'), 'Ref tab missing');
+    await checkSetUpLink(page, game, expect);
 }
 
 const games = (
@@ -388,7 +378,13 @@ const games = (
 /* Safari's engine through launchWebkit: here, or the laptop's from the gaming PC (#254); a missing
  * install fails there, naming the fix, rather than skipping */
 const launch = async engine =>
-    showingEverything(await (engine === webkit ? launchWebkit(engine) : engine.launch()), games);
+    showingEverything(
+        /* DEMO-82 */
+        watchLinks(await (engine === webkit ? launchWebkit(engine) : engine.launch()), where =>
+            expect('links', false, `DEMO-82: a link in the browser's own colour: ${where}`),
+        ),
+        games,
+    );
 const safari = await launch(webkit);
 const webkitUse = watchWebkit(safari.raw);
 
@@ -435,9 +431,12 @@ async function checkShellPart(browser, demo, at) {
     await checkAddedGuide({ chromium: browser, webkit: safari }, where);
 }
 
+/* the run's own plugins' games (#1552); a run over some games is asked about those alone */
+const toOpen = process.env.MABEL_DEMO_GAMES ? [] : pluginsToOpen(ROOT);
 const everyPart = [
     part(SHELL_PART, games[0], checkShellPart),
     ...games.map(game => part(game, game, checkGamePart)),
+    ...gameParts(toOpen, { root: ROOT, launch, chromium, safari: safari.raw, nextPort, expect }),
 ];
 /* on the PC, what a run that the connection cuts off leaves to the next (REMOTE-36); nothing here */
 const progress = progressHere(ROOT, everyPart, webkitUse);
@@ -461,6 +460,12 @@ if (!process.env.MABEL_DEMO_GAMES)
             failures.push(`ui-check-marks reached no ${what} in any demo game`);
 /* what a part would have met is not missing while a part has no whole pass: that part decides */
 if (progress.everyPartPassed()) failures.slice(ofParts).forEach(progress.failedAfter);
+const opened = openedLines(toOpen, reachedBy('every-game'), reachedBy(TWICE));
+for (const line of opened.lines) console.log(line);
+if (progress.everyPartPassed()) {
+    failures.push(...opened.failures);
+    opened.failures.forEach(progress.failedAfter);
+}
 const beforeAlone = failures.length;
 /* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset.
  * In turn: four at once lost a screenshot to a loaded PC, for about a minute gained (#914) */

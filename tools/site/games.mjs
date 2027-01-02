@@ -13,7 +13,7 @@ const DAEMON = path.resolve(import.meta.dirname, '../../packages/daemon/src');
 const json = file => JSON.parse(fs.readFileSync(path.join(DAEMON, file), 'utf8'));
 /* every build of the pinned plugins' manifests, by its id: the program's name says its system. A plugin's
  * own newest release brings its programs with it (SITE-52) */
-const MANIFEST_BUILDS = new Map(
+const MAIN_MANIFEST_BUILDS = new Map(
     Object.values(json('install/known-plugins.json').plugins).flatMap(p =>
         p.manifest.games.flatMap(g => (g.builds ?? []).map(b => [b.id, b])),
     ),
@@ -142,10 +142,15 @@ const systemOf = build => {
 };
 /* the app opens a program on Windows only when it was run and checked there, and is on its own list: a
  * plugin's release can't add to that */
-const runsOnWindows = build =>
+const runsOnWindows = (build, listed) =>
     systemOf(build) === 'Windows' &&
     CHECKED_ON_SCREEN.includes(build.verification) &&
-    WINDOWS_BUILDS.has(build.id);
+    listed.has(build.id);
+
+/* the core's list of Windows programs: the release's own where the support data carries it (SITE-61), else the
+ * checkout's (a pull request's or a local build) */
+const windowsListOf = support =>
+    support.windowsBuilds ? new Set(support.windowsBuilds) : WINDOWS_BUILDS;
 
 /* a build as the table shows it: its version without the system in brackets, or a checksum */
 const buildRow = (build, runsIn) => {
@@ -200,11 +205,17 @@ const windowsRow = (entry, readsEmulators) => {
     };
 };
 
-/** Whether its one way onto Linux is a Windows program, which Proton runs (SITE-48). */
-const throughProton = (builds, programs = []) => {
+/** Whether its one way onto Linux is a Windows program, which Proton runs (SITE-48), by the core's list `listed`
+ * (SITE-61, 62); the programs a plugin's own release doesn't name come from the release's plugins' list (SITE-63). */
+const throughProton = (builds, programs, listed, manifestBuilds) => {
+    const known = manifestBuilds
+        ? new Map(manifestBuilds.map(build => [build.id, build]))
+        : MAIN_MANIFEST_BUILDS;
     const where = worksWhere(
-        builds.flatMap(b => programs.find(p => p.id === b.id) ?? MANIFEST_BUILDS.get(b.id) ?? []),
-        id => WINDOWS_BUILDS.has(id),
+        builds.flatMap(
+            build => programs.find(program => program.id === build.id) ?? known.get(build.id) ?? [],
+        ),
+        id => listed.has(id),
     );
     return where !== undefined && where.includes('proton') && !where.includes('linux');
 };
@@ -234,8 +245,10 @@ function entryOf(
     };
     const missing = windowsRow(entry, readsEmulators);
     if (missing) entry.rows.push(missing);
-    entry.windows = missing?.tested ?? (builds.some(runsOnWindows) ? 'In testing' : 'Missing');
-    entry.proton = throughProton(builds, plugin.programs);
+    const listed = windowsListOf(support);
+    entry.windows =
+        missing?.tested ?? (builds.some(b => runsOnWindows(b, listed)) ? 'In testing' : 'Missing');
+    entry.proton = throughProton(builds, plugin.programs ?? [], listed, support.manifestBuilds);
     entry.needsNext = needsNext(support, { plugin, game, builds });
     return entry;
 }
@@ -333,6 +346,7 @@ export function siteGames(support, app) {
 /** The PC games Windows reads, each with its versions: the builds a record says ran there and were checked,
  * in the Mabel that is out. */
 export function windowsPcGames(support) {
+    const listed = windowsListOf(support);
     return support.plugins
         .flatMap(p => p.games.map(g => ({ p, g })))
         .map(({ p, g }) => ({
@@ -341,7 +355,7 @@ export function windowsPcGames(support) {
             versions: g.builds
                 .filter(
                     b =>
-                        runsOnWindows(b) &&
+                        runsOnWindows(b, listed) &&
                         needsNext(support, { plugin: p, game: g, builds: [b] }) !== 'all',
                 )
                 .map(b => /(\d+(?:\.\d+)+)/.exec(b.label)?.[1])

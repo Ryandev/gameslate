@@ -11,7 +11,7 @@ import {
     type UpdateStatus,
     type UpdaterView,
 } from '@mabelguide/sdk';
-import { FAILURE_WORDS, INTERNAL_FAILURE_WINDOWS, REFUSAL_WORDS, updateBadge } from './updates.js';
+import { FAILURE_WORDS, REFUSAL_WORDS, updateBadge, windowsFailureWords } from './updates.js';
 
 export interface Sentence {
     text: string;
@@ -102,13 +102,20 @@ const install = (
     beside: string | null = null,
 ): Primary => ({ label, route: 'install', disabled, beside });
 
+/* Windows' updater installs what it finds by itself but for a version held back (UPDATES-15), which only
+ * the player tries again; Linux' updater says in its own word when one is (LINUXINSTALL-71) */
+function availableButton(view: UpdaterView): Primary | null {
+    if (!view.on) return install('Install');
+    return view.linux === undefined ? install('Try again') : null;
+}
+
 /** "Mabel X is available.", and with the switch off its notes and Install. */
 function available(view: UpdaterView, version: string): MabelPart {
     return {
         ...NONE,
         sentences: [say(`Mabel ${version} is available.`)],
         notes: notesShown(view, version),
-        primary: view.on ? null : install('Install'),
+        primary: availableButton(view),
     };
 }
 
@@ -125,14 +132,14 @@ type Problem = Extract<
     { kind: 'install-failed' | 'put-back' | 'refused' | 'failed' }
 >;
 
-const failureWords = (reason: UpdateFailure, isLinux: boolean): Sentence =>
-    warn(reason === 'internal' && !isLinux ? INTERNAL_FAILURE_WINDOWS : FAILURE_WORDS[reason]);
+const failureWords = (view: UpdaterView, reason: UpdateFailure): Sentence =>
+    warn(view.linux === undefined ? windowsFailureWords(reason, view.on) : FAILURE_WORDS[reason]);
 
 /* a look or an install that went wrong: the warning colour, and Try again where a version can be tried */
 function fromProblem(view: UpdaterView, status: Problem, isLinux: boolean): MabelPart {
     const { installed, checkFailed } = view;
     /* the last check's own line, under the sentence about a version that stays said */
-    const since = checkFailed === undefined ? [] : [failureWords(checkFailed, isLinux)];
+    const since = checkFailed === undefined ? [] : [failureWords(view, checkFailed)];
     const problem = (rest: Partial<MabelPart>): MabelPart => ({ ...NONE, ...rest });
     switch (status.kind) {
         case 'install-failed':
@@ -158,7 +165,7 @@ function fromProblem(view: UpdaterView, status: Problem, isLinux: boolean): Mabe
                 ],
             });
         case 'failed':
-            return problem({ sentences: [failureWords(status.reason, isLinux)] });
+            return problem({ sentences: [failureWords(view, status.reason)] });
     }
 }
 

@@ -23,6 +23,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { writeBuildRecord } from './demo-build-record.mjs';
+import { allowEveryGame, builtManifests } from './demo-consents.mjs';
 import {
     DEMO_FRAMED_GUIDE,
     DEMO_GUIDE_GAME,
@@ -69,32 +70,8 @@ fs.writeFileSync(
     JSON.stringify({ [DEMO_GUIDE_GAME]: [DEMO_FRAMED_GUIDE, DEMO_REFUSED_GUIDE] }),
 );
 
-/* The demo PC's player has already allowed every installed plugin to read its games (SETTINGS-107,
- * 108): the recorded frames stream through a wrapper, which the daemon takes nothing from until
- * an Allow is remembered. `readingOf` is the build the wrapper says it matched, per game. */
-const readingOf = new Map();
-{
-    const entries = [];
-    const pluginsDir = path.join(ROOT, 'dist/plugins');
-    for (const id of fs.existsSync(pluginsDir) ? fs.readdirSync(pluginsDir) : []) {
-        const file = path.join(pluginsDir, id, 'manifest.json');
-        if (!fs.existsSync(file)) continue;
-        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
-        for (const game of manifest.games ?? []) {
-            const builds = (game.builds ?? []).map(b => b.id);
-            if (builds.length === 0) continue;
-            entries.push({
-                pluginId: manifest.id,
-                gameId: game.id,
-                builds,
-                listed: builds,
-                answer: 'allow',
-            });
-            if (!readingOf.has(game.id)) readingOf.set(game.id, builds[0]);
-        }
-    }
-    fs.writeFileSync(path.join(configDir, 'reading-consents.json'), JSON.stringify({ entries }));
-}
+/* `readingOf` is the build the wrapper says it matched, per game */
+const readingOf = allowEveryGame(builtManifests(path.join(ROOT, 'dist/plugins')), configDir);
 
 const daemon = spawn(process.execPath, [path.join(ROOT, 'dist/mabel-demo.mjs'), 'daemon'], {
     env: {

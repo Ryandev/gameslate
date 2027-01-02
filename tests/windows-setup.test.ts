@@ -696,7 +696,7 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (MABEL_WINDOWS_LIVE
                     policyEnv(policy),
                 );
                 expect(refused.code, policy).not.toBe(0);
-                expect(refused.out, policy).toMatch(/cannot be loaded/);
+                expect(refused.out, policy).toMatch(/cannot\s+be loaded/);
             }
 
             const { out, code } = runWindows(

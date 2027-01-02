@@ -296,7 +296,8 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   so a spoiler can't be hidden. Write it as `PIN_CATEGORIES.<key>` from the game's
   `pin-categories.ts`, which the pack's declarations read too, never as an expression; shared
   builders (`topdown.ts`) set none. `plugin/pin-categories.test.ts` (in every scaffold; it scans
-  each game's folder, or `plugin/` in a one-game plugin) refuses anything else, and a
+  each game's folder, or `plugin/` in a one-game plugin) refuses anything else: run it by itself after
+  adding a category, or a `? :` there costs a whole check on the PC (2027-01-01). A
   map test checks the built pins' categories. The core checks too: `mabel-plugin validate`
   (sdk 0.3.28) fails on registry pins in an undeclared category, and `extract-assets` writes
   extracted ones but prints each category and exits 1 for pins your current asset code built

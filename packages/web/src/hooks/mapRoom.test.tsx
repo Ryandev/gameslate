@@ -98,8 +98,8 @@ describe('MAP-583: how far a drag takes the map', () => {
             const [w, h] = [g.vpW * zoom, g.vpH * zoom];
             const [pastX, pastY] = [g.stW * DRAG_PAST_SHARE, g.stH * DRAG_PAST_SHARE];
             const middle = middleAt(g, zoom);
-            const right = clampPanTo(g, zoom, far, far);
-            const left = clampPanTo(g, zoom, -far, -far);
+            const right = clampPanTo(g, zoom, { panX: far, panY: far });
+            const left = clampPanTo(g, zoom, { panX: -far, panY: -far });
             /* where an edge meets its room, or the middle for a map smaller than it */
             expect(right.panX).toBeCloseTo(Math.max(EDGE_PX, middle.panX) + pastX);
             expect(right.panY).toBeCloseTo(Math.max(g.headH + EDGE_PX, middle.panY) + pastY);
@@ -113,7 +113,7 @@ describe('MAP-583: how far a drag takes the map', () => {
     it('MAP-583: a pan within the limits is kept as it is', () => {
         const g = geom();
         const { panX, panY } = middleAt(g, 1);
-        expect(clampPanTo(g, 1, panX + 30, panY - 40)).toEqual({
+        expect(clampPanTo(g, 1, { panX: panX + 30, panY: panY - 40 })).toEqual({
             panX: panX + 30,
             panY: panY - 40,
         });
@@ -123,8 +123,8 @@ describe('MAP-583: how far a drag takes the map', () => {
         'MAP-542: at %ix the map comes clear of a whole deep bar, every row of it',
         zoom => {
             const g = geom({ stH: 400, headH: 100, barH: 260, footH: 220 }, 0.5);
-            expect(clampPanTo(g, zoom, 0, far).panY).toBe(260 + EDGE_PX);
-            const foot = clampPanTo(g, zoom, 0, -far).panY + g.vpH * zoom;
+            expect(clampPanTo(g, zoom, { panX: 0, panY: far }).panY).toBe(260 + EDGE_PX);
+            const foot = clampPanTo(g, zoom, { panX: 0, panY: -far }).panY + g.vpH * zoom;
             expect(foot).toBeCloseTo(400 - 220 - EDGE_PX);
         },
     );
@@ -133,12 +133,15 @@ describe('MAP-583: how far a drag takes the map', () => {
 describe('MAP-583: zooming out', () => {
     it('MAP-583: a map dragged past its room goes back to the middle evenly, without a jump', () => {
         const g = geom();
-        let pan = clampPanTo(g, 1.6, 1e6, 1e6);
+        let pan = clampPanTo(g, 1.6, { panX: 1e6, panY: 1e6 });
         const steps: number[] = [];
         for (let i = 60; i > 0; i--) {
             const [from, to] = [1 + i / 100, 1 + (i - 1) / 100];
             /* about the stage's top left corner, which pulls the map there */
-            const at = clampPanTo(g, to, (pan.panX * to) / from, (pan.panY * to) / from);
+            const at = clampPanTo(g, to, {
+                panX: (pan.panX * to) / from,
+                panY: (pan.panY * to) / from,
+            });
             const next = settleOut(g, { from, to }, at);
             steps.push(Math.hypot(next.panX - pan.panX, next.panY - pan.panY));
             pan = next;
@@ -151,7 +154,7 @@ describe('MAP-583: zooming out', () => {
 
     it('MAP-583: zooming in, or out while well zoomed in, moves nothing by itself', () => {
         const g = geom();
-        const pan = clampPanTo(g, 3, 1e6, 1e6);
+        const pan = clampPanTo(g, 3, { panX: 1e6, panY: 1e6 });
         expect(settleOut(g, { from: 1, to: 3 }, pan)).toEqual(pan);
         const out = settleOut(g, { from: 5, to: 3 }, pan);
         expect(out.panX).toBeCloseTo(pan.panX);

@@ -396,6 +396,31 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   front page with "Get Mabel" open (with scripts off, to its button), `/games` to the list of games, `/help` to the three
   steps that set Mabel up, and `/discord` to the Discord invite. Each is a file of the site with the same link to press.
   _(the lead, 2027-01-01)_
+- **SITE-60** The games listed at a release's tag are read only when they are in the format the site's code reads: a release,
+  plugins with an id and a version, each game with its id and its builds' ids. A game's `features` (`yes`, `partial`, `no`) may
+  be missing, as in an older release's list: that game brings no features, its games are still listed and the build goes on, so
+  the site keeps building from the newest release whatever an older list lacks. Features that are there but not in that shape, or
+  a list that lacks what a page cannot do without (the release, a plugin's id and version, a game's `gameId`, a build's id), or is
+  no object, is not read: `released.mjs` stops, nothing is published and the old site stays (as for a Mabel release that doesn't
+  fit, SITE-52), with one line that names the release and what in the list doesn't fit, never a failure inside the code that
+  reads it. _(#1344, from #1338's review; the lead, 2027-01-02)_
+- **SITE-61** Whether a game is read "through Proton" (SITE-48) is the release's own: the core's list of Windows programs is read from
+  the release's tag, as its games are, and carried in the support data (`windowsBuilds`), so a pin made on `main` after the release
+  changes nothing of it. Support data with no such field (`support.json`, for a pull request's or a local build) uses the checkout's
+  own list. _(#1344)_
+- **SITE-62** The same list decides the Windows mark of a game and the PC games the site says Windows reads (SITE-11): a build
+  counts when it was run and checked there and is on the release's own list (`windowsBuilds`), not main's; support data with no
+  such field uses the checkout's list. A plugin's programs, for the Proton mark, still come from its own release, else the
+  checkout's pinned manifests. _(#1344)_
+- **SITE-63** The programs a game is built from, which say what system it runs on (SITE-48), are the release's own: the plugins' list
+  the core ships (`known-plugins.json`) is read from the release's tag, as its games are, and the builds in it (each with its id and
+  name, and its kind when it has one) are carried in the support data (`manifestBuilds`), so a plugin pinned on `main` after the
+  release changes nothing of it. A program the plugin's own release brought (SITE-52) comes first; these are looked at only for a
+  build it doesn't name. Support data with no such field (`support.json`, for a pull request's or a local build) uses the checkout's
+  own list. A list at the tag that is not a list of plugins whose games' builds each have an id and a name is not read:
+  `released.mjs` stops, nothing is published, with one line that names the release (SITE-60). A tag with no such file (an older
+  release) doesn't stop the build, as in SITE-60: it brings no builds, and the site keeps building from the newest release. Both
+  v2.5.0 and v2.6.0 hold the file. _(#1344)_
 
 SITE-58 and 59 are checked in Chromium and WebKit by `node tools/ui-check-site-short.mjs`.
 SITE-41 to 46 and 48 to 51 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`,

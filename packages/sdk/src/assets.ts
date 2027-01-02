@@ -25,7 +25,8 @@ export const AssetDescriptorSchema = z.object({
     label: z.string().min(1).max(200),
     /** the places (location ids) this part builds the map of, when the plugin can say: the core
      * builds the part of the place the player is in first, so its map draws before the rest of the
-     * game's parts are built (MAP-51) */
+     * game's parts are built (MAP-51). A part that names none counts as building the place whose id
+     * is its own (MAP-651) */
     locations: z.array(z.string().min(1).max(200)).max(1000).optional(),
 });
 export type AssetDescriptor = z.infer<typeof AssetDescriptorSchema>;

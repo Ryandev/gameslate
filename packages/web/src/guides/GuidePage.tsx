@@ -45,6 +45,8 @@ export function GuidePage(props: {
     needsReload?: boolean;
     /** why the last removal (or the list) failed, shown here where it was tried */
     problem?: string | null;
+    /** a Chat answer is arriving: loading now would cut it off (GUIDES-22) */
+    answerArriving?: boolean;
     /** loads Mabel again and comes back here (GUIDES-22) */
     onLoad: () => void;
     /** resolves true once the PC has removed it */
@@ -107,6 +109,7 @@ export function GuidePage(props: {
                             <button
                                 type="button"
                                 className="tool-btn guide-load"
+                                disabled={props.answerArriving}
                                 onClick={props.onLoad}
                             >
                                 Show it here

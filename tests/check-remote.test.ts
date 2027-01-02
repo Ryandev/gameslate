@@ -45,6 +45,7 @@ describe('the check of HEAD on the gaming PC', () => {
                 repo: 'mabelguide',
                 runId: '0123456789abcdef',
                 log: () => {},
+                pause: () => {},
                 fallback: () => ({ passed: false, reason: 'here' }),
             }),
             local: () => ({ passed: false, reason: 'here' }),

@@ -1,0 +1,16 @@
+export function newGameState(
+    gameId: string,
+    parts: { counterIds: string[]; placeIds: string[]; difficulties: string[] },
+): { type: string; gameId: string; state: Record<string, unknown> };
+export function startOpenDaemon(options: { root: string; plugin: string; port: number }): Promise<{
+    url: string;
+    play: (gameId: string) => Promise<void>;
+    problems: () => Promise<ListedProblem[]>;
+    stop: () => Promise<void>;
+}>;
+export interface ListedProblem {
+    id: number;
+    kind?: string;
+    text: string;
+}
+export function problemsAt(url: string): Promise<ListedProblem[]>;

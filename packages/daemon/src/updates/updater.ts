@@ -1,14 +1,8 @@
 import createDebug from 'debug';
-import { isDiskError } from './disk-error.js';
+import { outcomeOf } from './check-outcome.js';
 import { compareVersions, guard, type UpdateStatus, type UpdaterView } from '@mabelguide/sdk';
 import type { FetchFn } from '../install/fetch-plugin.js';
-import {
-    fetchReleaseFile,
-    latestAssetUrl,
-    UpdateUnreachable,
-    zipUrl,
-    type LatestAsset,
-} from './release-fetch.js';
+import { fetchReleaseFile, latestAssetUrl, zipUrl, type LatestAsset } from './release-fetch.js';
 import {
     checkManifest,
     checkStatement,
@@ -21,7 +15,13 @@ import {
 import type { KeptNotes } from './kept-notes.js';
 import type { SettingsUpdater } from './settings-updater.js';
 import { clearPutBack, wasPutBack } from './put-back.js';
-import { forgetPassedPutBack, newer, recordPutBack, versionPutBack } from './put-back-record.js';
+import {
+    forgetPassedPutBack,
+    newer,
+    recordPutBack,
+    saysSwitchWasOff,
+    versionPutBack,
+} from './put-back-record.js';
 import {
     checkZip,
     hasStaged,
@@ -266,10 +266,8 @@ export class Updater implements SettingsUpdater {
         const why = this.refusedWhy();
         guard(!why, `updates are off: ${why}`);
         if (on) {
-            /* "Updates were turned off" no longer holds once they're on again */
-            const said = this.state.outcome;
-            const unnamed = said.kind === 'put-back' && said.version === null;
-            this.save({ ...this.state, on, ...(unnamed && { outcome: { kind: 'not-checked' } }) });
+            const over = saysSwitchWasOff(this.state);
+            this.save({ ...this.state, on, ...(over && { outcome: { kind: 'not-checked' } }) });
             /* the next tick checks, whenever the last check was */
             this.checkedThisRun = false;
             return;
@@ -505,15 +503,4 @@ export class Updater implements SettingsUpdater {
         log('staged %s', version);
         return { kind: 'ready', version, notes };
     }
-}
-
-/** A failed check's outcome: a refusal, the network, the disk, or anything else (in the window). */
-function outcomeOf(e: unknown): UpdateStatus {
-    if (e instanceof UpdateRefused) return { kind: 'refused', reason: e.reason };
-    if (e instanceof UpdateUnreachable) {
-        log('update check: %s', e.message);
-        return { kind: 'failed', reason: 'unreachable' };
-    }
-    console.error('[updates] the check failed:', e);
-    return { kind: 'failed', reason: isDiskError(e) ? 'disk' : 'internal' };
 }
