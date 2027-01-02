@@ -20,6 +20,8 @@ import {
 
 export * from './actor-filters.js';
 import { collectibleProblems } from './collectibles.js';
+import { achievementProblems, AchievementListSchema } from './achievements.js';
+import { itemGuideClashes } from './item-guide-clashes.js';
 import {
     guideFactProblems,
     guideIdGroups,
@@ -346,6 +348,8 @@ export const CatalogueSchema = z
         /** chapters of short steps, crossed off from the save (sdk 0.4.1) */
         walkthrough: WalkthroughSchema.optional(),
         chips: z.array(ChipSchema),
+        /** the game's achievements list: words and links, no trigger (ACHIEVE-01, #1172) */
+        achievements: AchievementListSchema.optional(),
         pinRules: z.array(PinRuleSchema),
         /** pin categories the map's options let the player filter; pins name theirs */
         pinCategories: z.array(PinCategorySchema).optional(),
@@ -442,19 +446,6 @@ function checkConditionReferences(where: string, cond: Condition, known: KnownId
             .filter(id => known.variants && !known.variants.has(id))
             .map(id => `${where}: undeclared variant "${id}"`),
     ];
-}
-
-/* Item guide entries may share an item only when every one of them has a `when`: the app takes the
- * first whose `when` holds (QUEST-47, QUEST-97). Each clashing item is listed twice, once as the
- * pair `duplicates` reports, however many entries name it. */
-function itemGuideClashes(cat: Catalogue): string[] {
-    const entries = (cat.itemGuide ?? []).flatMap(e =>
-        e.item ? [{ item: e.item, when: e.when }] : [],
-    );
-    const shared = new Set(duplicates(entries.map(e => e.item)));
-    return [...shared]
-        .filter(item => entries.some(e => e.item === item && e.when === undefined))
-        .flatMap(item => [item, item]);
 }
 
 function checkDuplicateIds(cat: Catalogue): string[] {
@@ -578,5 +569,6 @@ export function checkCatalogue(input: unknown): string[] {
         ].flatMap(([where, cond]) => checkConditionReferences(where, cond, known)),
         ...checkStructure(cat, known),
         ...checkMissions(cat),
+        ...achievementProblems(cat),
     ];
 }
