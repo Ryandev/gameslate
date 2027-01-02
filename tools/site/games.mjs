@@ -142,10 +142,15 @@ const systemOf = build => {
 };
 /* the app opens a program on Windows only when it was run and checked there, and is on its own list: a
  * plugin's release can't add to that */
-const runsOnWindows = build =>
+const runsOnWindows = (build, listed) =>
     systemOf(build) === 'Windows' &&
     CHECKED_ON_SCREEN.includes(build.verification) &&
-    WINDOWS_BUILDS.has(build.id);
+    listed.has(build.id);
+
+/* the core's list of Windows programs: the release's own where the support data carries it (SITE-61), else the
+ * checkout's (a pull request's or a local build) */
+const windowsListOf = support =>
+    support.windowsBuilds ? new Set(support.windowsBuilds) : WINDOWS_BUILDS;
 
 /* a build as the table shows it: its version without the system in brackets, or a checksum */
 const buildRow = (build, runsIn) => {
@@ -200,10 +205,8 @@ const windowsRow = (entry, readsEmulators) => {
     };
 };
 
-/** Whether its one way onto Linux is a Windows program, which Proton runs (SITE-48). The core's list of Windows
- * programs is the release's own where the support data carries it (SITE-61), else the checkout's. */
-const throughProton = (builds, programs = [], windowsBuilds = undefined) => {
-    const listed = windowsBuilds ? new Set(windowsBuilds) : WINDOWS_BUILDS;
+/** Whether its one way onto Linux is a Windows program, which Proton runs (SITE-48), by the core's list `listed`. */
+const throughProton = (builds, programs, listed) => {
     const where = worksWhere(
         builds.flatMap(b => programs.find(p => p.id === b.id) ?? MANIFEST_BUILDS.get(b.id) ?? []),
         id => listed.has(id),
@@ -236,8 +239,10 @@ function entryOf(
     };
     const missing = windowsRow(entry, readsEmulators);
     if (missing) entry.rows.push(missing);
-    entry.windows = missing?.tested ?? (builds.some(runsOnWindows) ? 'In testing' : 'Missing');
-    entry.proton = throughProton(builds, plugin.programs, support.windowsBuilds);
+    const listed = windowsListOf(support);
+    entry.windows =
+        missing?.tested ?? (builds.some(b => runsOnWindows(b, listed)) ? 'In testing' : 'Missing');
+    entry.proton = throughProton(builds, plugin.programs ?? [], listed);
     entry.needsNext = needsNext(support, { plugin, game, builds });
     return entry;
 }
@@ -335,6 +340,7 @@ export function siteGames(support, app) {
 /** The PC games Windows reads, each with its versions: the builds a record says ran there and were checked,
  * in the Mabel that is out. */
 export function windowsPcGames(support) {
+    const listed = windowsListOf(support);
     return support.plugins
         .flatMap(p => p.games.map(g => ({ p, g })))
         .map(({ p, g }) => ({
@@ -343,7 +349,7 @@ export function windowsPcGames(support) {
             versions: g.builds
                 .filter(
                     b =>
-                        runsOnWindows(b) &&
+                        runsOnWindows(b, listed) &&
                         needsNext(support, { plugin: p, game: g, builds: [b] }) !== 'all',
                 )
                 .map(b => /(\d+(?:\.\d+)+)/.exec(b.label)?.[1])
