@@ -37,14 +37,15 @@ const LIMITS = {
     loadMs: 200,
     loadWallMs: 1_000,
     callMs: 200,
+    callWallMs: 800,
 };
 
-const guest = (engine: Engine, code: string, lines: string[] = []) =>
+const guest = (engine: Engine, code: string, lines: string[] = [], limits = LIMITS) =>
     new QuickJsGuest(engine, {
         name: 'demo',
         code,
         file: 'live.js',
-        limits: LIMITS,
+        limits,
         apiGlobal: '__gs',
         host: {},
         log: line => lines.push(line),
@@ -123,14 +124,17 @@ describe('PLUGINLOAD-26: a load ends at its time whatever its code does', () => 
         async (_limit, work, message, kind) => {
             const engine = await loadQuickJs();
             const code = `Object.defineProperty(globalThis, '__gs', { get() { ${work} return {}; } });`;
-            expect(faultOf(() => guest(engine, code))).toEqual({ message, kind });
+            /* the memory's has time to spare: a loaded machine took 1.6 s to fill it (2027-01-02) */
+            const limits =
+                kind === 'over-memory' ? { ...LIMITS, loadMs: 30_000, loadWallMs: 30_000 } : LIMITS;
+            expect(faultOf(() => guest(engine, code, [], limits))).toEqual({ message, kind });
         },
     );
 
     /* the host's own function holds the thread `ms` and does no work in it, as a PC does that gives its
      * time to others; the loop after it is long enough for the engine to look at its limits */
     const held = async (ms: number) => {
-        const code = `__gsHost.hold(); for (let i = 0; i < 300_000; i++); ${fine}`;
+        const code = `__gsHost.hold(); for (let i = 0; i < 60_000; i++); ${fine}`;
         const hold = () => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
         return new QuickJsGuest(await loadQuickJs(), {
             name: 'demo',

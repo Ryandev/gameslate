@@ -30,6 +30,7 @@ interface Told {
 async function screens(askers: Asker[], networkOn: boolean) {
     const host: WsHost = {
         live: newLiveSession(),
+        readingStopped: () => null,
         clients: new Set(),
         policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         store: new PlayerStore(tmp),

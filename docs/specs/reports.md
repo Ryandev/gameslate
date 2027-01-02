@@ -117,7 +117,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
 - **REPORTS-10** A plugin's kind is decided by the core from what the host saw, never from the
   error's text, in this order: a limit the call broke and the host enforces (`over-read-budget`;
   `over-time` for a WebAssembly call stopped by its watchdog or a call that ran past twice its
-  budget, even one that returned or caught the error, unless it broke a limit named here first); `over-time` when the budget's interrupt
+  budget, a poll past its budget alone (REPORTS-65), even one that returned or caught the error, unless it broke a limit named here first); `over-time` when the budget's interrupt
   fired; `stack-overflow` for the host's own stack running out (V8's `RangeError`);
   `over-memory` and `stack-overflow` for an error whose prototype is the engine's InternalError's
   with the engine's message (forgeable: see the residual); `refused-hook-call` when a hook threw
@@ -270,9 +270,9 @@ release was installed when it failed, a few bits more for a plugin that updates 
 
 ### The stopped line (`packages/web/src/ReadingStoppedLine.tsx`, `packages/daemon/src/reading-stopped.ts`)
 
-- **REPORTS-25** When the plugin reading the running game fails a read, a red line sits under the
-  tabs on every page: "<plugin> stopped reading <game>.", then **Details**. Today the page keeps
-  the last state it was given and just stops changing, so it looks live.
+- **REPORTS-25** When the plugin reading the running game fails a read, a line sits under the tabs on
+  every page that says so (REPORTS-58, 59), then **Details**. Without it the page keeps the last state
+  it was given and just stops changing, so it looks live.
   - **What fails a read:** a fault the core recorded in the plugin's `poll` (a throw, a broken
     limit, an invalid, unparseable or oversized state), in the daemon or in a launch wrapper
     (`bridge:reading-stopped`, sent once a run of failed reads, after its `bridge:problem`). A
@@ -287,14 +287,41 @@ release was installed when it failed, a few bits more for a plugin that updates 
     laying out (its sections can grow after the page opens): it is brought back each time it moves,
     until it has kept still, inside the viewport, for 0.4 s, for 3 s at most, and never after the player scrolls, taps
     or presses a key (#137: one scroll landed in WebKit with the row thousands of pixels below).
-  - **It goes** when the game's next state is read, or when the game stops; a screen that
-    connects while it's up is told in `hello`.
-  - **Red is the theme's danger colour** (`--danger`, `--danger-text`), as a refused pairing
-    link's, whatever the game's accent: the text reads at 4.5:1 or more on the line.
+  - **It goes** when the game's next state is read, when the game stops, when the player takes the
+    permission away or an update pauses it (SETTINGS-121), or when a launch wrapper takes the game over;
+    a screen that connects while it's up is told in `hello`.
+  - **Only for a game that may be read:** what a launch wrapper says of a blocked game, or of one with no
+    yes, raises no line. Nobody would be trying again.
+  - **Its colour** is the bar's ordinary one (`--accent-text`) while Mabel tries again by itself, and the
+    theme's danger colour (`--danger`, `--danger-text`), as a refused pairing link's, once the player has
+    to start the game again: either way the text reads at 4.5:1 or more on the line.
   - **No "Offer to report problems" switch:** Report a problem stays as it is, since nothing is
     sent until the tester sends it.
   - _(decided by the maintainer, 2026-12-20, #27: "1-ok", "2-ok", on the design sheet's two
-    calls)_
+    calls; the words and the colour by the maintainer, 2027-01-02, #1596: "looks good", to the picture of
+    all three states, in place of a red "<plugin> stopped reading <game>.")_
+- **REPORTS-58** While Mabel will try again by itself, the line says "Mabel lost track of <game>. Your game
+  isn't affected, and Mabel is trying again." When the next try is a minute or more away it ends "and Mabel
+  tries again in 4 minutes.", counted down by the page, rounded up. It isn't red, since nobody has to do
+  anything. Details opens the problem's row, which names the plugin. The plugin's name is not in the line:
+  five plugins have their one game's name, so Doom's read "Doom stopped reading Doom."
+- **REPORTS-59** When Mabel won't try again until the game is started again (PLUGINLOAD-32), the line is red
+  and says "Mabel can't read <game> any more. Your game isn't affected. To try again, save and restart
+  <game>." A wait, however long, never says this.
+- **REPORTS-60** A game that runs while nothing of it has been read has a page of its own in place of the
+  empty one: "<game> is running" over "Mabel can't read it yet, and is trying again. It'll appear here by
+  itself.", with the minutes as in REPORTS-58. Given up, it says "Mabel can't read <game>" over "Your game
+  isn't affected. To try again, save and restart <game>." Details is under the words, and the line under the
+  tabs is not there too: one place says it. The game's first state takes its place. Settings' first card
+  (SETTINGS-897) says the same title and words.
+- **REPORTS-61** What goes out for this is one more field beside the line's names, `retryInMs`: the
+  milliseconds until the next try (0 for a read that failed without a switch-off, tried again at once), or
+  null when there is none until the game starts again.
+  - **The core sets it,** from its own count of restarts; the plugin sends no part of it.
+  - **It goes** to the paired screens, and from a launch wrapper to the PC's Mabel over the socket of
+    REPORTS-31. It is told again when it moves, within about a second (a restart that fails moves it with no
+    failed read to tell of it), not as it runs down. A screen that connects later is told what is left.
+  - **A wrapper or service from before the field** says no time, and the line then ends "is trying again".
 
 Beside REPORTS-25, from its security review (#137):
 
@@ -335,7 +362,7 @@ Beside REPORTS-25, from its security review (#137):
     1.2 seconds, then at gaps that double to a minute, not at every poll. What a plugin says as it fails
     to start, or to restart, is one line of at most 500 characters in the log.
 - **REPORTS-55** When a plugin may restart depends on the first limit it broke.
-  - **A stall** (a call past its time budget, but not over 2 s) restarts at once. Each further one within
+  - **A stall** (a call past its time budget that worked for no more than 2 s) restarts at once. Each further one within
     the hour waits 30 seconds, then twice as long each time, up to 15 minutes, counted from when the
     plugin was switched off.
   - **Two minutes of good reading in a row start those waits over,** at 30 seconds. A read is good when it
@@ -343,12 +370,11 @@ Beside REPORTS-25, from its security review (#137):
     minutes again, so a plugin that stalls every few reads gets none of it. For a game started through Mabel
     the reads are in its own process, so they don't shorten the service's waits after a stall in the plugin's
     views.
-  - **Any other limit, or a call that ran over 2 s,** gets 3 restarts an hour, and stalls don't use
+  - **Any other limit, or a call that worked for over 2 s,** gets 3 restarts an hour, and stalls don't use
     those up.
   - **A restart whose load fails** is judged by what broke the load.
-  - **Why:** the time budget (250 ms a call) is kept on a clock, not on the plugin's own CPU time, so a
-    busy PC alone can break it (its overruns are some 250 to 600 ms), and 3 an hour for everything could
-    cost a player up to an hour of reading. Now such a stall costs at most 15 minutes.
+  - **Why:** a slow PC can make a good call work past its time, as a level loads (waiting for the PC isn't work,
+    REPORTS-63), and 3 an hour for everything could cost a player up to an hour of reading. Now such a stall costs at most 15 minutes.
   - **What it holds back:** at most 8 restarts an hour for stalls and 3 for the rest; for a plugin that reads
     well for two minutes between its stalls, about 34 in place of the 8. That bounds how
     often a runaway plugin holds the daemon up, not how long each time: a plugin that catches its own
@@ -357,6 +383,50 @@ Beside REPORTS-25, from its security review (#137):
   - _(decided by the lead's agent and the lead's review, 2026-12-28; not the maintainer's ruling. The two
     minutes: the lead's ruling too, 2027-01-02. On a PC that kept stopping for a moment, one game's reading
     stayed off for ten minutes though it read well in between.)_
+- **REPORTS-63** **A PC that a game keeps busy stops no good reading.** Each call while a game is read is held to its own
+  thread's work, as a load is (PLUGINLOAD-34): a poll to 1 second (REPORTS-65), the start and the end of a session and a
+  pack's views to 250 ms. What other programs take of the PC isn't in it.
+  - **The wall's clock stands behind it**, for a call that hangs: 3 seconds for a poll, 2 for the others
+    (`SANDBOX_LIMITS.pollWallMs`, `callWallMs`). Code the engine can't interrupt is stopped half a second after them
+    (PLUGINLOAD-32).
+  - **While one call takes that long** the game itself goes on. Under a launch wrapper only the reading of that game
+    waits: the page keeps its last picture, and everything else Mabel does goes on. Where Mabel's own process
+    reads (on Windows, over RetroArch's network commands, to fill in what a wrapper leaves out, and for every pack's
+    views), its pages wait too.
+  - **A call that really works too long is stopped as before**, and counted as before (REPORTS-55).
+  - **Windows** counts a thread's work in steps of about 16 ms, so a call may be stopped up to a step early or late.
+  - A browser can't tell a thread's work, and the demo counts the time that passes, as before (DEMO-79).
+  - A map build's calls keep their 10 minutes by the clock (`ASSET_LIMITS`).
+  - Held by: `call-work.test.ts`, on two clocks that move apart. _(#1627, 2027-01-02: a newcomer's Map stopped again
+    and again. On a laptop given 2 processors with 6 busy programs, 9 polls of 288 passed 250 ms by the clock, the
+    longest 660 with 169 of work. In a virtual machine with its processors taken, 732 and 228)_
+- **REPORTS-64** **One late poll among hundreds is not told to the page.** A first stall (REPORTS-55) restarts
+  at once: the page keeps its last picture, no stopped line comes up (REPORTS-25), and a launch wrapper sends
+  no `bridge:reading-stopped`. The problem is recorded and the log says it, as before.
+  - **One that has to wait for its restart puts the line up**, until the game is read again.
+  - **One passed over whose game can't be read again after all** (its restart fails, its session won't start) puts the
+    line up then.
+  - **Every other failed read is told at once, as before**: a broken limit of another kind, a plugin whose engine had to
+    be stopped from outside (PLUGINLOAD-32), a poll that throws.
+  - Held by: `call-work.test.ts`, `switched-off-readers.test.ts`, `problem-sources.test.ts`. _(#1627)_
+- **REPORTS-65** **A poll may work for 1 second, and no longer.** The poll that reads a whole new level works longest, and
+  a restart reads that level anew, so passing one over (REPORTS-64) doesn't help it.
+  - **Nothing past the second is let pass**, also not a poll that its engine couldn't stop and that ended by itself: a
+    poll comes again and again. The other calls keep their allowance of twice their time (REPORTS-10).
+  - **A poll that worked for over 250 ms is in the log**, at most once a minute, so a slow plugin is still found.
+  - Held by: `call-work.test.ts`. _(the lead, 2027-01-02, #1627. The most a good poll worked: 599 ms in a virtual machine,
+    575 on a laptop short of processors and memory; with 250 ms three in a row were stopped there, and the line came up.
+    The most of a pack's views was 98 ms, so they keep their 250)_
+- **REPORTS-66** **A plugin near the limit leaves Mabel its share.** Each tick of a reader is followed by a rest at least as
+  long as the tick worked, counted from its end, with all that it did: the poll, the views of what was read, a plugin's
+  restart, a session's start. So a reader holds its thread for half of the time at most.
+  - **The views of a launch wrapper's states rest in the same way**: Mabel's own process works them out as the states
+    come. A change of place, items or flags within the rest waits for its end and then shows the latest state, so it is
+    late by the rest at most, and never lost unless the game stops first. An ordinary one still goes at once.
+  - **Every timer that reads goes by it** (`runTicks`, `TickPace`): the launch wrapper's, those of the daemon's own readers,
+    and RetroArch's. Mabel's own read that fills in what a wrapper leaves out gives its last answer within its rest.
+  - **An ordinary tick still comes every 200 ms**: its rest is over long before.
+  - Held by: `tick-pace.test.ts`, `direct-attach-scan.test.ts`, `views.test.ts`. _(the lead, 2027-01-02, #1627)_
 - **REPORTS-42** Settling the row into view (REPORTS-25) scrolls to it again whenever it is off
   screen, whether or not its top moved since the last frame: a scroll cut short while the page
   below was not laid out leaves the row off screen and still, and the page then grows below it
@@ -378,7 +448,7 @@ Beside REPORTS-25, from its security review (#137):
 ### The load's time budget
 
 - **REPORTS-57** A plugin's `describe`, called once as the plugin is loaded, is held to the load's time
-  budget (8 s, `SANDBOX_LIMITS.loadMs`; 3 until 2027-01-01, PLUGINLOAD-34), not to a live poll's (250 ms): how long it takes grows with the
+  budget (8 s, `SANDBOX_LIMITS.loadMs`; 3 until 2027-01-01, PLUGINLOAD-34), not to a live poll's (1 s of work, REPORTS-65): how long it takes grows with the
   games in the plugin, and on a busy PC a plugin was refused with every one of its games.
   - **A `describe` that takes 1 s** loads the plugin, which stays on, with no problem recorded.
   - **One past 8 s** is refused with the reason it has always had (`describe` interrupted, and the
@@ -397,25 +467,3 @@ Beside REPORTS-25, from its security review (#137):
 - _REPORTS-24 (not built: needs a pinned source map in the plugin's manifest, an `SDK_API` bump)
   A plugin frame is named through the plugin's own pinned source map. Today it's the line in the
   released `live.js`, which the author has at the release's tag._
-- _REPORTS-58 (not built: #1596, waits for the maintainer's yes, since it changes REPORTS-25's words) While
-  Mabel will try again by itself, the line under the tabs says "Mabel lost track of <game>. Your game isn't
-  affected, and Mabel is trying again." When the next try is a minute or more away it ends "and Mabel tries
-  again in 4 minutes.", counted down by the page, rounded up. It is in the bar's ordinary colour, not red, since
-  nobody has to do anything. Details stays beside it, and opens the problem's row, which names the plugin. The
-  plugin's name is not in the line: five plugins have their one game's name ("Doom stopped reading Doom.")._
-- _REPORTS-59 (not built: #1596) When Mabel won't try again until the game is started again (PLUGINLOAD-32), the
-  line is red and says "Mabel can't read <game> any more. Your game isn't affected. To try again, save and
-  restart <game>.", then Details. A wait, however long, never says this._
-- _REPORTS-60 (not built: #1596) A game that runs and has not been read once since the page opened has a page of its
-  own in place of the empty one (FIRSTRUN-27): "<game> is running" over "Mabel can't read it yet, and is trying
-  again. It'll appear here by itself.", with the minutes as in REPORTS-58. Given up, it says REPORTS-59's
-  sentences under "Mabel can't read <game>". Details is under the words, and the line under the tabs is not there
-  too: one place says it. The game's first state takes its place. Settings' first card (SETTINGS-897) says the
-  same title and words, not "A game is running, but Mabel isn't reading it"._
-- _REPORTS-61 (not built: #1596) What goes out for this is one more field beside the line's names: how long until
-  the next try, in milliseconds (0 for a read that failed without a switch-off, tried again at once), or that there
-  is none until the game starts again. The core sets it, from its own count of restarts; the plugin sends no part of
-  it. It goes to the paired screens, and from a launch wrapper to the PC's Mabel over the socket of REPORTS-31, again
-  each time the wait changes. A wrapper or service from before the field says no time, and the line then ends "is
-  trying again". It ships in the sdk version whose page draws it. The late reads that Mabel passes over by itself
-  (#1627) are not told at all, so none of these words come for them._

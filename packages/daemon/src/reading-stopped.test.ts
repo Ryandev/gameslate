@@ -17,10 +17,11 @@ import { ProblemLog } from './problems/problem-log.js';
 import { ProblemRoutes } from './problems/problem-routes.js';
 import { readingStoppedOf } from './reading-stopped.js';
 import { MabelDaemon } from './server.js';
+import { BUILD_ID, wireAllowed } from './testing/consent.js';
 import { emptyPluginControl, loaded } from './testing/plugin-control.js';
 
 /*
- * REPORTS-25: the line "<plugin> stopped reading <game>." The daemon sets it when a plugin's poll
+ * REPORTS-25: the line that says Mabel lost track of a game. The daemon sets it when a plugin's poll
  * fails, names the plugin and the game from the manifest it loaded, and takes it away when the
  * game's next state is read or the game stops.
  */
@@ -126,7 +127,13 @@ function daemonWithFrames(): { daemon: MabelDaemon; frames: ServerWsMessage[] } 
 
 const lines = (frames: ServerWsMessage[]) =>
     frames.flatMap(f => (f.type === 'game:reading' ? [f.stopped] : []));
-const STOPPED = { gameId: 'g', plugin: 'Demo plugin', game: 'Game', problemId: 4 };
+const STOPPED = {
+    gameId: 'g',
+    plugin: 'Demo plugin',
+    game: 'Game',
+    problemId: 4,
+    retryInMs: 0,
+};
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -177,6 +184,89 @@ describe('REPORTS-25: when the line shows and goes', () => {
         expect(error.mock.calls).toEqual([
             ["[problems] no stopped line: demo's manifest doesn't list h"],
         ]);
+    });
+
+    describe('REPORTS-61: when it is tried again', () => {
+        const MINUTE = 60_000;
+        /* the plugin's count of restarts, as the daemon's source answers it; a restart is due in `off` */
+        function offFor(daemon: MabelDaemon, off: { retryInMs: number } | null) {
+            const plugins = loaded();
+            const answer = { off };
+            const [reader] = plugins.sources;
+            guardNotNull(reader, 'the testing plugin has no source');
+            plugins.sources = [{ ...reader, pluginId: 'demo', switchedOff: () => answer.off }];
+            const control = emptyPluginControl(tmp, undefined, daemon.consent);
+            control.setLoaded(plugins);
+            daemon.setPluginControl(control);
+            return answer;
+        }
+        const waits = (frames: ServerWsMessage[]) =>
+            lines(frames).map(line => line && line.retryInMs);
+
+        afterEach(() => vi.useRealTimers());
+
+        it("a switched-off plugin's line says how long until its restart, or that there is none until the game is started again", () => {
+            for (const [retryInMs, told] of [
+                [4 * MINUTE + 0.5, 4 * MINUTE + 1],
+                [0, 0],
+                [Infinity, null],
+            ] as const) {
+                const { daemon, frames } = daemonWithFrames();
+                offFor(daemon, { retryInMs });
+                daemon.reading.failed(record(), 4);
+                expect(waits(frames)).toEqual([told]);
+                daemon.reading.clear('g');
+            }
+        });
+
+        it('is told again when it moves with no failed read, once, and not while the same wait runs down', () => {
+            vi.useFakeTimers();
+            const { daemon, frames } = daemonWithFrames();
+            const at = performance.now() + 30_000;
+            const answer = offFor(daemon, null);
+            const running = () => (answer.off = { retryInMs: Math.max(0, at - performance.now()) });
+            running();
+            daemon.reading.failed(record(), 4);
+            for (let second = 0; second < 40; second++) {
+                vi.advanceTimersByTime(1000);
+                running();
+            }
+            expect(waits(frames)).toEqual([30_000]);
+            answer.off = { retryInMs: 2 * MINUTE };
+            vi.advanceTimersByTime(1000);
+            expect(waits(frames)).toEqual([30_000, 2 * MINUTE]);
+            answer.off = { retryInMs: Infinity };
+            vi.advanceTimersByTime(5000);
+            expect(waits(frames)).toEqual([30_000, 2 * MINUTE, null]);
+            /* the line gone, nothing is looked at or told any more */
+            daemon.reading.clear('g');
+            answer.off = { retryInMs: MINUTE };
+            vi.advanceTimersByTime(5000);
+            expect(lines(frames)).toHaveLength(4);
+            expect(vi.getTimerCount()).toBe(0);
+        });
+
+        it("a wrapper's own wait is taken, and not the daemon's count for the same plugin; one that says none tries again", () => {
+            vi.useFakeTimers();
+            const { daemon, frames } = daemonWithFrames();
+            offFor(daemon, { retryInMs: 7 * MINUTE });
+            daemon.reading.failedInWrapper(record(), 4, undefined);
+            daemon.reading.failedInWrapper(record(), 4, 2 * MINUTE);
+            vi.advanceTimersByTime(5000);
+            daemon.reading.failedInWrapper(record(), 4, null);
+            expect(waits(frames)).toEqual([0, 2 * MINUTE, null]);
+        });
+
+        it('a screen that connects later is told what is left of the wait', () => {
+            vi.useFakeTimers();
+            const { daemon } = daemonWithFrames();
+            expect(daemon.reading.now()).toBeNull();
+            daemon.reading.failedInWrapper(record(), 4, 3 * MINUTE);
+            vi.advanceTimersByTime(MINUTE);
+            expect(daemon.reading.now()).toEqual({ ...STOPPED, retryInMs: 2 * MINUTE });
+            vi.advanceTimersByTime(5 * MINUTE);
+            expect(daemon.reading.now()?.retryInMs).toBe(0);
+        });
     });
 
     it("the daemon's own failed read reaches the line through its problem log", () => {
@@ -239,6 +329,7 @@ describe('REPORTS-25: what a screen and a launch wrapper tell', () => {
         { timeout: 60_000 },
         async () => {
             const { daemon, frames } = daemonWithFrames();
+            wireAllowed(daemon, tmp);
             const log = new ProblemLog({
                 file: path.join(tmp, 'problems.json'),
                 coreVersion: '2.3.0',
@@ -256,12 +347,19 @@ describe('REPORTS-25: what a screen and a launch wrapper tell', () => {
                 await new Promise<void>(r => conn.once('connect', () => r()));
                 const send = (msg: object) => conn.write(JSON.stringify(msg) + '\n');
                 send({ type: 'bridge:hello', pid: process.pid });
+                send({
+                    type: 'bridge:reading',
+                    gameId: 'g',
+                    program: 'g.elf',
+                    pid: 4123,
+                    buildId: BUILD_ID,
+                });
                 send({ type: 'bridge:problem', record: record() });
-                send({ type: 'bridge:reading-stopped', record: record() });
+                send({ type: 'bridge:reading-stopped', record: record(), retryInMs: 240_000 });
                 for (let i = 0; i < 3000 && lines(frames).length === 0; i++)
                     await new Promise(r => setTimeout(r, 10));
                 conn.end();
-                expect(lines(frames)).toEqual([{ ...STOPPED, problemId: 2 }]);
+                expect(lines(frames)).toEqual([{ ...STOPPED, problemId: 2, retryInMs: 240_000 }]);
             } finally {
                 await daemon.stop();
             }

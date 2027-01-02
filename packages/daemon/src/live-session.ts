@@ -4,7 +4,6 @@ import type {
     GameCapability,
     GameState,
     MapTrail,
-    ReadingStopped,
     ServerWsMessage,
     SessionEvent,
     SpotlightTarget,
@@ -25,8 +24,6 @@ export interface LiveSession {
     unsupportedBuild: string | null;
     /** the same line in plain words, when it is a found game in an unchecked version (SHELL-32) */
     unsupportedVersion: UnsupportedVersion | null;
-    /** a game whose plugin failed a read, until it reads again or stops (REPORTS-25) */
-    readingStopped: ReadingStopped | null;
     recentEvents: SessionEvent[];
     activeSpotlight: SpotlightTarget | null;
     activeTrail: MapTrail | null;
@@ -48,7 +45,6 @@ export function newLiveSession(): LiveSession {
         played: false,
         unsupportedBuild: null,
         unsupportedVersion: null,
-        readingStopped: null,
         recentEvents: [],
         activeSpotlight: null,
         activeTrail: null,

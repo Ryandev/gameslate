@@ -4,12 +4,12 @@ import { SANDBOX_LIMITS } from './sandbox-limits.js';
 /*
  * When a plugin switched off for breaking a sandbox limit may have a fresh runtime (REPORTS-55).
  *
- * The time budget is kept on a clock, not on the plugin's own CPU time, so a busy PC alone can
- * break it: a stall gets its first restart at once, and each further one within the hour waits
+ * A call is held to its own work (REPORTS-63), and a slow PC can still make a good one work past it, as a
+ * level loads: a stall gets its first restart at once, and each further one within the hour waits
  * twice as long as the last, up to MAX_STALL_WAIT_MS, counted from the switch-off so a long stall
  * doesn't use up its own wait. A plugin that always stalls is then restarted at most 8 times in an
  * hour. Two minutes of good reading in a row (GOOD_READING_MS) start the waits over at the first one:
- * a plugin that reads that well between its stalls is restarted at most about 34 times. A busy PC doesn't make a plugin use too much memory, stack or game memory, nor hold a call
+ * a plugin that reads that well between its stalls is restarted at most about 34 times. A slow PC doesn't make a plugin use too much memory, stack or game memory, nor work in one call
  * past FAR_OVER_MS: those are breaches, the plugin's own doing, and get MAX_BREACH_RESTARTS an hour.
  */
 export const RESTART_WINDOW_MS = 60 * 60 * 1000;
@@ -20,7 +20,7 @@ export const GOOD_READING_MS = 2 * 60 * 1000;
 /** good reads further apart than this are not in a row: nothing was read in between (a game is asked
  * five times a second) */
 export const READ_GAP_MS = 5 * 1000;
-/** a call that ran longer (its budget is 250 ms) is a runaway, not a busy PC's overrun */
+/** a call that worked longer is a runaway, not a slow PC's overrun */
 export const FAR_OVER_MS = 2000;
 
 const isStall = (off: SwitchOff): boolean => off.kind === 'over-time' && off.ranMs <= FAR_OVER_MS;

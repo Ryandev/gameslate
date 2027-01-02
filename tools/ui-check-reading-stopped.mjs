@@ -1,10 +1,12 @@
-/* Offline check of the stopped line (docs/specs/reports.md, REPORTS-25) in the real app at a
- * phone's width: the PC's word that a plugin failed a read is put on the demo's live socket (the
- * demo's plugins don't fail), and the line must sit under the tabs on every page in the danger red,
- * readable, with a Details a finger can hit that opens Settings → Report a problem at the problem, and go
- * when the PC says reading works again. The unit tests hold when the daemon sets and clears it
+/* Offline check of what a stopped reading shows (docs/specs/reports.md, REPORTS-25, 58 to 60) in the
+ * real app: the PC's word that a plugin failed a read is put on the demo's live socket (the demo's
+ * plugins don't fail). On a phone the line must sit under the tabs on every page, with a Details that
+ * opens Settings → Report a problem at the problem, and go when the PC says reading works again. On a
+ * phone and an iPad it must say its words in the bar's colour while Mabel tries again and in the danger
+ * red once the game has to be started again, and a game never read must have a page that says so, all
+ * readable, inside the screen and with a Details a finger can hit. The unit tests hold when the daemon sets and clears it
  * (reading-stopped.test.ts) and the page's handling (ReadingStoppedLine.test.tsx); this holds its
- * wiring and its layout. The phone's screenshots (the line, and where Details lands) are `<outDir>/demo-reading-stopped-*.png`. */
+ * wiring and its layout. The screenshots (each line, each page, and where Details lands) are `<outDir>/demo-reading-stopped-*.png`. */
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,6 +23,8 @@ const MIN_TOUCH_PX = 44;
 /* WCAG AA for body text */
 const MIN_CONTRAST = 4.5;
 const PROBLEM_ID = 3;
+const SIZES = { phone: { width: 360, height: 780 }, ipad: { width: 820, height: 1180 } };
+const FOUR_MINUTES_MS = 4 * 60_000;
 /* how long the bar has to offer every page: a busy laptop's WebKit is slow, not broken */
 const PAGES_LIMIT_MS = 60_000;
 const PAGES_POLL_MS = 100;
@@ -66,8 +70,9 @@ function listingOf(root, game) {
     throw new Error(`no built plugin lists ${game}`);
 }
 
-/* the line's text colour against what shows behind it, both read from the page */
-function lineContrast(el) {
+/* an element's text colour against what shows behind it, which of the theme's two it is, and whether the
+ * words stay inside the screen, all read from the page */
+function lookOf(el) {
     const parse = c => {
         const m = c.match(/[\d.]+/g)?.map(Number) ?? [];
         if (c.startsWith('color(')) return [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1];
@@ -88,36 +93,171 @@ function lineContrast(el) {
     };
     const fg = parse(window.getComputedStyle(el).color);
     const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
-    const danger = window
-        .getComputedStyle(document.documentElement)
-        .getPropertyValue('--danger-text')
-        .trim();
-    const probe = document.createElement('span');
-    probe.style.color = danger;
-    document.body.append(probe);
-    const dangerColour = window.getComputedStyle(probe).color;
-    probe.remove();
+    const isThemed = name => {
+        const probe = document.createElement('span');
+        probe.style.color = `var(${name})`;
+        el.append(probe);
+        const colour = window.getComputedStyle(probe).color;
+        probe.remove();
+        return colour === window.getComputedStyle(el).color;
+    };
+    const r = el.getBoundingClientRect();
     return {
         ratio: (hi + 0.05) / (lo + 0.05),
-        isDanger: window.getComputedStyle(el).color === dangerColour,
+        isDanger: isThemed('--danger-text'),
+        isOrdinary: isThemed('--accent-text'),
+        isInside: r.left >= 0 && r.right <= window.innerWidth && el.scrollWidth <= el.clientWidth,
     };
 }
 
-/** REPORTS-25, in Chrome and WebKit at a phone's width. */
-export async function checkReadingStopped({
-    browser,
-    engine,
-    game,
-    tabs,
-    url,
-    root,
-    expect,
-    outDir,
-}) {
+const textOf = locator => locator.textContent().catch(() => null);
+
+function expectReadable(look, { game, at, expect }) {
+    expect(game, look.ratio >= MIN_CONTRAST, `${at} its text reads at ${look.ratio.toFixed(2)}:1`);
+    expect(game, look.isInside, `${at} its text leaves the screen`);
+}
+
+async function expectTouchable(button, { game, at, expect }) {
+    const box = await button.boundingBox();
+    expect(
+        game,
+        box !== null && box.width >= MIN_TOUCH_PX && box.height >= MIN_TOUCH_PX,
+        `${at} Details is ${box?.width ?? 0}×${box?.height ?? 0} px, under ${MIN_TOUCH_PX}`,
+    );
+}
+
+const again = (title, end) =>
+    `Mabel lost track of ${title}. Your game isn't affected, and Mabel ${end}`;
+const startAgain = title => `Your game isn't affected. To try again, save and restart ${title}.`;
+
+/* REPORTS-58, 59: the line over the game's page; REPORTS-60: the title and words of a game never read */
+const STATES = [
+    {
+        name: 'again',
+        retryInMs: 0,
+        line: title => again(title, 'is trying again.'),
+        page: title => [
+            `${title} is running`,
+            "Mabel can't read it yet, and is trying again. It'll appear here by itself.",
+        ],
+    },
+    {
+        name: 'minutes',
+        retryInMs: FOUR_MINUTES_MS,
+        line: title => again(title, 'tries again in 4 minutes.'),
+        page: title => [
+            `${title} is running`,
+            "Mabel can't read it yet, and tries again in 4 minutes. It'll appear here by itself.",
+        ],
+    },
+    {
+        name: 'over',
+        retryInMs: null,
+        line: title => `Mabel can't read ${title} any more. ${startAgain(title)}`,
+        page: title => [`Mabel can't read ${title}`, startAgain(title)],
+    },
+];
+
+/* a page on the demo's socket, told `stopped` in the PC's greeting. `neverRead`: the greeting names no
+ * game that streams, and nothing of one comes after it */
+async function openTold(ctx, { url, stopped, neverRead }) {
+    const page = await ctx.newPage();
+    await page.routeWebSocket('**/ws', ws => {
+        const server = ws.connectToServer();
+        server.onMessage(m => {
+            const msg = typeof m === 'string' ? JSON.parse(m) : null;
+            if (msg?.type !== 'hello') return neverRead ? undefined : ws.send(m);
+            const greeting = neverRead ? { ...msg, activeGameId: null, lastSession: null } : msg;
+            ws.send(JSON.stringify({ ...greeting, readingStopped: stopped }));
+        });
+        ws.onMessage(m => server.send(m));
+    });
+    await page.goto(url);
+    await page.waitForSelector('[data-panel-tab]');
+    return page;
+}
+
+async function checkWordsOfLine(page, state, { title, at: where, game, expect }) {
+    const at = { game, expect, at: `${where} the line:` };
+    const line = page.locator('.reading-stopped');
+    await line.waitFor().catch(() => {});
+    const said = await textOf(line.locator('p'));
+    expect(game, said === state.line(title), `${at.at} it says ${JSON.stringify(said)}`);
+    if (said === null) return;
+    const look = await line.locator('p').evaluate(lookOf);
+    const isRight = state.name === 'over' ? look.isDanger : look.isOrdinary;
+    expect(game, isRight, `${at.at} its text isn't in its colour`);
+    expectReadable(look, at);
+    await expectTouchable(line.getByRole('button', { name: 'Details' }), at);
+}
+
+async function checkWordsOfPage(page, state, { title, at: where, game, expect }) {
+    const at = { game, expect, at: `${where} a game never read:` };
+    const body = page.locator('main.no-game-page');
+    /* its own page, once the greeting is in: until then the page waits for a game */
+    await body
+        .getByRole('button', { name: 'Details' })
+        .waitFor()
+        .catch(() => {});
+    const words = [await textOf(body.locator('h2')), await textOf(body.locator('.no-game-sub'))];
+    expect(
+        game,
+        JSON.stringify(words) === JSON.stringify(state.page(title)),
+        `${at.at} the page says ${JSON.stringify(words)}`,
+    );
+    const lines = await page.locator('.reading-stopped').count();
+    expect(game, lines === 0, `${at.at} the line is there too`);
+    if (words[0] === null) return;
+    for (const part of ['h2', '.no-game-sub'])
+        expectReadable(await body.locator(part).evaluate(lookOf), at);
+    await expectTouchable(body.getByRole('button', { name: 'Details' }), at);
+}
+
+/* every state at every size: the line over the game's page, and the page of a game never read */
+async function checkWords({ browser, engine, game, url, root, expect, outDir }) {
+    const { plugin, title } = listingOf(root, game);
+    for (const [size, viewport] of Object.entries(SIZES)) {
+        const ctx = await browser.newContext({ viewport });
+        try {
+            for (const state of STATES) {
+                const { retryInMs } = state;
+                const stopped = {
+                    gameId: game,
+                    plugin,
+                    game: title,
+                    problemId: PROBLEM_ID,
+                    retryInMs,
+                };
+                const at = `${engine}, a stopped reading, ${size}, ${state.name}:`;
+                for (const [kind, check] of [
+                    ['line', checkWordsOfLine],
+                    ['page', checkWordsOfPage],
+                ]) {
+                    const page = await openTold(ctx, { url, stopped, neverRead: kind === 'page' });
+                    await check(page, state, { title, at, game, expect });
+                    const name = `demo-reading-stopped-${engine}-${size}-${kind}-${state.name}.png`;
+                    await page.screenshot({ path: path.join(outDir, name) });
+                    await page.close();
+                }
+            }
+        } finally {
+            await ctx.close();
+        }
+    }
+}
+
+/** REPORTS-25, 58 to 60, in Chrome and WebKit: the words on a phone and an iPad, and on a phone the line
+ * on every page, its Details, and its going. */
+export async function checkReadingStopped(opts) {
+    await checkWords(opts);
+    await checkLine(opts);
+}
+
+async function checkLine({ browser, engine, game, tabs, url, root, expect, outDir }) {
     const at = `${engine}, the stopped line:`;
     const { pluginId, plugin, title } = listingOf(root, game);
     const stopped = { gameId: game, plugin, game: title, problemId: PROBLEM_ID };
-    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+    const ctx = await browser.newContext({ viewport: SIZES.phone });
     try {
         const page = await ctx.newPage();
         let socket = null;
@@ -137,7 +277,7 @@ export async function checkReadingStopped({
         );
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
-        const line = page.locator('.reading-stopped[role="alert"]');
+        const line = page.locator('.reading-stopped');
         await line.waitFor().catch(() => {});
         const said = await line
             .locator('p')
@@ -145,31 +285,15 @@ export async function checkReadingStopped({
             .catch(() => null);
         expect(
             game,
-            said === `${plugin} stopped reading ${title}.`,
+            said === again(title, 'is trying again.'),
             `${at} it says ${JSON.stringify(said)}`,
         );
         if (said === null) return;
         await checkOnEveryPage(page, { game, tabs, at, expect });
-        const look = await line.evaluate(lineContrast);
-        expect(game, look.isDanger, `${at} its text isn't the theme's danger colour`);
-        expect(
-            game,
-            look.ratio >= MIN_CONTRAST,
-            `${at} its text reads at ${look.ratio.toFixed(2)}:1`,
-        );
         const details = line.getByRole('button', { name: 'Details' });
-        const box = await details.boundingBox();
-        expect(
-            game,
-            box !== null && box.width >= MIN_TOUCH_PX && box.height >= MIN_TOUCH_PX,
-            `${at} Details is ${box?.width ?? 0}×${box?.height ?? 0} px, under ${MIN_TOUCH_PX}`,
-        );
         /* the picture on the first page, the Map where a game has one */
         await page.locator('[data-panel-tab]:not([aria-disabled="true"]):visible').first().click();
         await page.waitForTimeout(150);
-        await page.screenshot({
-            path: path.join(outDir, `demo-reading-stopped-${engine}-phone.png`),
-        });
         await growAboveOnceInView(page);
         await details.click();
         const grown = await waitForGrowth(page);
