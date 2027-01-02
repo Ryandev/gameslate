@@ -85,12 +85,10 @@ function spotPin(p: SpotPopoverProps) {
         !p.noRoute &&
         spotDone !== null &&
         (!spotDone.done || isDonePlace(spotLm, spotDone, p.pinCategories));
-    return {
-        spotLm,
-        customPin: p.spotCard.payload.customPin,
-        spotDone,
-        routable,
-    };
+    /* MAP-657: a live person only passes by, so there is nothing to mark done */
+    const passing = (p.gameState?.npcs ?? []).some(actor => actor.id === spotLm?.id);
+    const canMarkDone = !passing && !spotDone?.done;
+    return { spotLm, customPin: p.spotCard.payload.customPin, spotDone, routable, canMarkDone };
 }
 
 /* Ask AI inline; the answer lands only on the card it was asked from (another pin may be open). */
@@ -213,7 +211,9 @@ function SpotBody(props: SpotPopoverProps) {
     const { spotCard } = props;
     return (
         <div className="spot-body">
-            {!spotCard.aiReply && <p className="spot-hint-copy">{spotCard.payload.tier1}</p>}
+            {!spotCard.aiReply && spotCard.payload.tier1 !== '' && (
+                <p className="spot-hint-copy">{spotCard.payload.tier1}</p>
+            )}
             {!spotCard.aiReply && (
                 <EnemyCardBar
                     spot={spotCard}
@@ -331,10 +331,10 @@ function RouteAllButton({
 /** Done / undone, guided step, route, note edit/delete, Ask AI, dismiss. */
 function SpotActions(props: SpotPopoverProps) {
     const { spotCard, setSpotCard, onPlotRouteToLandmark, onTogglePinDone } = props;
-    const { spotLm, customPin, spotDone, routable } = spotPin(props);
+    const { spotLm, customPin, spotDone, routable, canMarkDone } = spotPin(props);
     return (
         <div className="spot-actions">
-            {spotLm && !spotDone?.done && (
+            {spotLm && canMarkDone && (
                 <button
                     type="button"
                     className="spot-action-btn done-toggle"

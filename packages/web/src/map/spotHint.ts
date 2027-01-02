@@ -77,7 +77,8 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
         /* MAP-354: what it is and where; the card's buttons are on the card */
         return own ?? `Enemy in ${where}.`;
     }
-    if (lm.kind === 'npc') return own ?? `NPC in ${where}.`;
+    /* MAP-652: the heading has the name and the place; no stock line, and never our word "NPC" */
+    if (lm.kind === 'npc') return own ?? '';
     /* an exit is a way through: nothing to mark done (MAP-362) */
     if (lm.kind === 'exit') return own ?? `Exit in ${where}.`;
     if (lm.requiresObjective) {

@@ -149,9 +149,7 @@ describe('buildSpotHint', () => {
         expect(buildSpotHint(ctx(), pin('wolfos', { kind: 'enemy' })).tier1).toMatch(
             /^Enemy in Forest Temple/,
         );
-        expect(buildSpotHint(ctx(), pin('sage', { kind: 'npc' })).tier1).toMatch(
-            /^NPC in Forest Temple/,
-        );
+        expect(buildSpotHint(ctx(), pin('sage', { kind: 'npc' })).tier1).toBe('');
     });
 
     it('shows objective progress for a goal pin without a hint', () => {
@@ -211,12 +209,22 @@ describe('buildSpotHint', () => {
 
     it('MAP-354: the stock line of an enemy or a person says what and where, not what to tap', () => {
         const enemy = buildSpotHint(ctx(), pin('x', { kind: 'enemy', label: 'Odolwa' })).tier1;
-        const npc = buildSpotHint(ctx(), pin('y', { kind: 'npc', label: 'Postman' })).tier1;
         expect(enemy).toBe('Enemy in Forest Temple.');
-        expect(npc).toBe('NPC in Forest Temple.');
         const away = ctx({ locName: undefined });
         expect(buildSpotHint(away, pin('x', { kind: 'enemy' })).tier1).toBe('Enemy in this area.');
-        for (const line of [enemy, npc]) expect(line).not.toMatch(/Ask AI|Mark|tap/);
+        expect(enemy).not.toMatch(/Ask AI|Mark|tap/);
+    });
+
+    it('MAP-652: a person with no text from the pack has no line, and none says NPC', () => {
+        const bare = buildSpotHint(ctx(), pin('y', { kind: 'npc', label: 'Postman' }));
+        expect(bare.tier1).toBe('');
+        expect(bare.title).toBe('Postman');
+        const told = pin('z', { kind: 'npc', label: 'Postman', context: 'Sells masks.' });
+        expect(buildSpotHint(ctx(), told).tier1).toBe('Sells masks.');
+        const wants = { temple: { z: { name: 'Postman', needs: [['Hookshot']] } } };
+        const needy = buildSpotHint(ctx({ checkNotes: wants }), pin('z', { kind: 'npc' }));
+        expect(needy.tier1).toBe('Needs: Hookshot.');
+        for (const line of [bare.tier1, needy.tier1]) expect(line).not.toMatch(/NPC/);
     });
 
     it('MAP-354: any other pin says only where it is, and an exit says it is one', () => {
