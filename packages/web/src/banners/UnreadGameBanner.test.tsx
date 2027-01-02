@@ -1,6 +1,10 @@
+import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hashOfHelpQuestion } from '../settings/settings-route.js';
+import { HelpFromAddress } from '../panels/HelpPage.js';
+import { NetworkProvider } from '../panels/NetworkSwitch.js';
 import { render } from '../testing/render.js';
+import { NETWORK_ON } from '../testing/shareNetwork.js';
 import { NoGameSteps } from './NoGameSteps.js';
 import { SetupAskProvider } from './SetupAsk.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
@@ -58,6 +62,45 @@ describe('UnreadGameBanner', () => {
         }
         expect(window.location.hash).toBe('');
         Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+
+    it('SHELL-85: Show me how lights the PC’s own side again, whichever was read before, on the page and in Settings → Help', async () => {
+        for (const [pcOs, own, other] of [
+            ['other', 'Linux', 'Windows'],
+            ['windows', 'Windows', 'Linux'],
+        ] as const)
+            for (const inHelp of [false, true]) {
+                const pc = { ...NETWORK_ON, pcOs, windowsGames: true };
+                vi.stubGlobal('fetch', () => Promise.resolve(Response.json(pc)));
+                window.location.hash = inHelp ? hashOfHelpQuestion('set-up') : '';
+                const drawn = render(
+                    <NetworkProvider told={null}>
+                        <SetupAskProvider notice={STEAM}>
+                            <UnreadGameBanner detail={STEAM} gameRunning={false} />
+                            {inHelp ? <HelpFromAddress /> : <NoGameSteps />}
+                        </SetupAskProvider>
+                    </NetworkProvider>,
+                    { attached: true },
+                );
+                await act(async () => new Promise(resolve => setTimeout(resolve, 5)));
+                const sides = () => [...drawn.container.querySelectorAll('.choice-row')];
+                const lit = () => drawn.container.querySelector('.is-chosen')?.textContent;
+                const showMeHow = () => drawn.click(drawn.button('Show me how'));
+                showMeHow();
+                expect(lit()).toBe(own);
+                const side = sides().find(each => each.textContent === other);
+                drawn.click(side?.querySelector('input') ?? undefined);
+                expect(lit()).toBe(other);
+                showMeHow();
+                expect(lit()).toBe(own);
+                /* and with the question closed by hand at its own address */
+                drawn.click(drawn.button('How do I set up Mabel with my game?'));
+                expect(lit()).toBeUndefined();
+                showMeHow();
+                expect(lit()).toBe(own);
+                drawn.unmount();
+                drawn.container.remove();
+            }
     });
 
     it('SHELL-85: with another page in front it opens the steps of Settings → Help', () => {

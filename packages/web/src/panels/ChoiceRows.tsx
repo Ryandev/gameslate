@@ -30,6 +30,23 @@ const ARROW_STEP: Record<string, number> = {
 /* Alt or Cmd with an arrow is the browser's Back and assistive tech's: never ours */
 const withModifier = (e: KeyboardEvent) => e.altKey || e.metaKey || e.ctrlKey || e.shiftKey;
 
+/* Up and Down stop at the ends and leave the group (the focus moves on, STEAMENTRY-03): a player with only
+ * the arrow keys, as a controller mapped to them is, could never leave it otherwise. Left and Right wrap,
+ * as radio buttons do. A switch's sides stand side by side, so Up and Down always leave it (SHELL-76). */
+function leavesGroup(key: string, to: { row: number; rows: number; stacked: boolean }): boolean {
+    if (key !== 'ArrowUp' && key !== 'ArrowDown') return false;
+    return !to.stacked || to.row < 0 || to.row >= to.rows;
+}
+
+/* The key goes on to the page: what moves the focus there listens on the window (useArrowFocus) and has
+ * its turn first. Then the browser's own answer is stopped, for it would choose the next radio button. */
+function leaveToPage(pressed: KeyboardEvent): void {
+    const key = pressed.nativeEvent;
+    window.addEventListener('keydown', seen => seen === key && seen.preventDefault(), {
+        once: true,
+    });
+}
+
 export function ChoiceRows<T extends string>(props: {
     /** the group's visible name (Settings); a pop-up names it by its own question instead */
     legend?: string;
@@ -52,8 +69,7 @@ export function ChoiceRows<T extends string>(props: {
     const onKeyDown = (e: KeyboardEvent<HTMLFieldSetElement>) => {
         /* a controller's arrows leave the group (they move the focus; A chooses): they never
          * change the choice (STEAMENTRY-03) */
-        if (padKeys.has(e.nativeEvent)) return;
-        if (withModifier(e)) return;
+        if (padKeys.has(e.nativeEvent) || withModifier(e)) return;
         /* the row that has the focus is not always the chosen one: a focus that moved in from
          * outside lands on the first */
         const inputs = [...e.currentTarget.querySelectorAll('input')];
@@ -72,11 +88,8 @@ export function ChoiceRows<T extends string>(props: {
         if (step === undefined) return;
         /* from the row that has the focus, else from the chosen one */
         const at = focused >= 0 ? focused : options.findIndex(o => o.value === props.value);
-        /* Up and Down stop at the ends and leave the group (the focus moves on, STEAMENTRY-03): a
-         * player with only the arrow keys, as a controller mapped to them is, could never leave it
-         * otherwise. Left and Right wrap, as radio buttons do. */
-        const vertical = e.key === 'ArrowDown' || e.key === 'ArrowUp';
-        if (vertical && (at + step < 0 || at + step >= options.length)) return;
+        const to = { row: at + step, rows: options.length, stacked: props.look !== 'switch' };
+        if (leavesGroup(e.key, to)) return leaveToPage(e);
         const next = options[(at + step + options.length) % options.length];
         if (!next) return;
         e.preventDefault();

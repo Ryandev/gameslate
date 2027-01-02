@@ -310,6 +310,15 @@ async function checkSwitch(page, scene, shot) {
             out.push(`${key}: no focus ring to see on the lit side`);
     }
     if (shot) await page.screenshot({ path: shot });
+    /* up and down go on to the page, from either side: the browser's own answer would flip it */
+    for (const side of ['Linux', 'Windows'])
+        for (const key of ['ArrowUp', 'ArrowDown']) {
+            await at(side).check();
+            await at(side).focus();
+            await page.keyboard.press(key);
+            await judgeSides(`${key} on ${side}`, side);
+        }
+    await at('Linux').check();
     /* the focus brought to the other side, as a controller's arrows bring it, and pressed */
     await at('Windows').evaluate(input => input.focus());
     await page.keyboard.press('Enter');

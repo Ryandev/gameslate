@@ -2044,7 +2044,7 @@ floors and places stay tabs, a dropdown only where they don't fit (the maintaine
 - **SETTINGS-355** A tap anywhere on a row picks it at once, with no Save. Rows are at least 44 px
   high, in one column, and neither clip nor scroll sideways at 360 px.
 - **SETTINGS-356** The rows are real radio buttons: the group is named (a fieldset and its legend),
-  the arrow keys move the choice, Enter chooses the row in focus (a browser gives it no meaning on a
+  the arrow keys move the choice (Up and Down stop at the ends, never round to the other one), Enter chooses the row in focus (a browser gives it no meaning on a
   radio button, and Steam's layouts send it for A, STEAMENTRY-03), a screen reader hears the name and its line, and the choice is
   marked by more than colour (a tick and a heavier name beside the outline).
 - **SETTINGS-357** Changing the type of AI key does what the dropdown did (`switchKind`: the new

@@ -361,7 +361,7 @@
   SETTINGS-532, 910) is said in the strip under the bar as "<title> is running, but Mabel can't read it. Close it, then
   start it through Mabel." and a button, **Show me how**; no command stands there, where it can't be copied. Under it is the whole
   no-game page (SHELL-57), not an empty one, and the button opens "How do I set up Mabel with my game?" on it, in
-  view and with the focus. With Settings or a guide in front it opens the same steps in Settings → Help (SETTINGS-901). A
+  view and with the focus. Each press shows the PC's own side of the switch (SHELL-76), whichever was read before. With Settings or a guide in front it opens the same steps in Settings → Help (SETTINGS-901). A
   game in an emulator whose console has a launcher of its own (`Platform.launcherHint`) has it first in the Linux steps, under "In an
   emulator": "For ChimeraOS's N64 launcher, use ~/.local/bin/n64-mabel. Start the game itself, not the emulator's menu."
   The page takes the title and the launcher out of the notice, so nothing new leaves the PC. _(#1618, the lead, 2027-01-02)_
@@ -381,7 +381,7 @@
 - **SHELL-76** "How do I set up Mabel with my game?" opens on a switch of two sides, **Windows** and **Linux**, always in
   that order, with the side lit (the accent's fill, 3:1 or more from the other) whose steps are on the page. It starts on the system
   the PC runs (SHELL-59). It is a pair of radio buttons named "Show the steps for", so a screen reader says which is chosen; a tap anywhere on
-  a side, Left and Right, or Enter on a side changes it, a controller's arrows move to a side and A chooses it
+  a side, Left and Right, or Enter on a side changes it; Up and Down never do, for the sides stand side by side: they go on to the page. A controller's arrows move to a side and A chooses it
   (STEAMENTRY-03), and the focus ring shows on the lit side too. Each side is 44 px high or more and its word 4.5:1 or more.
   The no-game page and Settings → Help (SETTINGS-901) draw the same one. _(the maintainer, 2027-01-02, #1598: "yes, change it to the
   Windows | Linux switch". It replaces the decision of 2026-12-31, #1317: two buttons, "Show Windows Steps" and "Show Linux
