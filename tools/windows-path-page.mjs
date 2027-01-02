@@ -21,7 +21,9 @@ const buildOf = page =>
 /** Opens the page and leaves it open; `shot` keeps a picture of what it shows. */
 export async function openPage(shotOf) {
     const browser = await chromium.launch({ channel: 'msedge' });
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    /* one profile for the page and every tab opened beside it, as in a player's own browser */
+    const profile = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await profile.newPage();
     const said = [];
     let loads = 0;
     page.on('load', () => (loads += 1));
@@ -30,6 +32,8 @@ export async function openPage(shotOf) {
     await page.locator('#app > *').first().waitFor({ timeout: OPEN_MS });
     return {
         browser,
+        profile,
+        page,
         said,
         loads: () => loads,
         build: () => buildOf(page),

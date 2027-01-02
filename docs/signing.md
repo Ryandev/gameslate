@@ -48,6 +48,15 @@ differ only if their build output differs. **That `yarn build` gives the same by
 machine has not been shown yet**: the first release shows it. If the hashes differ, unpack both and
 `diff -r` them before suspecting anything, and take this paragraph out if the builds can't match.
 
+Two runs on GitHub's Windows machines go with a release, each started by hand:
+
+- **Before the tag,** on the commit to be tagged: `gh workflow run windows-path.yml --ref <branch>`. It makes that
+  commit the next release on a real Windows (WINDOWS-30 to 36); most changes to Mabel don't start it.
+- **After it is published:** `gh workflow run windows-path-published.yml`. The published releases before it must
+  become it by themselves (WINDOWS-29). Until this run the real update has been seen by nobody: a job named
+  "NOT SEEN" had nothing newer to become. Then add the new release to its starts, with its Setup's sha256
+  (`PUBLISHED` in `tools/windows-path-releases.mjs`).
+
 A pull request or push to `main` that changes the release tooling runs a rehearsal of the same
 workflow (UPDATES-28): the build, installer and vouch jobs, with no tag, no signing and no
 release. A rehearsal never asks for the `release` environment, so an approval request for a run

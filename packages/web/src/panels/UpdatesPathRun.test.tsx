@@ -7,10 +7,12 @@ import {
     type UpdateStatus,
 } from '@mabelguide/sdk';
 import {
+    didNotInstall,
     NO_UPDATES,
     pluginsSentences,
     readUpdatesPage,
     updatesPageProblems,
+    waitsForGame,
     type UpdatesPageExpected,
 } from '../../../../tools/windows-path-updates-page.mjs';
 import { stateOf } from '../settings/plugin-state.js';
@@ -107,6 +109,21 @@ describe('WINDOWS-34: Settings → Updates as the Windows run reads it', () => {
         expect(updatesPageProblems(page, found)).toEqual([]);
         expect(updatesPageProblems(page, { ...found, press: [] })).toHaveLength(1);
         expect(updatesPageProblems(page, { ...found, says: 'Up to date.' })).toHaveLength(1);
+    });
+
+    it('WINDOWS-35: says a newer version installs once the game ends, with nothing to press', () => {
+        const page = seen({ kind: 'ready', version: '2.7.0', notes: NOTES }, true);
+        const waits = waitsForGame({ installed: '2.6.0', version: '2.7.0' });
+        expect(updatesPageProblems(page, expected(waits))).toEqual([]);
+        expect(updatesPageProblems(page, expected({}))).toHaveLength(1);
+    });
+
+    it('WINDOWS-36: says an install was refused, what to do, and offers to try it again', () => {
+        const page = seen({ kind: 'install-failed', version: '2.7.0' }, true);
+        const failed = didNotInstall({ installed: '2.6.0', version: '2.7.0' });
+        expect(updatesPageProblems(page, expected(failed))).toEqual([]);
+        const waits = waitsForGame({ installed: '2.6.0', version: '2.7.0' });
+        expect(updatesPageProblems(page, expected(waits))).toHaveLength(3);
     });
 
     it('says a version was put back, and offers to try it again', () => {

@@ -13,3 +13,9 @@ export declare function judgeFloorKept(
     shown: string,
     expect: (ok: boolean, msg: string) => void,
 ): void;
+/** Fails for each part of a run, zoomed and in Outline, that wasn't on the floor picked. */
+export declare function judgeRunFloors(
+    at: string,
+    floors: { floorKept: string; floorInOutline: string },
+    expect: (ok: boolean, msg: string) => void,
+): void;

@@ -24,7 +24,15 @@ import {
     type ManifestPart,
     type PluginNow,
 } from '../tools/windows-path-follow.mjs';
-import { answerWith, ownReleaseFile, requestsIn } from '../tools/windows-path-github.mjs';
+import {
+    answerWith,
+    askedHere,
+    looksIn,
+    MADE_UP_FOLDER,
+    MADE_UP_REPO,
+    ownReleaseFile,
+    requestsIn,
+} from '../tools/windows-path-github.mjs';
 import { saysNoUpdates } from '../tools/windows-path-updates-page.mjs';
 import {
     listOlderPlugin,
@@ -198,6 +206,21 @@ describe("WINDOWS-30: what stands in for GitHub on the run's machine", () => {
         expect(ownReleaseFile(folder, pathname)).toBeNull();
     });
 
+    it('WINDOWS-35: answers all of the made-up plugin here, its newest and each numbered release', () => {
+        const place = `/${MADE_UP_REPO}/releases`;
+        const plugin = path.join(folder, MADE_UP_FOLDER);
+        fs.mkdirSync(plugin, { recursive: true });
+        fs.writeFileSync(path.join(plugin, 'latest'), '1.1.0');
+        expect(ownReleaseFile(folder, `${place}/latest/download/manifest.json`)).toBe(
+            path.join(plugin, '1.1.0', 'manifest.json'),
+        );
+        expect(ownReleaseFile(folder, `${place}/download/v1.0.0/made-up-1.0.0.zip`)).toBe(
+            path.join(plugin, '1.0.0', 'made-up-1.0.0.zip'),
+        );
+        for (const other of [`/${MADE_UP_REPO}/`, `${place}/latest/download/../../secret`])
+            expect(ownReleaseFile(folder, other)).toBe(path.join(plugin, 'none', 'none'));
+    });
+
     it('counts a request from the moment it comes, before GitHub has answered it', async () => {
         const pathname = '/mabelguide/mabelguide-gamecube/releases/latest/download/manifest.json';
         let log = '{"at":1,"from":"start"}\n';
@@ -214,6 +237,20 @@ describe("WINDOWS-30: what stands in for GitHub on the run's machine", () => {
         await answered;
         expect(log).toContain('"status":302');
         expect(requestsIn(log)).toHaveLength(1);
+    });
+
+    it("counts Mabel's own looks for a newer version, not a plugin's nor a file fetched (WINDOWS-36)", () => {
+        const at = 1;
+        const look = {
+            at,
+            from: 'here' as const,
+            pathname: '/mabelguide/mabelguide/releases/latest/download/update-manifest.json',
+        };
+        const zip = { ...look, pathname: '/mabelguide/mabelguide/Mabel-999.1.3-windows.zip' };
+        const others = [zip, { ...look, from: 'GitHub' as const }];
+        expect(looksIn(others)).toBe(0);
+        expect(looksIn([look, ...others, look])).toBe(2);
+        expect(askedHere(others, 'Mabel-999.1.3-windows.zip')).toBe(1);
     });
 });
 
@@ -386,6 +423,16 @@ describe('WINDOWS-31: whether plugins follow', () => {
             expect(aDayOn({ before: [due], after: taken, named, withdrawn }).wrong).toHaveLength(1);
         });
 
+        it('says where to look when the list takes a zip of that plugin back by its hash alone', () => {
+            const idle = { id: 'one', version: '0.18.0', waiting: null };
+            const seen = (byHash: string[]) =>
+                aDayOn({ before: [idle], after: [idle], named: { one: '0.19.0' }, byHash }).wrong;
+            expect(seen(['two'])).toHaveLength(1);
+            const [missed = '', hint] = seen(['one']);
+            expect(hint).toContain('by its hash alone');
+            expect(hint).toContain(missed);
+        });
+
         it('expects nothing of one that waits for a yes, and no move that was not due', () => {
             const asks = { ...before, waiting: waits('0.18.0', false) };
             const named = { one: '0.18.0' };
@@ -467,7 +514,7 @@ describe('WINDOWS-30: the job', () => {
         const uploaded = [...WORKFLOW.matchAll(/^ {10}path: (.*)$/gm)]
             .map(([, files]) => files)
             .filter(files => files !== 'mabel-before');
-        expect(uploaded).toHaveLength(3);
+        expect(uploaded).toHaveLength(4);
         for (const files of uploaded) expect(files).toMatch(/\/windows-path\/\*\.png$/);
         expect(WORKFLOW).not.toMatch(/gh release|actions\/cache/);
         for (const place of [

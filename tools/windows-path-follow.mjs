@@ -128,9 +128,10 @@ export function namedNewest(requests, repos) {
  * What a check a day on did, by what GitHub named newest at that very check: an update that waited
  * installs when it is still the newest, and a release published meanwhile starts a day of its own
  * (PLUGINS-101). Nothing else moves, and no newer release goes unseen but one the list takes back
- * (`withdrawn`, versions by plugin id). Every plugin is asked about but one that comes with Mabel.
+ * (`withdrawn`, versions by plugin id; `byHash`, the plugins it takes a zip back from by its hash, which
+ * no request names). Every plugin is asked about but one that comes with Mabel.
  */
-export function aDayOn({ before, after, named, withdrawn = {} }) {
+export function aDayOn({ before, after, named, withdrawn = {}, byHash = [] }) {
     const found = { came: [], startedAgain: [], wrong: [] };
     for (const old of before) {
         const now = after.find(plugin => plugin.id === old.id);
@@ -140,6 +141,13 @@ export function aDayOn({ before, after, named, withdrawn = {} }) {
             found.wrong.push(`${old.id}: GitHub wasn't asked for its newest`);
         else judgeDay({ old, now, newest, takenBack: withdrawn[old.id] ?? [] }, found);
     }
+    const maybeTakenBack = found.wrong.filter(wrong =>
+        byHash.some(id => wrong.startsWith(`${id} `)),
+    );
+    for (const wrong of maybeTakenBack)
+        found.wrong.push(
+            `is that release taken back? The list takes a zip back by its hash alone ("withdrawn", known-plugins.json), which this check can't see: ${wrong}`,
+        );
     return found;
 }
 

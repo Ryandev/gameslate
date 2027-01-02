@@ -31,6 +31,7 @@ import {
     FLOOR_NAME,
     floorShown,
     judgeFloorKept,
+    judgeRunFloors,
     pickCloseRooms,
 } from './ui-check-map-closeup-floor.mjs';
 
@@ -340,6 +341,7 @@ async function runAt(page, trace) {
         asks,
         heldAfterZoomOut,
         floorKept,
+        floorInOutline: await floorShown(page),
         floorSwitched: switched,
         heldAfterFloor,
         lost: { ...lost, urls: [...trace.urls], neither: Object.keys(seen.neither) },
@@ -411,7 +413,7 @@ export async function checkMapCloseUp({ browser, engine, game, url, expect }) {
             if (result.drawnAtZoom.length > 0) reach('map-closeup', where(engine, size));
             const at = `[${game}] the Map's close pictures, ${engine}, ${size}`;
             const report = (ok, msg) => expect(game, ok, msg);
-            judgeFloorKept(at, result.floorKept, report);
+            judgeRunFloors(at, result, report);
             judgeCloseUp(at, result, report);
             judgeFlow(at, result, demoCloseUp().from, report);
         } finally {
