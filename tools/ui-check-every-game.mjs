@@ -426,9 +426,11 @@ export function openedLines(plugins, reached) {
         opened: games.filter(game => reached.has(`${id}/${game.id}`)).length,
     }));
     return {
-        lines: counts.map(c => `ui:demo: ${c.name}: ${c.opened} of ${c.of} games opened`),
+        lines: counts.map(
+            count => `ui:demo: ${count.name}: ${count.opened} of ${count.of} games opened`,
+        ),
         failures: counts
-            .filter(c => c.opened === 0)
-            .map(c => `[${c.name}] none of its ${c.of} games was opened`),
+            .filter(count => count.opened === 0)
+            .map(count => `[${count.name}] none of its ${count.of} games was opened`),
     };
 }

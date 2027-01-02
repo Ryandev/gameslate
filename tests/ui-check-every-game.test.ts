@@ -100,7 +100,7 @@ describe('the plugins a demo opens every game of', () => {
     });
 });
 
-const games = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `g${i}` }));
+const games = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `g${index}` }));
 
 describe('what the run says it opened', () => {
     const plugins = [
