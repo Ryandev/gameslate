@@ -13,6 +13,7 @@ import {
     zoomedPast,
 } from './ui-check-map-zoom.mjs';
 import { openPanel } from './ui-check-nav.mjs';
+import { untilSo } from './ui-check-still.mjs';
 
 /*
  * Taps a pin a player could tap: false, and no tap, when something else is on top at its centre
@@ -165,15 +166,15 @@ async function saveAndDeleteNote(page, report) {
     if (!(await page.locator('.note-quick-chip').count())) return;
     await page.click(".note-quick-chip:has-text('Come back')");
     await page.click("button[type='submit']:has-text('Save note')");
-    await page.waitForTimeout(300);
     const pin = page.locator('.map-landmark.kind-note', { hasText: 'Come back' });
+    await untilSo(async () => (await pin.count()) === 1);
     report((await pin.count()) === 1, 'saved note has no pin on the map');
     if (!(await pin.count())) return;
     const tapped = await tapPin(pin);
     report(tapped, "saved note's pin is covered or off the map");
     if (!tapped) return;
     await page.click(".spot-popover button:has-text('Delete')");
-    await page.waitForTimeout(300);
+    await untilSo(async () => (await pin.count()) === 0);
     report((await pin.count()) === 0, 'deleted note still on the map');
 }
 
@@ -186,7 +187,7 @@ async function checkNoteGestures(page, report) {
     const spot = await findEmptySpot(page);
     report(spot !== null, 'no empty map spot for the note gestures');
     if (!spot) return;
-    const noteInput = page.locator('input[placeholder*="Need Hookshot"]');
+    const noteInput = page.locator('input[placeholder^="Label"]');
     const closeNote = async () => {
         if (await noteInput.count()) await page.click('button[aria-label="Cancel note"]');
     };
@@ -206,7 +207,7 @@ async function checkNoteGestures(page, report) {
     await saveAndDeleteNote(page, report);
 
     await page.mouse.click(spot.x, spot.y, { button: 'right' });
-    await page.waitForTimeout(200);
+    await untilSo(async () => (await noteInput.count()) === 1);
     report((await noteInput.count()) === 1, 'right-click did not open the note editor');
     await closeNote();
 
@@ -308,8 +309,10 @@ export async function checkLiveMarker(page, game, expect) {
         const mark = page.locator('.spot-popover button', { hasText: 'Mark route' });
         if (await mark.count()) {
             await mark.click();
-            await page.waitForTimeout(400);
-            report((await routePath(page).catch(() => '')).length > 0, 'marked route not drawn');
+            const drawn = await untilSo(
+                async () => (await routePath(page).catch(() => '')).length > 0,
+            );
+            report(drawn, 'marked route not drawn');
             const clear = page.locator('button[aria-label="Clear route"]');
             if (await clear.count()) await clear.first().click();
             return;
@@ -329,14 +332,15 @@ async function checkFloorTabs(page, report) {
     if ((await tabs.count()) < 2) return;
     const other = page.locator('.seg-floors button.fl-btn:not(.active)').first();
     const name = await other.innerText();
+    const shown = () => page.locator('.seg-floors button.fl-btn.active').innerText();
     await other.click();
-    await page.waitForTimeout(200);
-    const active = await page.locator('.seg-floors button.fl-btn.active').innerText();
+    await untilSo(async () => (await shown()) === name);
+    const active = await shown();
     report(active === name, `floor tab "${name}" did not become active (active: "${active}")`);
     /* tapping the chosen floor again hands floor choice back to the player's position */
     await page.locator('.seg-floors button.fl-btn.active').click();
-    await page.waitForTimeout(200);
-    const back = await page.locator('.seg-floors button.fl-btn.active').innerText();
+    await untilSo(async () => (await shown()) !== name);
+    const back = await shown();
     report(back !== name, `tapping "${name}" again did not return to the player's floor`);
 }
 
@@ -438,7 +442,8 @@ export async function checkPinGroups(page, game, expect) {
     if (before === 0) return; // nothing close enough together on this demo map
     const total = await shownPinCount(page);
     await bubbles.first().click();
-    await page.waitForTimeout(300);
+    await untilSo(async () => (await page.locator('.map-stage.is-detail-zoom').count()) === 1);
+    await untilSo(async () => (await bubbles.count()) === 0);
     expect(
         game,
         (await page.locator('.map-stage.is-detail-zoom').count()) === 1,

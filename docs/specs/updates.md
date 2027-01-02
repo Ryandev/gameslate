@@ -43,7 +43,8 @@ is the source of each criterion below.
 
    The release then carries the zip, the manifest and its signature, and the root-signed
    `release-key.json` and its signature.
-2. **The check** (the daemon, in the tester's build only). The checks run in this order, and each
+2. **The check** (on Windows: the daemon, in the tester's build only. Linux' own updater has its steps in
+   `docs/specs/linux-install.md`, "Updating itself"). The checks run in this order, and each
    must pass before the next starts:
    - the daemon fetches the key statement and checks it against the built-in root key;
    - it fetches the manifest and checks it against the release key the statement names;
@@ -88,8 +89,8 @@ until 2026-12-18) names a path that stays the same across updates.
 | The zip download: the same, plus which version was fetched | the core (the URL is built from the signed manifest's version and fixed name) | GitHub's release asset hosts |
 | Redirect targets | GitHub (a `Location` header) | followed only to `github.com/mabelguide/mabelguide/releases/…`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`, over https, at most 5 hops |
 | `release-key.json` and its signature | the maintainer (signed with the root key on their machine) | the updater, which checks it against the built-in root key |
-| `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key |
-| `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`), never the updater |
+| `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key; on Linux, Mabel's own look, for the notes only (LINUXINSTALL-74) |
+| `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`) and the Linux updater (LINUXINSTALL-60), never the Windows one |
 | The release notes | whoever wrote the tag's message (the maintainer), carried in the signed manifest | Settings, as plain text: never Markdown, never a link |
 | The release's own body, title and tag on GitHub | anyone with write access to the repo (not signed) | never read |
 | The zip and every file in it | the release job's build, which the manifest pins by sha256 | `update\next`, after every check |
@@ -98,7 +99,7 @@ until 2026-12-18) names a path that stays the same across updates.
 | The release key's private half | the maintainer (made on their machine) | the `MABEL_RELEASE_KEY` secret in the `release` environment, used by one step |
 | The root key's private half | the maintainer | nowhere: it stays on their machine, encrypted with a passphrase only they type |
 | A put back's marks, `update\trial` and `update\put-back` (UPDATES-21, 24, 25) | the launcher writes them; the new build's daemon removes the first, the old build's the second | nobody: only whether they're there is read, never what they hold; nothing leaves the laptop, and the launcher moves only its own folders, by names it holds |
-| Plugins added by URL: their manifest URLs | the plugin's author | **never re-read on a timer in the tester's build** (UPDATES-17); re-read when someone opens the cog, as before, which tells the author's server the laptop's address |
+| Plugins added by URL: their manifest URLs | the plugin's author | re-read once a day and on Check now, on every build (PLUGINS-100, 102), which tells the author's server the laptop's address |
 
 **Nothing leaves the laptop but the GETs above.** The check sends no version, no id, no cookie
 and no token. GitHub sees the laptop's address, the time, and which assets are fetched. The
@@ -275,25 +276,36 @@ From then on, only builds that the root key's chain signs are installed.
 
 ### The updater (`packages/daemon/src/updates/`)
 
-- **UPDATES-08** The updater exists only in the tester's build: the daemon started by
-  `Mabel.cmd`, with `MABEL_APP_DIR` set to the top folder (holding `app\` and
-  `update\`, so no plugin may read either: WINDOWS-07). Elsewhere, Settings shows no Updates
-  section.
-  - Settings → Updates has a switch, "Check for updates and install them", **off by default**.
-    While it is off, nothing is fetched and nothing is staged unless the tester taps a button.
+- **UPDATES-08** The updater exists only in the tester's build on Windows and in an install on Linux that updates
+  itself, which has its own (LINUXINSTALL-74). Settings shows an Updates section for both, and none elsewhere. What
+  follows is Windows': the daemon started by `Mabel.cmd`, with `MABEL_APP_DIR` set to the top folder (holding
+  `app\` and `update\`, so no plugin may read either: WINDOWS-07).
+  - Settings → Updates has one switch, "Keep Mabel up to date" (UPDATES-36, 40), **on by default**
+    (the maintainer, 2027-01-01: "We should assume automatic updates, have on by default, users can
+    turn off"; this replaces the off default of 2026-12-17). A saved off stays off, since it may be
+    the tester's choice; with nothing saved it is on, or off while the installer's `updates-start-off` is there
+    (the same file as LINUXINSTALL-73). While it is off, nothing is fetched and nothing
+    is staged unless the tester taps a button.
+  - The install's no goes before an older yes: while nothing is saved for Mabel itself and `updates-start-off`
+    is there, the plugins' switch is off too, even when `config.json` still holds a yes (an uninstall leaves
+    that file, and the install after it has just been told no). The first change in Settings saves both,
+    and from then on that counts. Where Mabel has no switch of its own to save, a saved plugins' answer
+    wins as before. (the lead, 2027-01-01)
+  - The other way round too: while nothing is saved for Mabel itself, a saved no of the plugins (from an install
+    that had no updater of its own yet) means Mabel's switch is off. (the lead, 2027-01-01)
   - The section shows:
-    - the version the PC runs, and the version the page runs;
+    - the version the PC runs (UPDATES-40; the page's own version is no longer drawn);
     - when the last check was, and what it found;
-    - a staged build's version and its notes, even after a later check failed.
+    - a staged build's version, even after a later check failed (its notes only with the switch off, UPDATES-41, 42).
   - When the PC doesn't answer, or answers in a form this page doesn't know, the section is
-    there and says "The PC's update status couldn't be read." (a hidden section would read as
+    there and says "Mabel's update status couldn't be read." (a hidden section would read as
     "no updater"). Its text sits on dark plates; a refusal or failure is in the warning colour.
 
-  _(#37: Settings shows "the version the page runs and the one the PC runs"; the off default is
-  the maintainer's brief for this build, 2026-12-17)_
+  _(#37: Settings shows "the version the page runs and the one the PC runs"; the default was off
+  on the maintainer's brief of 2026-12-17 and is on since 2027-01-01, #1316)_
 - **UPDATES-09** With the switch on, the PC checks a minute after each start (and after the
   switch is turned on) and every 24 hours after that, and stages what it finds. A check that
-  couldn't finish (GitHub unreachable, the disk) is tried again an hour later. **Check now** checks once, whatever the switch: with
+  couldn't finish (GitHub unreachable, the disk) is tried again an hour later. A last check said to be ahead of the clock is due. **Check now** checks once, whatever the switch: with
   the switch on it stages too; with it off it fetches only the statement and the manifest and
   shows "Mabel <version> is available" with its notes, staging nothing (the launcher
   installs whatever is staged, so staging is installing). Two checks never run at once.
@@ -303,7 +315,11 @@ From then on, only builds that the root key's chain signs are installed.
     `release-key.json`, `release-key.json.sig`, `update-manifest.json` or
     `update-manifest.json.sig`;
   - `https://github.com/mabelguide/mabelguide/releases/download/v<version>/Mabel-<version>-windows.zip`
-    for the manifest's version.
+    for the manifest's version;
+  - on Linux (LINUXINSTALL-60), `linux-manifest.json` and its signature in the manifest's place, the
+    entry's `mabel-<version>.tar.gz`, and a new Node from `https://nodejs.org/dist/`, which may not
+    redirect and must match the sha256 in the signed tarball. `linux-manifest.json` may be 64 KiB: it
+    carries the release's notes.
 
   The first request is always to one of those two addresses. It follows at most 5 redirects,
   each over https, and each only to `github.com` under `/mabelguide/mabelguide/releases/` or under
@@ -408,9 +424,8 @@ From then on, only builds that the root key's chain signs are installed.
   `Mabel-2.4.0 (1)` works. The `windows-launcher` job in `ci.yml` runs the launcher on
   Windows over these cases (`tools/check-windows-launcher.mjs`). _(spec review 2026-12-17,
   correctness 5, 6, 14)_
-- **UPDATES-17** _(goes when PLUGINS-102 is built: #1434)_ In the tester's build, plugins added by URL are never re-read on a timer and
-  never install an update by themselves. The cog's own **Update** tap still installs the update
-  the tester saw. _(#37 review, finding 5)_
+- _UPDATES-17 (replaced by PLUGINS-102, #1434) In the tester's build, plugins added by URL were never re-read on a timer and
+  never installed an update by themselves; now the packaged build checks as Linux does._
 - **UPDATES-18** These are the routes:
   - `GET /api/updates`;
   - `POST /api/updates/switch` `{ on }`;
@@ -426,9 +441,9 @@ From then on, only builds that the root key's chain signs are installed.
   of outcomes in the core's words, never from text in a download. A check that failed for a
   reason other than the network or a refused write says it failed inside Mabel, and the
   window says why. _(#37 review, finding 6)_
-- **UPDATES-20** A missing `update/state.json` is the first start: switch off, no serial seen.
+- **UPDATES-20** A missing `update/state.json` is the first start: the switch is as UPDATES-08 says, no serial seen.
   One that is there but can't be read refuses every check and install, and Settings says
-  "Updates are off: the update record can't be read". It is never reset by itself
+  "Updates are off: the update record can't be read", and the switch reads as off. It is never reset by itself
   (`fail-loud.md`), and a build waiting in `update/next` is removed, since the launcher would
   swap it in with no record of it. A record the disk refuses to write (at the start, after a
   check, or when handing a build over) never stops Mabel: the check or hand-over ends as
@@ -522,16 +537,21 @@ its absence is a failure: a build too broken to clear the mark is put back.
     build finds the record unreadable (UPDATES-20) and updates stay off until the tester looks.
     A test lists the record's fields and outcome kinds, so changing them is a choice made with
     this in mind.
-- **UPDATES-26** Settings → Updates says so, in the warning colour, with the badge "Put back":
-  - "Mabel <version> didn't start, so the version before it was put back. It won't install
-    by itself again: Install now tries it again."
-  - With no version to name (the switch turned off): "An update didn't start, so the version
-    before it was put back. Updates were turned off so it doesn't install again."
+- **UPDATES-26** Settings → Updates says so, in the warning colour, with the badge "Put back" (the words are
+  UPDATES-43's, since 2027-01-01, #1316):
+  - "Mabel <version> didn't start, so Mabel <installed> was put back. It won't install
+    by itself again." and **Try again**.
+  - With no version to name (the switch turned off): "An update didn't start, so Mabel <installed> was
+    put back. Updates were turned off so it doesn't install again." No Try again: there is no version to try.
 
-  It stays while a check with the switch on (the daily one, or Check now) finds that version,
-  an older one or the installed one. A newer version, a check that fails, Install now, or
-  Check now with the switch off replaces it. The tray's status line names the game only (TRAY-04), so it
-  says nothing of updates. The README says what the message means and what Install now does.
+  It stays, whichever way the switch is, while a check (the daily one, or Check now) finds that version,
+  an older one or the installed one, and over a check that couldn't finish: that one's own sentence
+  (UPDATES-43) stands under it, the check is tried again hourly, and Try again stays. A refusal is said in
+  its place until the next good check. A newer version found replaces it, Try again starts the install,
+  and a newer version installed by hand clears it. _(until 2027-01-02 a failed check, or Check now with
+  the switch off, replaced it, and the next check then said "Mabel <version> is available." with the
+  switch on and nothing to press)_ The tray's status line names the game only (TRAY-04), so it says
+  nothing of updates. The README says what the message means and what Try again does.
 - **UPDATES-27** The `windows-launcher` job runs the launcher over these cases
   (`tools/check-windows-launcher.mjs`): a staged build that exits at once is put back, with
   `update\put-back` written, `update\trial` gone and the build that failed in `update\failed`,
@@ -545,6 +565,26 @@ its absence is a failure: a build too broken to clear the mark is put back.
   and checks the real launcher puts it back and the real daemon records it, then that the next
   start runs the version installed; then it stages a copy of the installed build, and checks
   the real daemon ends its trial and the copy stays.
+
+### The Apps list's version (#1477)
+
+Setup writes the Apps list entry's `DisplayVersion` once; an update swaps the build in without
+Setup, so the entry kept the version first installed (2.5.0 after the run updated to 2.6.0).
+
+- **UPDATES-37** Once an update's first start is confirmed (UPDATES-24), the running Mabel writes
+  its own version as `DisplayVersion` of the installer's Apps list entry
+  (`HKCU\...\Uninstall\{AppId}_is1`, the AppId of `Mabel.iss`), through `reg.exe` started by its full path
+  in `%SystemRoot%\System32` (no usable `SystemRoot`: nothing written). It writes only when this folder holds Inno's
+  record naming Mabel (`installIn`, the same test the uninstaller uses) and the entry's
+  `Inno Setup: App Path` is this Mabel's own folder, compared in a form that survives the console's
+  code page (an accent in the Windows name changes nothing); a zip's Mabel, or a copy in another
+  folder, leaves it alone, and it doesn't write when the entry already says the version. A write that fails is logged and
+  changes nothing else. The tests never touch the registry: the entry is passed in.
+- **UPDATES-38** A build that doesn't start is put back (UPDATES-21, 25) and never confirms, so
+  the Apps list keeps the older number, which is the version that runs. A start with no update
+  writes nothing. The `windows` job's live installer test (UPDATES-27) holds both: after the
+  staged build that fails, the entry still says the installed version; after the staged copy
+  that starts, it says the version that runs, even when the entry was set to another.
 
 ### A moved repository
 
@@ -576,9 +616,101 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
   - one at the floor's serial with another sha256 is refused;
   - the pinned statement at the floor is taken, and so is a higher serial, which then raises what the install has seen;
   - an install that has seen a newer statement keeps refusing older ones (UPDATES-13);
-  - the updater and the plugin list are given the same floor;
+  - the updater is given the floor (the signed plugin list that once shared it is gone, PLUGINS-107);
   - the floor is raised by hand, in the change that makes a new statement, and is exactly the statement in `deploy/update-keys/release-key.json`, its serial and its sha256 (a test fails when either differs: a floor above it, or a mistyped sha256, would make every install of the build refuse its updates).
   _(the lead's audit of 2026-12-31)_
+- **UPDATES-39** The version that runs can say what is new in it: `GET /api/updates` has
+  `installedNotes`, the notes of its own signed manifest, kept from the look that found it (and, for an
+  install by hand, from its first look). Only the last release's notes are kept, in `release-notes.json`
+  beside the key statement's record, never in `state.json`: a Mabel put back after a failed update would
+  refuse a field it doesn't know. With none known the field is left out, and a file that can't be read or
+  written is said in the log and stops no update. _(the maintainer, 2027-01-01)_
+
+- **UPDATES-36** **One switch and one Check now, for Mabel and its plugins** (the lead's reading of the
+  maintainer's 2027-01-01: "We should assume automatic updates, have on by default, users can turn
+  off"). `POST /api/updates/switch` saves the answer for both, on as well as
+  off, each time: Mabel's own in `update/state.json` (on Linux `updates.json`, LINUXINSTALL-74) and the plugins' in `config.json`
+  (`checkForPluginUpdates`), so neither is left to be decided by what the other found saved or by a default.
+  `POST /api/updates/check` asks Mabel's release and every plugin's link once each, whatever the switch says.
+  Where Mabel has no updater (neither the tester build nor a Linux install that updates itself) or no update key, the same two requests reach the
+  plugins alone and answer 200; install and the yes are still refused (404, 409). `GET /api/updates` gives
+  the plugins' part everywhere: the switch they follow, when the last check ended and succeeded, and how it
+  failed, as one of a closed list. With no answer saved for the plugins they follow the updater's saved
+  answer (a saved off stays off for both), and with neither, they are on, or off
+  while the installer's `updates-start-off` is there (LINUXINSTALL-73). Mabel's own record there but
+  not to be read turns nothing on: only a yes saved for the plugins keeps theirs on, and not where
+  `updates-start-off` is. It stays so until the record is repaired (the lead, 2027-01-01). Turning the switch on asks
+  nothing at once: the plugins' next hourly look asks when a check is due (a day after the last), and
+  Check now asks whenever the player wants. A check whose time the disk refuses to save still counts
+  until Mabel stops: the plugins are asked once a day, not each hour. `config.json` is replaced whole (`replace-file.ts`), never
+  written in place, so a power cut leaves the old file or the new one.
+
+### Settings → Updates: the page (#1316; the maintainer approved the drawing on 2027-01-01, with one change: "you
+have automatic updates on, but still show whats in the new version + an install button")
+
+- **UPDATES-40** The page has one switch, "Keep Mabel up to date" (it sets Mabel's and the plugins', UPDATES-36), and
+  then, in this order: Mabel's part whole ("Mabel <installed>", its sentence, its notes, its button), **Plugins**
+  (the heading is left out when no plugin has been checked), **Last checked** and **Check now**, the only button
+  that is always there. The page is there whenever `GET /api/updates` answers: without an updater of its own (or
+  with no key, or an unreadable record) it holds the switch, the plugins' part and Check now, which reach the plugins
+  alone; a Linux PC with no updater adds "Run the install line to update Mabel." with **Copy** (the line
+  `curl -fsSL …/<page's version>/deploy/linux/install.sh | sh`, LINUXINSTALL-53). Words: "Up to date.", "Not
+  checked yet.", "Checking…", "Last checked <date>." A device that may not change Mabel (PAIRING-16) sees the
+  switch as it is, disabled, and no button, and is told why.
+- **UPDATES-41** **Switch on: nothing to press, and no notes beforehand, ever.** A new Mabel found shows no "What's
+  new" and no Install, in any state. While a game is read, just after one, or when Mabel can't tell: "Mabel 2.7.0
+  installs once you stop playing." (one sentence; the same with a staged build on Windows). While it installs:
+  "Mabel 2.7.0 is installing. This page comes back by itself." Found with no game, it installs by itself and the
+  page comes back on the new version; Check now does the same at once. The exceptions are UPDATES-43's, and on
+  Windows a version that is held back (UPDATES-15, 25) where the sentence of why is gone: "Mabel 2.7.0 is
+  available." with **Try again**, never Install (the lead, 2027-01-02, #1544). A version found while the
+  switch was off is no longer said once it is on: the next check installs it.
+- **UPDATES-42** **Switch off: the player decides.** Check now finding one says "Mabel 2.7.0 is available.", then
+  "What's new in 2.7.0" (its notes, each line a bullet, as plain text, UPDATES-19; none when empty), then
+  **Install**. Pressed, the sentence says where it is ("Mabel 2.7.0 is installing. This page comes back by itself."
+  with Install greyed; while the updater has not taken it yet, "Asking the updater…" beside the greyed Install).
+  Where the switch went off while the updater fetched it (`switched-off`: nothing was installed), the page says
+  just "Mabel 2.7.0 is available." with Install, and no sentence of its own.
+- **UPDATES-43** **A version that did not install, either way the switch is:** the warning colour, the sentence and
+  **Try again** (the version is in the sentence, not in the button): "Mabel 2.7.0 didn't install. You still have
+  2.6.0." (it failed or was interrupted); "Mabel 2.7.0 didn't start, so Mabel 2.6.0 was put back. It won't install by itself
+  again." (put back, held); "The updater didn't start." (asked for and not taken in 30 s, Linux); "Mabel 2.7.0 only
+  installed in part. Run the install line again to repair it." with **Copy** and no Try again. A newer version found
+  replaces the sentence about an older one. A refusal is "Update refused: <reason>. Nothing was installed." The
+  only buttons are Check now and, when it is the player's turn, one more. On Linux a failed or refused install
+  is forgotten after a later check, or when the version that runs is not the one that made it, and a failed one
+  with a version found has Try again; the words for a put-back that crashed, went unanswered or was silent are
+  LINUXINSTALL-71's. On Windows "didn't install" stays, with Try again, while that build waits: after the first check, a
+  check that finds it again, one that finds nothing newer and one that couldn't reach GitHub. A newer version or a
+  refusal is said in its place; where a newer one is offered, Install installs that one, never the older one that
+  waits. A check that couldn't finish has its own sentence under it, and no sentence says that the build
+  installs once you stop playing: nothing but Try again or the next start tries it. When the player's own
+  Install or Try again comes to nothing (no network, a disk that refuses), why is said in its place until the
+  next check. Try again, and that version running, clear it; the switch turned off discards that build and says so.
+  A check that failed says on Windows, alone or under either sentence: "The check couldn't reach GitHub. It
+  tries again later.", and with the switch off, where nothing tries by itself, "Press Check now to try
+  again." in place of its last sentence (the same for a failure inside Mabel); "The update couldn't be
+  written to the disk. Press Check now to try again."
+- **UPDATES-44** After an update, under "Mabel 2.7.0" and "Up to date.", "What's new in 2.7.0" stands with
+  `installedNotes` (UPDATES-39), with the switch on or off, as plain text; with none the heading is left out.
+  "It was 2.6.0" is not said.
+- **UPDATES-45** **Plugins.** A line for what the PC sends: "2 updates install tomorrow." (switch on, each waiting a
+  day, PLUGINS-101), "1 update needs your yes." with the plugin's row ("Needs your yes"), "N updates are available.", "1
+  plugin couldn't be checked." in the warning colour with its row ("Not checked"), "All up to date." A plugin that needs
+  nobody has no row. A check that failed for a reason the list does not name is the PC's own sentence for it
+  (`PLUGIN_CHECK_FAILURE_WORDS`, the same sentences as the plugin's own page), never a plugin's or a server's text.
+- **UPDATES-48** The plugins' part says nothing, and has no heading, until the plugin list has arrived, and never says
+  "All up to date." while it could not be read: an empty list that is known says it, one that is not there does not
+  (a Windows run read the page as soon as it opened and said it over a plugin waiting for its yes, 2027-01-01, #1536).
+- **UPDATES-46** The page asks again every 2 s while a check runs or an update installs, so it comes back by itself;
+  an answer older than one already shown is dropped (a failure too: a lost read older than an answer taken says nothing),
+  and a lost answer leaves what was shown with "Mabel's update status couldn't be read." until the next one. With the
+  page open it also asks every 30 s and again when the link returns, and while an update installs a lost answer is
+  held for 10 minutes before the page says it couldn't be read. When the plugins' switch and Mabel's disagree, or the
+  plugins' can't be read, the page says so in one line.
+- **UPDATES-47** No sentence on the page says "PC" (a Steam Deck's owner does not think of one), and on Linux none says
+  `update\state.json` or that Mabel's window says why. The words Linux has for what the updater did are
+  LINUXINSTALL-71's.
 
 ### Not built yet
 

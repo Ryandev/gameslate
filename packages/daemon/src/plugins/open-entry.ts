@@ -1,3 +1,4 @@
+import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import type { PluginManifest } from '@mabelguide/sdk';
 import type { PluginModule } from '@mabelguide/sdk/plugin';
 import type { PluginSandbox } from '@mabelguide/sdk/host';
@@ -7,6 +8,8 @@ import type { PluginSandbox } from '@mabelguide/sdk/host';
 export interface Live {
     readonly sandbox: Pick<PluginSandbox, 'dispose'>;
     readonly module: PluginModule;
+    /** what its code runs in: once stopped halfway, nothing runs in it again */
+    readonly engine: QuickJSWASMModule;
 }
 
 export interface EntryInit {
@@ -29,7 +32,6 @@ export const usedLongestAgo = (open: Entry[]): Entry | undefined =>
 export class Entry {
     state: 'open' | 'closing' = 'open';
     sessions = 0;
-    holds = 0;
     /* calls running in it now: a close waits for them (PLUGINLOAD-12) */
     busy = 0;
     closeWanted = false;
@@ -60,6 +62,7 @@ export class Entry {
     }
 
     get needed(): boolean {
-        return this.sessions > 0 || this.holds > 0 || this.readers() > 0;
+        /* what reads its plugin reads the one opened in its place, but for the sessions still on this one */
+        return this.sessions > 0 || (!this.retired && this.readers() > 0);
     }
 }

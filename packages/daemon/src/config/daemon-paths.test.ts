@@ -43,6 +43,18 @@ const written = [
     paths.downloadsDir,
 ];
 
+describe('an install that updates itself', () => {
+    it('LINUXINSTALL-74: is known by its version and its unit, and Mabel asks in its runtime folder', () => {
+        const data = path.join(HOME, '.local/share/mabel');
+        expect(paths.ownUpdater).toEqual({
+            versionFile: path.join(data, '.mabel-version'),
+            unitFile: path.join(HOME, '.config/systemd/user/mabel-update.path'),
+            updateDir: path.join(data, 'update'),
+            requestDir: path.dirname(socketOf(paths.ipcEndpoint)),
+        });
+    });
+});
+
 describe('the daemon unit sandbox', () => {
     it.each([
         'NoNewPrivileges=yes',
@@ -179,5 +191,14 @@ describe('PLUGINS-80: where the installer choice file is', () => {
         expect(forWindows({}).wantedFile).toBe(
             path.join(HOME, '.local', 'share', 'mabel', 'plugins-wanted.json'),
         );
+    });
+
+    it('LINUXINSTALL-73: the file that says updates start off is beside it', () => {
+        for (const env of [{}, { MABEL_APP_DIR: '/home/user/Mabel' }]) {
+            const paths = forWindows(env);
+            expect(paths.updatesStartOffFile).toBe(
+                path.join(path.dirname(paths.wantedFile), 'updates-start-off'),
+            );
+        }
     });
 });

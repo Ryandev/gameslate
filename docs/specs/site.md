@@ -1,6 +1,6 @@
 # The Pages site
 
-The site on GitHub Pages: a front page that sells the app, a page a game, and the pages a tap from
+The site on GitHub Pages, at [playwithmabel.com](https://playwithmabel.com/): a front page that sells the app, a page a game, and the pages a tap from
 them. The live demo (`demo-page.md`) is in its own folder, `demo/`. The front page is the one the
 maintainer approved, words and look, on 2026-12-28 (#428, whose comments hold every decision; a later
 one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
@@ -14,6 +14,7 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
 | `faq/` | Questions a player asks, in groups, each closed until opened, with a short answer | `faq.mjs` |
 | `warning.html` | Why a phone shows a warning, and what to press | `warning.mjs` |
 | `shipofharkinian/` | The Ship of Harkinian page | `soh.mjs` |
+| `install/`, `games/`, `help/`, `discord/` | Short addresses that go on by themselves (SITE-59) | `short.mjs` |
 
 ## Decisions
 
@@ -368,19 +369,47 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   page. _(the maintainer, 2027-01-01)_
 - **SITE-54** The site follows the plugins by itself. It states what it was made from in `made-from.json`: the version of
   Mabel and of each plugin, which plugin each game is, and each newest release it refused, with when (SITE-52). A refused one is left
-  alone until the plugin has a newer one or a day has passed; a time that hasn't come yet counts as long ago. Once an hour `.github/workflows/site-follow.yml` compares that with each plugin's newest
+  alone until the plugin has a newer one or a day has passed; a time that hasn't come yet counts as long ago. `.github/workflows/site-follow.yml` compares that with each plugin's newest
   release, and only where they differ starts the site's own workflow, on `main`; each of that workflow's jobs has a time limit. It starts none while one of `main`'s runs waits or is going (a fork's pull request from a branch called `main` is none), so it
-  takes no deploy's place, and it looks again the next hour. It uses the run's own token: reading, but for one job that may start a workflow and runs none
-  of our code. `yarn release-plugins` starts it at once (RELPLUG-12). _(the maintainer, 2027-01-01)_
+  takes no deploy's place, and the next look sees whether the site caught up. It uses the run's own token: reading, but for one job that may start a workflow and runs none
+  of our code. `yarn release-plugins` starts this look once a release is out (RELPLUG-12), and that is what the site relies on. Its timer is only
+  the net under it: it is set for every hour, but GitHub starts this repository's daily timed jobs 7 to 9 hours late, and had
+  not started this one once in its first three and a half hours. _(the maintainer, 2027-01-01; how often it comes: #1469)_
 - **SITE-55** When that look fails, or the site is behind and its last build on `main` failed, one issue says so and
-  names the run. It names each plugin whose newest release was refused too, until that plugin's fits. The next hour tries again and updates it, and it closes once the site has caught up. _(the maintainer,
+  names the run. It names each plugin whose newest release was refused too, until that plugin's fits. The next look tries again and updates it, and it closes once the site has caught up. _(the maintainer,
   2027-01-01)_
 - **SITE-56** What a plugin's release holds is data. It is read by the sdk's schemas and escaped on every page as the site's own
   words are, nothing in it is run, and in a run's log it is one short line.
   An answer over 4 MB, or a release with more than 200 files that may be records, is refused before it is read through. A record's `links`
   are shown only where the address is in the core's own table or in what the newest Mabel brings, and in the words that has
   for it. _(the maintainer, 2027-01-01; the limits and the links: the lead, 2027-01-01)_
+- **SITE-57** The site's address is `https://playwithmabel.com/`, and one line says so (`SITE_URL` in `tools/site/shell.mjs`).
+  The app's link to the games list is that address too. Plugins, releases and the Linux install line stay on GitHub. No
+  page, and nothing else here but what tells of it, names the address until 2027-01-01,
+  `https://mabelguide.github.io/mabelguide/`. Mabel 2.6.0 still opens its `#games`, and GitHub sends it on.
+  _(the maintainer, 2027-01-01)_
+  After a change of address, look at the front page itself: on 2027-01-01 it went on answering a 404 kept from before
+  the switch while every other page was there. GitHub kept it for an hour, then the page came back by itself.
+- **SITE-58** The site is the same at the root of a domain and below a folder: each link, picture, script, font and the
+  demo is named from the page it is on, never from the domain's root, and every page named is there.
+- **SITE-59** Four short addresses go on by themselves, with scripts off too and with nothing counted: `/install` to the
+  front page with "Get Mabel" open (with scripts off, to its button), `/games` to the list of games, `/help` to the three
+  steps that set Mabel up, and `/discord` to the Discord invite. Each is a file of the site with the same link to press.
+  _(the lead, 2027-01-01)_
+- **SITE-60** The games listed at a release's tag are read only when they are in the format the site's code reads: a release,
+  plugins with an id and a version, each game with its id and its builds' ids. A game's `features` (`yes`, `partial`, `no`) may
+  be missing, as in an older release's list: that game brings no features, its games are still listed and the build goes on, so
+  the site keeps building from the newest release whatever an older list lacks. Features that are there but not in that shape, or
+  a list that lacks what a page cannot do without (the release, a plugin's id and version, a game's `gameId`, a build's id), or is
+  no object, is not read: `released.mjs` stops, nothing is published and the old site stays (as for a Mabel release that doesn't
+  fit, SITE-52), with one line that names the release and what in the list doesn't fit, never a failure inside the code that
+  reads it. _(#1344, from #1338's review; the lead, 2027-01-02)_
+- **SITE-61** Whether a game is read "through Proton" (SITE-48) is the release's own: the core's list of Windows programs is read from
+  the release's tag, as its games are, and carried in the support data (`windowsBuilds`), so a pin made on `main` after the release
+  changes nothing of it. Support data with no such field (`support.json`, for a pull request's or a local build) uses the checkout's
+  own list. _(#1344)_
 
+SITE-58 and 59 are checked in Chromium and WebKit by `node tools/ui-check-site-short.mjs`.
 SITE-41 to 46 and 48 to 51 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`,
 SITE-50 and 51 at 820 and 1440 px too; the
 demo page's check runs it at 390 px, with the Back of SITE-45 held 300 ms and each next page 600 at 390 and 820 px, so

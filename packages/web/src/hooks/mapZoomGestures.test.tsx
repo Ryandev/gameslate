@@ -3,8 +3,10 @@ import { renderHook } from '../testing/renderHook.js';
 import { DOUBLE_TAP_ZOOM, KEY_ZOOM_STEP, wheelZoomFactor } from './mapZoomGestures.js';
 import { useMapGestures, type GestureEnv } from './useMapGestures.js';
 
-/* MAP-43: the map zooms without + and − buttons. Driven through useMapGestures, so a handler
+/* MAP-43: the map zooms beside its button. Driven through useMapGestures, so a handler
  * that isn't registered on the stage fails here too. */
+
+/* the closest the map under test zooms */
 
 function setup(zoom: number) {
     const stage = document.createElement('div');
@@ -19,12 +21,14 @@ function setup(zoom: number) {
         stageElRef: { current: stage },
         camRef: { current: { zoom, panX: 0, panY: 0, follow: false } },
         angles3dRef: { current: { yawDeg: 0, pitchDeg: 90 } },
-        setAngles3d: () => undefined,
+        turnTo: () => undefined,
         applyCameraDom: () => undefined,
         syncHudState: () => undefined,
         clampPan: (_zoom, panX, panY) => ({ panX, panY }),
+        tookZoom: () => undefined,
+        tookDrag: () => undefined,
         gesturesEnabledRef: { current: false },
-        hasMeshRef: { current: false },
+        canTiltRef: { current: false },
         recomputeStageGeometryRef: { current: () => undefined },
         zoomAroundPointRef: { current: zoomTo },
         suppressTapUntilRef: { current: 0 },
@@ -133,6 +137,20 @@ describe('MAP-43: + and − on the keyboard', () => {
 });
 
 describe('MAP-43: the wheel and a trackpad', () => {
+    it('MAP-634: the wheel goes as close as 8 times, and stops there', () => {
+        const turn = (zoom: number) => {
+            const { zoomTo, hook, get } = setup(zoom);
+            get('bare').dispatchEvent(
+                new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 }),
+            );
+            hook.unmount();
+            return zoomTo.mock.calls[0]?.[0];
+        };
+        expect(turn(6)).toBeCloseTo(6 * 1.18);
+        expect(turn(7.5)).toBe(8);
+        expect(turn(8)).toBeUndefined();
+    });
+
     const w = (deltaY: number, deltaMode = 0, ctrlKey = false) =>
         wheelZoomFactor({ deltaY, deltaMode, ctrlKey });
 
@@ -189,7 +207,7 @@ describe('MAP-43: the wheel and a trackpad', () => {
 
     it.each([
         ['out on the whole map', 1, 100],
-        ['in at the closest zoom', 6, -100],
+        ['in at the closest zoom', 8, -100],
     ])('MAP-43: the wheel %s is left to the page, which scrolls', (_, zoom, deltaY) => {
         const { zoomTo, hook, get } = setup(zoom);
         const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY });

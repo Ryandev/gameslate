@@ -297,7 +297,7 @@ describe('the launcher and the README', () => {
             /Your own dump of Castlevania: Symphony of the Night/,
             /PCSX-ReARMed needs no BIOS/,
             /isn't signed/,
-            /Updates are off until you turn them on/,
+            /Updates are on unless you turn them off/,
             /tells GitHub this laptop's internet address/,
             /rename app to app-broken and update\\previous to app/,
             /puts the build before it back by\s+itself/,
@@ -696,7 +696,7 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (MABEL_WINDOWS_LIVE
                     policyEnv(policy),
                 );
                 expect(refused.code, policy).not.toBe(0);
-                expect(refused.out, policy).toMatch(/cannot be loaded/);
+                expect(refused.out, policy).toMatch(/cannot\s+be loaded/);
             }
 
             const { out, code } = runWindows(

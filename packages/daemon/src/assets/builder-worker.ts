@@ -2,7 +2,10 @@ import { parentPort, Worker } from 'node:worker_threads';
 import os from 'node:os';
 import type { AssetOutputWire } from '@mabelguide/sdk';
 import { ASSET_LIMITS, errorText, loadQuickJs, type BuiltAsset } from '@mabelguide/sdk/host';
-import { renewingSandbox, threadSandbox, type AssetBuilder, type AssetJob } from './job.js';
+import { engineKeeper, HeldUpError } from './held-up.js';
+import type { AssetBuilder, AssetJob } from './job.js';
+import { openSandbox } from './job-listing.js';
+import { renewingSandbox } from './renewing-sandbox.js';
 import { guard } from '@mabelguide/sdk';
 
 /*
@@ -23,7 +26,8 @@ interface BuilderData {
 
 type Reply =
     | { type: 'built'; id: string; outputs: AssetOutputWire[]; binaries: Uint8Array[] }
-    | { type: 'failed'; id: string; error: string }
+    /* `heldUp`: the PC was too busy for it, and it is worth another try (ASSETS-75) */
+    | { type: 'failed'; id: string; error: string; heldUp: boolean }
     | { type: 'log'; line: string };
 
 export function isAssetBuilderWorker(data: unknown): data is BuilderData {
@@ -46,14 +50,13 @@ export async function runAssetBuilderWorker(data: BuilderData): Promise<void> {
     const port = parentPort;
     guard(port, 'not in a worker');
     const post = (r: Reply, transfer: ArrayBuffer[] = []) => port.postMessage(r, transfer);
-    const quickJs = await loadQuickJs();
-    const sandbox = renewingSandbox(() =>
-        threadSandbox(quickJs, data.job, line => post({ type: 'log', line })),
+    const engine = engineKeeper(await loadQuickJs());
+    const sandbox = renewingSandbox(async () =>
+        openSandbox(await engine(), data.job, line => post({ type: 'log', line })),
     );
-    port.on('message', (id: unknown) => {
-        if (typeof id !== 'string') return;
+    const build = async (id: string) => {
         try {
-            const built = sandbox.build(data.job.gameId, id);
+            const built = await sandbox.build(data.job.gameId, id);
             const binaries = built.binaries.map(owned);
             const buffers = binaries.flatMap(b =>
                 b.buffer instanceof ArrayBuffer ? [b.buffer] : [],
@@ -62,11 +65,17 @@ export async function runAssetBuilderWorker(data: BuilderData): Promise<void> {
         } catch (e) {
             /* Recovered: a build failure is sent back to the parent as a 'failed' message so
              * that asset is reported to the parent, not lost with the worker */
-            post({ type: 'failed', id, error: errorText(e) });
+            post({ type: 'failed', id, error: errorText(e), heldUp: e instanceof HeldUpError });
         }
+    };
+    port.on('message', (id: unknown) => {
+        /* it answers every failure itself (its catch) */
+        if (typeof id === 'string') void build(id);
     });
     port.once('close', () => sandbox.close());
 }
+
+const saysHeldUp = (m: object) => 'heldUp' in m && m.heldUp === true;
 
 /* a builder thread's message, checked: it crosses a thread boundary */
 function replyOf(m: unknown): Reply | null {
@@ -74,9 +83,8 @@ function replyOf(m: unknown): Reply | null {
     if (m.type === 'log' && 'line' in m && typeof m.line === 'string')
         return { type: 'log', line: m.line };
     if (!('id' in m) || typeof m.id !== 'string') return null;
-    if (m.type === 'failed' && 'error' in m && typeof m.error === 'string') {
-        return { type: 'failed', id: m.id, error: m.error };
-    }
+    if (m.type === 'failed' && 'error' in m && typeof m.error === 'string')
+        return { type: 'failed', id: m.id, error: m.error, heldUp: saysHeldUp(m) };
     if (m.type === 'built' && 'outputs' in m && 'binaries' in m)
         return builtReply(m.id, m.outputs, m.binaries);
     return null;
@@ -101,7 +109,7 @@ function builtReply(id: string, outputs: unknown, binaries: unknown): Reply | nu
  * the margin leaves room for a thread's first asset, which also loads QuickJS and the plugin.
  */
 const DEADLINE_MARGIN_MS = 30_000;
-export const BUILD_DEADLINE_MS = ASSET_LIMITS.loadMs + ASSET_LIMITS.callMs + DEADLINE_MARGIN_MS;
+export const BUILD_DEADLINE_MS = ASSET_LIMITS.loadWallMs + ASSET_LIMITS.callMs + DEADLINE_MARGIN_MS;
 
 /* `exited` settles with the exit code once the thread has really ended (it lets a test see a
  * stopped thread let go of its memory and CPU) */
@@ -139,7 +147,7 @@ export function spawnBuilder(
         const waiting = pending.get(r.id);
         pending.delete(r.id);
         if (r.type === 'built') waiting?.resolve({ outputs: r.outputs, binaries: r.binaries });
-        else waiting?.reject(new Error(r.error));
+        else waiting?.reject(r.heldUp ? new HeldUpError(r.error) : new Error(r.error));
     });
     worker.on('error', e => die(e instanceof Error ? e : new Error(String(e))));
     worker.on('exit', code => die(new Error(`a builder thread stopped (exit ${code})`)));

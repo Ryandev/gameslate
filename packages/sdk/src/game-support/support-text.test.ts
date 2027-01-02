@@ -207,13 +207,13 @@ describe('SUPPORT-13: the popup says what holds the stars at 4.5', () => {
     it('says "needs a playthrough for 5" only where that is what holds it at 4.5', () => {
         const plain = {
             stars: 4.5,
-            percent: 97,
+            percent: 100,
             missing: [],
             notInGame: [],
             needsPlaythrough: true,
         };
-        expect(supportStarsText(plain)).toBe('4.5 stars: 97% (needs a playthrough for 5)');
-        expect(supportStarsText({ ...plain, needsPlaythrough: false })).toBe('4.5 stars: 97%');
+        expect(supportStarsText(plain)).toBe('4.5 stars: 100% (needs a playthrough for 5)');
+        expect(supportStarsText({ ...plain, needsPlaythrough: false })).toBe('4.5 stars: 100%');
     });
 });
 

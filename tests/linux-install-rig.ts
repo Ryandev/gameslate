@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import jsQR from 'jsqr';
 import { afterEach, beforeAll, beforeEach } from 'vitest';
 import { RELEASE_FILES } from '../tools/package-release.mjs';
+import { packReproducibleTarGz } from '../tools/reproducible-tar.mjs';
 import { publicKeyText, signFile, statementText } from '../tools/update-signing.mjs';
 
 /*
@@ -27,6 +28,8 @@ export const REPO = path.resolve(import.meta.dirname, '..');
 export const LINUX = path.join(REPO, 'deploy/linux');
 export const STUB = fs.readFileSync(path.join(LINUX, 'install.sh'), 'utf8');
 export const VERSION = '1.2.3';
+/* what installs an update (LINUXINSTALL-66 to 70): vouched for by the tarball's signed entry alone */
+export const UPDATE_UNITS = ['mabel-update.service', 'mabel-update.path'];
 /* the entry in Steam and its helper (docs/specs/steam-entry.md) */
 const STEAM_ENTRY = ['gs-steam-entry', 'gs-steam-entry.mjs'];
 /* the core's index of plugins, as the tag holds it: made-up ids, so no real plugin is named here */
@@ -101,6 +104,8 @@ export interface Tamper {
     tagStatement?: string;
     /** a Node tarball of other bytes than the one every release in this test pins */
     newNode?: boolean;
+    /** packed as the release's own tool packs it, which is what the updater opens */
+    packedAsReleased?: boolean;
     /** other text for a console launcher, the same in the release and its tag */
     launchers?: Record<string, string>;
 }
@@ -205,6 +210,13 @@ export function build(version: string, changes: Tamper = {}): Built {
     fs.cpSync(path.join(REPO, 'deploy/mabel.service'), path.join(folder, 'mabel.service'));
     fs.cpSync(path.join(LINUX, 'install-release.sh'), path.join(folder, 'install-release.sh'));
     fs.cpSync(path.join(LINUX, 'print-address.mjs'), path.join(folder, 'print-address.mjs'));
+    /* Node: a script that says its version and runs this test's own Node. One tarball per test, so
+     * every release built in it pins the same bytes (the fake nodejs.org serves one file). */
+    if (tamper.newNode === true) nodeTarball = fakeNodeTarball(base, version);
+    else nodeTarball ??= fakeNodeTarball(base);
+    for (const unit of UPDATE_UNITS) fs.cpSync(path.join(LINUX, unit), path.join(folder, unit));
+    const pin = `${NODE_VERSION} ${NODE_FILE} ${tamper.nodePinSha ?? sha256(nodeTarball)}\n`;
+    write(path.join(folder, 'node-pin'), pin);
 
     /* the manifest: the Windows zip's own list, so it also names files only Windows has */
     const files = [
@@ -240,7 +252,11 @@ export function build(version: string, changes: Tamper = {}): Built {
     execFileSync('tar', ['-czf', tarball, '-C', stage, `mabel-${version}`], {
         env: { ...process.env, COPYFILE_DISABLE: '1' },
     });
-    const tarballBytes = tamper.tarballBytes ?? read(tarball);
+    const packed = () =>
+        tamper.packedAsReleased === true
+            ? packReproducibleTarGz(stage, `mabel-${version}`)
+            : read(tarball);
+    const tarballBytes = tamper.tarballBytes ?? packed();
     const downloads = new Map<string, Buffer>([
         [`mabel-${version}.tar.gz`, tarballBytes],
         [
@@ -262,22 +278,13 @@ export function build(version: string, changes: Tamper = {}): Built {
         downloads.set(name, bytes);
     });
 
-    /* Node: a script that says its version and runs this test's own Node. One tarball per test, so
-     * every release built in it pins the same bytes (the fake nodejs.org serves one file). */
-    if (tamper.newNode === true) nodeTarball = fakeNodeTarball(base, version);
-    else nodeTarball ??= fakeNodeTarball(base);
     const rootText = `${JSON.stringify({ publicKey: publicKeyText(rootKey) })}\n`;
     const rawDir = path.join(base, 'raw');
     const tagFiles = new Map<string, Buffer>([
         ['deploy/linux/verify-release.mjs', read(LINUX, 'verify-release.mjs')],
         ['deploy/linux/install-release.sh', read(LINUX, 'install-release.sh')],
         ['deploy/linux/print-address.mjs', read(LINUX, 'print-address.mjs')],
-        [
-            'deploy/linux/node-pin',
-            Buffer.from(
-                `${NODE_VERSION} ${NODE_FILE} ${tamper.nodePinSha ?? sha256(nodeTarball)}\n`,
-            ),
-        ],
+        ['deploy/linux/node-pin', Buffer.from(pin)],
         ['deploy/update-keys/root.json', Buffer.from(rootText)],
         ['deploy/mabel.service', read(REPO, 'deploy/mabel.service')],
         ['deploy/mabel', read(REPO, 'deploy/mabel')],
@@ -400,11 +407,13 @@ const REAL_TOOLS = [
     'tar',
     'sha256sum',
     'shasum',
-    'sleep',
     'touch',
     'cp',
     'mv',
+    'flock',
+    'timeout',
     'rmdir',
+    'ln',
     'chmod',
     'basename',
     'dirname',
@@ -412,7 +421,60 @@ const REAL_TOOLS = [
     'gzip',
     'find',
     'sort',
+    'sed',
+    'tail',
 ];
+
+/* FAKE_KILL_AT=<n>: the installer is killed at the n-th moment just before or just after a call to one of
+ * the tools below, as a power cut would stop it there (LINUXINSTALL-54). `rm` isn't one of them: the moment
+ * after it is the moment before the next of these. */
+const KILL_AT = [
+    'if [ -n "${FAKE_KILL_AT:-}" ]; then',
+    '  step=0; [ ! -f "$FAKE_STATE/steps" ] || read -r step < "$FAKE_STATE/steps"',
+    '  step=$((step + 1)); echo "$step" > "$FAKE_STATE/steps"',
+    '  if [ "$step" = "$FAKE_KILL_AT" ]; then kill -KILL "$PPID"; exit 1; fi',
+    'fi',
+].join('\n');
+const counted = (found: string): string =>
+    `${KILL_AT}\n"${found}" "$@"\nresult=$?\n${KILL_AT}\nexit "$result"`;
+
+type Fake = (name: string, body: string) => void;
+/* macOS's mv has no -T: perl's rename does the same, in its place or not at all */
+function realMove(fake: Fake, tool: string, at: { bin: string; found: string }): string {
+    const { bin, found } = at;
+    if (tool !== 'mv' || process.platform !== 'darwin') return found;
+    fake(
+        'mac-mv',
+        `if [ "$1" = -fT ]; then shift; exec /usr/bin/perl -e 'rename($ARGV[0], $ARGV[1]) or exit 1' "$@"; fi\nexec "${found}" "$@"`,
+    );
+    return path.join(bin, 'mac-mv');
+}
+function fakeDisk(fake: Fake, pc: { bin: string; flock: boolean }): void {
+    /* the disk isn't really flushed (a whole file system's worth, for every install): only recorded,
+     * with what was there at that moment */
+    fake(
+        'sync',
+        [
+            'data="$HOME/.local/share/mabel"',
+            'if [ -f "$data/.swap/mark" ]; then mark="with the mark"; else mark="no mark"; fi',
+            'version=none; [ ! -f "$data/.mabel-version" ] || read -r version < "$data/.mabel-version"',
+            'if [ -f "$FAKE_STATE/active" ]; then mabel=running; else mabel=stopped; fi',
+            'echo "$mark, $version in place, Mabel $mabel" >> "$FAKE_STATE/syncs"',
+            /* the test's own lines, with $mark and $version as they are at that moment */
+            '[ ! -f "$FAKE_STATE/on-sync" ] || . "$FAKE_STATE/on-sync"',
+            KILL_AT,
+            'exit 0',
+        ].join('\n'),
+    );
+    if (!fs.existsSync(path.join(pc.bin, 'timeout')))
+        fake('timeout', `shift 2; exec /usr/bin/perl -e 'alarm shift; exec @ARGV' -- "$@"`);
+    /* macOS has no flock: perl takes the same lock on the descriptor it is handed */
+    if (pc.flock && !fs.existsSync(path.join(pc.bin, 'flock')))
+        fake(
+            'flock',
+            `exec /usr/bin/perl -e 'open(my $held, "<&=", $ARGV[1]) or exit 1; exit(flock($held, 6) ? 0 : 1)' -- "$@"`,
+        );
+}
 
 export function pcTools(without: string[]): string {
     const bin = path.join(tmp, 'pc-bin');
@@ -430,8 +492,9 @@ export function pcTools(without: string[]): string {
             /* the real tool, which fails on the arguments FAKE_FAIL_CP / FAKE_FAIL_MV match (a full disk) */
             fake(
                 tool,
-                `pat="\${FAKE_FAIL_${tool.toUpperCase()}:-}"\n[ -z "$pat" ] || case "$*" in *$pat*) echo "${tool}: no space left on device" >&2; exit 1;; esac\nexec "${found}" "$@"`,
+                `pat="\${FAKE_FAIL_${tool.toUpperCase()}:-}"\n[ -z "$pat" ] || case "$*" in *$pat*) echo "${tool}: no space left on device" >&2; exit 1;; esac\n${counted(realMove(fake, tool, { bin, found }))}`,
             );
+        else if (tool === 'mkdir') fake(tool, counted(found));
         else if (tool === 'tar')
             /* the real tar, which records every call: the order of what it is asked to open is
              * what "nothing is unpacked unless the signature passes" is about */
@@ -447,6 +510,18 @@ export function pcTools(without: string[]): string {
             );
         else fs.symlinkSync(found, path.join(bin, tool));
     }
+    /* with a clock of the test's own, a sleep moves that clock and takes no time */
+    fake(
+        'sleep',
+        [
+            'if [ -f "$FAKE_STATE/uptime" ]; then',
+            '  read -r up < "$FAKE_STATE/uptime"; echo "$((up + ${FAKE_SLEEP_IS:-$1}))" > "$FAKE_STATE/uptime"',
+            '  [ ! -f "$FAKE_STATE/on-sleep" ] || . "$FAKE_STATE/on-sleep"',
+            '  exit 0',
+            'fi',
+            'exec /bin/sleep "$@"',
+        ].join('\n'),
+    );
     if (!without.includes('uname'))
         fake(
             'uname',
@@ -456,9 +531,31 @@ export function pcTools(without: string[]): string {
         fake(
             'systemctl',
             [
+                /* a question asked from a subshell, which is what a kill would stop: not a moment of the run */
+                'if [ "$*" = "--user is-active mabel.service" ]; then',
+                '  if [ -f "$FAKE_STATE/active" ]; then echo active; exit 0; else echo inactive; exit 3; fi',
+                'fi',
+                /* and so is how the service is doing: `service-state` holds the test's ActiveState, SubState
+                 * and NRestarts, each on a line; without it, it runs or doesn't, and was never restarted */
+                'case "$*" in "--user show -p "*State" --value"*|"--user show -p NRestarts"*)',
+                '  if [ -f "$FAKE_STATE/service-state" ]; then sed -n "s/^$4=//p" "$FAKE_STATE/service-state"',
+                '  elif [ "$4" = NRestarts ]; then echo 0',
+                '  elif [ ! -f "$FAKE_STATE/active" ]; then echo inactive',
+                '  elif [ "$4" = ActiveState ]; then echo active; else echo running; fi',
+                '  exit 0 ;;',
+                'esac',
+                /* and so is the port the service is set to, when the test sets one */
+                'case "$*" in "--user show -p Environment"*) [ ! -f "$FAKE_STATE/service-environment" ] || cat "$FAKE_STATE/service-environment"; exit 0 ;; esac',
+                KILL_AT,
                 'echo "$*" >> "$FAKE_STATE/calls"',
+                /* on-stop, on-restart: the test's own lines, run as the service does either */
                 'case "$*" in',
-                '  *show-environment*) [ ! -f "$FAKE_STATE/manager-down" ]; exit $? ;;',
+                '  "--user stop "*) [ ! -f "$FAKE_STATE/on-stop" ] || . "$FAKE_STATE/on-stop" ;;',
+                '  "--user restart mabel.service") [ ! -f "$FAKE_STATE/on-restart" ] || . "$FAKE_STATE/on-restart" ;;',
+                'esac',
+                'case "$*" in',
+                '  *mabel-update*) [ ! -f "$FAKE_STATE/updater-refused" ]; exit $? ;;',
+                '  *show-environment*) [ ! -f "$FAKE_STATE/on-show" ] || . "$FAKE_STATE/on-show"; [ ! -f "$FAKE_STATE/manager-down" ]; exit $? ;;',
                 '  *daemon-reload*) [ ! -f "$FAKE_STATE/reload-fails" ]; exit $? ;;',
                 '  *is-active*) [ -f "$FAKE_STATE/active" ]; exit $? ;;',
                 /* a restart that fails has stopped the service, as the real one does */
@@ -467,8 +564,12 @@ export function pcTools(without: string[]): string {
                 /* int-on-stop: Ctrl-C reaches the installer while it waits for the stop */
                 '  *stop*) [ ! -f "$FAKE_STATE/stop-fails" ] || exit 1; [ ! -f "$FAKE_STATE/stop-fails-down" ] || { rm -f "$FAKE_STATE/active"; exit 1; }; [ ! -f "$FAKE_STATE/int-on-stop" ] || kill -INT "$PPID"; rm -f "$FAKE_STATE/active" ;;',
                 'esac',
+                'result=$?',
+                KILL_AT,
+                'exit "$result"',
             ].join('\n'),
         );
+    fakeDisk(fake, { bin, flock: !without.includes('flock') });
     /* a system setting is never changed: these only record that they were called */
     for (const name of ['sysctl', 'sudo', 'su', 'pkexec'])
         fake(name, 'echo "$0 $*" >> "$FAKE_STATE/forbidden"');

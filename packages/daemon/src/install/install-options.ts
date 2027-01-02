@@ -25,14 +25,35 @@ export interface InstallerOptions {
     isRunning: (gameIds: readonly string[]) => boolean;
     /** reloads the plugin folders after a change */
     reload: () => Promise<void>;
-    /** false in the tester's build: no update installs itself, only the player's Update tap
-     * installs one (docs/specs/updates.md, UPDATES-17) */
-    selfUpdates: boolean;
+    /** the plugins that stay at this Mabel's pin: none asked at its link, a newer pin installs
+     * by itself when it asks for nothing new (PLUGINS-102). None when left out */
+    heldWithMabel?: (id: string) => boolean;
+    /** the one Updates switch, read each time a waiting update could install by itself
+     * (PLUGINS-100: off means off). An explicit press never reads it. On when left out */
+    updatesOn?: () => boolean;
+    /** keeps the player's Allows to read a plugin's games only for these builds, those the version in
+     * use and the one installed both list as the same kind, and forgets the rest (SETTINGS-906).
+     * Asked once the new version has loaded, just before its record is written (a version refused
+     * costs no Allow). Throws why not: the install is then refused and the version in use put back.
+     * Nothing forgotten when left out */
+    keepBuildAllows?: (
+        pluginId: string,
+        kept: ReadonlyArray<{ gameId: string; buildId: string }>,
+    ) => void;
+    /** throws why not while the Allows' file can't be read or written: asked before the version
+     * goes in, so what is kept or forgotten after it has a file to work on (SETTINGS-906) */
+    checkBuildAllows?: () => void;
     /** the files the player let each plugin read: an update asks for those it adds, and an
      * install or update the player confirmed accepts its own (FILES-07, 10) */
     fileGrants: Pick<
         FileGrants,
-        'findUnaccepted' | 'getUnaccepted' | 'acceptAll' | 'forget' | 'problem'
+        | 'findUnaccepted'
+        | 'getUnaccepted'
+        | 'getAsked'
+        | 'acceptAll'
+        | 'accept'
+        | 'forget'
+        | 'problem'
     >;
     /** the core's index of known plugins; tests pass their own */
     known?: readonly known.KnownEntry[];

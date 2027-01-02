@@ -7,7 +7,7 @@ import { compareVersions } from './sdk.mjs';
 
 /** The first Mabel that brings our plugins' newer releases by itself (#1434), as "2.7.0"; null while none
  * does. Set it in the change that builds that: tests/site-reach.test.ts fails once the app does and this is null. */
-export const UPDATES_PLUGINS_SINCE = null;
+export const UPDATES_PLUGINS_SINCE = '2.7.0';
 
 const atLeast = (version, least) => compareVersions(version, least) >= 0;
 
@@ -25,6 +25,9 @@ function getsIt({ release, sdk, brings }, plugin, updatesSince) {
     );
 }
 
+/* a game a release listed with no `features` (an older list) brought none (SITE-60) */
+const NO_FEATURES = { yes: [], partial: {}, no: [] };
+
 const degree = ({ yes, partial }, id) => (yes.includes(id) ? 2 : id in partial ? 1 : 0);
 
 /** What of `builds` of a game needs the next Mabel: 'all', 'some', or '' for nothing. */
@@ -37,7 +40,7 @@ export function needsNext(support, { plugin, game, builds }, updatesSince = UPDA
     if (!had || known.length === 0) return 'all';
     const { features } = game;
     const better = [...features.yes, ...Object.keys(features.partial)].some(
-        id => degree(features, id) > degree(had.features, id),
+        id => degree(features, id) > degree(had.features ?? NO_FEATURES, id),
     );
     return better || known.length < builds.length ? 'some' : '';
 }

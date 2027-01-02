@@ -151,6 +151,10 @@ export interface UninstallRecord {
     head: Buffer;
 }
 
+/** What `recordInstalledVersion` did: `not-installed` is a folder or an entry that isn't the
+ * installer's (a zip's Mabel, another copy's), which is left alone. */
+export type VersionRecord = 'written' | 'already' | 'not-installed' | 'unsupported';
+
 /** What differs per OS about the desktop: opening a page, scanning for games, the tray, the
  * uninstaller (docs/specs/os-desktop.md). */
 export interface OsDesktop {
@@ -178,6 +182,15 @@ export interface OsDesktop {
      * Windows reads Inno's records in the install folder; an OS with no uninstaller from the page
      * says `unsupported` and reads nothing. Throws when the records are ambiguous or unreadable. */
     findInstall(execPath: string): { install: UninstallInstall; uninstaller: string | null };
+    /** after an update's first start is confirmed, puts the running version where the OS lists
+     * installed apps (Windows' Apps list, which Setup wrote once, UPDATES-37). `unsupported`:
+     * this OS has no such list, or the PC can't say where its tool is. Throws when the records are
+     * ambiguous or the write is refused. */
+    recordInstalledVersion(opts: {
+        installFolder: string;
+        version: string;
+        env: NodeJS.ProcessEnv;
+    }): Promise<VersionRecord>;
     /** the separator a path is shown with */
     pathSeparator: '/' | '\\';
     /** whether this session has a screen a browser could open on, from its environment: not an

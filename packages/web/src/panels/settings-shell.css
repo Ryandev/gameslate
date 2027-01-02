@@ -536,8 +536,9 @@ html[data-input='pad'] [data-banners] :is(a, .text-link-btn):focus {
 }
 
 /* SETTINGS-870: the Chat row of the Tabs page waiting for an AI reads like the rows above it (name,
- * then the state as a mark and a word), and its link is a 44 px touch box */
+ * then the state as a mark and a word), and its link is a 44 px touch box in the app's link colour */
 .settings-own .tabs-waiting a {
+    color: var(--accent-text);
     display: inline-flex;
     align-items: center;
     min-height: 44px;

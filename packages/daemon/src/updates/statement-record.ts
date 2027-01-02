@@ -7,11 +7,12 @@ import type { SeenStatement } from './signed-files.js';
 import { readUpdateState } from './update-state.js';
 
 /*
- * The newest key statement either road has verified (PLUGINS-14), shared by the updater and the
- * plugin list. It lives in a file of its own, `statement.json`, that both read when they check
- * and only ever raise: the updater writes its whole memory back to `state.json` at every save,
- * which would put an older serial back (a revoked key's statement taken again). `state.json`
- * keeps its `statement` field as it was, so an older build reads it, and is still read as a floor.
+ * The newest key statement the updater has verified (PLUGINS-14), kept for the updater
+ * (the signed plugin list that once shared it is gone, PLUGINS-107). It lives in a file of its own,
+ * `statement.json`, that the updater reads when it checks and only ever raises: the updater
+ * writes its whole memory back to `state.json` at every save, which would put an older serial
+ * back (a revoked key's statement taken again). `state.json` keeps its `statement` field as it
+ * was, so an older build reads it, and is still read as a floor.
  * The file is never inside `update/`, whose unknown files the launcher removes.
  */
 
@@ -54,7 +55,8 @@ function readFile(file: string): RecordedStatement | null {
     try {
         text = fs.readFileSync(file, 'utf8');
     } catch (e) {
-        if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return null; // Recovered: none recorded yet
+        /* Recovered: none recorded yet */
+        if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return null;
         throw e;
     }
     const parsed = RecordFileSchema.parse(JSON.parse(text));

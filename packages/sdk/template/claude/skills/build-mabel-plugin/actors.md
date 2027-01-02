@@ -360,7 +360,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
   each enemy's own orders for who it calls in, and who is fought for a bet: seven had no card and no mark, bosses among them. A test lists
   everybody who can come and the few left out, each with why (Final Fantasy VI, 2027-01-01).
 - **An enemy in front of the player is a met one, and its card must agree.** A card without `seenWhen`, or whose mark the game sets later, says
-  "Where: ? Reveal" under the very enemy tapped. Where the game keeps a record of what opens its places, build `seenWhen` from that, and add
+  "Where: ? Reveal" under the very enemy tapped. Where the game keeps a record of what opens its places, build `seenWhen` from that (`namedWhen` when it is the story and no
+  meeting: a tick says "met"), and add
   `{ at: <place> }` for each place it stands in; a test stands a new player in every scene of the disc and asks it of each enemy there
   (Super Mario Sunshine, 2027-01-01).
 - **Trace a class to the list its parent registers in before claiming the game lists it.** A boss built as scenery was in none of the lists read, and
@@ -375,5 +376,9 @@ Read before you read the game's actor list, or put enemies or people on a map or
   the sewer's insects had the same fault (Resident Evil 4, 2027-01-01).
 - **An enemy's picture is measured:** how much of its frame it fills, across, up and in all. A long beast was a speck: show a share of its length,
   with the head in it (Resident Evil 4, 2027-01-01).
+- **An enemy with no picture stops the build, by name,** and is never passed over: fifteen pages of Metroid Prime and its sequel had none, and it was the
+  maintainer who found one, the Hive Mecha. What is scanned there has no shape of its own: draw the parts that stand for it (2027-01-01).
+- **A number that many unlike things share is a default, not a fact,** until something live has it: a health of 5 was only the editor's own
+  (Metroid Prime, 2027-01-01).
 - **A list of who fights at a touch is collected from the other side too:** everybody on the disc whose script starts a fight and isn't on it must
   equal a short written list, each with why. The marks that were there all passed while twelve enemies were missing (Super Mario RPG, 2027-01-01).

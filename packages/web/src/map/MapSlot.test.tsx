@@ -552,6 +552,9 @@ describe('MapSlot', () => {
         flags: Record<string, boolean>,
         followMemo = {
             now: { current: false },
+            press: { current: null },
+            level: { current: null },
+            game: { current: null },
             resume: { current: false },
             layer: { current: null },
         },
@@ -626,6 +629,9 @@ describe('MapSlot', () => {
     it('MAP-311: the Map slot hands the panel the Follow memory: one on arrival comes on', () => {
         const memo = {
             now: { current: false },
+            press: { current: null },
+            level: { current: null },
+            game: { current: null },
             resume: { current: true },
             layer: { current: null },
         };

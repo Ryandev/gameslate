@@ -48,11 +48,20 @@ differ only if their build output differs. **That `yarn build` gives the same by
 machine has not been shown yet**: the first release shows it. If the hashes differ, unpack both and
 `diff -r` them before suspecting anything, and take this paragraph out if the builds can't match.
 
+Two runs on GitHub's Windows machines go with a release, each started by hand:
+
+- **Before the tag,** on the commit to be tagged: `gh workflow run windows-path.yml --ref <branch>`. It makes that
+  commit the next release on a real Windows (WINDOWS-30 to 36); most changes to Mabel don't start it.
+- **After it is published:** `gh workflow run windows-path-published.yml`. The published releases before it must
+  become it by themselves (WINDOWS-29). Until this run the real update has been seen by nobody: a job named
+  "NOT SEEN" had nothing newer to become. Then add the new release to its starts, with its Setup's sha256
+  (`PUBLISHED` in `tools/windows-path-releases.mjs`).
+
 A pull request or push to `main` that changes the release tooling runs a rehearsal of the same
 workflow (UPDATES-28): the build, installer and vouch jobs, with no tag, no signing and no
 release. A rehearsal never asks for the `release` environment, so an approval request for a run
-that isn't a `v*` tag's or a `plugin-list-<n>` tag's (the signed plugin list, replaced by one link per plugin in #1434 and removed last, PLUGINS-107;
-`docs/specs/plugins-separate.md`) is a fault: reject it.
+that isn't a `v*` tag's is a fault: reject it (the signed plugin list's `plugin-list-<n>` tags are gone,
+PLUGINS-107 in `docs/specs/plugins-separate.md`).
 
 ## Before the statement expires
 
@@ -61,9 +70,7 @@ and the same release key (`statement ... --serial 2`), commit it, and release as
 
 The Linux install line (`docs/specs/linux-install.md`) refuses a release whose statement has
 ended, so it stops working for everyone the day the latest release's statement ends: put the new
-statement on the latest release too (the `gh release upload` line below), and on the `plugin-list`
-release: push the next `plugin-list-<n>` tag, whose run attaches the committed statement to it (the
-signed plugin list and the updater share one record of the newest statement). It also refuses a
+statement on the latest release too (the `gh release upload` line below). It also refuses a
 statement with a lower serial than the tag's `deploy/update-keys/release-key.json`, or the same
 serial with other bytes, so commit a replacement before releasing with it.
 
@@ -73,10 +80,7 @@ serial with other bytes, so commit a replacement before releasing with it.
    all updates until you have one. Commit it.
 2. Set the new key as the secret (step 5).
 3. Put the statement on the latest release at once, so laptops see it before the next tag:
-   `gh release upload <latest tag> deploy/update-keys/release-key.json deploy/update-keys/release-key.json.sig --clobber`,
-   and the same two files on the `plugin-list` release
-   (`gh release upload plugin-list <the same two files> --clobber`), then push the next
-   `plugin-list-<n>` tag so the list is signed by the new key.
+   `gh release upload <latest tag> deploy/update-keys/release-key.json deploy/update-keys/release-key.json.sig --clobber`.
 
 A revoked or replaced release key still works for the Linux install through an older tag's own
 statement, until that statement runs out (the install line takes the tag's statement as its floor,

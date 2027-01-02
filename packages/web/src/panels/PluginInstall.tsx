@@ -1,5 +1,11 @@
 import { useState, type RefObject } from 'react';
-import type { InstalledInfo, PluginPermission, PluginPreview } from '@mabelguide/sdk';
+import {
+    compareVersions,
+    fileLineKeys,
+    type InstalledInfo,
+    type PluginPermission,
+    type PluginPreview,
+} from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
 import { FileLines } from './PluginFiles.js';
@@ -198,73 +204,60 @@ export function AddPlugin(props: {
     );
 }
 
-/** One line about a newer version: what it adds, and whether it waits for the player. */
-function UpdateLine(props: {
-    info: InstalledInfo;
-    busy: boolean;
-    onUpdate: (sha256: string) => void;
-}) {
-    const update = props.info.update;
-    if (!update) return null;
-    return (
-        <div className="plugin-update">
-            <div className="plugin-job-line">
-                <span>
-                    Update available: {update.version}
-                    {update.wants.length > 0 ? ', wants:' : ''}
-                    {update.waitingForGame ? ' (installs when the game closes)' : ''}
-                </span>
-                {!update.waitingForGame && (
-                    <button
-                        type="button"
-                        className="spot-action-btn primary"
-                        disabled={props.busy}
-                        onClick={() => props.onUpdate(update.sha256)}
-                    >
-                        {update.wants.length > 0 ? 'Allow and update' : 'Update'}
-                    </button>
-                )}
-            </div>
-            {update.wants.length > 0 && <PermissionList permissions={update.wants} />}
-            {update.automatic && !update.waitingForGame && (
-                <p className="plugin-job-note">Installs itself shortly.</p>
-            )}
-        </div>
-    );
+/** The one offer a plugin has: what its link found (UPDATES-36's check) or the core's newer pin, whichever is
+ * newer, the link's on a tie (SETTINGS-908). The offer is the same version twice when both found it. */
+type Offer =
+    | { from: 'link'; update: NonNullable<InstalledInfo['update']> }
+    | { from: 'pin'; pin: NonNullable<InstalledInfo['index']> };
+
+export function offerOf(info: InstalledInfo): Offer | null {
+    const { update, index: pin } = info;
+    if (update && (!pin || compareVersions(pin.version, update.version) <= 0))
+        return { from: 'link', update };
+    return pin ? { from: 'pin', pin } : null;
 }
 
-/** SETTINGS-95: the core's newer pin of an index install, installed only when confirmed. */
-function PinLine(props: {
+/** One line about a newer version, its question once, and the one button (SETTINGS-908). */
+function OfferLine(props: {
     name: string;
-    info: InstalledInfo;
+    offer: Offer;
     busy: boolean;
     problem: string | null;
-    onInstall: (sha256: string) => void;
+    onUpdate: (sha256: string, fileKeys: string[]) => void;
 }) {
-    const pin = props.info.index;
-    if (!pin) return null;
+    const { offer } = props;
+    const found = offer.from === 'link' ? offer.update : offer.pin;
+    const { version, wants, sha256 } = found;
+    const waitingForGame = offer.from === 'link' && offer.update.waitingForGame;
+    const blocked = offer.from === 'pin' ? offer.pin.blocked : null;
+    const label = wants.length > 0 ? 'Allow and update' : 'Update';
     return (
         <div className="plugin-update">
             <div className="plugin-job-line">
                 <span>
-                    Update to {pin.version}
-                    {pin.wants.length > 0 ? ', wants:' : ''}
+                    Version {version} is available{wants.length > 0 ? ', wants:' : '.'}
                 </span>
-                {pin.blocked ? (
-                    <span className="plugin-job-note is-error">{pin.blocked}</span>
-                ) : (
+                {blocked && <span className="plugin-job-note is-error">{blocked}</span>}
+                {!blocked && !waitingForGame && (
                     <button
                         type="button"
                         className="spot-action-btn primary"
                         disabled={props.busy}
-                        aria-label={`${pin.wants.length > 0 ? 'Allow and update' : 'Update'} ${props.name}`}
-                        onClick={() => props.onInstall(pin.sha256)}
+                        aria-label={offer.from === 'pin' ? `${label} ${props.name}` : undefined}
+                        onClick={() => props.onUpdate(sha256, fileLineKeys(wants))}
                     >
-                        {pin.wants.length > 0 ? 'Allow and update' : 'Update'}
+                        {label}
                     </button>
                 )}
             </div>
-            {pin.wants.length > 0 && <PermissionList permissions={pin.wants} />}
+            {wants.length > 0 && <PermissionList permissions={wants} />}
+            {offer.from === 'link' && offer.update.automatic && (
+                <p className="plugin-job-note">
+                    {waitingForGame
+                        ? `${version} installs by itself once you stop playing.`
+                        : `${version} installs by itself within a day.`}
+                </p>
+            )}
             {props.problem && <p className="plugin-job-note is-error">{props.problem}</p>}
         </div>
     );
@@ -282,6 +275,7 @@ export function InstalledControls(props: {
     locked?: boolean;
 }) {
     const { id, info, api } = props;
+    const offer = offerOf(info);
     /* one request at a time: a double tap mustn't send an update twice */
     const [sending, setBusy] = useState(false);
     const busy = sending || props.locked === true;
@@ -297,29 +291,28 @@ export function InstalledControls(props: {
     };
     return (
         <div className="plugin-installed">
-            <UpdateLine
-                info={info}
-                busy={busy}
-                onUpdate={sha256 => run(() => api.update(id, sha256))}
-            />
-            <PinLine
-                name={id}
-                info={info}
-                busy={busy}
-                problem={pinProblem}
-                onInstall={sha256 =>
-                    run(() =>
-                        api.installKnown(id, sha256).then(
-                            () => setPinProblem(null),
-                            /* Recovered: the refusal is shown at the plugin (setPinProblem). */
-                            (e: unknown) =>
-                                setPinProblem(e instanceof Error ? e.message : String(e)),
-                        ),
-                    )
-                }
-            />
+            {offer && (
+                <OfferLine
+                    name={id}
+                    offer={offer}
+                    busy={busy}
+                    problem={pinProblem}
+                    onUpdate={(sha256, fileKeys) =>
+                        run(() =>
+                            offer.from === 'link'
+                                ? api.update(id, sha256, fileKeys)
+                                : api.installKnown(id, sha256, fileKeys).then(
+                                      () => setPinProblem(null),
+                                      /* Recovered: the refusal is shown at the plugin (setPinProblem). */
+                                      (e: unknown) =>
+                                          setPinProblem(e instanceof Error ? e.message : String(e)),
+                                  ),
+                        )
+                    }
+                />
+            )}
             {info.checkError && <p className="plugin-job-note is-error">{info.checkError}</p>}
-            {info.updates && (
+            {info.updates && !info.fromIndex && (
                 <OptionToggle
                     label="Update automatically (asks first if a version wants more)"
                     checked={info.autoUpdate}

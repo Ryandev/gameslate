@@ -1,5 +1,6 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
+    buildsPlace,
     BytesInputSet,
     MemoryAssetStore,
     openExtraction,
@@ -79,9 +80,10 @@ export function createRunner(deps: JobDeps): (raw: unknown) => Promise<Reply> {
         const { location } = LevelRequestSchema.parse(raw);
         guard(session, 'the map builder is not open');
         const { assets, result } = session;
-        /* a plugin that names no places cannot say which part is a place's: all of them, once */
-        const names = assets.some(a => a.locations !== undefined && a.locations.length > 0);
-        const wanted = names ? assets.filter(a => a.locations?.includes(location)) : assets;
+        const own = assets.filter(part => buildsPlace(part, location));
+        /* none is the place's, in a plugin that names no places: nothing says which, so all, once */
+        const unsaid = own.length === 0 && !assets.some(part => part.locations?.length);
+        const wanted = unsaid ? assets : own;
         const before = { built: result.built, failed: result.failed.length };
         session.build(wanted);
         return {

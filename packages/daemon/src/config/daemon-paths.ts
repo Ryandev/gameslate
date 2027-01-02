@@ -4,6 +4,7 @@ import type { OsDirs } from '@mabelguide/sources';
 import { socketPathProblem } from '../ipc-server.js';
 import { PLUGINS_SUBDIR } from '../install/installer.js';
 import { WANTED_FILE } from '../install/wanted-file.js';
+import { UPDATES_START_OFF_FILE } from './updates-start.js';
 
 /** Where the daemon (and `mabel run`, the launch wrapper) finds and keeps its files. */
 export interface DaemonPathsFrom {
@@ -80,5 +81,15 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
          * the Windows launcher names (outside app\, which an update replaces); in the data folder
          * on Linux (PLUGINS-80) */
         wantedFile: path.join(env.MABEL_APP_DIR ?? installRoot, WANTED_FILE),
+        /* the installer's "automatic updates start off" (LINUXINSTALL-73), beside it */
+        updatesStartOffFile: path.join(env.MABEL_APP_DIR ?? installRoot, UPDATES_START_OFF_FILE),
+        /* an install with an updater of its own beside it (LINUXINSTALL-74): what shows that it is one,
+         * the folder that updater writes and Mabel only reads, and where Mabel leaves a request */
+        ownUpdater: {
+            versionFile: path.join(installRoot, '.mabel-version'),
+            unitFile: path.join(home, '.config/systemd/user/mabel-update.path'),
+            updateDir: path.join(installRoot, 'update'),
+            requestDir: ipcEndpoint.kind === 'unix-socket' ? path.dirname(ipcEndpoint.path) : null,
+        },
     };
 }

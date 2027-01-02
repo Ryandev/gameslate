@@ -84,7 +84,6 @@ function installerOver(routes: Map<string, FakeRoute>) {
         loaded,
         isRunning: () => false,
         reload: () => Promise.resolve(),
-        selfUpdates: true,
         fileGrants: new FileGrants(path.join(root, 'config'), () => {}),
     });
 }
@@ -131,14 +130,16 @@ describe('SETTINGS-650: an update that only adds a Windows program installs itse
         expect(versionOn()).toBe('1.1.0');
     });
 
-    it('SETTINGS-650: on Linux an added Linux build, image or second game still holds it', async () => {
-        for (const added of [OTHER_LINUX, IMAGE]) {
-            const { installer } = await foundUpdate([LINUX], [LINUX, EXE, added], false);
-            await installer.checkForUpdates();
-            expect(versionOn()).toBe('1.0.0');
-            fs.rmSync(root, { recursive: true, force: true });
-            fs.mkdirSync(root);
-        }
+    it('SETTINGS-650: on Linux an added Linux program still holds it', async () => {
+        const { installer } = await foundUpdate([LINUX], [LINUX, EXE, OTHER_LINUX], false);
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    it('SETTINGS-905: a new game read inside an emulator is no permission: the update installs by itself', async () => {
+        const { installer } = await foundUpdate([LINUX], [LINUX, EXE, IMAGE], false);
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.1.0');
     });
 
     it('SETTINGS-654: on Windows the same update waits for the player', async () => {
@@ -276,10 +277,27 @@ describe('SETTINGS-650: what an update may not slip past a Linux player', () => 
         expect(installer.info('demo', dir())?.update?.wants).toHaveLength(1);
     });
 
-    it('SETTINGS-654: a new game in an emulator, named *.exe, is listed at the update', async () => {
+    it('SETTINGS-905: a new game in an emulator, named *.exe, is not listed at the update', async () => {
         const image: GameBuild = { id: 'emu', name: 'zelda.exe', kind: 'image', sha1: SHA_A };
-        const update = await holds([LINUX], [LINUX, image]);
-        expect(update?.wants.map(w => w.key)).toEqual([expect.stringContaining('emu#zelda.exe')]);
+        const { installer } = await foundUpdate([LINUX], [LINUX, image], false);
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.1.0');
+        /* nothing allowed it: the installed copy still lists it as something to read, so the
+         * question before it is first read is still open */
+        const read = readPluginManifest(dir());
+        expect('manifest' in read).toBe(true);
+        if ('manifest' in read) {
+            const keys = pluginPermissions(read.manifest, PERMISSION_CONTEXT).map(p => p.key);
+            expect(keys).toEqual(
+                expect.arrayContaining([expect.stringContaining('emu#zelda.exe')]),
+            );
+        }
+    });
+
+    it('SETTINGS-905: the same emulator game beside another Linux build still waits, and lists the Linux build alone', async () => {
+        const image: GameBuild = { id: 'emu', name: 'zelda.exe', kind: 'image', sha1: SHA_A };
+        const update = await holds([LINUX], [LINUX, image, OTHER_LINUX]);
+        expect(update?.wants.map(w => w.key)).toEqual([expect.stringContaining('#game2')]);
     });
 
     it('SETTINGS-650: a plain program is left out whatever the case of its extension', async () => {

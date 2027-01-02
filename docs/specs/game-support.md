@@ -55,9 +55,11 @@ typed in". One sdk function, `supportStars`, serves the site, the README table a
   scores as it did under the old rule (the groups' mean shares, weighted); one with `na` can score
   a little differently. A group whose features are all `na` has no points in the total. Held by:
   `support-stars.test.ts`.
-- **SUPPORT-12** The score (points earned over points possible, SUPPORT-11) gives stars: 5 at 95%, 4.5 at 88%, 4 at 78%, 3.5 at 68%, 3 at 56%, 2.5
-  at 45%, 2 at 34%, 1.5 at 23%, 1 at 12%, 0.5 for anything above 0, else 0. A score exactly at a
-  cut-off earns it; just under does not. The weights and cut-offs are named constants in one module.
+- **SUPPORT-12** The score (points earned over points possible, SUPPORT-11) gives half a star
+  for every whole 10%, always rounded down: 4 at 80%, 3.5 at 70%, and 78% is 3.5. A score exactly at a
+  step earns it; just under does not; under 10% is none. The weights and the step are named constants in
+  one module. _(the maintainer, 2027-01-01: "round down only, no round up, a 78% score is not 4 stars,
+  but 3.5"; until then 4 began at 78%)_
 - **SUPPORT-13** A game gets 5 stars only with a `playthrough` in its record (a real date, a full
   playthrough by a person, dated 2020-01-01 or later). Without one a game stops at 4.5 whatever its
   score. A playthrough dated after today does not count and the check names it: today is given to
@@ -67,7 +69,7 @@ typed in". One sdk function, `supportStars`, serves the site, the README table a
   isn't `na`, is refused.
 - **SUPPORT-15** `supportStars` returns the stars, the percent, the features that are not `yes` by
   name, and each `na` with its reason. The popup reads "4.5 stars: 91%. Not yet: 3D
-  tilt, ..." and shows a percent that never reaches a cut-off the stars did not (rounded down). A game held at 4.5 only by having no playthrough says so: "4.5 stars: 97% (needs a
+  tilt, ..." and shows a percent that never reaches a step the stars did not (rounded down). A game held at 4.5 only by having no playthrough says so: "4.5 stars: 100% (needs a
   playthrough for 5)".
 - **SUPPORT-16** A game's README block carries its stars line and lists what is not in the game
   with the reason, made from the same function.
@@ -217,7 +219,7 @@ look to flesh out a game support, its there in the spec". The list of 66 leaves 
 shows (the game's logo, an overworld map, pictures of bosses and of characters). The lead, the same day,
 on the draft: "The look" is a part of its own and scored in the Manual's points; a feature that is part
 of another isn't charged for twice; a number with no known total never earns a yes. The five weights
-and the cut-offs stay the maintainer's.
+and the step stay the maintainer's.
 
 - **SUPPORT-44** The sdk holds the full list once (`full-list/`): 97 features, the 66 ids of SUPPORT-22
   and 31 more. The Map has 44, Items 11, Missions 14, The look 3, the Manual 21 and Chat 4. Each has a

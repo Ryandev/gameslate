@@ -27,6 +27,19 @@ export interface StageGeometry {
     roomFoot: number;
 }
 
+/* a page this much wider or narrower is another page to open a floor on; less is a side panel's edge */
+const WIDTH_CHANGED = 0.1;
+
+/** Whether the page was turned, or is another width: a browser's bar or a keyboard takes only height,
+ * and is neither, though it can leave an upright page wider than high. */
+export function isAnotherPage(
+    was: Pick<StageGeometry, 'stW' | 'stH'>,
+    now: Pick<StageGeometry, 'stW' | 'stH'>,
+): boolean {
+    const turned = was.stW > was.stH !== now.stW > now.stH && was.stW !== now.stW;
+    return turned || Math.abs(now.stW / was.stW - 1) > WIDTH_CHANGED;
+}
+
 /** What is measured, before the map is fitted to it. */
 export type MeasuredStage = Omit<StageGeometry, 'vpW' | 'vpH' | 'roomTop' | 'roomFoot'>;
 
@@ -126,11 +139,25 @@ export const middleAt = (geom: StageGeometry, zoom: number): Pan => ({
     panY: middleOf(down(geom), geom.vpH * zoom),
 });
 
-/** Keeps the map in reach: every edge comes clear of the bars and a little further, no more. */
-export const clampPanTo = (geom: StageGeometry, zoom: number, panX: number, panY: number): Pan => ({
-    panX: keepIn(across(geom), geom.vpW * zoom, panX),
-    panY: keepIn(down(geom), geom.vpH * zoom, panY),
-});
+const STRAIGHT = { across: 1, down: 1 };
+
+/** Keeps the map in reach: every edge comes clear of the bars and a little further, no more. A turned map
+ * reaches past its straight box, evenly on both sides, by the share it takes (`turnedShare`). */
+export function clampPanTo(
+    geom: StageGeometry,
+    zoom: number,
+    pan: Pan,
+    turned: { across: number; down: number } = STRAIGHT,
+): Pan {
+    const keep = (a: Axis, boxPx: number, share: number, at: number) => {
+        const past = (boxPx * (share - 1)) / 2;
+        return keepIn(a, boxPx * share, at - past) + past;
+    };
+    return {
+        panX: keep(across(geom), geom.vpW * zoom, turned.across, pan.panX),
+        panY: keep(down(geom), geom.vpH * zoom, turned.down, pan.panY),
+    };
+}
 
 const settling = (zoom: number): number =>
     Math.min(1, (zoom - MIN_ZOOM) / (SETTLE_ZOOM - MIN_ZOOM));
@@ -149,7 +176,7 @@ export function settleOut(geom: StageGeometry, zooms: { from: number; to: number
 /* the buttons and the place name; not those of the rows that come and go under them */
 const HEAD_CONTROLS =
     '.map-floors-and-place button, .map-floors-and-place select, .panel-tools button, .map-place-caption';
-const FOOT_CONTROLS = '.panel-tools button';
+const FOOT_CONTROLS = '.panel-tools button, .map-zoom';
 /* measuring copies nobody sees, and the tools a zoomed or turned map brings: a map that changed size
  * as one of those came would jump under the finger */
 const NOT_COUNTED = '.floor-measure, .is-ghost, .map-tool-passing';
@@ -225,4 +252,18 @@ export function watchBars(stage: HTMLElement, changed: () => void): () => void {
         sizes.disconnect();
         parts.disconnect();
     };
+}
+
+/** A point of the page, as an event gives it. */
+export interface PagePoint {
+    clientX: number;
+    clientY: number;
+}
+
+/** A point of the page on the stage; the stage's centre where none is given. */
+export function focalPoint(stage: HTMLElement, at?: PagePoint): { x: number; y: number } {
+    const rect = stage.getBoundingClientRect();
+    return at
+        ? { x: at.clientX - rect.left, y: at.clientY - rect.top }
+        : { x: rect.width * 0.5, y: rect.height * 0.5 };
 }

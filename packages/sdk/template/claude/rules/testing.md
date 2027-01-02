@@ -36,10 +36,11 @@ Before writing code, decide how it will be tested. If a function is hard to test
 - **Bug fixes**: a regression test that fails without the fix. Prove it: break the code, watch the
   test fail, restore it. Put no `timeout` round a script that does this: killed midway, it leaves the
   code broken (2026-12-27).
-  Read the run's "Tests N failed" line before calling a proof done: in zsh an unquoted `$var`
-  holding several paths stays one word, so `yarn vitest run $files` ran "No test files found" and
-  looked like a pass (2026-12-08; the same split gave `check-and-commit` one bogus path). Pass
-  paths literally or through `xargs -a <file>`.
+  Read the run's "Tests" and "Errors" lines: a run with every test green failed on one error, which its first run
+  had shown too (2027-01-01). In zsh an unquoted `$var` of several paths stays one word, so `yarn vitest run $files` ran
+  "No test files found" and looked like a pass (2026-12-08): pass paths literally or through `xargs -a <file>`.
+  Look that the break was really made (`git diff`), and that no other fix covers the same case: a `sed` on macOS
+  changed nothing, and two tests of a drag passed without its fix (2027-01-01).
 
 ## Acceptance criteria
 
@@ -79,9 +80,9 @@ pick this up from the template by hand, like the tool itself.
 It refuses to commit when the named files changed while the check ran: the core's hook doesn't
 check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked. To go on
 meanwhile, work on files it doesn't name, or commit from a second worktree.
-It refuses too when only HEAD moved (another agent committed during the check), and says so: the
-named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
-(2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
+It refuses too, and says so, when only HEAD moved (another agent committed during the check): run it again.
+A commit stacked on another names it, `--on <sha>`: it refuses on any other HEAD. Why: one went on the wrong
+parent, passed its check and was handed on (2027-01-01).
 
 `yarn check-and-commit --remote …` (or `MABEL_CHECK_REMOTE=1`) runs the check on the gaming
 PC instead (`docs/remote-check.md`): it sends exactly the tree it would commit, commits here only

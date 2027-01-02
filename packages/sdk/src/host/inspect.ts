@@ -37,10 +37,19 @@ export { loadWasm };
 
 export type ManifestResult = { manifest: PluginManifest } | { problem: string };
 
+/* the released plugins' largest is 36 KB (2027-01-01) */
+const MANIFEST_MAX_BYTES = 2 * 1024 * 1024;
+/* a manifest wrong in many ways is told its first few */
+const ISSUES_TOLD = 10;
+
 export function readPluginManifest(dir: string, coreSdk?: string): ManifestResult {
     let raw: unknown;
     try {
-        raw = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+        const file = path.join(dir, 'manifest.json');
+        const { size } = fs.statSync(file);
+        if (size > MANIFEST_MAX_BYTES)
+            return { problem: `manifest.json is ${size} bytes, over ${MANIFEST_MAX_BYTES}` };
+        raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (e) {
         /* Recovered: the result carries the problem for the caller to report. */
         return {
@@ -52,8 +61,10 @@ export function readPluginManifest(dir: string, coreSdk?: string): ManifestResul
     if (tooNew) return { problem: tooNew };
     const parsed = PluginManifestSchema.safeParse(raw);
     if (parsed.success) return { manifest: parsed.data };
-    const issues = parsed.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ');
-    return { problem: `invalid manifest: ${issues}` };
+    const { issues } = parsed.error;
+    const told = issues.slice(0, ISSUES_TOLD).map(i => `${i.path.join('.')} ${i.message}`);
+    const more = issues.length > told.length ? `; and ${issues.length - told.length} more` : '';
+    return { problem: `invalid manifest: ${told.join('; ')}${more}` };
 }
 
 /* The live code's bytes, and the asset code's when there is some, each as it was hashed. */
@@ -105,27 +116,28 @@ export interface InspectOptions {
     onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
     /** what the plugin may spend, kept by whoever opens it again and again (PLUGINLOAD-21) */
     limits?: PluginLimits;
+    /** an engine for the look at the asset code, which the caller drops after: what that code fills
+     * isn't kept for as long as the plugin is loaded. With none, the live code's. */
+    assetEngine?: QuickJSWASMModule;
 }
+
+const assetEngineOf = (quickJs: QuickJSWASMModule, opts: InspectOptions) =>
+    opts.assetEngine ?? quickJs;
 
 function loadLive(
     quickJs: QuickJSWASMModule,
     manifest: PluginManifest,
     {
         code,
-        wasm,
         log,
         now,
         onProblem,
         limits,
-    }: { code: string; wasm: readonly WasmFile[] } & Pick<
-        InspectOptions,
-        'log' | 'now' | 'onProblem' | 'limits'
-    >,
+    }: { code: string } & Pick<InspectOptions, 'log' | 'now' | 'onProblem' | 'limits'>,
 ) {
     const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
     const sandbox = new PluginSandbox(quickJs, code, manifest.id, {
         log,
-        wasm,
         ...(now ? { now } : {}),
         ...(limits ? { limits } : {}),
         ...(onProblem
@@ -169,6 +181,7 @@ function loadAssets(
         inputs,
         log,
         wasm,
+        forGames: true,
         ...(now ? { now } : {}),
     });
     try {
@@ -210,7 +223,6 @@ export function inspectPlugin(
     const clock = opts.now ? { now: opts.now } : {};
     const loadedLive = loadLive(quickJs, manifest, {
         code: textOf(live),
-        wasm,
         log: opts.log,
         ...clock,
         ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),
@@ -219,7 +231,7 @@ export function inspectPlugin(
     if (typeof loadedLive === 'string') return loadedLive;
     let assets: ReturnType<typeof loadAssets>;
     try {
-        assets = loadAssets(quickJs, manifest, {
+        assets = loadAssets(assetEngineOf(quickJs, opts), manifest, {
             code: assetBytes === null ? null : textOf(assetBytes),
             wasm,
             log: opts.log,
@@ -275,7 +287,7 @@ export function inspectByGame(
     const problem = undeclaredBuilds(manifest, facts) ?? factsProblem(facts);
     if (problem) return `its manifest's facts: ${problem}`;
     const clock = opts.now ? { now: opts.now } : {};
-    const assets = loadAssets(quickJs, manifest, {
+    const assets = loadAssets(assetEngineOf(quickJs, opts), manifest, {
         code: assetBytes === null ? null : textOf(assetBytes),
         wasm,
         log: opts.log,
@@ -347,7 +359,7 @@ export function openPluginLive(
     if (typeof live === 'string') return live;
     const wasm = loadWasm(dir, kept.manifest);
     if (typeof wasm === 'string') return wasm;
-    const opened = loadLive(quickJs, kept.manifest, { code: textOf(live), wasm, ...opts });
+    const opened = loadLive(quickJs, kept.manifest, { code: textOf(live), ...opts });
     if (typeof opened === 'string') return opened;
     if (opened.describedSha256 !== kept.describedSha256) {
         opened.sandbox.dispose();

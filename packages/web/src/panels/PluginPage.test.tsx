@@ -338,7 +338,10 @@ describe('known plugins (#36)', () => {
                         index: {
                             version: '0.159.0',
                             sha256: 'd'.repeat(64),
-                            wants: [{ key: 'memory:x', label: "Read X's memory while it runs" }],
+                            wants: [
+                                { key: 'memory:x', label: "Read X's memory while it runs" },
+                                { key: 'files:["~/G","*"]', label: 'Read every file in ~/G' },
+                            ],
                             blocked: null,
                         },
                     }),
@@ -346,10 +349,12 @@ describe('known plugins (#36)', () => {
             ]),
         });
         const r = render(<OnPluginPage mayChange api={a} gameId={plugin.games[0]?.id} />);
-        expect(r.text()).toContain('Update to 0.159.0');
+        expect(r.text()).toContain('Version 0.159.0 is available, wants:');
         expect(r.text()).toContain("Read X's memory while it runs");
         await clickAsync(r.button('Allow and update'));
-        expect(a.installKnown).toHaveBeenCalledWith(plugin.id, 'd'.repeat(64));
+        expect(a.installKnown).toHaveBeenCalledWith(plugin.id, 'd'.repeat(64), [
+            'files:["~/G","*"]',
+        ]);
     });
 
     it('SETTINGS-97: a refused update to the pin shows its reason at the plugin', async () => {
@@ -515,11 +520,11 @@ describe('a plugin page: plugins added by URL', () => {
         const info = installedInfo({ update: { ...update, waitingForGame: false } });
         const a = api({ data: data([{ ...plugin, installed: info }]) });
         const r = render(<OnPluginPage mayChange api={a} />);
-        expect(r.text()).toContain('Update available: 1.1.0, wants:');
+        expect(r.text()).toContain('Version 1.1.0 is available, wants:');
         expect(r.text()).toContain("Read Game B's memory while it runs");
         expect(r.text()).not.toContain('Installs itself');
         r.click(r.button('Allow and update'));
-        expect(a.update).toHaveBeenCalledWith('idtech1', 'b'.repeat(64));
+        expect(a.update).toHaveBeenCalledWith('idtech1', 'b'.repeat(64), []);
     });
 
     /* Review fix: a version the daemon won't install by itself was shown as installing itself */
@@ -544,8 +549,54 @@ describe('a plugin page: plugins added by URL', () => {
                     })}
                 />,
             ).text();
-        expect(show(true)).toContain('Installs itself shortly.');
+        expect(show(true)).toContain('1.1.0 installs by itself within a day.');
+        expect(show(true)).not.toContain('shortly');
         expect(show(false)).not.toContain('Installs itself');
+    });
+
+    /* the lead, 2027-01-01: a waiting plugin was offered twice, "Update available" and "Update to", with its question twice */
+    it('SETTINGS-908: an update found at the link and the core’s pin of the same version are one offer, one button, one question', async () => {
+        const wants = [{ key: 'memory:b', label: "Read Game B's memory while it runs" }];
+        const update = {
+            version: '0.3.6',
+            sha256: 'b'.repeat(64),
+            wants,
+            automatic: false,
+            waitingForGame: false,
+        };
+        const index = { version: '0.3.6', sha256: 'b'.repeat(64), wants, blocked: null };
+        const a = api({ data: data([{ ...plugin, installed: installedInfo({ update, index }) }]) });
+        const r = render(<OnPluginPage mayChange api={a} />);
+        expect(r.text().match(/Version 0\.3\.6 is available/g)).toHaveLength(1);
+        expect(r.text()).not.toContain('Update to');
+        expect(r.text().match(/Read Game B's memory/g)).toHaveLength(1);
+        expect(
+            [...r.container.querySelectorAll('button')].filter(b => /update/i.test(b.textContent)),
+        ).toHaveLength(2);
+        await clickAsync(r.button('Allow and update'));
+        expect(a.update).toHaveBeenCalledWith('idtech1', 'b'.repeat(64), []);
+        expect(a.installKnown).not.toHaveBeenCalled();
+    });
+
+    it('SETTINGS-908: with two different versions the newer is the one offer', () => {
+        const update = {
+            version: '0.3.5',
+            sha256: 'a'.repeat(64),
+            wants: [],
+            automatic: false,
+            waitingForGame: false,
+        };
+        const index = { version: '0.3.6', sha256: 'b'.repeat(64), wants: [], blocked: null };
+        const r = render(
+            <OnPluginPage
+                mayChange
+                api={api({
+                    data: data([{ ...plugin, installed: installedInfo({ update, index }) }]),
+                })}
+            />,
+        );
+        expect(r.text()).toContain('Version 0.3.6 is available.');
+        expect(r.text()).not.toContain('0.3.5');
     });
 
     it('offers no button for an update waiting for the game to close', () => {
@@ -562,7 +613,7 @@ describe('a plugin page: plugins added by URL', () => {
                 api={api({ data: data([{ ...plugin, installed: installedInfo({ update }) }]) })}
             />,
         );
-        expect(r.text()).toContain('(installs when the game closes)');
+        expect(r.text()).toContain('1.1.0 installs by itself once you stop playing.');
         expect(r.button('Update')).toBeUndefined();
     });
 
@@ -582,6 +633,15 @@ describe('a plugin page: plugins added by URL', () => {
         expect(a.remove).toHaveBeenCalledWith('idtech1');
         await clickAsync(r.button(/Update automatically/));
         expect(a.setAutoUpdate).toHaveBeenCalledWith('idtech1', false);
+    });
+
+    it('has no Update automatically for a plugin from the index: it updates by itself and the switch changes nothing', () => {
+        const a = api({
+            data: data([{ ...plugin, installed: installedInfo({ fromIndex: true }) }]),
+        });
+        const r = render(<OnPluginPage mayChange api={a} />);
+        expect(r.button('Remove plugin')).toBeDefined();
+        expect(r.button(/Update automatically/)).toBeUndefined();
     });
 
     /* the update waiting for a tap, with nothing new asked: its button is "Update" */

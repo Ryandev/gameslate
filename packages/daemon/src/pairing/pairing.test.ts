@@ -89,13 +89,12 @@ beforeAll(async () => {
         loaded: () => [],
         isRunning: () => false,
         reload: async () => {},
-        selfUpdates: true,
         fileGrants: new FileGrants(tmp, () => {}),
     });
     daemon.setPluginControl(
         emptyPluginControl(
             tmp,
-            { installer, routes: new InstallRoutes(installer, () => 0) },
+            { installer, routes: new InstallRoutes(installer) },
             daemon.consent,
         ),
     );

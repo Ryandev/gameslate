@@ -5,8 +5,12 @@
  * ring, and the unknown mark, sit in the picture's top right corner at every width, the name is
  * centred on its own line, and the mark has a fill of its own so it reads over a light picture and
  * a dark one. The real ActorSection is drawn over two made-up pictures, one light and one dark
- * (the demo builds no game art). Pictures go to --out (default: the system temp folder), named
- * tile-tick-<phone|ipad>.png, or tile-tick-<label>-<...> with `--label before`; `--before` only
+ * (the demo builds no game art). Two more lists are drawn over made-up creatures: one whose every
+ * enemy is opened by the story (QUEST-103), which has no mark, no grey picture and no count, and a
+ * mixed one, whose count and marks are of those that can be met (QUEST-104). A third has bosses that are
+ * absent until they may be named (QUEST-108). Pictures go to --out (default: the system temp folder), named
+ * tile-tick-<label>-<phone|ipad>.png, `-named`, `-mixed` or `-absent` before the size for the others, the
+ * label `after` unless `--label before`; `--before` only
  * takes the pictures and asserts nothing. No baseline is read or written.
  * Run `yarn build:web` first.
  */
@@ -79,6 +83,22 @@ const PICTURES = {
     dark: dataUrl(png(128, [18, 20, 30], [48, 52, 70])),
 };
 
+/** A made-up creature: a round body of one colour with eyes, ears or horns. */
+const creature = (body, top) =>
+    `data:image/svg+xml;base64,${Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="${top}" fill="${body}"/><ellipse cx="32" cy="38" rx="21" ry="19" fill="${body}"/><circle cx="25" cy="34" r="4" fill="#fff"/><circle cx="39" cy="34" r="4" fill="#fff"/><circle cx="26" cy="35" r="2" fill="#111"/><circle cx="38" cy="35" r="2" fill="#111"/><path d="M24 46q8 6 16 0" stroke="#111" stroke-width="2" fill="none"/></svg>`,
+    ).toString('base64')}`;
+const EARS = 'M14 30 16 8 30 22zM50 30 48 8 34 22z';
+const HORNS = 'M18 26Q6 20 10 6 16 16 26 20zM46 26Q58 20 54 6 48 16 38 20z';
+Object.assign(PICTURES, {
+    crab: creature('#d9573f', HORNS),
+    wolf: creature('#7d8fa8', EARS),
+    moth: creature('#c9a13b', EARS),
+    slime: creature('#4fa36a', 'M32 8 42 26H22z'),
+    ogre: creature('#8a63b5', HORNS),
+    newt: creature('#3f9fb8', 'M32 10 38 24H26z'),
+});
+
 const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -97,15 +117,34 @@ const NOTES = {
     cat: { name: 'Cat', hp: 3, picture: 'light' },
     dog: { name: 'Dog', hp: 3, picture: 'dark' },
 };
-const state = { flags: { ant: true, bee: true, merman: true, imp: true, owl: false } };
-window.mount = () => {
-    const scope = buildSpoilerScope({ level: 'all', reveals: [], catalogue: undefined, state: null, manifest: null, visited: new Set(), here: undefined });
+const flags = { ant: true, bee: true, merman: true, imp: true, owl: false, shore: true, peak: false };
+const told = (name, picture, flag) => ({ name, hp: 3, picture, where: ['The shore'], namedWhen: { flag } });
+const met = (name, picture, flag) => ({ name, hp: 3, picture, seenWhen: { flag } });
+const boss = facts => ({ ...facts, absentUntilNamed: true });
+const LISTS = {
+    tick: { level: 'all', notes: NOTES },
+    named: { level: 'left', notes: {
+        crab: told('Tide Crab', 'crab', 'shore'), wolf: told('Dune Wolf', 'wolf', 'shore'),
+        moth: told('Lamp Moth', 'moth', 'shore'), slime: told('Moss Slime', 'slime', 'shore'),
+        ogre: told('Peak Ogre', 'ogre', 'peak'), newt: told('Reed Newt', 'newt', 'shore') } },
+    mixed: { level: 'left', notes: {
+        crab: told('Tide Crab', 'crab', 'shore'), wolf: met('Dune Wolf', 'wolf', 'ant'),
+        moth: told('Lamp Moth', 'moth', 'shore'), slime: met('Moss Slime', 'slime', 'bee'),
+        ogre: met('Peak Ogre', 'ogre', 'owl'), newt: told('Reed Newt', 'newt', 'peak') } },
+    absent: { level: 'left', notes: {
+        crab: told('Tide Crab', 'crab', 'shore'), ogre: boss(told('Peak Ogre', 'ogre', 'peak')),
+        wolf: met('Dune Wolf', 'wolf', 'ant'), newt: boss(met('Reed Newt', 'newt', 'owl')),
+        slime: met('Moss Slime', 'slime', 'owl'), moth: boss(told('Lamp Moth', 'moth', 'shore')) } },
+};
+window.mount = list => {
+    const { level, notes } = LISTS[list];
+    const scope = buildSpoilerScope({ level, reveals: [], catalogue: undefined, state: null, manifest: null, visited: new Set(), here: undefined });
     document.body.innerHTML = '<div id="root" style="padding:12px"></div>';
     flushSync(() =>
         createRoot(document.getElementById('root')).render(
             <SpoilersProvider value={{ scope, reveal: () => {} }}>
-                <ActorSection section={{ id: 'enemies', title: 'Enemies' }} notes={NOTES}
-                    state={{ gameId: 'g', locationId: null, flags: state.flags, inventory: {}, position: null }}
+                <ActorSection section={{ id: 'enemies', title: 'Enemies' }} notes={notes}
+                    state={{ gameId: 'g', locationId: null, flags, inventory: [], position: null }}
                     open onToggle={() => {}} pictureSrc={p => (p ? PICS[p] : null)} />
             </SpoilersProvider>,
         ),
@@ -151,6 +190,53 @@ const measure = () =>
             kind: mark?.className ?? null,
         };
     });
+
+/** What the heading counts, and each named tile's mark and picture, in the page. */
+const measureList = () => ({
+    badge: document.querySelector('.ref-acc-badge')?.textContent ?? null,
+    untracked: document.querySelectorAll('.ref-acc-head .unknown-mark').length,
+    heldBack: document.querySelectorAll('.actor-tile-blank.is-unseen').length,
+    tiles: [...document.querySelectorAll('.actor-tile')]
+        .filter(tile => tile.querySelector('.actor-tile-name'))
+        .map(tile => {
+            const style = window.getComputedStyle(tile.querySelector('.actor-tile-pic'));
+            const mark = tile.querySelector('.guide-mark, .unknown-mark');
+            return [
+                tile.querySelector('.actor-tile-name').textContent,
+                mark?.getAttribute('aria-label') ?? 'no mark',
+                `${style.filter} ${style.opacity} ${style.borderTopStyle}`,
+            ];
+        }),
+});
+const IN_COLOUR = 'none 1 solid';
+const plain = name => [name, 'no mark', IN_COLOUR];
+/* QUEST-103, QUEST-104: what each of the two lists must say */
+const WANTED = {
+    named: {
+        badge: null,
+        untracked: 0,
+        heldBack: 1,
+        tiles: ['Tide Crab', 'Dune Wolf', 'Lamp Moth', 'Moss Slime', 'Reed Newt'].map(plain),
+    },
+    mixed: {
+        badge: '2/3',
+        untracked: 0,
+        heldBack: 2,
+        tiles: [
+            plain('Tide Crab'),
+            ['Dune Wolf', 'Met', IN_COLOUR],
+            plain('Lamp Moth'),
+            ['Moss Slime', 'Met', IN_COLOUR],
+        ],
+    },
+    /* QUEST-108: two bosses nobody may name are not there, and the third is */
+    absent: {
+        badge: '1/2',
+        untracked: 0,
+        heldBack: 1,
+        tiles: [plain('Tide Crab'), ['Dune Wolf', 'Met', IN_COLOUR], plain('Lamp Moth')],
+    },
+};
 
 const alphaOf = rgb => {
     const m = /rgba?\(([^)]+)\)/.exec(rgb ?? '');
@@ -230,11 +316,23 @@ async function main() {
             );
             await page.goto('http://tile.test/');
             await page.addScriptTag({ content: live });
-            await page.evaluate(() => window.mount());
+            await page.evaluate(() => window.mount('tick'));
             await page.waitForTimeout(200);
             const tiles = await page.evaluate(measure);
             await page.screenshot({ path: path.join(OUT, `tile-tick-${LABEL}-${win.name}.png`) });
             if (!ONLY_PICTURES) judge(win, tiles, ok);
+            for (const [list, wanted] of Object.entries(WANTED)) {
+                await page.evaluate(name => window.mount(name), list);
+                await page.waitForTimeout(200);
+                const drawn = JSON.stringify(await page.evaluate(measureList));
+                await page.screenshot({
+                    path: path.join(OUT, `tile-tick-${LABEL}-${list}-${win.name}.png`),
+                });
+                ok(
+                    ONLY_PICTURES || drawn === JSON.stringify(wanted),
+                    `${win.name}: the ${list} list drew ${drawn}, wanted ${JSON.stringify(wanted)}`,
+                );
+            }
             await page.close();
         }
     } finally {
@@ -247,7 +345,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        'ui-check-tile-tick: the tick sits in the top right corner of every tile, at phone and iPad size',
+        'ui-check-tile-tick: the tick sits in the top right corner of every tile that can be met and on no other, at phone and iPad size',
     );
 }
 

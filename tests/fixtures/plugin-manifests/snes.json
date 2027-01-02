@@ -2,9 +2,9 @@
     "id": "snes",
     "name": "Super Nintendo",
     "author": "Ryandev",
-    "version": "0.9.0",
+    "version": "0.12.0",
     "sdkApi": 5,
-    "minSdk": "0.63.0",
+    "minSdk": "0.65.0",
     "credits": [
         {
             "name": "snesrev/zelda3 (MIT licence)",
@@ -110,7 +110,7 @@
     "games": [
         {
             "id": "a-link-to-the-past",
-            "mapsSince": "0.7.0",
+            "mapsSince": "0.10.0",
             "title": "The Legend of Zelda: A Link to the Past",
             "aliases": [
                 "alttp",
@@ -143,7 +143,7 @@
         },
         {
             "id": "super-metroid",
-            "mapsSince": "0.6.0",
+            "mapsSince": "0.10.0",
             "title": "Super Metroid",
             "aliases": [
                 "sm"
@@ -175,7 +175,7 @@
         },
         {
             "id": "final-fantasy-vi",
-            "mapsSince": "0.8.0",
+            "mapsSince": "0.10.0",
             "title": "Final Fantasy VI",
             "aliases": [
                 "ff6",
@@ -209,7 +209,7 @@
         },
         {
             "id": "earthbound",
-            "mapsSince": "0.8.0",
+            "mapsSince": "0.12.0",
             "title": "EarthBound",
             "aliases": [
                 "eb",
@@ -242,7 +242,7 @@
         },
         {
             "id": "super-mario-rpg",
-            "mapsSince": "0.9.0",
+            "mapsSince": "0.10.0",
             "title": "Super Mario RPG",
             "aliases": [
                 "smrpg"
@@ -274,7 +274,7 @@
         },
         {
             "id": "secret-of-mana",
-            "mapsSince": "0.9.0",
+            "mapsSince": "0.11.0",
             "title": "Secret of Mana",
             "aliases": [
                 "som",
@@ -311,10 +311,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "789646f5a39fad2bd098ffd7b76f013c029e9865305f82a646baa7261c61f372"
+        "sha256": "a36e8c5207b5f7ee516a6900a99d38e4ae510c0cedc0463f7b0a36cc5eeaf53c"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "4213a6ef2327dc27f8dd77f45a4cddb4109b24b5f005973e05d904ec71aff800"
+        "sha256": "30663923796baa07b085104cf0375fd15654a26a1cc2532bb8a932be881abc12"
     }
 }

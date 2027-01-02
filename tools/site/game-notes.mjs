@@ -40,6 +40,12 @@ const CARTRIDGE_NOTES = [
 /** The two games that run as a PC port and, in an emulator, from the cartridge. */
 const ZELDA = new Set(['ship-of-harkinian', '2ship2harkinian']);
 
+/* mabelguide-gamecube's README, Limitations: seen in Twilight Princess and Pikmin */
+const DOLPHIN_CORE_NOTE = [
+    'RetroArch’s Dolphin core',
+    'Update it first. One from before 23 October 2026 can freeze this game by itself.',
+];
+
 const GAME_NOTES = {
     'hollow-knight': [
         ['Enemies and bosses', 'They aren’t on the Map yet.'],
@@ -76,6 +82,7 @@ const GAME_NOTES = {
     xenogears: [
         ['Health in a battle', 'It stays as it was when the fight began, and catches up after it.'],
     ],
+    pikmin: [DOLPHIN_CORE_NOTE],
     'legend-of-mana': [
         ['The World Map', 'The Lands you have placed aren’t on it. Items lists them.'],
     ],
@@ -87,12 +94,7 @@ const TWILIGHT_PRINCESS_NOTES = {
         ['Maps', 'They need your own US GameCube disc image, the one Dusklight plays from.'],
         ['Windows', 'Dusklight isn’t read there yet.'],
     ],
-    GameCube: [
-        [
-            'RetroArch’s Dolphin core',
-            'Update it first. One from before 23 October 2026 can freeze this game by itself.',
-        ],
-    ],
+    GameCube: [DOLPHIN_CORE_NOTE],
 };
 
 /** Whether this entry is one of the Zelda ports, which have a page of their own. */

@@ -10,7 +10,15 @@ import { PackCatalog } from './pack/pack-views.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import { MabelDaemon } from './server.js';
 import { BUILD_ID, pluginListing, writeAllow } from './testing/consent.js';
+import { PluginNotOpen, SessionDoor } from './plugins/plugin-opener.js';
 import { FakeOpener } from './testing/fake-opener.js';
+import {
+    loadRigPlugins,
+    newRigRoot,
+    openRigOver,
+    rigViews,
+    writeRigPlugin,
+} from './testing/open-rig.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
 
 /*
@@ -205,6 +213,76 @@ describe('a wrapped game opens its plugin once, at its first accepted state', ()
         await vi.waitFor(() => expect(opener.held).toBe(0));
     });
 
+    it('PLUGINLOAD-06: a wrapped game that sends one state and stands still has its views once its plugin is open', async () => {
+        const views = vi.fn((): string[] => {
+            if (opener.held === 0) throw new PluginNotOpen('not yet');
+            return ['three hearts'];
+        });
+        daemon.setPacks(
+            new PackCatalog([{ ...pack, describeState: views }], [], NO_MISSION_LABELS, new Map()),
+        );
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        daemon.consent.refresh();
+        const ws = await page();
+        const facts: unknown[] = [];
+        ws.on('message', (data: Buffer) => {
+            const msg = JSON.parse(data.toString()) as { type: string; views?: { facts: unknown } };
+            if (msg.type === 'pack:views') facts.push(msg.views?.facts);
+        });
+        send(reading);
+        stream();
+        await vi.waitFor(() => expect(facts).toEqual([['three hearts']]));
+        expect(opener.asked).toEqual(['demo']);
+        ws.terminate();
+    });
+
+    it('PLUGINLOAD-38: a wrapped game whose first open failed is still held, and has its views once the plugin opens', async () => {
+        const root = newRigRoot();
+        writeRigPlugin(root, { id: 'demo', game: 'g', code: { views: rigViews('ready') } });
+        const door = new SessionDoor();
+        const loaded = await loadRigPlugins(root, undefined, door);
+        const rig = openRigOver(() => loaded);
+        door.bind(rig.opener);
+        daemon.setPluginOpener(rig.opener);
+        daemon.setPacks(new PackCatalog(loaded.packs, [], NO_MISSION_LABELS, new Map()));
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        daemon.consent.refresh();
+        const ws = await page();
+        const facts: string[] = [];
+        ws.on('message', (data: Buffer) => {
+            const msg = JSON.parse(data.toString()) as { type: string; views?: { facts: unknown } };
+            if (msg.type === 'pack:views') facts.push(JSON.stringify(msg.views?.facts));
+        });
+        const manifest = path.join(root, 'demo', 'manifest.json');
+        fs.renameSync(manifest, `${manifest}.away`);
+        send(reading);
+        stream();
+        await vi.waitFor(() => expect(rig.lines.join()).toContain('demo'));
+        fs.renameSync(`${manifest}.away`, manifest);
+        stream();
+        await handled();
+        /* not before the wait is over; the one engine is the open's that failed */
+        expect(rig.engines).toHaveLength(1);
+        rig.clock.advance(31_000);
+        /* the game goes on and sends its states, as a running one does */
+        await vi.waitFor(() => {
+            send({
+                type: 'bridge:state',
+                gameId: 'g',
+                state: { ...state, counters: { hearts: facts.length + rig.opener.opens } },
+            });
+            expect(facts.join()).toContain('ready');
+        });
+        expect(rig.engines).toHaveLength(2);
+        /* let go with the game */
+        send({ type: 'bridge:stopped', gameId: 'g' });
+        await handled();
+        rig.clock.advance(31_000);
+        expect(rig.opener.stateOf('demo')).toBe('described');
+        ws.terminate();
+        fs.rmSync(root, { recursive: true, force: true });
+    });
+
     it('GAMECODE-19: the first state of a wrapped game asks for its plugin with the game named', async () => {
         writeAllow(tmp, 'g', [BUILD_ID]);
         daemon.consent.refresh();
@@ -230,25 +308,24 @@ describe('a wrapped game opens its plugin once, at its first accepted state', ()
     it('PLUGINLOAD-11, PLUGINLOAD-22: a game that stops and starts again before the first open ends leaves no hold behind', async () => {
         const gates: Array<() => void> = [];
         let held = 0;
+        const holdForGame = () => {
+            held++;
+            let released = false;
+            return () => {
+                if (released) return;
+                released = true;
+                held--;
+            };
+        };
         daemon.setPluginOpener({
+            holdForGame,
             open: pluginId =>
                 new Promise(resolve => {
                     gates.push(() => {
-                        let released = false;
                         resolve({
                             success: true,
                             kind: 'opened',
-                            value: {
-                                pluginId,
-                                hold: () => {
-                                    held++;
-                                    return () => {
-                                        if (released) return;
-                                        released = true;
-                                        held--;
-                                    };
-                                },
-                            },
+                            value: { pluginId },
                         });
                     });
                 }),

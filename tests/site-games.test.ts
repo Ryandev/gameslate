@@ -151,6 +151,15 @@ describe("the front page's games", () => {
             expect(g.stars).toMatch(/^(0|[1-5]|[0-4]\.5) out of 5 stars$/);
     });
 
+    it('SITE-10: the stars drawn are the stars said, none of them for a game with none', () => {
+        const css = fs.readFileSync(path.join(ROOT, 'tools/site/browser/site.css'), 'utf8');
+        const widthOf = (halves: number) =>
+            new RegExp(`^\\.s${halves * 5} \\{\\s*width: (\\d+)%?;`, 'm').exec(css)?.[1];
+        /* five stars have no rule of their own: the whole row */
+        for (let halves = 0; halves < 10; halves++)
+            expect(widthOf(halves), `${halves / 2} stars`).toBe(String(halves * 10));
+    });
+
     it('SITE-10: a game bought on Steam is a PC game, with its own shop page to get it from', () => {
         for (const [gameId, app] of [
             ['hollow-knight', '367520'],
@@ -477,6 +486,20 @@ describe("a game's page", () => {
         expect(words(pageOf(other).querySelector('.notes h2'))).toBe('Notes');
     });
 
+    it('SITE-31: a game an old Dolphin core can freeze says to update it first', () => {
+        const [pikmin] = siteGames(made({ gameId: 'pikmin' }, 'gamecube'), READS).entries;
+        const [zelda] = entries.filter(
+            e => e.gameId === 'twilight-princess' && e.system === 'GameCube',
+        );
+        for (const e of [pikmin, zelda])
+            expect(words(pageOf(e).querySelector('.notes')), e.title).toMatch(
+                /RetroArch.s Dolphin core *Update it first\. One from before 23 October 2026 can freeze/,
+            );
+        /* never seen there */
+        const [second] = siteGames(made({ gameId: 'pikmin-2' }, 'gamecube'), READS).entries;
+        expect(notesOf(second)).toEqual([]);
+    });
+
     it('SITE-31: a port’s notes say how its own features do, Randomizer first', () => {
         for (const slug of ['ship-of-harkinian', '2-ship-2-harkinian']) {
             const page = pageOf(entry(slug));
@@ -597,5 +620,43 @@ describe("a game's pictures", () => {
             'tools/site/assets/game.jpg',
             'tools/site/assets/map.jpg',
         ]);
+    });
+});
+
+describe('the Proton mark is the release’s own', () => {
+    /* one PC game whose only program is a Windows one, as a plugin's release brought it */
+    const listed = WINDOWS_PROGRAMS[0].buildId;
+    const withList = (id: string, windowsBuilds?: string[]): SupportData => ({
+        release: 'v2.6.0',
+        plugins: [
+            {
+                id: 'blasphemous',
+                repo: 'someone/blasphemous',
+                version: '1.0.0',
+                programs: [{ id, name: 'Game.exe', kind: 'program' }],
+                games: [
+                    {
+                        gameId: 'blasphemous',
+                        title: 'Blasphemous',
+                        source: 'record',
+                        path: 'x',
+                        builds: [{ id, label: 'Steam, Windows', verification: 'unit_only' }],
+                        features: { yes: [], partial: {}, no: [], na: [] },
+                    },
+                ],
+            },
+        ],
+        ...(windowsBuilds ? { windowsBuilds } : {}),
+    });
+    const protonOf = (s: SupportData) =>
+        siteGames(s, { readsEmulators: false }).entries.map(e => e.proton);
+
+    it('SITE-61: the release’s list says it, whatever main’s list names', () => {
+        /* main's list names `listed`; the release's didn't: Proton runs it there */
+        expect(protonOf(withList(listed))).toEqual([false]);
+        expect(protonOf(withList(listed, []))).toEqual([true]);
+        /* main's list doesn't name it; the release's did */
+        expect(protonOf(withList('not-on-main'))).toEqual([true]);
+        expect(protonOf(withList('not-on-main', ['not-on-main']))).toEqual([false]);
     });
 });

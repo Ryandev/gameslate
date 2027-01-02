@@ -8,6 +8,7 @@ import { SourceFactsShape, type SandboxDescription } from '../sandbox-protocol.j
 import { PinCategorySchema } from '../catalogue/pin-categories.js';
 import { describedProblem, factsProblem } from './described-problem.js';
 import { loadWasm } from './load-wasm.js';
+import { engineStopped } from './load-watch.js';
 import { PluginSandbox, type PluginLimits } from './live-sandbox.js';
 import { pinnedFile, textOf, type ReadFile } from './pinned-file.js';
 import type { ProblemRecord } from '../problems.js';
@@ -23,6 +24,8 @@ export interface OpenedGame {
     gameId: string;
     /** the plugin's module for this game alone: its one pack and its sources */
     live: PluginModule;
+    /** its engine was stopped halfway through a plugin's code, so it runs nothing more (PLUGINLOAD-32) */
+    isStopped: () => boolean;
     /** frees the game's sandbox */
     dispose: () => void;
 }
@@ -36,6 +39,8 @@ export interface OpenGameOptions {
     now?: () => number;
     /** each failure of the game's code, as a record, with what the plugin said for the PC's own page alone */
     onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
+    /** the engine was stopped while the game's sandbox restarted (PLUGINLOAD-32) */
+    onRestartStopped?: () => void;
     /** what the plugin may spend, shared by every sandbox opened for it (GAMECODE-18) */
     limits?: PluginLimits;
     /** how the file's bytes are read: a test counts the reads (GAMECODE-10) */
@@ -101,14 +106,14 @@ export function openGame(
     const wasm = loadWasm(dir, manifest);
     if (typeof wasm === 'string') return wasm;
     const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
-    const { onProblem, now, limits } = opts;
+    const { onProblem, onRestartStopped, now, limits } = opts;
     const sandbox = new PluginSandbox(quickJs, textOf(bytes), manifest.id, {
         log: opts.log,
-        wasm,
         game: gameId,
         memoryBytes: OPEN_GAME_MEMORY_BYTES,
         ...(now ? { now } : {}),
         ...(limits ? { limits } : {}),
+        ...(onRestartStopped ? { onRestartStopped } : {}),
         ...(onProblem
             ? {
                   onProblem: (problem, said, call) =>
@@ -123,7 +128,12 @@ export function openGame(
             sandbox.dispose();
             return problem;
         }
-        return { gameId, live: sandbox.module(description), dispose: () => sandbox.dispose() };
+        return {
+            gameId,
+            live: sandbox.module(description),
+            isStopped: () => engineStopped(quickJs),
+            dispose: () => sandbox.dispose(),
+        };
     } catch (e) {
         sandbox.dispose();
         throw e;

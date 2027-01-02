@@ -18,8 +18,8 @@ Environment=MABEL_WEB_DIR=%h/.local/share/mabel/web
 ExecStart=%h/.local/share/mabel/node/bin/node --max-semi-space-size=4 %h/.local/share/mabel/mabel.mjs daemon
 Restart=on-failure
 RestartSec=3
-# 98: the port is held by another program (start-notes.ts PORT_TAKEN_EXIT, LINUXINSTALL-38): a
-# restart can't help, so it stays stopped, with its one plain line in the journal
+# 98: a start that a restart can't help (node-floor.ts NO_RESTART_EXIT): the port is held by another program
+# (LINUXINSTALL-38), or the Node is too old (PLUGINLOAD-41). It stays stopped, its one plain line in the journal
 RestartPreventExitStatus=98
 
 # The sandbox (security audit L9): a QuickJS or V8 escape gets only what the daemon needs.

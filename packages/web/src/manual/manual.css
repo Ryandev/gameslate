@@ -493,7 +493,7 @@
         padding-inline: 2px;
     }
     /* a word too wide for the tile at 10px is drawn smaller, down to 7.5px: the tile's width, less the
-     * button's padding, border and a px to spare, over the word's width in ems (PictureGrid's widestWordEm) */
+     * button's padding, border and a px to spare, over the word's width in ems (TileName's widestPartEm) */
     .ref-page .actor-tile-name {
         font-size: clamp(7.5px, calc((100cqi - 8px) / var(--word-em, 1)), 10px);
         letter-spacing: -0.01em;

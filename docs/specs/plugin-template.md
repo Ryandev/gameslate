@@ -66,8 +66,8 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-33** `@mabelguide/sdk/testing` exports `liveLabelsHeld(catalogue, samples, { level?, actors? })` (#1411): for each sample state (a name and a
   `GameState`) it holds each live enemy's and person's `label` against the names Ref and the walkthrough keep back in that state (`unseenNames`
   over the catalogue without its items and missions, so a label that shares a word with an item is no give-away; a walkthrough step gated by
-  its own `revealWhen`; and, when the plugin gives its actor notes (`actors` of the local file), each enemy's `name` whose `seenWhen` does not hold,
-  or that has none, unless the pack says its names are no spoiler, QUEST-10 and QUEST-14), at `level`, the default a new player has. It gives a line for each
+  its own `revealWhen`; and, when the plugin gives its actor notes (`actors` of the local file), each enemy's `name` that
+  neither its `seenWhen` nor its `namedWhen` opens (QUEST-106), unless the pack says its names are no spoiler, QUEST-10 and QUEST-14), at `level`, the default a new player has. It gives a line for each
   label that names one, naming the sample, the mark and the held-back name. An enemy whose entry opens in the same state is not flagged. It also gives how many live marks it
   looked at and how many states hold a boss, and a sentence that says when it found no live mark, when no state has a boss waiting and when
   no actor notes were given, so an empty list is never read as a pass on nothing. Held by: `plugin-testing/live-labels.test.ts`. _(2027-01-01: a strong enemy stood
@@ -129,7 +129,7 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-30** The plugin build fails, naming the file, the line and the import, when a module of `live.ts`'s bundle takes an sdk schema (a name ending `Schema`, imported or re-exported from `@mabelguide/sdk` as a value, or read off a namespace import of it): the core validates every answer with its own copy, so a schema run in the sandbox is built there for nothing. A type (`import type`, `type` specifier), a function, `zod` for a plugin's own small shape, and `assets.ts` (extraction jobs run in sandboxes of their own) are not refused. Only the plugin's own modules are read, not the sdk's or node_modules.
 - **TEMPLATE-31** A plugin that only calls `exposeToHost` bundles with none of zod in it: the guest reads the core's three answers (`SandboxMemoryInfoSchema`, `SandboxInputFilesSchema`, `MonoAnswerSchema`) with readers of its own (`plugin/wire-read.ts`, `mono-answer-read.ts`, `sandbox-answers-read.ts`), each refusing what its schema refuses and returning what it returns (`plugin/guest-reads.test.ts` runs the same rows through both), and what the guest does with a pack (`packToData`, `packViewsFor`, the labels and the view context) is in modules that import types only (`pack/pack-code.ts`, `pack-view-context.ts`), so the guest reaches no schema. A plugin that itself imports zod for its own shapes goes on working; it pays for zod once, which the guest no longer does for it. _(the lead session, 2026-12-31 and 2027-01-01: the guest alone was 253,186 bytes, 128,840 of them zod, in every plugin's live.js)_
 - **TEMPLATE-32** The bundle of a plugin that only calls `exposeToHost` has a size cap that only goes down (`GUEST_BUNDLE_MAX_BYTES` in `plugin/sandbox-guest-bundle.test.ts`): 16,654 bytes when the guest held no zod, the sdk's other modules it reaches being `bytes`, `guard`, the pack code and the view context. A test fails on a larger one and names the five biggest inputs.
-- **TEMPLATE-34** `mabel-plugin validate`, which a plugin's `yarn run check` runs, refuses a build whose load comes near the app's 3 s limit:
+- **TEMPLATE-34** `mabel-plugin validate`, which a plugin's `yarn run check` runs, refuses a build whose load would come near the app's time limit (8 s of work, PLUGINLOAD-34) on a slow PC:
   more than 250 steps, or a description of more than 4 million letters (`LOAD_LIMITS`, `packages/sdk/src/host/load-cost.ts`). A step is one read of the
   budget's clock, which the sandbox's engine makes after a fixed amount of its own work, so the count is the same on every machine and no
   clock is asked; code that doesn't end is stopped at 2,500. What it doesn't see is one long call of the engine's own: 300 searches of a text of 4 million letters
@@ -144,3 +144,5 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   is, how often it stands and where first, and that a condition many rows use is written once by name in the catalogue's `conditions`. Where few
   are repeated it says to look for a search or a table made anew for each row when the steps are over, and that there is too much data in one file when only the
   letters are. In a plugin by game it names the game whose file it is, and says that the others aren't touched (#1249).
+- **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
+  and release ran on Node 22, older than the 22.19 the core needs to open a plugin.

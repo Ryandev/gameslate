@@ -226,7 +226,7 @@ function GroundPicture(props: BaseMapProps) {
 function BaseMapPicture(props: BaseMapProps) {
     const { kind, view } = props;
     /* flat images rotate with the camera's yaw (the mesh projects itself) */
-    const rotate = props.tilted ? `rotate(${(-view.angles.yawDeg).toFixed(1)}deg)` : undefined;
+    const rotate = props.tilted ? `rotate(${(-view.angles.yawDeg).toFixed(2)}deg)` : undefined;
     if (kind === 'mesh' && props.gameId) {
         return (
             <Map3DCanvas

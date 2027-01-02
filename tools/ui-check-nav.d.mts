@@ -55,6 +55,15 @@ export function openSettingsPage(
     id: string,
 ): Promise<{ locator(selector: string): unknown; getByRole(role: string, o?: object): unknown }>;
 
+/** Presses a sub-tab and waits until the app says it is the one shown; fails by its name if never. */
+export function pickSubtab(tab: {
+    click(): Promise<void>;
+    evaluate(
+        read: (el: { getAttribute(name: string): string | null }) => boolean,
+    ): Promise<boolean>;
+    textContent(): Promise<string | null>;
+}): Promise<void>;
+
 /** Opens the page of the installed plugin called `name` from Settings → Plugins; the plugin's page. */
 export function openPluginPage(
     page: unknown,

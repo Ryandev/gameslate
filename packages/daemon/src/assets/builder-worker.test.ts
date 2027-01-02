@@ -4,6 +4,7 @@ import path from 'node:path';
 import { ASSET_LIMITS } from '@mabelguide/sdk/host';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILD_DEADLINE_MS, spawnBuilder, type ThreadBuilder } from './builder-worker.js';
+import { HeldUpError } from './held-up.js';
 import type { AssetJob } from './job.js';
 
 /* Stand-in builder threads: the real entry is the daemon's bundle, so each test writes its own. */
@@ -94,7 +95,23 @@ describe('builder thread deadline', () => {
         THREAD_TIMEOUT_MS,
     );
 
+    it(
+        'hands on that a part was only held up by a busy PC (ASSETS-75)',
+        async () => {
+            const answers = (heldUp: string) =>
+                entry(`parentPort.on('message', id =>
+    parentPort.postMessage({ type: 'failed', id, error: 'interrupted'${heldUp} }));`);
+            await expect(spawn(answers(', heldUp: true')).build('a')).rejects.toBeInstanceOf(
+                HeldUpError,
+            );
+            await expect(spawn(answers(', heldUp: false')).build('a')).rejects.not.toBeInstanceOf(
+                HeldUpError,
+            );
+        },
+        THREAD_TIMEOUT_MS,
+    );
+
     it("gives the sandbox's own budget the first say", () => {
-        expect(BUILD_DEADLINE_MS).toBeGreaterThan(ASSET_LIMITS.loadMs + ASSET_LIMITS.callMs);
+        expect(BUILD_DEADLINE_MS).toBeGreaterThan(ASSET_LIMITS.loadWallMs + ASSET_LIMITS.callMs);
     });
 });

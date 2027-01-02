@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { goalPinVisible, type MapLayer, type MapTrail } from '@mabelguide/sdk';
 import { floorDrawingUrl } from '../session/floorDrawingUrl.js';
 import {
@@ -9,17 +9,19 @@ import {
     type FocusPoint,
 } from '../map/map-focus.js';
 import { planKind, type PlanKind } from '../map/plan-lines.js';
+import { playerPointOn } from '../map/playerPoint.js';
 import { modePicked, modeShown, modesFor } from '../map/map-mode.js';
+import { ordinaryRoom } from '../map/zoomPresets.js';
 import type { NavMap } from '../nav/navMap.js';
-import type { Camera3DAngles } from '../map/map-projection.js';
+import type { Camera3DAngles, MapView3D } from '../map/map-projection.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { useLatest } from './useLatest.js';
-import { useMapCamera } from './useMapCamera.js';
+import { useMapCamera, type MapCamera } from './useMapCamera.js';
+import { TOP_DOWN, useMapAngles, useMapTurn } from './useMapTurn.js';
 import { useCentreOnWorld } from './useCentreOnWorld.js';
 import { useVectorFloorplan, type VectorFloorplanResult } from './useVectorFloorplan.js';
 
-const TOP_DOWN: Camera3DAngles = { yawDeg: 0, pitchDeg: 90 };
 /* Below these the view counts as turned or tilted (pins then project through the 3D camera). */
 const TURNED_YAW_DEG = 0.6;
 const TILTED_PITCH_DEG = 89.2;
@@ -37,8 +39,11 @@ export type MapViewOptions = Pick<
     | 'localMeshes'
     | 'mapOptions'
     | 'placeViewBox'
+    | 'positionRef'
 > & {
     activeLayer: MapLayer;
+    /** the floor shown is the one the player is on, not another floor or another place's */
+    playerHere: boolean;
     setManualLayerId: (id: string | null) => void;
     localAssetsRev: string;
     localImageExt: 'webp' | 'png';
@@ -100,6 +105,20 @@ function anglesOnArrival(
     return yawDeg !== now.yawDeg || flatter ? { yawDeg, pitchDeg } : undefined;
 }
 
+/** Tells the camera how large the floor's rooms are and where the player is on it: what the Map
+ * opens by (MAP-633). */
+function useCameraRooms(
+    o: Pick<MapViewOptions, 'activeLayer' | 'positionRef' | 'playerHere'>,
+    camera: MapCamera,
+    { plan, view3d }: { plan: VectorFloorplanResult['plan']; view3d: MapView3D },
+): void {
+    const ordinary = useMemo(() => ordinaryRoom(plan, o.activeLayer), [plan, o.activeLayer]);
+    camera.floor = o.activeLayer.id;
+    camera.ordinaryRoom = ordinary;
+    camera.playerPoint = () => (o.playerHere ? playerPointOn(view3d, o.positionRef.current) : null);
+    useEffect(() => camera.changeFloor(), [camera, o.activeLayer.id]);
+}
+
 /** The height the 3D view turns around: the mesh's centre once loaded, else the floor's middle. */
 const pivotYFor = (meshCenterY: number | null, layer: MapLayer): number =>
     meshCenterY ?? (layer.yRange ? 0.5 * (layer.yRange[0] + layer.yRange[1]) : 0);
@@ -111,9 +130,8 @@ const pivotYFor = (meshCenterY: number | null, layer: MapLayer): number =>
 export function useMapView(o: MapViewOptions) {
     const { activeLayer, mapConfig, mapOptions } = o;
     const [vbW, vbH] = mapConfig.viewBox;
-    const [angles3d, setAngles3d] = useState<Camera3DAngles>(TOP_DOWN);
-    const angles3dRef = useRef<Camera3DAngles>(angles3d);
-    angles3dRef.current = angles3d;
+    const angles = useMapAngles();
+    const { angles3d, angles3dRef, setAngles3d } = angles;
     const { camera, hudState } = useMapCamera({
         stageElRef: o.stageElRef,
         viewportElRef: o.viewportElRef,
@@ -121,32 +139,28 @@ export function useMapView(o: MapViewOptions) {
         vbH,
         onResetAngles: () => setAngles3d(TOP_DOWN),
     });
+    const turn = useMapTurn(camera, angles);
     /* The gesture handlers take these as refs; the camera's methods never change identity. */
     const [recomputeStageGeometryRef] = useState(() => ({
         current: camera.recomputeStageGeometry,
     }));
-    const [zoomAroundPointRef] = useState(() => ({ current: camera.zoomAroundPoint }));
+    const [zoomAroundPointRef] = useState(() => ({ current: camera.zoomByHand }));
     const [meshCenterY, setMeshCenterY] = useState<number | null>(null);
     const urls = baseLayerFor(o);
     const { hasMeshLayer, hasCamera } = urls;
-    const gesturesEnabledRef = useRef<boolean>(false);
-    gesturesEnabledRef.current = mapOptions.enable3dGestures !== false && !hasCamera;
-    const hasMeshRef = useRef<boolean>(false);
-    hasMeshRef.current = hasMeshLayer;
+    const gesturesEnabledRef = useLatest(mapOptions.enable3dGestures !== false && !hasCamera);
+    const canTiltRef = useRef<boolean>(false);
     /* A new floor drops the mesh pivot and takes the angles it can show (anglesOnArrival). */
-    useEffect(() => {
+    const { layTo } = turn;
+    useLayoutEffect(() => {
         setMeshCenterY(null);
         const next = anglesOnArrival(angles3dRef.current, hasCamera, hasMeshLayer);
-        if (next) {
-            angles3dRef.current = next;
-            setAngles3d(next);
-        }
-    }, [activeLayer.id, hasCamera, hasMeshLayer]);
+        if (next) layTo(next);
+    }, [activeLayer.id, angles3dRef, layTo, hasCamera, hasMeshLayer]);
 
     const isTiltedOrRotated = isTurnedOrTilted(angles3d);
     const pivotY = pivotYFor(meshCenterY, activeLayer);
-    const pivotYRef = useRef(pivotY);
-    pivotYRef.current = pivotY;
+    const pivotYRef = useLatest(pivotY);
     const fetched = useVectorFloorplan(urls.rawSvgUrl);
     const { plan: vectorFloorplan, roomPolygons, settled: floorplanSettled } = fetched;
 
@@ -157,6 +171,8 @@ export function useMapView(o: MapViewOptions) {
         () => ({ layer: activeLayer, vbW, vbH, angles: angles3d, pivotY }),
         [activeLayer, vbW, vbH, angles3d, pivotY],
     );
+
+    useCameraRooms(o, camera, { plan: vectorFloorplan, view3d });
 
     const centerCameraOnWorld = useCentreOnWorld({
         activeLayer,
@@ -174,7 +190,7 @@ export function useMapView(o: MapViewOptions) {
         setMeshCenterY(null);
         setAngles3d(TOP_DOWN);
         if (visiting) camera.camRef.current.follow = false;
-        camera.zoomOutUnlessFollowing();
+        camera.openPlace();
     };
 
     return {
@@ -182,10 +198,11 @@ export function useMapView(o: MapViewOptions) {
         hudState,
         angles3d,
         setAngles3d,
+        ...turn,
         angles3dRef,
         pivotYRef,
         gesturesEnabledRef,
-        hasMeshRef,
+        canTiltRef,
         recomputeStageGeometryRef,
         zoomAroundPointRef,
         setMeshCenterY,
@@ -198,6 +215,20 @@ export function useMapView(o: MapViewOptions) {
         centerCameraOnWorld,
         resetForNewPlace,
     };
+}
+
+/** What the floor's mesh says of tilting, once it is read (MAP-647): whether the gestures tilt, and a
+ * view that comes onto a flat map tilted is laid flat, turned as it was. */
+export function useTiltOf(
+    v: Pick<ReturnType<typeof useMapView>, 'canTiltRef' | 'angles3dRef' | 'layTo'>,
+    { tilts, isFlat }: { tilts: boolean; isFlat: boolean },
+): void {
+    const { canTiltRef, angles3dRef, layTo } = v;
+    canTiltRef.current = tilts;
+    useLayoutEffect(() => {
+        if (!isFlat || angles3dRef.current.pitchDeg >= 90) return;
+        layTo({ ...angles3dRef.current, pitchDeg: 90 });
+    }, [isFlat, angles3dRef, layTo]);
 }
 
 /** The camera follows a new spotlight or trail (their seq), reading everything else as it is now. */

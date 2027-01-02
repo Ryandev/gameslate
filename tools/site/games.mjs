@@ -200,11 +200,13 @@ const windowsRow = (entry, readsEmulators) => {
     };
 };
 
-/** Whether its one way onto Linux is a Windows program, which Proton runs (SITE-48). */
-const throughProton = (builds, programs = []) => {
+/** Whether its one way onto Linux is a Windows program, which Proton runs (SITE-48). The core's list of Windows
+ * programs is the release's own where the support data carries it (SITE-61), else the checkout's. */
+const throughProton = (builds, programs = [], windowsBuilds = undefined) => {
+    const listed = windowsBuilds ? new Set(windowsBuilds) : WINDOWS_BUILDS;
     const where = worksWhere(
         builds.flatMap(b => programs.find(p => p.id === b.id) ?? MANIFEST_BUILDS.get(b.id) ?? []),
-        id => WINDOWS_BUILDS.has(id),
+        id => listed.has(id),
     );
     return where !== undefined && where.includes('proton') && !where.includes('linux');
 };
@@ -235,7 +237,7 @@ function entryOf(
     const missing = windowsRow(entry, readsEmulators);
     if (missing) entry.rows.push(missing);
     entry.windows = missing?.tested ?? (builds.some(runsOnWindows) ? 'In testing' : 'Missing');
-    entry.proton = throughProton(builds, plugin.programs);
+    entry.proton = throughProton(builds, plugin.programs, support.windowsBuilds);
     entry.needsNext = needsNext(support, { plugin, game, builds });
     return entry;
 }

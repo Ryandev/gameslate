@@ -4,7 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach } from 'vitest';
 import { readPluginManifest } from '@mabelguide/sdk/host';
 import { guard, type PluginManifest } from '@mabelguide/sdk';
+import { ReadingConsents } from '../attach/reading-consents.js';
 import { FileGrants } from '../plugins/file-grants.js';
+import { buildAllowHooks } from '../install/build-allow-hooks.js';
 import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
 import type { KnownEntry } from '../install/known-plugins.js';
@@ -47,6 +49,23 @@ function pluginsIn(folder: string, refuse: string | undefined) {
     });
 }
 
+/* The player's records an install reads and changes: the files the plugins may read, and the Allows to
+ * read a game, kept or forgotten by an install through the daemon's own `buildAllowHooks` (SETTINGS-906). Tests read the
+ * Allows through their own `ReadingConsents` on `<root>/config`. */
+function recordsIn(base: string) {
+    const config = path.join(base, 'config');
+    return {
+        fileGrants: new FileGrants(config, () => {}),
+        ...buildAllowHooks({
+            checkAllowsWritable: () => new ReadingConsents(config, () => {}).checkWritable(),
+            keepBuildAllows: (id, kept) => {
+                const why = new ReadingConsents(config, () => {}).keepBuildAllows(id, kept);
+                guard(why === 'forgot' || why === 'had-none', 'the Allows were not forgotten');
+            },
+        }),
+    };
+}
+
 /* An installer over a fake network; `latest` publishes a release at the latest-download URL.
  * Reloading reads the installed folders back, as the daemon's loader would. */
 export function setup(
@@ -57,13 +76,14 @@ export function setup(
         others?: PluginManifest[];
         /** a version the loader refuses (as for a broken after-assets module) */
         refuse?: string;
-        /** false: the tester's build (UPDATES-17) */
-        selfUpdates?: boolean;
         /** the core's index of known plugins (SETTINGS-86) */
         known?: KnownEntry[];
-        /** a real layout: the folders `daemonPaths` gives, the kept folder read before the
-         * installs folder (a later folder wins), and a hidden preset not loaded */
+        /** the installer's clock: a time of day, fixed at 1000 unless a test steps it */
+        now?: () => number;
+        /** a real layout: the folders `daemonPaths` gives, the kept folder read first, a hidden preset not loaded */
         paths?: { installedRoot: string; keptPluginsDir: string };
+        /** runs as each reload starts (the player acts while an install loads) */
+        beforeReload?: () => void;
     } = {},
 ) {
     const base = opts.paths?.installedRoot ?? root;
@@ -71,13 +91,22 @@ export function setup(
     const routes = new Map<string, FakeRoute>();
     const net = fakeFetch(routes);
     let loaded: Array<{ manifest: PluginManifest; dir: string }> = [];
-    const world = { running: new Array<string>(), reloads: 0 };
+    /* `withdrawn` is the installer's own question to the loader (PLUGINS-99): a test sets it, so a reload
+     * leaves out what the real loader would; `refuse` is a version the loader can't load, set late */
+    const world: {
+        running: string[];
+        reloads: number;
+        withdrawn: ((found: { manifest: PluginManifest; dir: string }) => boolean) | null;
+        refuse: string | undefined;
+    } = { running: [], reloads: 0, withdrawn: null, refuse: undefined };
     const pluginsDir = path.join(base, 'plugins');
     const foldersRead = opts.paths ? [opts.paths.keptPluginsDir, pluginsDir] : [pluginsDir];
     const reloadNow = () => {
         world.reloads++;
         const hidden = hiddenPresets(base, current?.hiddenIds() ?? new Set());
-        const found = foldersRead.flatMap(folder => pluginsIn(folder, opts.refuse));
+        const found = foldersRead
+            .flatMap(folder => pluginsIn(folder, world.refuse ?? opts.refuse))
+            .filter(p => !(world.withdrawn?.(p) ?? false));
         const byId = new Map(found.filter(p => !hidden(p)).map(p => [p.manifest.id, p]));
         loaded = [
             ...(opts.others ?? []).map(m => ({ manifest: m, dir: '/presets/x' })),
@@ -85,19 +114,17 @@ export function setup(
         ];
     };
     reloadNow();
-    const grants = new FileGrants(path.join(base, 'config'), () => {});
     const options = (): ConstructorParameters<typeof PluginInstaller>[0] => ({
         root: base,
         ...(opts.paths ? { keptDir: opts.paths.keptPluginsDir } : {}),
         fetch: net.fetch,
-        now: () => 1000,
+        now: opts.now ?? (() => 1000),
         inspect: (dir, manifest) => opts.inspect?.(dir, manifest) ?? null,
         pcProblem: manifest => opts.pcProblem?.(manifest) ?? null,
         loaded: () => loaded,
         isRunning: games => games.some(g => world.running.includes(g)),
-        reload: () => Promise.resolve(reloadNow()),
-        selfUpdates: opts.selfUpdates ?? true,
-        fileGrants: grants,
+        reload: () => Promise.resolve().then(opts.beforeReload).then(reloadNow),
+        ...recordsIn(base),
         ...(opts.known ? { known: opts.known } : {}),
     });
     const make = () => (current = new PluginInstaller(options()));

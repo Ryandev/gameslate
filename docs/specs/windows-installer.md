@@ -107,16 +107,21 @@ used the zip to run the undo there before deleting the zip.
   `/REMOVEDATA`. A data folder that is a link (a junction) is removed as the link, never followed
   (Inno's `DelTree` removes a reparse point without deleting inside it). Afterwards nothing of the
   app is left: no installed file, no shortcut, no Apps list entry; the folder itself only when it
-  holds kept logs.
+  holds kept logs. The exception is Setup's and the uninstaller's own logs in the player's temp folder
+  (INSTALLER-16), which stay until Windows or the player clears it.
 - **INSTALLER-09** Installing over an installed Mabel stops it as INSTALLER-07 does first,
   keeps its data and settings, and replaces its files; an update's build in `app\` is replaced by
-  the installer's.
-- **INSTALLER-10** The installer asks nothing about the game and changes nothing outside its
-  folder, the shortcuts and its Apps list entry: no firewall rule, no environment variable, no
-  administrator prompt. It doesn't carry `Setup-Mabel.ps1`. Started elevated ("Run as
-  administrator"), an interactive install refuses, saying to start it as yourself: elevated, it
-  would install into the administrator account's folders and start Mabel with its rights.
-  A silent one goes on (CI's runner and an administrator's own script run elevated).
+  the installer's. What an update keeps in `update\` that is not a build (`state.json`: the Updates
+  switch, the last check and the key statements seen) stays, so a second Setup never turns updates back
+  on for someone who turned them off; the staged build, the one before it and the launcher's marks go
+  (the lead, 2027-01-01, #1316).
+- **INSTALLER-10** The installer asks nothing about the game and changes nothing outside its folder,
+  the shortcuts and its Apps list entry: no firewall rule, no environment variable, no administrator
+  prompt. The one exception is its log in the player's temp folder (INSTALLER-16). It doesn't carry
+  `Setup-Mabel.ps1`. Started elevated ("Run as administrator"), an interactive install refuses,
+  saying to start it as yourself: elevated, it would install into the administrator account's
+  folders and start Mabel with its rights. A silent one goes on (CI's runner and an administrator's
+  own script run elevated).
 - **INSTALLER-11** CI's Windows job builds the installer on every push (both images), installs it
   silently into a folder of its own, starts the installed Mabel with a home folder and port
   of its own, checks it answers, uninstalls it silently and checks the installed Mabel
@@ -147,6 +152,29 @@ used the zip to run the undo there before deleting the zip.
   `Mabel-certificate-key-left-behind.txt`, into the home folder naming the folder and why it
   matters (the key is trusted by every device that installed Mabel's certificate). A later
   uninstall that does remove `tls\` deletes the note. The uninstall itself still finishes.
+- **INSTALLER-16** Install pressed by a screen reader or voice control installs as a click does,
+  over a running Mabel too. They press by a message they wait on, and Windows lets Setup ask nothing
+  of it until that is answered, so Setup answers it before it asks which programs run. When Windows
+  can't be asked at all, and the files of Mabel's own programs in the folder can be changed, neither
+  runs and Setup goes on. When they can't, it says that Mabel seems to be running or that the
+  account may not change them, and how to quit Mabel and try again (Back), with nothing installed.
+  The uninstaller does the same and removes nothing then. Why Windows couldn't be asked is in the
+  log each run of Setup, and of the uninstaller from Windows' Apps list (one from Mabel's own page
+  writes none), writes to the player's own temp folder (`%TEMP%\Setup Log <date> #<number>.txt`,
+  `%TEMP%\Uninstall Log …`). It stays on that computer: nothing in Mabel reads or sends it. (Seen
+  2027-01-01: pressed so, Setup stopped with "Runtime error … SWbemLocator".)
+
+- **INSTALLER-15** **Keep Mabel up to date** (the maintainer, 2027-01-01: "We should assume automatic
+  updates, have on by default, users can turn off & maybe during install (under advanced install only)
+  users can turn it off"). Advanced install's task page has one more task, "Keep Mabel up to date",
+  ticked, under "Updates:". It is listed only where no Mabel is installed yet: on a second Setup it is
+  not shown, the answer lives in Settings. A plain Install asks nothing and leaves updates on. Unticked on
+  a first install, Setup writes the empty file `updates-start-off` beside `plugins-wanted.json` (the install's
+  top folder); Mabel only reads that it is there and never writes or removes it (the lead's rule
+  for both systems: a saved switch always wins, and with none saved updates are on unless that file is
+  there). Setup writes nothing else about updates, and never Mabel's `update\state.json`. An uninstall
+  removes the file. _(not run on Windows here: CI builds the installer, `windows-installer.test.ts` reads the
+  script)_
 
 ## Criteria: the disc, found by itself (`packages/daemon/src/game-folders/disc-search.ts`)
 

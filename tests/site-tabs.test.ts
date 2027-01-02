@@ -39,7 +39,7 @@ function Toolbar() {
     const [mode, setMode] = useState<MapMode>('render');
     const [follow, setFollow] = useState(false);
     return createElement(CameraTools, {
-        hasMeshLayer: true,
+        canTilt: true,
         isTiltedOrRotated: angles.pitchDeg < 85,
         angles,
         setAngles,

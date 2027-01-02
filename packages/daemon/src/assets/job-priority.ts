@@ -1,23 +1,20 @@
 import type { AssetDescriptor } from '@mabelguide/sdk';
+import { currentLocationFirst } from '@mabelguide/sdk/assets-core';
 
 /*
  * The player entering a place while a build runs (MAP-330 to MAP-332): the parts still waiting
- * that build it go to the front. Parts already taken off the queue are being built and finish;
- * the others keep their order, so a player moving back and forth reorders the same parts and
- * builds none twice.
+ * that build it go to the front, by the rule a run starts with (MAP-51, MAP-651). Parts already
+ * taken off the queue are being built and finish; the others keep their order, so a player moving
+ * back and forth reorders the same parts and builds none twice.
  */
 
-/** Moves the waiting parts that name `place` to the front of `queue`, in place (builders share
+/** Moves the waiting parts that build `place` to the front of `queue`, in place (builders share
  * the array) and in their listed order; the rest follow in theirs. */
 export function bringForward(
-    queue: Array<Pick<AssetDescriptor, 'locations'>>,
+    queue: Array<Pick<AssetDescriptor, 'id' | 'locations'>>,
     place: string | null,
 ): void {
-    if (!place) return;
-    const names = (a: Pick<AssetDescriptor, 'locations'>) => a.locations?.includes(place) === true;
-    const first = queue.filter(names);
-    if (first.length === 0) return;
-    queue.splice(0, queue.length, ...first, ...queue.filter(a => !names(a)));
+    queue.splice(0, queue.length, ...currentLocationFirst(queue, place));
 }
 
 /** The part of the cog's job the place concerns. */

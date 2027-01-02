@@ -268,7 +268,7 @@
   folder as written, `~/.local/share/soh`, with each file asked for in it, as for any folder
   (FILES-06). _(#341)_
 - **SETTINGS-146** An update whose manifest adds that folder asks again, for its grants alone,
-  and does not install itself even with automatic updates on (FILES-10). _(#341)_
+  and does not install itself even with automatic updates on (FILES-10, 48). _(#341)_
 - **SETTINGS-41** Never readable, even inside a game folder, and wherever a link has put it: the
   home folder or anything holding it; Steam's settings and logins (its `userdata` and `config`,
   and the Steam folder holding them with its `ssfn` files); keys and keyrings (`~/.ssh`,
@@ -370,8 +370,11 @@
   emulators count is Mabel's to decide, not the plugin's. The permission says which: "Read
   the memory of soh.elf (Ship of Harkinian, build 0cd3fd52…)" for a program, "Read Ocarina of
   Time running in an emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…)" for an image. An
-  update that pins another image or changes a build's kind asks the player again. _(the
-  maintainer, 2026-12-13; asking again, review 2026-12-13)_
+  update that turns an image into a program asks the player again (SETTINGS-905, 906); one that turns a
+  program into an image, or pins another image, asks for nothing (SETTINGS-905). An Allow goes by its build id
+  (SETTINGS-830, 906): pinning another image leaves it; turning a program into an image forgets the one
+  given for that id, so the game asks before it is first read as an image. _(the maintainer, 2026-12-13; asking again, review
+  2026-12-13; an image asks nothing, 2027-01-01)_
 - **SETTINGS-49** A game image is read only when both its header id and its sha1 match a build
   its plugin lists: an N64 ROM's sha1 is of its big-endian (.z64) bytes whichever order the
   player's file is in, a PlayStation disc's of its data track. A matching header on an image
@@ -713,7 +716,10 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   listed PE refuses the process, whatever else is mapped beside it, and the check runs once,
   before any way of matching it (its command line included). A name check can't catch a program
   run through another (KeePass under `mono` runs as `mono`). Mabel itself is refused by
-  identity, not by name: the daemon's pid, a launch wrapper (it runs the daemon's script) and any
+  identity, not by name: the daemon's pid, a launch wrapper (Node runs the daemon's script, straight
+  away or after the flag Mabel starts Node with, MEMORY-01, or after a listed option of Node's that takes the next
+  word as its value; known so too once an update has moved the Node it
+  runs on) and any
   process running the daemon's own Node binary (by real path: the deployed Node is
   `.../mabel/node/bin/node`, `app\node\node.exe` on older Windows builds). It
   is refused outright, with no prompt and no Allow: the player can't turn it off, as the folder
@@ -929,10 +935,10 @@ change what is read.
   update adds is not a new permission: the update of a plugin the player added installs itself,
   as one that adds nothing. Only that build is left out, for its id is the program itself, so an
   Allow by id is sound. Everything else it adds is still asked, as before: another Linux build, a
-  game in an emulator, a file or a download, and an `.exe` that writes no kind (an image), or
-  carries a `gameCodeSha1` (another game's code on a shared player program), or keeps an allowed
+  file or a download, and an `.exe` that carries a `gameCodeSha1` (another game's code on a shared player program), or keeps an allowed
   id but changes what it covers (a new pin; a Linux build renamed `*.exe`), in one update or in
-  two. Why: "so under your scenario linux users would not be bothered" (the maintainer, #876);
+  two. A game in an emulator is no longer among them (SETTINGS-905), and an `.exe` that writes no
+  kind is read as an image, so it is not either. Why: "so under your scenario linux users would not be bothered" (the maintainer, #876);
   and a permission key holds the pin where an Allow holds only build ids, so a filter that
   drops more than the program lets an update read what the player never allowed. Follows #909.
 - **SETTINGS-651** The same update does not make the Plugins list say "Update wants a new
@@ -942,8 +948,8 @@ change what is read.
   an index pin that only adds one is not a newer ask.
 - **SETTINGS-654** On Windows, where that program is what would be read, an update of a plugin added by URL still asks for
   it; so does a PC that is not Windows for an update that adds a Windows program and anything
-  else, which lists what is read there (the Linux build, or a game in an emulator even when its file
-  is named `*.exe`), not the Windows program.
+  else, which lists what is read there (the Linux build), not the Windows program, and not a game in
+  an emulator either, even when its file is named `*.exe` (SETTINGS-905).
 - **SETTINGS-667** On a Windows PC, a Linux build (a `kind: "program"` build not named `*.exe`)
   cannot run there, so it is not one of the builds an Allow must cover: a game whose Windows
   program was allowed is Allowed, not Partly allowed, though the Linux build was never answered.
@@ -1168,7 +1174,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-611 | an update that only adds the `.exe` leaves an allowed game read, with no pause and no question |
 | SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
 | SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked, the `.exe` saying it asks when started |
-| SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, second game, file or download, or an `.exe` with no written kind or with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it |
+| SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, file or download, or an `.exe` with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it; an added image, or an `.exe` with no written kind, does not (SETTINGS-905) |
 | SETTINGS-667 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build and its console image unanswered (Ship of Harkinian's and 2 Ship's real build lists); on another PC the same answers are Partly allowed, and the image counts there; on a Windows PC a disc game's unanswered image counts (its second disc too); an Allow covering none of the builds listed now is not Allowed |
 | SETTINGS-668 | the Plugins page's answers list says Blocked, not "Allowed to read", for a blocked game with an Allow; a game not blocked, and a Never, read as before |
 | SETTINGS-710 | the Plugins answers list says Blocked for a game Permissions says is Blocked, folders all off with live reading on included; a game Permissions doesn't list, and a game not blocked, read as before |
@@ -1284,6 +1290,43 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   its preview says "uses the id of the known plugin <the index's name>; it is not that plugin",
   and installing it replaces the known plugin's record by the URL's. _(the maintainer,
   2026-12-15, #36; review finding 4)_
+- **SETTINGS-905** An update waits for the player's yes only for a new folder or file line (FILES-10,
+  48), a new download, or a new program (`kind: program`, a PC game, or an image turned into a program). A
+  game read inside an emulator (`kind: image`), added, changed or given another sha1, is no permission of
+  its own: an update that adds only it installs by itself (after its day, PLUGINS-101), on the plugin's link
+  and on this Mabel's pin alike. The manifest still lists every game and build (SETTINGS-47), "May read" still
+  shows them, and the question Mabel asks before it first reads a game is unchanged: an update that
+  installs itself answers it for nobody. One function (`addedHere`) gives this answer to the installer, the
+  list, Settings and a Mabel update's ask. An image turned into a program waits, whatever its name, on every
+  system. _(the maintainer, 2027-01-01, #1434: "a plugin just asks to
+  read folders + files, thats the permissions")_
+- **SETTINGS-907** A plugin's own page says what Settings → Updates (UPDATES-45) draws for it (#1316, drawn 2027-01-01): a
+  plugin whose last check failed is "Not checked" in the list and on its page, with the sentence of the failure in
+  the warning colour ("Mabel couldn't reach the plugin's page.", "The page no longer holds this plugin.", "Mabel
+  couldn't read what the plugin's page holds.": the PC's sentences, never the plugin's or a server's text); a
+  waiting update reads "Version 1.3.0 is available." with **Update** (the drawing said "Update now"; the lead kept "Update", 2027-01-01; **Allow and update** when it wants more,
+  "Version 1.3.0 is available, wants:").
+- **SETTINGS-908** **One offer, one button, one question** on a plugin's page (the lead, 2027-01-01): a waiting
+  update and the core's newer pin of the same plugin are one offer, the newer of the two (the link's on a tie),
+  never "Update available" over "Update to" with two buttons and its question listed twice. It reads "Version X is
+  available." (", wants:" and the question once, with **Allow and update**, when it asks for something new). With the
+  Updates switch on and nothing new asked, a line says what is true: "X installs by itself within a day.", and while
+  its game runs "X installs by itself once you stop playing."; **Update** stays, the quiet way to have it at once
+  (PLUGINS-101). With the switch off there is no such line (the PC sends `automatic` false, PLUGINS-110), only the
+  button. "Installs itself shortly." is gone: it was said for the day's wait.
+- **SETTINGS-906** An Allow to read a game holds a build id and no kind, so it never outlives either. When
+  another version of a plugin is installed, by any road (its link, a pin, a zip, "Update now", or by itself), an
+  Allow is kept only for a build id that the version before and the new version both list, as the same kind (a
+  program or an image). Every other Allow of that plugin is forgotten, and the game asks again the next time it
+  is read: one for an id the version before did not list, one for an id the new version lists as another kind or
+  not at all, and all of them when the version before can't be read. An Allow given while the install is
+  still loading is not carried over either. A Never stays.
+  What `reading-consents.json` keeps is unchanged. A plugin added over an installed one (its link, or a
+  known plugin installed anew) keeps none, one pressed while it loads included (SETTINGS-126); its
+  Allows are forgotten when it starts, so an add this PC refuses, or that fails to load, has cost them
+  (SETTINGS-125, 128). Only an update costs no Allow when it is refused or fails to load. When the
+  answers of an update can't be saved, the new version is not installed: the plugin says so, the version
+  before stays, and its Allows stay as they were.
 - **SETTINGS-95** When the index pins a newer version than an index install holds, its card
   says "Update to <version>" and the update installs only when the player confirms, with the
   permissions it adds (the difference between the pin's and the accepted ones, downloads and
@@ -1338,7 +1381,7 @@ no sub-pages" (`docs/game-skins.md`).
   tabs (SHELL-01 to 06, unchanged).
 - **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
   device (Spoilers, Chat AI, then the Keep the screen awake switch, SETTINGS-553), Your PC (Connection, Plugins, Share with another
-  device, Updates in the tester's build only, UPDATES-08), Help (Help, SETTINGS-846, How to read Mabel, Storage, Report a problem, About: SETTINGS-410, 820)
+  device, Updates whenever the PC answers, UPDATES-40), Help (Help, SETTINGS-846, How to read Mabel, Storage, Report a problem, About: SETTINGS-410, 820)
   and Danger zone (Factory reset, Uninstall Mabel). A row says a state or a count in a word beside the
   title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
   under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
@@ -1350,7 +1393,7 @@ no sub-pages" (`docs/game-skins.md`).
   leaving Settings takes the address off. The address is read against the closed list of pages:
   anything else (an unknown page, a path, markup) opens the list, and is never used to build a
   path or HTML; the exceptions are a plugin's own page under Plugins (SETTINGS-313) and
-  Share's two, `#settings/share/add` and `#settings/share/help` (PAIRING-141, SETTINGS-846), and Help's question `#settings/help/set-up` (SETTINGS-901), from closed lists too. A page that is not there (Updates outside the tester's build) opens the list and the
+  Share's two, `#settings/share/add` and `#settings/share/help` (PAIRING-141, SETTINGS-846), and Help's question `#settings/help/set-up` (SETTINGS-901), from closed lists too. A page that is not there (Updates, before the PC has answered) opens the list and the
   address says so. Back and Forward follow the address: a Settings address opens Settings at
   that page, an empty one (a Settings address going to none: Back out of Settings) closes it, and any other
   (a pairing link's, which its own reader takes) leaves Settings, and the page it is on, as it is.
@@ -1872,8 +1915,9 @@ still reachable (the table in the commit that built this).
   read (SETTINGS-90).
 - **SETTINGS-312** A plugin's state is one of these words after a mark, the first that holds: "Update
   wants a new permission" (waiting on you, the only amber), "Update ready", "Needs an update", "Not
-  tested with this version", "Couldn't check for updates", "Built in", "Up to date". A plain zip,
-  which gets no update checks, says "No updates: added from a zip" and never "Up to date".
+  tested with this version", "Not checked" (its last update check failed; SETTINGS-907), "Built in", "Up to date". A plain zip,
+  which gets no update checks, says "No updates: added from a zip" and never "Up to date". A plugin from Mabel's own list is
+  checked and updated too, so it never says that.
 - **SETTINGS-313** Each plugin page has its own address, `#settings/plugins/<id>`, and its
   credits `#settings/plugins/<id>/credits`. The id is matched against the plugins the PC lists and
   is never used to build a path or HTML: an id the PC doesn't list opens the Plugins list. Breadcrumbs
@@ -2936,12 +2980,11 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   is now, up to three, then how many more: "Read <game> running in an emulator (<name>, <id>, sha1
   1a2b3c4d…, 5e6f7a8b…, 9c0d1e2f… and 2 more)"; so an update that swaps one listed sha1 for another
   does not read as it did before. A build with one reads exactly as SETTINGS-48 words it.
-- **SETTINGS-830** An update that only adds a sha1 to an image build the player has allowed asks again,
-  as one that pins another image does (SETTINGS-48): the new list is another permission, since
-  more files may be read than the player agreed to. The question is the one asked when the update is
-  installed; the game's own "now wants to read" question goes by build id and does not come back.
-  _(the lead, 2026-12-29: the alternative, that adding a sha1 to a build already allowed is not
-  asked, as #876 does for a Windows program, was not chosen)_
+- **SETTINGS-830** An update that only adds a sha1 to an image build, or drops one, makes another
+  permission in "May read", as one that pins another image does (SETTINGS-48): the new list is its
+  own entry, since more files may be read than the player agreed to. Since 2027-01-01 an update waits
+  for nothing by it (SETTINGS-905); the game's own "now wants to read" question goes by build id and does
+  not come back. _(the lead, 2026-12-29; an update no longer waits for it, the maintainer, 2027-01-01)_
 - **SETTINGS-833** A PC game's page in Settings → Games says in plain words where the game works,
   "Works with: …", made by the PC from the manifest's program builds (`programSystem`: a name ending
   `.exe` is a Windows program, any other a Linux one) and the core's own Windows list
@@ -3183,4 +3226,5 @@ pictures), as drawn in the real app.
   them.
 - **SETTINGS-870** The Chat row of the Tabs page, while it waits for an AI, reads like the rows above
   it: the name, then its state as a mark and a word ("○ Hidden until you set up an AI."), and its
-  **Set up an AI** link is a touch box 44 px high.
+  **Set up an AI** link is a touch box 44 px high, in the app's own link colour. _(Found in an iPad's engine,
+  2027-01-01: it was the browser's dark blue on the dark card, 1.8:1.)_

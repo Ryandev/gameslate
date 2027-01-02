@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { InstallerOptions } from '../install/install-options.js';
 import type { RetryClock } from '../install/first-start.js';
 import { PluginInstaller } from '../install/installer.js';
 import type { KnownEntry } from '../install/known-plugins.js';
@@ -37,14 +38,16 @@ export const writeChoice = (ids: string[], installId = 'one') =>
 export const savedState = () => readInstallState(root);
 
 /** An index of the given plugins, served by one fake network the test can switch off. */
-export function firstStartRig(pins: ReturnType<typeof pinFor>[]) {
+export function firstStartRig(pins: ReturnType<typeof pinFor>[], now?: () => number) {
     const s = setup({ known: pins.map(p => p.entry) });
     for (const p of pins) s.routes.set(p.entry.url, p.release.zip);
     const net = { offline: false };
     const requests: string[] = [];
-    const make = () =>
+    const make = (more: Partial<InstallerOptions> = {}) =>
         new PluginInstaller({
             ...s.options(),
+            ...(now ? { now } : {}),
+            ...more,
             fetch: url => {
                 requests.push(url);
                 return net.offline

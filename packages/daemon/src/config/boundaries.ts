@@ -33,7 +33,8 @@ export const DaemonConfigFileSchema = z.object({
     /** Settings' "Let other devices on this network connect"; absent is off
      * (docs/specs/network-access.md) */
     lanAccess: z.boolean().optional(),
-    /** Settings → Plugins' "Check for plugin updates"; absent is on (PLUGINS-21) */
+    /** Settings → Plugins' "Check for plugin updates"; absent is on, or off where the
+     * install said so (PLUGINS-100, updates-start.ts) */
     checkForPluginUpdates: z.boolean().optional(),
 });
 export type DaemonConfigFile = z.infer<typeof DaemonConfigFileSchema>;
@@ -229,17 +230,27 @@ export function readRequestBody(req: IncomingMessage, maxChars: number): Promise
  * cli.ts sends `IpcMessage` and the compiler keeps both sides in step.
  *
  * The state is checked only for the shape the daemon reads: GameState's required fields, a position
- * (or null) and actors with their coordinates. The full schema already ran in the wrapper, where the
- * plugin sandbox's host parses every poll (live-sandbox.ts); a player position read as no number
- * mid-load is made null before that, by the sandbox's guest in a plugin built with sdk 0.4.5 and
- * by the host for an older one (MAP-11, the maintainer, 2026-12-12). Before
- * 2026-12-10 it was only required to be an object, and a state without `position` crashed the
- * state diff (`positionMoved`) instead of being refused here.
+ * (or null) and actors with their coordinates, which only a boss may lack (MAP-230). The full schema
+ * already ran in the wrapper, where the plugin sandbox's host parses every poll (live-sandbox.ts);
+ * a player position read as no number mid-load is made null before that, by the sandbox's guest in
+ * a plugin built with sdk 0.4.5 and by the host for an older one (MAP-11, the maintainer,
+ * 2026-12-12). Before 2026-12-10 it was only required to be an object, and a state without
+ * `position` crashed the state diff (`positionMoved`) instead of being refused here.
  */
 const AnyNumberSchema = z.custom<number>(v => typeof v === 'number', 'expected a number');
-const BridgeActorsSchema = z
-    .array(z.object({ x: AnyNumberSchema, y: AnyNumberSchema, z: AnyNumberSchema }).passthrough())
-    .optional();
+const COORDINATES = { x: AnyNumberSchema, y: AnyNumberSchema, z: AnyNumberSchema };
+const BridgeNpcSchema = z.object(COORDINATES).passthrough();
+/* `EnemyActorSchema`'s rule for a place (MAP-230), and only that: its whole check ran in the
+ * wrapper. ipc-server.test.ts sends every case and compares the two. */
+const BridgeEnemySchema = z
+    .object(COORDINATES)
+    .partial()
+    .extend({ boss: z.unknown() })
+    .passthrough()
+    .refine(actor => {
+        const given = [actor.x, actor.y, actor.z].filter(v => v !== undefined).length;
+        return given === 3 || (given === 0 && actor.boss === true);
+    });
 const BridgeStateShapeSchema = z
     .object({
         phase: z.string(),
@@ -253,8 +264,8 @@ const BridgeStateShapeSchema = z
             })
             .passthrough()
             .nullable(),
-        enemies: BridgeActorsSchema,
-        npcs: BridgeActorsSchema,
+        enemies: z.array(BridgeEnemySchema).optional(),
+        npcs: z.array(BridgeNpcSchema).optional(),
         objectives: z.record(z.string(), z.unknown()),
         flags: z.record(z.string(), z.unknown()),
     })

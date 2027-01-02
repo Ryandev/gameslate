@@ -1,0 +1,12 @@
+[Unit]
+Description=Mabel: waits for an update to be asked for
+
+# Mabel leaves one of these empty files in its runtime folder (docs/specs/linux-install.md,
+# LINUXINSTALL-66): a tap on Install, or the switch. The service takes them away.
+[Path]
+PathExists=%t/mabel/update-now
+PathExists=%t/mabel/update-when-idle
+Unit=mabel-update.service
+
+[Install]
+WantedBy=default.target

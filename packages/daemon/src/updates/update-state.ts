@@ -49,7 +49,8 @@ export type UpdateState = z.infer<typeof UpdateStateSchema>;
 
 export const FIRST_STATE: UpdateState = {
     format: 1,
-    on: false,
+    /* on unless the tester turned it off (UPDATES-08, decided 2027-01-01); a saved off stays off */
+    on: true,
     statement: null,
     lastCheckAt: null,
     outcome: { kind: 'not-checked' },
@@ -59,14 +60,16 @@ export const FIRST_STATE: UpdateState = {
     holdThrough: null,
 };
 
-/** The saved state: the first state when there is none; throws when it can't be read. */
-export function readUpdateState(updateDir: string): UpdateState {
+/** The saved state; when there is none the first, its switch as the install said (`startsOn`, UPDATES-08).
+ * Throws when it can't be read. */
+export function readUpdateState(updateDir: string, startsOn = FIRST_STATE.on): UpdateState {
     const file = path.join(updateDir, STATE_FILE);
     let text: string;
     try {
         text = fs.readFileSync(file, 'utf8');
     } catch (e) {
-        if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return FIRST_STATE;
+        if (e instanceof Error && 'code' in e && e.code === 'ENOENT')
+            return { ...FIRST_STATE, on: startsOn };
         throw e;
     }
     return UpdateStateSchema.parse(JSON.parse(text));

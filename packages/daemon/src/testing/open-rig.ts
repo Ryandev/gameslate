@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { Bytes, SDK_API, type GameState } from '@mabelguide/sdk';
+import { Bytes, LIVE_FILES_SDK, SDK_API, type GameState } from '@mabelguide/sdk';
 import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { LIVE_ENGINE_MAX_BYTES, loadQuickJs } from '@mabelguide/sdk/host';
 import { posixHost } from '../game-folders/folder-host.js';
@@ -12,7 +12,7 @@ import {
     type EngineOpenerDeps,
     type OpenClock,
 } from '../plugins/engine-opener.js';
-import { loadPlugins, type LoadedPlugins } from '../plugins/loader.js';
+import { loadPlugins, type LoadedPlugins, type LoadOptions } from '../plugins/loader.js';
 import type { SessionRoute } from '../plugins/plugin-opener.js';
 
 /* A real plugin folder with a small script, loaded as the daemon loads it, and an opener over it on
@@ -20,7 +20,7 @@ import type { SessionRoute } from '../plugins/plugin-opener.js';
 
 const sha = (data: string) => createHash('sha256').update(data).digest('hex');
 
-const STATE: GameState = {
+export const RIG_STATE: GameState = {
     phase: 'in_stage',
     provenance: { source: 'ram', asOf: 0 },
     locationId: 'here',
@@ -37,33 +37,58 @@ export interface RigCode {
     createSession?: string;
     /** the body of `poll(handle)`; it returns the state's JSON text */
     poll?: string;
+    /** the body of `closeSession(handle)` */
+    closeSession?: string;
+    /** the body of `views(gameId, state)`; it returns the views' JSON text. Given, the game has a pack */
+    views?: string;
     /** extra text in `describe`'s executable hints, so the description differs */
     hint?: string;
 }
+
+/** The body of `views` that says `fact`. */
+export const rigViews = (fact: string): string =>
+    `return '{"facts":["${fact}"],"statusStrip":null,"timelines":[]}';`;
+
+const rigPack = (id: string) => ({
+    id,
+    title: id,
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: [],
+        counters: [],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+    },
+});
+
+const rigSource = (gameId: string, hint?: string) => ({
+    gameId,
+    stateSchemaVersion: 2,
+    capabilities: [],
+    supportedBuildIds: [],
+    executableHints: hint ? [hint] : [],
+});
 
 /** The live code of a plugin of one game, which reads one byte of memory in `createSession`. */
 export function rigLiveCode(id: string, game: string, code: RigCode = {}): string {
     const description = {
         id,
-        packs: [],
-        sources: [
-            {
-                gameId: game,
-                stateSchemaVersion: 2,
-                capabilities: [],
-                supportedBuildIds: [],
-                executableHints: code.hint ? [code.hint] : [],
-            },
-        ],
+        packs: code.views === undefined ? [] : [rigPack(game)],
+        sources: [rigSource(game, code.hint)],
     };
-    const pollBody = code.poll ?? `return JSON.stringify(${JSON.stringify(STATE)});`;
+    const pollBody = code.poll ?? `return JSON.stringify(${JSON.stringify(RIG_STATE)});`;
     return `${code.top ?? ''}
 globalThis.__gs = {
     describe: () => ${JSON.stringify(JSON.stringify(description))},
     createSession: (gameId, h, info) => { ${code.createSession ?? 'return true;'} },
     poll: h => { ${pollBody} },
-    closeSession: () => undefined,
-    views: () => '{"facts":[],"statusStrip":null,"timelines":[]}',
+    closeSession: h => { ${code.closeSession ?? ''} },
+    views: (gameId, state) => { ${code.views ?? rigViews('')} },
 };
 `;
 }
@@ -78,6 +103,8 @@ export function writeRigPlugin(
         code?: RigCode;
         /** WebAssembly modules beside the code, by file name */
         wasm?: Record<string, Uint8Array>;
+        /** the asset code, as a script */
+        assets?: string;
     } = {},
 ): string {
     const id = opts.id ?? 'demo';
@@ -93,6 +120,9 @@ export function writeRigPlugin(
         sdkApi: SDK_API,
         testedWith: ['9.9.9'],
         code: { file: 'live.js', sha256: sha(live) },
+        ...(opts.assets === undefined
+            ? {}
+            : { assets: { file: 'assets.js', sha256: sha(opts.assets) } }),
         ...(opts.wasm
             ? {
                   wasm: Object.entries(opts.wasm).map(([file, bytes]) => ({
@@ -103,10 +133,41 @@ export function writeRigPlugin(
             : {}),
         games: [{ id: game, title: game, builds: [] }],
     };
+    if (opts.assets !== undefined) fs.writeFileSync(path.join(dir, 'assets.js'), opts.assets);
     for (const [file, bytes] of Object.entries(opts.wasm ?? {}))
         fs.writeFileSync(path.join(dir, file), bytes);
     fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
     return dir;
+}
+
+/** Writes a plugin by game under `root`: a file for each game, whose code has `views`. */
+export function writeRigByGame(root: string, id: string, games: Record<string, RigCode>): void {
+    const dir = path.join(root, id);
+    fs.mkdirSync(dir, { recursive: true });
+    const manifest = {
+        id,
+        name: 'Demo',
+        version: '1.0.0',
+        sdkApi: SDK_API,
+        minSdk: LIVE_FILES_SDK,
+        testedWith: ['9.9.9'],
+        games: Object.entries(games).map(([game, code]) => {
+            const live = rigLiveCode(id, game, code);
+            fs.writeFileSync(path.join(dir, `${game}.js`), live);
+            return {
+                id: game,
+                title: game,
+                builds: [],
+                live: {
+                    file: `${game}.js`,
+                    sha256: sha(live),
+                    sources: [rigSource(game, code.hint)],
+                    pinCategories: [],
+                },
+            };
+        }),
+    };
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
 }
 
 export const newRigRoot = (): string => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-open-rig-'));
@@ -122,13 +183,19 @@ const GAME_FOLDERS = {
     buildFoldersProblem: null,
 };
 
-export const loadRigPlugins = (root: string, previous?: LoadedPlugins, route?: SessionRoute) =>
+export const loadRigPlugins = (
+    root: string,
+    previous?: LoadedPlugins,
+    route?: SessionRoute,
+    more: Partial<Pick<LoadOptions, 'gamesOpenHere' | 'log'>> = {},
+) =>
     loadPlugins([root], {
         coreVersion: '9.9.9',
         log: () => undefined,
         gameFolders: GAME_FOLDERS,
         ...(previous ? { previous } : {}),
         ...(route ? { route } : {}),
+        ...more,
     });
 
 /** A memory that reads one byte at any address. */

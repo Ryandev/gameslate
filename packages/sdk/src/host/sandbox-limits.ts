@@ -3,7 +3,11 @@ export const SANDBOX_LIMITS = {
     /* the real plugins use about 3.5 MB after loading */
     memoryBytes: 32 * 1024 * 1024,
     stackBytes: 1024 * 1024,
-    loadMs: 3000,
+    /** of the thread's own work, for each of a load's two steps, so a busy PC fails no good plugin and a slow
+     * one none either (PLUGINLOAD-34). `validate` holds a plugin to far less, counted the same on every machine */
+    loadMs: 8000,
+    /** by the clock on the wall, whatever the thread does in it */
+    loadWallMs: 15_000,
     callMs: 250,
     /** the largest single memory read a plugin may ask for */
     maxReadBytes: 16 * 1024 * 1024,

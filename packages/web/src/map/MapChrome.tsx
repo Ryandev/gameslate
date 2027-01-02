@@ -68,10 +68,11 @@ const nextTilt = (prev: Camera3DAngles): Camera3DAngles =>
     prev.pitchDeg < 85 ? { yawDeg: 0, pitchDeg: 90 } : { yawDeg: prev.yawDeg || 24, pitchDeg: 46 };
 
 type CameraToolsProps = {
-    hasMeshLayer: boolean;
+    /** the floor shown has height to tilt (MAP-647) */
+    canTilt: boolean;
     isTiltedOrRotated: boolean;
     angles: Camera3DAngles;
-    setAngles: (next: Camera3DAngles | ((prev: Camera3DAngles) => Camera3DAngles)) => void;
+    setAngles: (next: Camera3DAngles) => void;
     /** the modes this level has (none to switch between with the one kind), MAP-211 */
     modes: readonly MapMode[];
     mode: MapMode;
@@ -84,24 +85,24 @@ type CameraToolsProps = {
     onResetView: () => void;
 };
 
-/* Tilt (with a 3D mesh) or back to North (after a twist), and the Render / Outline / Hybrid switch. */
+/* Tilt (on a floor with height) or back to North (after a twist), and the Render / Outline / Hybrid switch. */
 function ViewModeButtons(props: CameraToolsProps) {
     const { angles } = props;
     const tilted = angles.pitchDeg < 85;
     return (
         <>
-            {props.hasMeshLayer && (
+            {props.canTilt && (
                 <button
                     type="button"
                     className={`tool-btn ${tilted ? 'active' : ''}`}
                     title="Tilt 3D geometry (or drag up/down & twist with two fingers)"
-                    onClick={() => props.setAngles(nextTilt)}
+                    onClick={() => props.setAngles(nextTilt(angles))}
                 >
                     <IconCompass />
                     <span>{tilted ? `${Math.round(angles.pitchDeg)}°` : 'Tilt'}</span>
                 </button>
             )}
-            {!props.hasMeshLayer && props.isTiltedOrRotated && (
+            {!props.canTilt && props.isTiltedOrRotated && (
                 <button
                     type="button"
                     className="tool-btn active map-tool-passing"
@@ -130,11 +131,10 @@ function ViewModeButtons(props: CameraToolsProps) {
 /**
  * Tilt / North, Render, Outline or Hybrid, follow the player, and back to the whole map once zoomed or
  * dragged off its middle.
- * No + and − buttons: the map zooms by pinch, double-tap or double-click, the wheel, and + and −
- * with the keyboard on it (MAP-43); without them the row stays one row on a phone (MAP-44).
+ * The zoom button stands apart (MapZoomButton): with it, a phone's row would be two (MAP-44).
  */
 export function CameraTools(props: CameraToolsProps) {
-    const zoomText = `${Math.round(props.zoomPct / 10) / 10}×`;
+    const zoomText = `${Math.round(props.zoomPct / 100)}×`;
     return (
         <div className="panel-tools">
             {/* first in the row, which is held at its right end: one that came last would push the

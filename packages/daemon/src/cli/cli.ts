@@ -10,17 +10,20 @@ import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
 import { pcProblemHere } from '../install/install-start.js';
 import { hiddenPresets } from '../install/install-files.js';
+import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
+import { heldWithMabel } from '../install/held-with-mabel.js';
 import { PluginInstaller } from '../install/installer.js';
+import { buildAllowHooks } from '../install/build-allow-hooks.js';
 import { publicOnlyFetch } from '../install/public-host.js';
-import { runDriveCommand } from './drive-command.js';
+import { gameOf, runUnread } from './unread-run.js';
+import { runWithoutPlugins } from './without-plugins.js';
+import { packCatalogOf, resolveGame } from './loaded-packs.js';
+import { pluginLogFor } from './plugin-log.js';
 import { loadAtStart } from './start-load.js';
 import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
-import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
+import { runLaunchWrapper } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
-import { localLocationNames } from '../pack/location-names.js';
-import { localMissionLabels } from '../pack/mission-labels.js';
-import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { BuildQuestion } from '../plugins/build-question.js';
@@ -39,16 +42,15 @@ import {
     disposeReplaced,
     loadPlugins,
     packProvidersOf,
-    packSourceOf,
     type LoadedPlugins,
     type LoadOptions,
 } from '../plugins/loader.js';
-import { inspectGamesForInstall } from '../plugins/install-check.js';
-import { loadQuickJs } from '@mabelguide/sdk/host';
+import type { EnginePluginOpener } from '../plugins/engine-opener.js';
+import { inspectInOwnEngine } from '../plugins/install-check.js';
+import { updateEngines } from '../plugins/load-engine.js';
 import { wrapperReload } from '../plugins/reload-plugin.js';
 import type { DaemonConfigFile } from '../config/boundaries.js';
 import { MabelDaemon } from '../server.js';
-import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
 import { commandOf, directAttachOn } from './commands.js';
 import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
@@ -58,13 +60,16 @@ import type { DaemonPaths as Paths } from '../config/daemon-paths.js';
 import { devLoad, networkOf, startPaths, type DevWindows } from './dev-windows.js';
 import { announceStart } from './announce.js';
 import { currentOs, processesOf, wallClockMs, type Os } from '@mabelguide/sources';
-import { startTesterUpdates } from '../updates/tester-updater.js';
-import { wireListChecks } from '../plugin-list/list-wiring.js';
+import type { StatementRecord } from '../updates/statement-record.js';
+import { KeptNotes } from '../updates/kept-notes.js';
+import { startUpdates } from '../updates/start-updates.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
-import { schedulePluginUpdates } from '../install/update-timers.js';
-import { LoadedPluginOpener, SessionDoor } from '../plugins/plugin-opener.js';
+import { pluginSwitchOn, wirePluginUpdates } from '../install/update-switch.js';
+import { SessionDoor } from '../plugins/plugin-opener.js';
+import { WrapperOpener } from '../plugins/wrapper-opener.js';
 import { gameTitle, newDirectAttach } from './direct-attach-wiring.js';
+import { statementRecordFor } from './statement-record.js';
 
 declare const __MABEL_VERSION__: string | undefined;
 /* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
@@ -80,25 +85,6 @@ const terminalFor = (paths: Paths) => ({
 
 /* a plugin's download gives up after */
 const FETCH_TIMEOUT_MS = 60 * 1000;
-
-/* a game by its id, or by an alias its plugin's manifest gives it (`oot`) */
-/** The loaded packs, served with the mission labels extracted on this PC. */
-function packCatalogOf(plugins: LoadedPlugins, paths: Paths): PackCatalog {
-    return new PackCatalog(
-        packSourceOf(plugins),
-        plugins.assets.keys(),
-        localMissionLabels(paths.localAssetsDir),
-        packProvidersOf(plugins.plugins),
-    ).useLocationNames(localLocationNames(paths.localAssetsDir, line => console.error(line)));
-}
-
-function resolveGame(plugins: LoadedPlugins, name: string) {
-    for (const { manifest } of plugins.plugins) {
-        const game = manifest.games.find(g => g.id === name || g.aliases?.includes(name));
-        if (game) return game;
-    }
-    return null;
-}
 
 const imageHashes = (paths: Paths) =>
     new ImageHashes({ file: paths.imageHashesFile, log: line => console.error(line) });
@@ -211,31 +197,32 @@ function pluginControl(
 
 /** Plugins added by URL: the installer, reloading the plugin folders into the daemon after a
  * change (a plugin whose folder didn't change keeps its loaded code), and its routes. */
-async function pluginInstaller(
+function pluginInstaller(
     paths: Paths,
     daemon: MabelDaemon,
     control: () => PluginControl,
     loadingAnd: Pick<LoadOptions, 'onProblem' | 'known' | 'only' | 'route'> & {
-        /** told of each reload, once the daemon runs on it */
-        reloaded: (loaded: LoadedPlugins) => void;
+        /** told of each reload, once the daemon runs on it, and of each engine dropped, so its
+         * memory is given back */
+        opener: Pick<EnginePluginOpener, 'reloaded' | 'engineDropped'>;
     },
-): Promise<{
+): {
     installer: PluginInstaller;
     routes: InstallRoutes;
-    record: ReturnType<typeof wireListChecks>;
-}> {
-    const { reloaded, ...loading } = loadingAnd;
-    const quickJs = await loadQuickJs();
+    record: StatementRecord;
+} {
+    const { opener, ...loading } = loadingAnd;
     const log = (line: string) => console.error(line);
     const installer: PluginInstaller = new PluginInstaller({
         ...paths.installerFolders,
         fetch: publicFetch(),
         now: wallClockMs,
         inspect: (dir, manifest) =>
-            inspectGamesForInstall(quickJs, dir, manifest, {
+            inspectInOwnEngine(dir, manifest, {
                 coreVersion: CORE_VERSION,
                 log,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
+                engineDropped: () => opener.engineDropped(),
             }),
         pcProblem: pcProblemHere(line => console.error(line)),
         loaded: () => control().manifests(),
@@ -243,8 +230,9 @@ async function pluginInstaller(
             const active = daemon.activeGame();
             return active !== null && games.includes(active);
         },
-        /* the tester's build updates only through the core's signed channel (UPDATES-17) */
-        selfUpdates: TESTER.appDir === undefined,
+        heldWithMabel: heldWithMabel(currentOs(), WINDOWS_PROGRAMS),
+        updatesOn: pluginSwitchOn(paths, () => daemon.updates.updaterOn()),
+        ...buildAllowHooks(daemon.consent),
         fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control, daemon.consent),
         reload: async () => {
             const previous = control().loadedPlugins();
@@ -252,6 +240,7 @@ async function pluginInstaller(
                 coreVersion: CORE_VERSION,
                 log,
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
+                isWithdrawn: installer.isWithdrawn,
                 previous,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
                 ...loading,
@@ -260,15 +249,15 @@ async function pluginInstaller(
             daemon.setRegistry(loaded.registry, loaded.registryManifests);
             control().setLoaded(loaded);
             disposeReplaced(previous, loaded);
-            reloaded(loaded);
+            opener.reloaded(loaded);
             log(
                 `[plugins] reloaded: ${loaded.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
             );
         },
     });
-    const routes = new InstallRoutes(installer, undefined, paths.wantedFile);
-    /* the checker that asks for the signed list, and the record the tester's updater shares */
-    const record = wireListChecks({ installer, routes, paths, tester: TESTER, fetch: publicFetch });
+    const routes = new InstallRoutes(installer, paths.wantedFile);
+    /* the record of the newest key statement, for the tester's updater (PLUGINS-107) */
+    const record = statementRecordFor(paths, TESTER.appDir);
     return { installer, routes, record };
 }
 
@@ -286,23 +275,29 @@ async function runWrapped(
     args: string[],
     paths: Paths,
     plugins: LoadedPlugins,
-    problems: WrapperProblems,
+    { problems, door }: { problems: ReturnType<typeof problemsFor>; door: SessionDoor },
 ): Promise<number> {
-    const sep = args.indexOf('--');
-    const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
     /* no desk: the daemon asks, the wrapper answers nothing */
     const control = pluginControl(paths, plugins, undefined, QUIET_HOOKS);
     const providers = packProvidersOf(plugins.plugins);
-    return runLaunchWrapper(cmdArgs, paths.ipcEndpoint, {
+    const opener = new WrapperOpener({
+        loaded: () => plugins,
+        log: pluginLogFor('run', line => console.error(line)),
+        onProblem: problems.add,
+    });
+    door.bind(opener.engines);
+    /* the engines the load looked at the plugins in */
+    opener.engines.engineDropped();
+    return runLaunchWrapper(gameOf(args), paths.ipcEndpoint, {
         /* every source whose plugin reads live: the gate judges each against the blocks as the
          * wrapper goes (SETTINGS-74) */
         plugins: control.gate().switchedOn(),
-        reload: wrapperReload(await loadQuickJs(), plugins, control),
+        reload: wrapperReload(await updateEngines(), plugins, control),
         gate: wrapperGate(control),
-        opener: new LoadedPluginOpener(() => plugins),
+        opener,
         providers,
         hashes: imageHashes(paths),
-        problems,
+        problems: problems.wrapper,
     });
 }
 
@@ -350,8 +345,17 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         console.error(sub.message);
         process.exit(sub.exit);
     }
-    if (sub === 'drive') process.exit(await runDriveCommand(import.meta.url, args.slice(1)));
-    const asked = await runLoopbackCommand(sub, args.slice(1), paths.port, terminalFor(paths));
+    const unread = sub === 'run' ? await runUnread(args, paths) : null;
+    if (unread !== null) process.exit(unread);
+    const asked = await runWithoutPlugins(sub, args.slice(1), {
+        bundle: import.meta.url,
+        configDir: paths.configDir,
+        socketPath: paths.ipcSocketPath,
+        port: paths.port,
+        version: CORE_VERSION,
+        fetchFor: publicFetchFor,
+        terminal: terminalFor(paths),
+    });
     if (asked !== null) process.exit(asked);
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
      * other commands keep none (docs/specs/reports.md) */
@@ -360,7 +364,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     const plugins = await loadAtStart({ sub, paths, problems, door, dev, version: CORE_VERSION });
 
     stopForSocketPath(paths);
-    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, problems.wrapper));
+    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, { problems, door }));
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
@@ -390,10 +394,10 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         programs: dev?.programs,
     });
     const own = startOwnReaders(daemon, deps, currentOs());
-    const install = await pluginInstaller(paths, daemon, () => control, {
+    const install = pluginInstaller(paths, daemon, () => control, {
         onProblem: problems.add,
         route: door,
-        reloaded: loaded => opener.reloaded(loaded),
+        opener,
         ...devLoad(dev),
     });
     const control = pluginControl(paths, plugins, daemon.consent, {
@@ -403,9 +407,15 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         reading: () => ({ records: daemon.readingNow.list(), activeGame: daemon.activeGame() }),
         install,
     });
-    const updateTimers = schedulePluginUpdates(install.installer, TESTER.appDir !== undefined);
+    const updateTimers = wirePluginUpdates({ paths, daemon, install });
     daemon.setPluginControl(control);
     install.routes.startFirstStart();
+    /* a copy the index takes back was not loaded at the start: its pin goes in its place
+     * (PLUGINS-99), on every OS. Nothing waits on it; a failure is reported here and the next
+     * check tries again */
+    void install.installer.replaceWithdrawn().catch((e: unknown) => {
+        console.error(`[plugins] withdrawn: ${e instanceof Error ? e.message : String(e)}`);
+    });
     const stopTimers = startDaemonTimers(daemon, { direct, own }, control);
 
     let tray: Tray | null = null;
@@ -421,8 +431,9 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         await daemon.stop();
         await endProcess(exitCode, control.looks);
     };
-    const tester = { ...TESTER, record: install.record };
-    updateTimers.push(...startTesterUpdates(tester, daemon, publicFetchFor, shutdown));
+    const notes = new KeptNotes(paths.installedRoot);
+    const build = { ...TESTER, record: install.record, notes };
+    updateTimers.push(...startUpdates({ build, paths }, daemon, publicFetchFor, shutdown));
     tray = startWindowsTray(TESTER.appDir, paths.port, {
         daemon,
         titleOf: gameId => gameTitle(control.manifests(), gameId),

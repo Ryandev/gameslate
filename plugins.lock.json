@@ -18,9 +18,9 @@
     {
       "id": "gamecube",
       "repo": "mabelguide/mabelguide-gamecube",
-      "version": "0.17.0",
-      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.17.0/gamecube-0.17.0.zip",
-      "sha256": "6dd6de0aee4a1b1ace5ce2f8eb490ba7ab27a80842700419b299781cb6d9dede"
+      "version": "0.19.0",
+      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.19.0/gamecube-0.19.0.zip",
+      "sha256": "a0f878266cbc6b91abf0199abb518009f42817c6331e58084ee91764f8b06241"
     },
     {
       "id": "hollow-knight",
@@ -53,9 +53,9 @@
     {
       "id": "ps1",
       "repo": "mabelguide/mabelguide-ps1",
-      "version": "0.25.0",
-      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.25.0/ps1-0.25.0.zip",
-      "sha256": "734615599e98175efbda7f9c75c7e3447ffb73d31277f683a210b83f87af1627"
+      "version": "0.26.0",
+      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.26.0/ps1-0.26.0.zip",
+      "sha256": "884b675a7ddac863d590a4f6338ebb864d68778b6c1de51e3148a10b901207b3"
     },
     {
       "id": "ps3",
@@ -74,9 +74,9 @@
     {
       "id": "snes",
       "repo": "mabelguide/mabelguide-snes",
-      "version": "0.9.0",
-      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.9.0/snes-0.9.0.zip",
-      "sha256": "3782ea9e42a05a32de1ef5ad98d641edffcc1f225ccffa1892670bd38e0c89f3"
+      "version": "0.12.0",
+      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.12.0/snes-0.12.0.zip",
+      "sha256": "779b927ee7ef4d73799b6bf875873d467d1741eb9ffc63b0e232aadc07bec271"
     },
     {
       "id": "timesplitters-2",

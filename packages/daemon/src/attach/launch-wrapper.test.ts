@@ -14,10 +14,9 @@ import {
     bridgeStateMessage,
     unsupportedMessage,
     runLaunchWrapper,
-    startFailure,
-    unstartedFailure,
     WrapperProblems,
 } from './launch-wrapper.js';
+import { startFailure, unstartedFailure } from './start-game.js';
 import type * as Sources from '@mabelguide/sources';
 
 /* these tests drive the Linux code paths (a fake or the real /proc): the barrel's currentOs is
@@ -221,7 +220,10 @@ describe('a game that cannot be started (FIRSTRUN-24)', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsrun-'));
         const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
-            const code = await runLaunchWrapper(
+            /* a process starts one game, and another test here has started its own */
+            vi.resetModules();
+            const fresh = await import('./launch-wrapper.js');
+            const code = await fresh.runLaunchWrapper(
                 ['mabel-no-such-command'],
                 { kind: 'unix-socket', path: path.join(dir, 's') },
                 {

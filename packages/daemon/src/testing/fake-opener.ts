@@ -19,16 +19,17 @@ export class FakeOpener implements PluginOpener {
         this.askedGames.push(gameId);
         this.during(pluginId);
         if (this.refuses) return Promise.resolve({ success: false, kind: 'not-loaded' });
-        const hold = () => {
-            this.held++;
-            let released = false;
-            return () => {
-                if (released) return;
-                released = true;
-                this.held--;
-            };
+        return Promise.resolve({ success: true, kind: 'opened', value: { pluginId } });
+    }
+
+    holdForGame(): () => void {
+        this.held++;
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            this.held--;
         };
-        return Promise.resolve({ success: true, kind: 'opened', value: { pluginId, hold } });
     }
 }
 

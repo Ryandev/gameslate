@@ -1,6 +1,6 @@
 /*
- * MAP-43 and MAP-44: the map's bottom tools have no zoom buttons and sit on one row inside the
- * map on a phone 340 px wide (the demo page's phone frame) and 390 px wide. On a page of its own,
+ * MAP-43 and MAP-44: the map's bottom tools, the zoom button apart from them, sit on one row inside
+ * the map on a phone 340 px wide (the demo page's phone frame) and 390 px wide. On a page of its own,
  * the game's map layers are given a drawn picture and a mesh (a 1x1 picture and one empty
  * triangle, no game data), so the row holds everything it can: Tilt, the mode (Render, Outline or
  * Hybrid, MAP-211) and Follow, before them the
@@ -11,6 +11,7 @@ import { zoomByKeys } from './ui-check-map-zoom.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 import { placeholderPng } from './ui-check-slots.mjs';
 import { emptyMesh, mapLayerIds } from './ui-check-tilt.mjs';
+import { untilSo } from './ui-check-still.mjs';
 
 export const PHONE_WIDTHS = [340, 390];
 
@@ -62,7 +63,7 @@ function readTools(page) {
     });
 }
 
-/** What's wrong with the row: a second row, a button outside the map, a zoom button. */
+/** What's wrong with the row: a second row, a button outside the map, the zoom button among them. */
 function rowProblems({ stage, buttons }, want) {
     const names = buttons.map(b => b.name);
     const problems = [];
@@ -72,7 +73,7 @@ function rowProblems({ stage, buttons }, want) {
     if (tops.size > 1) problems.push(`${tops.size} rows (${names.join(', ')})`);
     const out = buttons.filter(b => !stage || b.left < stage.left || b.right > stage.right);
     if (out.length) problems.push(`outside the map: ${out.map(b => b.name).join(', ')}`);
-    if (names.some(n => /^Zoom (in|out)$/.test(n))) problems.push('a zoom button is still there');
+    if (names.some(n => n.startsWith('Zoom:'))) problems.push('the zoom button is in the row');
     return problems;
 }
 
@@ -184,6 +185,7 @@ export async function checkMapTools(browser, { url, game, expect, outDir }) {
             /* the flat row has already said "no Tilt button" */
             if (!offered) continue;
             await tilt.click();
+            await untilSo(async () => (await readTools(page)).buttons.some(b => /°$/.test(b.name)));
             await page.waitForTimeout(300);
             const busy = await readTools(page);
             /* MAP-44: zoomed and tilted, the readout and the angle in the row too */

@@ -135,11 +135,11 @@ describe('NoGameSteps: the page while no game runs', () => {
         const { r, open } = await page(null);
         open('Is my game supported?');
         expect(r.container.querySelector('.no-game-q-body')?.textContent).toBe(
-            'New games are always being added. For the full list, please check the online games list:mabelguide.github.io/mabelguide/#games',
+            'New games are always being added. For the full list, please check the online games list:playwithmabel.com/#games',
         );
         const links = [...r.container.querySelectorAll('a')];
         expect(links.map(a => a.getAttribute('href'))).toEqual([GAMES_LIST_URL]);
-        expect(links[0]?.textContent).toBe('mabelguide.github.io/mabelguide/#games');
+        expect(links[0]?.textContent).toBe('playwithmabel.com/#games');
         expect(r.container.querySelector('input, ul, li, [role="search"]')).toBeNull();
     });
 

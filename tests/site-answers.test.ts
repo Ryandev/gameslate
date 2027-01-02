@@ -425,18 +425,11 @@ describe('the safety section', () => {
             .split('\n## ')[2]
             ?.match(/^- \*\*/gm);
         expect(list).toHaveLength(8);
-        /* the hourly check is Linux's: the Windows build has no timer (UPDATES-17) */
-        expect(fetches).toMatch(/a minute after it starts and then hourly/);
-        expect(fetches).toMatch(
-            /In the Windows tester build only the check for Mabel's own updates \(below\) runs on a timer/,
-        );
-        expect(fetches).toMatch(/when you open the settings \(at most once a minute\)/);
-        expect(read('packages/daemon/src/install/update-timers.ts')).toMatch(
-            /if \(testerBuild\) return \[\]/,
-        );
-        expect(read('docs/specs/updates.md')).toMatch(
-            /never re-read on a timer in the tester's build/,
-        );
+        /* the checks are once a day on every build, and a plugin with a Windows PC game is not asked (PLUGINS-102) */
+        expect(fetches).toMatch(/At most once a day \(a minute after it starts/);
+        expect(fetches).toMatch(/not asked at all: its newer version comes with a new Mabel/);
+        expect(fetches).not.toMatch(/tester build/);
+        expect(read('packages/daemon/src/install/update-timers.ts')).not.toMatch(/testerBuild/);
         /* the pinned downloads: two, one per game (the plugin manifest of the tracked fixture) */
         const manifest = JSON.parse(
             read('tests/fixtures/plugin-manifests/shipofharkinian.json'),

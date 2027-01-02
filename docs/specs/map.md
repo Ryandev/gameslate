@@ -246,8 +246,35 @@
   whose list doesn't start with its place's and go deeper, and a floor whose own level is
   another floor's level above. _(#18)_
 - **MAP-42** With a mouse, a press that starts on a marker (a landmark or pin, which is a button laid over the map) drags the map like a press on the bare map, at any zoom (MAP-583). A press, on a marker or the bare map, is a click until it has moved more than 4 px (a shaky hand: the map stays, Follow stays on, the marker is pressed); past that it is a drag, the pan counts from where the press began, the stage shows the grabbing hand, the marker lets go of the keyboard focus, and the click that ends the drag does not press the marker. A drag on the bare map ends in its click as before (it closes an open card). Found on the demo page, where the map is covered in markers and a mouse drag mostly began on one and did nothing (#24). Touch is MAP-584. _(Until 2026-12-29 a drag did nothing at the opening zoom.)_
-- **MAP-43** The map has no + and − zoom buttons (the maintainer, 2026-12-20: "on phone we have
-  pinch, and on desktop I assume scroll … so maybe we can drop this button (+/-)"). It zooms:
+- **MAP-43** The map has one zoom button with five levels, the same on every map of every game: 1, 2, 3,
+  5 and 8 times the whole map. Each tap goes to the next one closer, and after the last back to the whole
+  map. _(The maintainer, 2026-12-31, on Super Metroid: "I just want a cycle of zooms, 1 button and after
+  tapping on the max zoom, it goes back to the lowest preset zoom levels"; 2027-01-01: "just pick a set
+  amount of zoom levels across everything, every game & call it". Five were picked. This replaces the
+  2026-12-20 decision that the map has no zoom button, and steps sized by each floor's rooms, which were
+  never released.)_
+  - The level tapped is the player's choice: every floor and place after it opens at that level, on them
+    with Follow on (MAP-633), and so does the Map after a change of tab, until they tap another. _(The
+    maintainer, 2027-01-01: "Do we really want the zoom levels changing between maps loading?")_ Another
+    game, or Mabel's page loaded again, forgets it. A zoom by hand, a drag and the zoom readout choose
+    nothing: the next floor opens at the level chosen before. Pressing Follow ends a choice of 1 times.
+  - A floor picked by hand is shown at it too, about the middle of the page. A spot another screen asks for
+    comes before it.
+  - Another place's map, a shared floor, and a floor of their own that the player has no spot on open whole;
+    on the first two a tap chooses nothing.
+  - From a zoom made by hand, a tap goes to the next level closer, or to the whole map when none is; a
+    level less than a tenth closer is passed over.
+  - With Follow on, a tap zooms about the player and Follow stays on, but for the tap to the whole map,
+    which ends it (MAP-583). From the whole map a tap goes to the player with Follow on, where they are on
+    the floor shown; else, and with Follow off, it zooms about the middle of the page. A tap never turns
+    or tilts the map, nor puts it back flat.
+  - It is a magnifier (with a minus at the last level) over five dots, lit up to the level the
+    Map is at, 44 px square, reached by Tab and pressed by Enter, and read out as "Zoom: step 2 of 5". It
+    stands in the corner across from the tools; in a map 520 px wide or less, above them at the right
+    edge, and there a place's card or Map options hides it while open. A Map with no map to show has no
+    button.
+
+  It also zooms:
   on a touch screen by pinching, or by double-tapping (one finger, for anyone who can't pinch:
   WCAG 2.5.1); with a mouse by the plain wheel over the map (no Shift or Ctrl: the app's Map fills
   its page, so there is nothing else for it to scroll) or by double-clicking; on a trackpad by
@@ -260,9 +287,7 @@
   a card's own buttons. A key with Ctrl, Alt or Meta is the browser's own page zoom, and typing in
   a note never zooms. The wheel at a limit (out on the whole map, in at the closest zoom) is left
   to the page, so the demo page scrolls past the map. Once zoomed, the zoom readout in the tools
-  ("2.5×") takes the map back to the whole of it; its name and tooltip say so. (Until
-  2026-12-20 the tools had + and − buttons, a double-click and the keyboard did nothing, and a
-  trackpad took a whole step per event.)
+  ("2.5×") takes the map back to the whole of it in one press; its name and tooltip say so.
 - **MAP-44** The map's bottom tools (Tilt or North, Render, Outline or Hybrid, Follow, and the zoom
   readout once zoomed) sit on one row inside the map on a phone 340 px wide (the demo page's phone
   frame) and 390 px wide, tilted or flat, showing Render, Outline or Hybrid. Found on the demo page, where they wrapped onto a second
@@ -293,7 +318,7 @@
   `hiddenWhen` follows its objective as before. _(#99 item 6: a Doom thing absent on the current
   skill states so itself)_
 - **MAP-54** While a build's parts land, the PC says `assets:updated` for a game at most once per 500 ms: the first announcement goes out at once (the player's place draws as soon as its part is stored), those that follow within the window become one, sent when the window ends, so none is lost and the last one always goes. A game's window does not hold back another game's. _(#164, from the review of #163: a Freedoom 1 build of 38 parts made a screen reload its map data up to 38 times)_
-- **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo builds only the places it is asked for (DEMO-51, DEMO-52). A plugin that names no places, a place no part names, and a game that isn't being read keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in builds as before.)_
+- **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo builds only the places it is asked for (DEMO-51, DEMO-52). A part that names no places is told by its own id (MAP-651); a place no part builds, and a game that isn't being read, keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in was left in its listed order until MAP-651.)_
 - **MAP-52** A place's map is listed as its part lands, not when the whole build ends: the writer writes the locations index (`manifest.json`) and the asset index (`assets-manifest.json`) after each part it stores, merged into what an earlier run left, and the run's end is still the final, complete write (it drops what no current part built). The PC says `assets:updated` for each part that wrote a place, while the job still runs, so the Map draws the player's place while the rest build, and a place whose part isn't stored yet keeps MAP-45's words for that place only. The browser demo does the same: the Worker tells the page each part's files as it stores it (`extractToStore`'s `onStored`) and the page answers them and says `assets:updated`; a build that then fails takes them back (DEMO-21). _(#133, 4: both places; each part's announcement is not coalesced, so a Freedoom 1 build of 38 parts makes a screen reload its map data up to 38 times)_
 - **MAP-53** While the PC (or the demo page) builds the maps of any game, the cog shows the bar
   (NOTICE-01) and Settings starts with its row (NOTICE-07), from the same job as MAP-45; nothing
@@ -703,7 +728,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-230** A boss (`boss`) may be sent without a position (sdk 0.36.0): many bosses float or
   stand fixed, so the game's own code holds none. `x`, `y` and `z` come together or not at all,
   and only a boss may have none: any other enemy, and every NPC, still needs all three, and a
-  state that breaks this is refused where it is read. A boss that gains or loses its position
+  state that breaks this is refused where it is read. A game started through Mabel's launch wrapper follows the same rule. A boss that gains or loses its position
   counts as a change. _(#501)_
 - _MAP-231 (replaced by MAP-300: no named bar for any boss, no longer built)_ A boss with no position that is in its fight (MAP-121) gets its named bar as any
   boss does, with the name the pack gives (MAP-122); it follows MAP-151 and MAP-153 by its `cell`
@@ -1126,14 +1151,15 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   this row's rule that the room under the bar shrank to nothing at the opening zoom.
   _(#651: on Forest Temple, one zoom step in on an iPad, 7
   signs took no tap: the column's empty part lay over them)_
-- **MAP-583** Every game's Map opens whole, clear of the buttons and free to drag. At the opening
-  zoom the map is as large as fits between the top bar's buttons and place name and the bottom
+- **MAP-583** Every game's Map opens whole (but for a floor of rooms too small to read, MAP-633), clear of
+  the buttons and free to drag. Whole, the map is as large as fits between the top bar's buttons and place name and the bottom
   buttons, 12 px from each and from the screen's sides, in the middle of that room. Each bar takes
   at most a quarter of the Map's height from it, so on a small screen the map keeps its size and
   what is under a taller bar is dragged clear. Where the buttons stand in the corners of a short
   screen (a phone on its side), the map takes the height between them instead when that makes it
   larger: up to 12 px from the top and foot, in the middle, and at least 12 px sideways of every
-  button and the place name. Never smaller than between the bars. Rows that come and go in a bar (a route's banner, the level bar,
+  button and the place name. On a phone held upright the zoom button (MAP-43) may lie over the corner of
+  a tall map, which is dragged clear. Never smaller than between the bars. Rows that come and go in a bar (a route's banner, the level bar,
   "not explored"), Reset view and North never change the map's size: those two come at
   the left end of their row, so they push no other button toward the map. A drag, by mouse or finger, moves the map at every
   zoom, until an edge is 15% of the Map's width or height past that room (or clear of a taller bar,
@@ -1587,8 +1613,9 @@ Nothing is read from a game or a plugin.
   place is never faded over the new one, and the floors of two places are not compared at all.
 - **MAP-337** Once the fade is over, a kept place that is well outside what the new floor draws (its
   landmarks' extent, padded by a tenth of the drawing) moves to the middle of that extent, but not at
-  the opening zoom, where all of it is on the screen (MAP-583); before the
-  fade is over the view doesn't move to it.
+  the opening zoom, where all of it is on the screen (MAP-583), nor while the player is on the screen (a
+  floor opened on them, MAP-633), nor on a floor with no landmarks; before the fade is over the view
+  doesn't move to it.
 - **MAP-338** With the device set to reduce motion there is no fade and no old drawing held, but the
   place and zoom are kept as in MAP-333 and MAP-334 (the off-floor check of MAP-337 runs at once).
 - **MAP-339** Tilted or turned, a change of floor is as it was, with no fade and no kept place: the
@@ -1896,8 +1923,8 @@ outline would lose its lines, and in places it lies apart from where the player 
 - **MAP-596** A floor change the hold put off is made when the hold ends, though the player has stood still since (no new room or height): the Map doesn't stay on the old floor until they move. _(#1114)_
 - **MAP-598** A floor whose mesh is only a picture lying flat (rectangles of its picture, untinted, not
   repeated, no higher than 1% of their width: Silent Hill's paper maps and the marks on them) is drawn
-  with ordinary images, at any tilt or turn, and never by the device's 3D graphics: a tilt only moves a
-  flat picture's corners. It shows with 3D graphics refused, and its marks come and go by the cells they
+  with ordinary images, however it is turned, and never by the device's 3D graphics. It can't be tilted
+  (MAP-647). It shows with 3D graphics refused, and its marks come and go by the cells they
   name as before, and pieces that meet show no gap. No 3D canvas is made until the mesh has been read:
   while the PC doesn't give it, the Map says MAP-586's words, never that the device can't draw, and
   nothing about the device while the sheet is still being read, even when another floor's 3D was refused (#1165). _(the maintainer, 2026-12-30,
@@ -2032,7 +2059,7 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   as its place, or beginning with it, is said once, and a place whose name begins with the floor's (as a
   whole word) says the place alone. _(#1144, Resident Evil 2's
   laboratory on an iPad: the corner said "LABORATORY" while Next said "B4")_
-- **MAP-630** A flat sheet (MAP-598) that is turned or tilted is drawn whole: what leaves the box it filled when
+- **MAP-630** A flat sheet (MAP-598) that is turned is drawn whole: what leaves the box it filled when
   flat is cut by the Map's own edge and by nothing before it. Beyond the paper's edge is the bare Map: no
   other piece of its picture and no mark the game hasn't drawn yet. _(found on Super Metroid, 2026-12-31:
   turned with two fingers, its outer rooms were missing and their pins stood on nothing)_
@@ -2042,6 +2069,30 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   only while a map is turned. The larger canvas is sized in percentages of the box, so a box that changes (the iPad
   turned on its side, a panel opened beside the Map) takes the canvas with it with no new turn; at the 2048 px cap a
   turned map on an iPad is drawn a little softer than a straight one. _(found on Silent Hill's school floor, 2026-12-31, #1331)_
+- **MAP-633** Before the player has chosen a level (MAP-43), a floor opens at the first of the five where its
+  ordinary room (the middle one of its rooms' shorter sides) is at least 40 px wide, or at the last where
+  none is, centred on the player with Follow on. It opens whole where its rooms read already, where its
+  drawing names no rooms, or where the player has no spot on it (none sent, a shared floor, past its
+  edge, outside the picture of one painted from an angle). Its rooms are the cells its `exploredWhen` names, with any its
+  `secretWhen` adds; a floor with cells in `secretWhen` alone names none. _(The maintainer, 2026-12-31:
+  "metroid starts out way too far". Crateria on an iPad drew a room 22 px wide, on a phone 7 px.)_
+  - Each floor and place the player comes onto opens anew, once its drawing is read and they have a spot on
+    it. What they or another screen did to the view on that floor before then (a zoom, a drag, a route, a
+    "Show on map", cells asked for) stays. The page turned on its side, or a tenth wider or narrower, opens
+    the floor again where nobody has changed the view; less height alone (a browser's bar, a keyboard)
+    moves nothing.
+  - Follow, pressed on the whole map, goes to the level the floor opens at, or to 2 times on one that opens
+    whole; pressed closer in, it keeps the zoom. It stays on over floors, places and tabs. Follow the Map put on
+    itself (opening close, the zoom button, coming back from another place's map or a shared floor) is no press of
+    theirs: the next floor has it on only if it opens close.
+  - Once the player presses Follow off, floors open centred on them with Follow off, until they press it
+    again, tap the zoom button on the whole map or open their own place again from another's (MAP-499).
+    Another game, or Mabel's page loaded again, forgets a press of Follow. A drag ends Follow: the
+    next floor has it on only if it opens close.
+- **MAP-634** By hand (pinch, wheel, keys) a floor zooms as close as the last level, 8 times, on every screen: a
+  phone and an iPad either way up, a laptop and a TV. The readout is a whole number, so a level reached by the
+  button reads as it is, and a pinch between two as the nearer. _(The maintainer, 2027-01-01: "just use whole
+  numbers though, not 7.8x, just 8x".)_
 - **MAP-637** (#1409) A way out may name the floor it leads to, `opensFloor` (a floor id, optional): a floor of the place in
   `opensPlace`, or with none of the place the way out is on. A way out without it reads and draws as before.
 - **MAP-638** A floor that `opensFloor` names is looked up when the map is read, like `opensPlace` (MAP-491): one the
@@ -2078,3 +2129,37 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
 - **MAP-646** A shared floor that a plugin's asset code outputs names only a drawing built by an asset of the same run
   (`maps/<id>.svg`); an address with a scheme, `//host/…`, a backslash form, a leading slash or dot segments, plain or
   encoded, names none and fails that asset with nothing of it written.
+- **MAP-647** (#1451) A floor whose mesh is a flat sheet (MAP-598) has no Tilt: no button, and two fingers or the
+  mouse don't tilt it. Turning it works as on any map, with North to put it back. _(the maintainer, 2027-01-01:
+  "why does super metroid have a 'tilt' on the map")_
+  - It is read from the mesh itself, in Outline too; no game says it. A floor with any real height keeps Tilt. One
+    with a painted picture has Tilt without its mesh being read, which happens only once it is tilted.
+  - The button never comes only to go: on a game's first floor it waits until the mesh is read, and on the next
+    ones it stays as it was on the floor before until theirs is. A view tilted meanwhile is laid flat.
+- **MAP-648** (#1379) Focus never scrolls the Map's own box. Tab to a pin that is off the screen leaves the Map, its pins
+  and its buttons where they are: the box clips what lies outside it (`overflow: clip`, which no focus or
+  `scrollIntoView` can scroll) and is not a scroll container, so nothing sideways is left to put back. Moving the view
+  to a pin stays with "Show on map" and the Map's own pan. Safari before 16 does not know `clip` and keeps `hidden` (the browser check lets in 15.4, BROWSER-09): the fault stays there, and nothing is clipped wrongly.
+- **MAP-649** The words a note of the player's own offers at a tap fit any game: "Locked", "Come back", "Can't reach
+  yet" and "Need an item". Its empty field names no one game's things either. _(the lead, 2027-01-01)_
+- **MAP-650** Turning or tilting the Map with two fingers keeps what is between them where it is, as a pinch does, at
+  every level past the whole map and anywhere on the floor, its corners too, flat or in 3D. Turned with the North or
+  Tilt button or with the mouse, what is in the middle of the page stays there. _(Found in an iPad's engine, 2027-01-01:
+  at 8 times the map turned about its drawing's middle, far off the page, and the place looked at was gone.)_
+  - The floor's edge still holds the map as far in as it does when dragged, measured on the floor as it is turned; a
+    place on the page never leaves the page by it. The whole map turns about its own middle and stays there.
+  - With Follow on, the player's arrow stays where it is on the page as the map turns about it, and Follow keeps it in
+    the middle, but where the floor's edge holds the map: there the arrow moves on the page, on its own spot of the
+    floor.
+  - The player's arrow, a partner, a live enemy or person, a note and a group of pins turn with the map, each on its
+    spot of the floor, in the corners too. One past the floor's picture is drawn at the edge of the floor as it is turned.
+  - A floor that lays a tilted map flat, or a turned one straight, keeps the place in the middle of the page.
+  - On a tilted map the spot is the one at the height the map turns about. A place above or below it moves by a part
+    of its height.
+- **MAP-651** A build part that names no place (MAP-51) counts as building the place whose id is its own, at the
+  start of a build and when the player moves while it runs (MAP-330). A part that names any builds those and no
+  other, whatever its id. An id counts only when it is the place's, letter for letter: a part that builds two
+  places under a name of its own, or whose id only holds a place's, says nothing by it and keeps its listed
+  order, as does one that names none and isn't a place. So in a game whose outlines name nothing and whose
+  pictures do, both of the player's place come first, in their listed order. _(#1521: 24 Nintendo 64 games and
+  Perfect Dark's outlines, while the website says "the place you're in comes first")_

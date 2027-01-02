@@ -5,7 +5,8 @@ import { MapBaseFloors } from '../map/MapBaseFloors.js';
 import { render } from '../testing/render.js';
 import { FADE_MS } from './useFloorCrossfade.js';
 import { updateMarker, type AnimationEnv, type LoopState } from './useMapAnimation.js';
-import { useMapCamera, type HudState, type MapCamera } from './useMapCamera.js';
+import type { HudState } from './hudState.js';
+import { useMapCamera, type MapCamera } from './useMapCamera.js';
 import { useMapGestures } from './useMapGestures.js';
 
 /*
@@ -52,12 +53,14 @@ function Panel({ layer }: { layer: MapLayer }) {
         stageElRef: stage,
         camRef: camera.camRef,
         angles3dRef: { current: { yawDeg: 0, pitchDeg: 90 } },
-        setAngles3d: () => undefined,
+        turnTo: () => undefined,
         applyCameraDom: camera.applyCameraDom,
         syncHudState: camera.syncHudState,
         clampPan: camera.clampPan,
+        tookZoom: camera.tookZoom,
+        tookDrag: camera.tookDrag,
         gesturesEnabledRef: { current: false },
-        hasMeshRef: { current: false },
+        canTiltRef: { current: false },
         recomputeStageGeometryRef: { current: camera.recomputeStageGeometry },
         zoomAroundPointRef: { current: camera.zoomAroundPoint },
         suppressTapUntilRef: { current: 0 },
@@ -102,6 +105,8 @@ function runFollow() {
         stageElRef: stage,
         pinElRef: { current: document.createElement('div') },
         clampPan: camera.clampPan,
+        tookZoom: camera.tookZoom,
+        tookDrag: camera.tookDrag,
         applyCameraDom: camera.applyCameraDom,
     } as unknown as AnimationEnv;
     const st = { smoothU: null, smoothV: null } as unknown as LoopState;
@@ -168,7 +173,7 @@ describe('MAP-583: the whole map is in the middle', () => {
             () => {
                 camera.toggleFollow();
                 runFollow();
-                expect(camera.camRef.current.zoom).toBeGreaterThan(2);
+                expect(camera.camRef.current.zoom).toBe(2);
                 pinchOut();
             },
         ],
@@ -216,7 +221,7 @@ describe('MAP-583: the whole map is in the middle', () => {
 
     it('MAP-583: dragged at the opening zoom, a change of floor leaves it there, and Reset view is offered', () => {
         const ui = render(<Panel layer={ground} />);
-        expect(hud).toEqual({ zoomPct: 100, follow: false, offMiddle: false });
+        expect(hud).toEqual({ zoomPct: 100, follow: false, offMiddle: false, step: 0 });
         drag();
         show(ui, sameFrame);
         expect(camera.camRef.current).toMatchObject({ zoom: 1, panX: 52, panY: 32 });

@@ -78,7 +78,7 @@ describe('what a load costs', () => {
             expect((await costOf(built)).steps).toBe(cost.steps);
             const { problems } = await validated(built.dir);
             expect(problems[0]).toMatch(
-                /^load: [\d,]+ of 250 steps, .*stops a plugin that takes 3 s/,
+                /^load: [\d,]+ of 250 steps, .*stops a plugin that takes 8 s/,
             );
         },
         ROOM_MS,
@@ -155,6 +155,45 @@ describe('what a load costs', () => {
         expect(heavyProblem).toContain("The plugin's other games aren't touched.");
         expect(heavyProblem).not.toContain('every game in it');
     }, 120_000);
+
+    /* a game's file that describes its pack with `share` of the letters limit in a note of its own */
+    const weighing = (pluginId: string, gameId: string, share: number) => ({
+        code: `globalThis.__gs = { describe: () => JSON.stringify({ id: '${pluginId}', sources: [${JSON.stringify(source(gameId))}], packs: [{ ...${JSON.stringify(pack(gameId))}, note: 'x'.repeat(${Math.round(LOAD_LIMITS.letters * share)}) }] }) };`,
+    });
+
+    it(
+        'GAMECODE-24: many games each below the limit pass, though their letters together are over it',
+        async () => {
+            const games = Object.fromEntries(
+                ['one', 'two', 'three'].map(id => [id, weighing('p', id, 0.6)]),
+            );
+            const { dir, manifest } = byGamePlugin(games);
+            kept(dir);
+            const { costs } = loadCosts(await loadQuickJs(), dir, manifest);
+            expect(costs.map(cost => cost.game)).toEqual(['one', 'two', 'three']);
+            const total = costs.reduce((sum, cost) => sum + cost.letters, 0);
+            expect(total).toBeGreaterThan(LOAD_LIMITS.letters);
+            expect(costs.flatMap(cost => loadCostProblem(cost) ?? [])).toEqual([]);
+        },
+        ROOM_MS,
+    );
+
+    it(
+        'GAMECODE-24: one game past the limit fails, naming it, and the games beside it do not',
+        async () => {
+            const { dir, manifest } = byGamePlugin({
+                fine: weighing('p', 'fine', 0.6),
+                heavy: weighing('p', 'heavy', 1.1),
+                also: weighing('p', 'also', 0.6),
+            });
+            kept(dir);
+            const { costs } = loadCosts(await loadQuickJs(), dir, manifest);
+            const problems = costs.flatMap(cost => loadCostProblem(cost) ?? []);
+            expect(problems).toHaveLength(1);
+            expect(problems[0]).toMatch(/^load of heavy: .* of 4,000,000 letters/);
+        },
+        ROOM_MS,
+    );
 
     it("TEMPLATE-34: a game's own file that cannot run is a problem led by its id, for no other check runs it", async () => {
         const broken = { code: 'throw new Error("no such table");' };

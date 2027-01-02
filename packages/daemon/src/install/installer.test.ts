@@ -5,6 +5,7 @@ import os from 'node:os';
 import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../plugins/file-grants.js';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { fileLineKeys } from '@mabelguide/sdk';
 import { loadQuickJs } from '@mabelguide/sdk/host';
 import { makeRelease, serve, type ReleaseOptions } from '../testing/plugin-release.js';
 import {
@@ -26,7 +27,7 @@ import { inspectForInstall } from '../plugins/loader.js';
 import { settleAtStart } from './install-recovery.js';
 import { readInstallState, STATE_FILE } from './install-state.js';
 import { PluginInstaller } from './installer.js';
-import type { KnownEntry } from './known-plugins.js';
+import { latestManifestUrl, type KnownEntry } from './known-plugins.js';
 
 describe('PluginInstaller: adding a plugin by URL', () => {
     it('previews the plugin, its games and permissions without installing anything', async () => {
@@ -200,6 +201,8 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         await installer.install(LATEST, preview.sha256);
         expect(versionOn()).toBe('1.1.0');
         expect(installer.info('demo', path.join(root, 'plugins/demo'))?.autoUpdate).toBe(false);
+        /* added by link: its switch is shown */
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.fromIndex).toBeUndefined();
     });
 
     /* Review fix: the record of installs was a plain object, so `constructor` found
@@ -235,19 +238,6 @@ describe('PluginInstaller: adding a plugin by URL', () => {
 });
 
 describe('PluginInstaller: updates', () => {
-    it("UPDATES-17: in the tester's build an update waits for the player's Update tap", async () => {
-        const s = setup({ selfUpdates: false });
-        const installer = await installLatest(s);
-        s.latest({ version: '1.1.0' });
-        await installer.checkForUpdates();
-        await installer.applyWaitingUpdates();
-        expect(versionOn()).toBe('1.0.0');
-        const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
-        expect(update).toMatchObject({ version: '1.1.0', automatic: false });
-        await installer.update('demo', update?.sha256 ?? '');
-        expect(versionOn()).toBe('1.1.0');
-    });
-
     it('installs a newer version with the same permissions by itself', async () => {
         const s = setup();
         const installer = await installLatest(s);
@@ -319,7 +309,7 @@ describe('PluginInstaller: updates', () => {
             'Read every file in ~/Games/More to build maps',
         ]);
         expect(update?.automatic).toBe(false);
-        await installer.update('demo', update?.sha256 ?? '');
+        await installer.update('demo', update?.sha256 ?? '', fileLineKeys(update?.wants ?? []));
         expect(versionOn()).toBe('1.1.0');
         const updated = s.installed()[0]?.manifest;
         if (!updated) throw new Error('not installed');
@@ -344,39 +334,53 @@ describe('PluginInstaller: updates', () => {
         const s = setup();
         const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
         await installer.setAutoUpdate('demo', false);
-        s.latest({ version: '1.1.0', folders: ['~/Games/Demo'] });
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo', '~/Games/More'] });
         await installer.checkForUpdates();
         const seen = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
-        expect(seen?.wants).toEqual([]);
-        /* the record lost (or never written by an older core) after the player looked */
-        fs.rmSync(path.join(root, 'config', 'plugin-files.json'));
-        await expect(installer.update('demo', seen?.sha256 ?? '')).rejects.toThrow(
+        expect(seen?.wants).toHaveLength(1);
+        /* what an older core saved: the update waiting with no file line listed */
+        const file = path.join(root, STATE_FILE);
+        const saved = readInstallState(root);
+        const demo = saved.plugins.demo;
+        if (!demo?.pending) throw new Error('no update waiting');
+        fs.writeFileSync(
+            file,
+            JSON.stringify({
+                ...saved,
+                plugins: { demo: { ...demo, pending: { ...demo.pending, wants: [] } } },
+            }),
+        );
+        const again = s.make();
+        const older = again.info('demo', path.join(root, 'plugins/demo'))?.update;
+        await expect(again.update('demo', older?.sha256 ?? '', [])).rejects.toThrow(
             /changed since you looked/,
         );
         expect(versionOn()).toBe('1.0.0');
-        expect(fs.existsSync(path.join(root, 'config', 'plugin-files.json'))).toBe(false);
         expect(
-            installer
-                .info('demo', path.join(root, 'plugins/demo'))
-                ?.update?.wants.map(w => w.label),
-        ).toEqual(['Read every file in ~/Games/Demo to build maps']);
+            again.info('demo', path.join(root, 'plugins/demo'))?.update?.wants.map(w => w.label),
+        ).toEqual(['Read every file in ~/Games/More to build maps']);
     });
 
-    it('FILES-10: an update installing itself accepts nothing', async () => {
+    it('FILES-07, FILES-10: while the record of allowed files can not be read no update installs itself, and it writes nothing', async () => {
         const s = setup();
         const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
         await installer.setAutoUpdate('demo', false);
         s.latest({ version: '1.1.0', folders: ['~/Games/Demo'] });
         await installer.checkForUpdates();
-        /* a record it can't read: the update asked nothing new when found, so it installs
-         * itself, and writes nothing to the record */
         const record = path.join(root, 'config', 'plugin-files.json');
         fs.writeFileSync(record, '{');
         await installer.setAutoUpdate('demo', true);
         await installer.applyWaitingUpdates();
-        expect(versionOn()).toBe('1.1.0');
-        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBeNull();
+        expect(versionOn()).toBe('1.0.0');
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.update?.automatic).toBe(
+            false,
+        );
         expect(fs.readFileSync(record, 'utf8')).toBe('{');
+        /* read again: it asked nothing new, so it installs itself and writes nothing */
+        fs.rmSync(record);
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.1.0');
+        expect(fs.existsSync(record)).toBe(false);
     });
 
     it('FILES-10: a file line allowed elsewhere after the check no longer holds the update', async () => {
@@ -414,7 +418,7 @@ describe('PluginInstaller: updates', () => {
         const update = again.info('demo', path.join(root, 'plugins/demo'))?.update;
         expect(update?.automatic).toBe(false);
         expect(update?.wants.map(w => w.key)).toEqual(['files:["~/Games/Demo","*/*.gdi","wide"]']);
-        await again.update('demo', update?.sha256 ?? '');
+        await again.update('demo', update?.sha256 ?? '', fileLineKeys(update?.wants ?? []));
         expect(versionOn()).toBe('1.1.0');
     });
 
@@ -443,18 +447,14 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.1.0');
     });
 
-    it('FILES-13: a plugin installed before the files were recorded lists them at its next update', async () => {
+    it('FILES-13, FILES-48: a plugin installed before the files were recorded installs an update that adds no line, and allows nothing', async () => {
         const s = setup();
         const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
         fs.rmSync(path.join(root, 'config', 'plugin-files.json'));
         s.latest({ version: '1.1.0', folders: ['~/Games/Demo'] });
         await installer.checkForUpdates();
-        expect(versionOn()).toBe('1.0.0');
-        expect(
-            installer
-                .info('demo', path.join(root, 'plugins/demo'))
-                ?.update?.wants.map(p => p.label),
-        ).toEqual(['Read every file in ~/Games/Demo to build maps']);
+        expect(versionOn()).toBe('1.1.0');
+        expect(fs.existsSync(path.join(root, 'config', 'plugin-files.json'))).toBe(false);
     });
 
     /* The 2026-12-19 security audit's Note 1: a yes given to one plugin covered another later
@@ -509,11 +509,13 @@ describe('PluginInstaller: updates', () => {
             fileGrants: {
                 findUnaccepted: m => grants.findUnaccepted(m),
                 getUnaccepted: m => grants.getUnaccepted(m),
+                getAsked: (m, installed) => grants.getAsked(m, installed),
                 forget: id => grants.forget(id),
                 problem: () => grants.problem(),
                 acceptAll: () => {
                     throw new Error('disk full');
                 },
+                accept: () => 'disk full',
             },
         });
         const preview = await failing.preview(LATEST);
@@ -615,8 +617,10 @@ describe('PluginInstaller: updates', () => {
 
     /* Review fix: a broken automatic update was downloaded again every minute */
     it('does not retry a failed automatic update until another is published', async () => {
+        const clock = { at: 1000 };
         const s = setup({
             inspect: dir => (dir.includes('demo') && versionIn(dir) === '1.1.0' ? 'broken' : null),
+            now: () => clock.at,
         });
         const installer = await installLatest(s);
         s.latest({ version: '1.1.0' });
@@ -630,6 +634,9 @@ describe('PluginInstaller: updates', () => {
         expect(s.net.requests).toEqual([LATEST]);
         expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBe(said);
         s.latest({ version: '1.1.1' });
+        await installer.checkForUpdates();
+        /* another version waits its day first (PLUGINS-101) */
+        clock.at += 25 * 60 * 60 * 1000;
         await installer.checkForUpdates();
         expect(versionOn()).toBe('1.1.1');
     });
@@ -1018,26 +1025,15 @@ describe('PluginInstaller: known plugins (#36)', () => {
             url: entry.url,
             autoUpdate: false,
         });
-        /* never looked at again by itself */
+        /* looked at again only at the link the core makes from the index (PLUGINS-97) */
         await installer.checkForUpdates();
-        expect(s.net.requests).toEqual([entry.url]);
+        expect(s.net.requests).toEqual([entry.url, latestManifestUrl(entry.repo)]);
+        /* looked at, so it is not "added from a zip": its page says up to date (SETTINGS-312) */
         expect(installer.info('demo', path.join(root, 'plugins', 'demo'))).toMatchObject({
-            updates: false,
+            updates: true,
             autoUpdate: false,
             index: null,
         });
-    });
-
-    it('PLUGINS-21: an index plugin installed lets the list be asked for; none, or one added by address, does not', async () => {
-        const { entry, release } = pinOf();
-        const s = setup({ known: [entry] });
-        s.routes.set(entry.url, release.zip);
-        const installer = s.make();
-        expect(installer.indexInstalled()).toBe(false);
-        await installer.installKnown('demo', entry.sha256);
-        expect(installer.indexInstalled()).toBe(true);
-        await installer.remove('demo');
-        expect(installer.indexInstalled()).toBe(false);
     });
 
     it("SETTINGS-91: follows a redirect to GitHub's CDN, and refuses one to any other host", async () => {
@@ -1231,7 +1227,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
     });
 
     it('SETTINGS-94: a plugin added by URL under a known id says so, and takes the id over', async () => {
-        const { entry, release } = pinOf();
+        const { entry: own, release } = pinOf();
+        /* the index's plugin lives in another repository: LATEST is a stranger's link */
+        const entry = { ...own, repo: 'z/other' };
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
         const installer = s.make();
@@ -1334,7 +1332,8 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
     });
 
     it('SETTINGS-127: a plugin whose source changes, a known one now from a URL, counts as added', async () => {
-        const { entry, release } = pinOf();
+        const { entry: own, release } = pinOf();
+        const entry = { ...own, repo: 'z/other' };
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
         s.latest();

@@ -19,8 +19,8 @@ import { windowsManifestProblem } from '../game-folders/windows-rule.js';
 const SIGNED_KINDS = {
     statement: 'mabel-release-key-v1',
     manifest: 'mabel-update-manifest-v1',
-    /* the signed plugin list (PLUGINS-14): its own label, so it never verifies as another kind */
-    pluginList: 'mabel-plugin-list-v1',
+    /* the Linux tarball's entry (linux-entry.ts) */
+    linuxManifest: 'mabel-linux-manifest-v1',
 } as const;
 export type SignedKind = keyof typeof SIGNED_KINDS;
 
@@ -119,7 +119,8 @@ export const sha256Hex = (bytes: Buffer): string =>
 export const keyIdOf = (publicKey: string): string =>
     sha256Hex(Buffer.from(publicKey, 'base64')).slice(0, 16);
 
-function parseJson(bytes: Buffer): unknown {
+/** The bytes as JSON, or undefined, which a schema refuses. */
+export function parseJson(bytes: Buffer): unknown {
     try {
         return JSON.parse(bytes.toString('utf8'));
     } catch {

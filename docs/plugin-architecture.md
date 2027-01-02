@@ -178,7 +178,7 @@ log under the cog.
 | `input.size(h)`, `input.read(h, offset, len)` | Features with `needs.inputs` | Handles exist only for inputs the manifest declares and the user picked or confirmed. Random access by range: no whole-file loads, no paths. A file is at most 4 GiB, or 64 GiB from a location that declares its `extensions` (SETTINGS-52); a read at most 64 MB, and one sandbox reads each file at most 3 times its size plus 64 MB (`ASSET_LIMITS.inputReadPasses`, SETTINGS-64): past that the asset fails and its sandbox is switched off, even if it catches the error. |
 | `emitChunk(bytes)` | `buildAsset`, for large results | Write-only into the core-owned buffer for the asset being built. Counted against the asset's quota. |
 | `log(msg)`, `progress(done, total)` | All | Rate-limited, length-limited, shown as text (never HTML). |
-| `wasmModule(file)`: `call`, `read`, `write`, `memoryBytes` | Plugins whose manifest lists `wasm` | Only modules the manifest pins by sha256, whose imports are `env.memory` and the sandbox's own capabilities (asset code: `mabel.input_read`, ranged like `input.read`, into the module's memory). Only numbers cross; byte ranges are copied and bounds-checked. Memory capped (1 GB asset, 16 MB live), calls within the guest's time budget. |
+| `wasmModule(file)`: `call`, `read`, `write`, `memoryBytes` | Asset code of plugins whose manifest lists `wasm` (live code runs none: PLUGINLOAD-36) | Only modules the manifest pins by sha256, whose imports are `env.memory` and the sandbox's own capabilities (asset code: `mabel.input_read`, ranged like `input.read`, into the module's memory). Only numbers cross; byte ranges are copied and bounds-checked. Memory capped (1 GB), calls within the guest's time budget. |
 
 There is no network capability. Downloads are declared in the manifest with their hashes, shown to
 the user, fetched and checked by the core, and passed in as inputs (`downloads/<id>`, read with
@@ -667,13 +667,12 @@ shown as a permission, and asks for consent again when it changes.
      Modules are instantiated on first use.
    - **Imports:** asset code's modules may import `mabel.input_read(handle, offset: i64,
      length, ptr)`, which reads an input range (the same 64 MB limit as `inputRead`) straight
-     into the module's memory with `fs.readSync`. Live code's modules import nothing: memory
-     reads stay with the QuickJS code, which copies what it read in. Outputs, log and progress
+     into the module's memory with `fs.readSync`. Live code runs no module since 2027-01-01
+     (PLUGINLOAD-36): it runs on the daemon's own thread, where no watch is sure to end one. Outputs, log and progress
      stay with the QuickJS code too (there is no asset `log` or `progress` capability yet, so
      there was nothing to bridge).
-   - **Memory caps:** the core creates the imported memory with a maximum: 1 GB per module for
-     asset code (beside the interpreter's 1 GB), 16 MB for live code, or the module's own smaller
-     maximum. `memory.grow` past it returns -1.
+   - **Memory caps:** the core creates the imported memory with a maximum: 1 GB per module
+     (beside the interpreter's 1 GB), or the module's own smaller maximum. `memory.grow` past it returns -1.
    - **Time budgets:** every call (and the instantiation, which runs any start function) runs as
      a `vm.Script` with a timeout of what is left of the guest call's budget. Node's watchdog
      calls V8's `TerminateExecution`, which stops a WebAssembly loop with no calls in it; the
@@ -841,7 +840,7 @@ The boundary is made real inside this repo first, then repos are split:
    from (PLUGINS-09).
    The zip reader refuses symlinks, absolute and `..` names, encryption, zip64, and more than
    5,000 entries, 32 MiB per file or 128 MiB in all (`packages/daemon/src/install/`). Each manifest
-   URL is re-read a minute after start, hourly, and when the cog opens; a newer version asking for
+   URL is re-read a minute after start, then when a day has passed since the last check (looked at hourly), and when the cog opens under the same rule (PLUGINS-100); a newer version asking for
    the same or fewer permissions installs itself once none of its games is running (per-plugin
    switch, on by default), and one asking for more waits for consent to exactly that version (the
    confirmation carries its zip's sha256). A version whose zip passed its hash and then failed

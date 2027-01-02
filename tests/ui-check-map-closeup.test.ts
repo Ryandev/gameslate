@@ -9,7 +9,7 @@ import {
     roomOfPicture,
     type CloseUpRun,
 } from '../tools/ui-check-map-closeup.mjs';
-import { pickCloseRooms } from '../tools/ui-check-map-closeup-floor.mjs';
+import { judgeFloorKept, pickCloseRooms } from '../tools/ui-check-map-closeup-floor.mjs';
 import {
     judgeAsks,
     judgeLostRequest,
@@ -247,7 +247,12 @@ describe('MAP-616: the drop is timed on the page, not on the test process', () =
 });
 
 describe('MAP-620: the floor is picked from whatever the page shows it as', () => {
-    type Button = { first: () => Button; click: (o: { timeout: number }) => Promise<void> };
+    type Button = {
+        first: () => Button;
+        count: () => Promise<number>;
+        waitFor: () => Promise<void>;
+        click: (o: { timeout: number }) => Promise<void>;
+    };
     type Option = { first: () => Option; getAttribute: () => Promise<string> };
     /* a page with no dropdown for the first `looks` looks, then with one (MAP-16) */
     const pageTurning = (looks: number) => {
@@ -255,6 +260,8 @@ describe('MAP-620: the floor is picked from whatever the page shows it as', () =
         let seen = 0;
         const button: Button = {
             first: () => button,
+            count: () => Promise.resolve(0),
+            waitFor: () => Promise.reject(new Error('never shown')),
             click: ({ timeout }) => {
                 /* without a limit of its own a press waits two minutes, and nothing looks again */
                 expect(timeout).toBeLessThanOrEqual(2000);
@@ -295,6 +302,56 @@ describe('MAP-620: the floor is picked from whatever the page shows it as', () =
         expect(done).toEqual(['button']);
     });
 
+    /* a slow page: each press lands, by the Map's own rule (one on the floor picked goes back to the
+     * player's), and still runs out of time; `goesBack`: the Map leaves the floor by itself meanwhile */
+    const slowMap = (goesBack: boolean) => {
+        const map = { shown: false, presses: 0 };
+        let seen: () => void = () => undefined;
+        const page = {
+            locator: (css: string) => {
+                const wantsShown = !css.includes(':not(.active)');
+                const found = {
+                    first: () => found,
+                    count: () =>
+                        Promise.resolve(
+                            !css.includes('select') && map.shown === wantsShown ? 1 : 0,
+                        ),
+                    waitFor: () => new Promise<void>(resolve => (seen = resolve)),
+                    click: () => {
+                        map.presses += 1;
+                        map.shown = !map.shown;
+                        if (map.shown) seen();
+                        if (goesBack) map.shown = false;
+                        return Promise.reject(new Error('timed out'));
+                    },
+                };
+                return found;
+            },
+        };
+        return { map, page };
+    };
+
+    it.each([
+        ['and the floor shows', false],
+        ['and the floor then goes back by itself', true],
+    ])(
+        'MAP-620: a press that lands but runs out of time, %s, is not made again',
+        async (_, goesBack) => {
+            const { map, page } = slowMap(goesBack);
+            let clock = 0;
+            await pickCloseRooms(page, 15_000, () => (clock += 2000));
+            expect(map).toEqual({ shown: !goesBack, presses: 1 });
+        },
+    );
+
+    it('MAP-620: a floor that went back by itself fails, and says where the Map went', () => {
+        expect(verdicts(e => judgeFloorKept('x', 'Close Rooms', e))).toEqual([]);
+        expect(verdicts(e => judgeFloorKept('x', 'Entrance Hall', e))).toEqual([
+            expect.stringContaining('went to "Entrance Hall" by itself (MAP-620)'),
+        ]);
+        expect(verdicts(e => judgeFloorKept('x', '', e))).toHaveLength(1);
+    });
+
     it('MAP-620: a floor that is never there fails, by its name, when the time is up', async () => {
         const { page } = pageTurning(1000);
         let clock = 0;
@@ -303,7 +360,13 @@ describe('MAP-620: the floor is picked from whatever the page shows it as', () =
                 const found = page.locator(css);
                 return css.includes('select')
                     ? found
-                    : { first: () => ({ click: () => Promise.reject(new Error('timed out')) }) };
+                    : {
+                          first: () => ({
+                              count: () => Promise.resolve(0),
+                              waitFor: () => Promise.reject(new Error('never shown')),
+                              click: () => Promise.reject(new Error('timed out')),
+                          }),
+                      };
             },
         };
         await expect(pickCloseRooms(gone, 15_000, () => (clock += 2000))).rejects.toThrow(
