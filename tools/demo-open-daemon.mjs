@@ -100,13 +100,22 @@ async function wrapperOn(socket, { url, readingOf, log }) {
         playing = undefined;
     };
     return {
-        async play(gameId) {
+        /* `frame` is the state to stream in place of a game just begun (tools/pack-show.mjs) */
+        async play(gameId, frame) {
             if (lost !== undefined || wrapper.destroyed)
                 throw new Error(
                     `the demo daemon is gone (${lost?.message ?? 'closed'}):\n${log()}`,
                 );
             quit();
-            const { pack, parts } = await packOf(url, gameId);
+            const { pack, parts } =
+                frame === undefined
+                    ? await packOf(url, gameId)
+                    : {
+                          pack: await jsonAt(
+                              `${url}api/packs/${encodeURIComponent(gameId)}`,
+                              'pack',
+                          ),
+                      };
             playing = gameId;
             write({
                 type: 'bridge:reading',
@@ -115,7 +124,7 @@ async function wrapperOn(socket, { url, readingOf, log }) {
                 pid: process.pid,
                 buildId: readingOf.get(gameId) ?? null,
             });
-            const stream = () => write(newGameState(gameId, parts));
+            const stream = () => write(frame ?? newGameState(gameId, parts));
             stream();
             streaming = setInterval(stream, STREAM_MS);
             return pack;
@@ -144,13 +153,16 @@ export async function problemsAt(url) {
 }
 
 /** The daemon over one of `root`'s built plugins (all of them take it 20 s longer to start), on `port`:
- * `{ url, play(gameId), problems(), stop() }`. */
-export async function startOpenDaemon({ root, plugin, port }) {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-opens-'));
+ * `{ url, play(gameId, frame?), problems(), stop() }`. `pluginDir` is a built plugin's folder elsewhere than
+ * `root`'s `dist/plugins/<plugin>`, `localAssetsDir` the folder of the games' maps it reads, and `homeDir` a
+ * folder of the caller's (new or empty, left in place at the end) in place of a temporary one. */
+export async function startOpenDaemon({ root, plugin, port, pluginDir, localAssetsDir, homeDir }) {
+    const home = homeDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-opens-'));
+    fs.mkdirSync(home, { recursive: true });
     const configDir = path.join(home, '.config/mabel');
     fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
     const plugins = path.join(home, 'plugins');
-    fs.cpSync(path.join(root, 'dist/plugins', plugin), path.join(plugins, plugin), {
+    fs.cpSync(pluginDir ?? path.join(root, 'dist/plugins', plugin), path.join(plugins, plugin), {
         recursive: true,
     });
     const readingOf = allowEveryGame(builtManifests(plugins), configDir);
@@ -163,6 +175,7 @@ export async function startOpenDaemon({ root, plugin, port }) {
             MABEL_PORT: String(port),
             MABEL_SOCK: socket,
             MABEL_PLUGINS_DIR: plugins,
+            ...(localAssetsDir === undefined ? {} : { MABEL_LOCAL_ASSETS_DIR: localAssetsDir }),
             MABEL_DIRECT_ATTACH: '0',
             MABEL_WEB_DIR: path.join(root, 'packages/web/dist'),
         },
@@ -175,7 +188,7 @@ export async function startOpenDaemon({ root, plugin, port }) {
     const stopDaemon = async () => {
         daemon.kill('SIGTERM');
         if (daemon.exitCode === null && daemon.signalCode === null) await ended;
-        fs.rmSync(home, { recursive: true, force: true });
+        if (homeDir === undefined) fs.rmSync(home, { recursive: true, force: true });
     };
     let wrapper;
     try {

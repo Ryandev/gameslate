@@ -1,0 +1,67 @@
+export const SHOW_LEVELS: readonly string[];
+export const SHOW_TABS: readonly string[];
+export const SCREENS: Record<string, { width: number; height: number }>;
+
+export interface ShowOptions {
+    plugin: string;
+    states: string;
+    maps: string;
+    tabs: string[];
+    level: string;
+    out: string;
+    data: string | undefined;
+    engine: 'webkit' | 'chromium';
+}
+export type Bad = { kind: 'bad'; problems: string[] };
+
+export function parseArgs(argv: readonly string[]): { kind: 'ok'; options: ShowOptions } | Bad;
+export function slugOf(label: string): string;
+
+export interface ShownState {
+    label: string;
+    slug: string;
+    frame: {
+        type: 'bridge:state';
+        gameId: string;
+        stateSchemaVersion: 1;
+        capabilities: string[];
+        state: Record<string, unknown>;
+    };
+}
+export function parseStatesFile(
+    text: string,
+): { kind: 'ok'; gameId: string; states: ShownState[] } | Bad;
+
+export function playerFolders(home: string, env: Record<string, string | undefined>): string[];
+export function dataFolderProblem(dir: string, folders: readonly string[]): string | undefined;
+export function notEmptyProblem(
+    dir: string,
+    entries: readonly string[] | undefined,
+): string | undefined;
+
+export interface Sheet {
+    gameId: string;
+    level: string;
+    screen: string;
+    screenSize: { width: number; height: number };
+    file: string;
+    picture: { width: number; height: number };
+    margin: number;
+    gap: number;
+    titleHeight: number;
+    labelHeight: number;
+    tabHeight: number;
+    width: number;
+    height: number;
+    columns: { tab: string; x: number }[];
+    rows: { label: string; y: number }[];
+    cells: { row: number; column: number; label: string; tab: string; x: number; y: number }[];
+}
+export type SheetPicture = { kind: 'picture'; url: string } | { kind: 'note'; text: string };
+export function sheetPlan(input: {
+    gameId: string;
+    level: string;
+    tabs: readonly string[];
+    labels: readonly string[];
+}): Sheet[];
+export function sheetHtml(sheet: Sheet, pictures: readonly SheetPicture[]): string;

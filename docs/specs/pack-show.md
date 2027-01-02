@@ -1,0 +1,66 @@
+# pack-show: a pack's pages without the game
+
+`node tools/pack-show.mjs` (#1189) is a developer's command: it serves a plugin's built folder and a file of
+saved or made-up states from a daemon of its own, opens the app on a phone and an iPad, and writes one
+labelled sheet of pictures per screen size. Until then each game's helper for this was scripted by hand
+(Resident Evil 3, Final Fantasy VI and IX, Resident Evil 4). It is a tool of the repo and nothing a player
+runs: no shipped file lists it. The parts that can be wrong without a browser (the arguments, the states
+file, the data-folder refusal, the sheets' layout and words) are in `tools/pack-show-plan.mjs` and held by
+`tests/pack-show-plan.test.ts`; the part that starts the daemon and the browser is `tools/pack-show.mjs`.
+
+Where a part names something Mabel already holds, the tool reads it there: the daemon and its plugin stream
+are `tools/demo-open-daemon.mjs`'s, the spoiler seed is `tools/demo-spoilers.mjs`'s, the tab names are
+`tools/ui-check-nav.mjs`'s.
+
+## Asking
+
+- **PACKSHOW-01** The command needs the plugin's built folder (`--plugin`), the states file (`--states`),
+  the built maps' folder (`--maps`), the tabs (`--tabs`, comma-separated), the spoiler level (`--spoilers`)
+  and the folder the sheets go to (`--out`); `--data` and `--engine` (`webkit`, the default, or `chromium`
+  where Playwright has no WebKit) are optional. Anything missing, given twice, or not a known flag is named in
+  one plain line, and every such line is given at once, never one at a time.
+- **PACKSHOW-02** The tabs are Map, Inventory, Missions and Reference (`map`, `inventory`, `missions`,
+  `reference`), each at most once, in the order asked. Chat is refused with its reason (no player's AI is set
+  up in a daemon of its own), and any other word is named as not a tab.
+- **PACKSHOW-03** The spoiler level is `found`, `left` or `all` (the app's three levels, copied here with a
+  test that fails when the sdk's list differs); any other is named.
+
+## The states file
+
+- **PACKSHOW-04** The file is JSON: `{ "gameId": "<id>", "states": [ { "label": "<words>", "state": { … } } ] }`.
+  What is wrong with it is listed by place (`states[2].label`), all at once: not JSON, no `gameId`, no
+  states, a label missing or empty, a state that isn't an object.
+- **PACKSHOW-05** A state carries its `phase` and its `provenance`, as the game's wrapper streams them; one
+  without is refused by place. The tool fills in nothing the state lacks.
+- **PACKSHOW-06** Labels are unique, and so are their file-name forms (lower case, letters and digits joined
+  by single dashes): two labels that make one name are refused, naming both.
+
+## Never the player's
+
+- **PACKSHOW-07** A data folder given with `--data` is refused when it is, holds or lies inside one of the
+  player's folders: the data, config and cache folders under their home, and any folder the
+  environment moves them to (`MABEL_INSTALLED_DIR`, `MABEL_LOCAL_ASSETS_DIR`, `MABEL_PLUGINS_DIR`). The
+  refusal names the folder it collides with.
+- **PACKSHOW-08** A data folder given is new or empty: the tool writes into it, and never over something
+  already there. With none given it makes a new folder in the system's temporary folder and removes it at the end.
+
+## The sheets
+
+- **PACKSHOW-09** There is one sheet per screen size, a phone (390 × 844) and an iPad (820 × 1180), named
+  `<game id>-<screen>-<level>.png`. A sheet's rows are the states in the file's order, its columns the tabs
+  in the order asked; each row is headed by its state's label and each picture sits under its tab's name.
+- **PACKSHOW-10** No picture on a sheet is drawn wider than 480 px, and each keeps its screen's shape (the
+  iPad's are scaled down, the phone's are not); the sheet's size is what the rows, columns, labels and gaps
+  add up to, with nothing laid over another.
+- **PACKSHOW-11** A sheet's page writes each label, tab name and the game id as text, never as markup: a label
+  with `<`, `&` or a quote is shown as typed.
+
+## Not built as a test (a run by hand holds them)
+
+- _PACKSHOW-12 (not built: needs a built daemon and WebKit, so a run by hand holds it) The daemon of its own
+  listens on a port the system says is free, with a home, data and socket folder that are its own, and never
+  attaches to a game running on the machine._
+- _PACKSHOW-13 (not built: as PACKSHOW-12) A tab the pack doesn't have is said on the sheet in its cell
+  ("no <tab> tab in this pack"), never left blank or drawn as another._
+- _PACKSHOW-14 (not built: as PACKSHOW-12) The command prints no environment variable and no path of the
+  player's._
