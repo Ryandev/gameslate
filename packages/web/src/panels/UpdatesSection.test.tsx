@@ -562,6 +562,24 @@ describe('UpdatesSection: a version that did not install (UPDATES-43, UPDATES-26
         },
     );
 
+    it.each(['put-back', 'install-failed'] as const)(
+        'UPDATES-26, 43: a check that could not finish has its own line under "%s", and Try again stays',
+        kind => {
+            for (const on of [true, false]) {
+                const s = section(
+                    mabel({ kind, version: '2.7.0' }, { on, checkFailed: 'unreachable' }),
+                );
+                const warnings = [...s.container.querySelectorAll('.update-warning')];
+                const [first, second, ...rest] = warnings.map(line => line.textContent);
+                expect(first).toContain('Mabel 2.7.0 didn');
+                expect(second).toBe("The check couldn't reach GitHub. It tries again later.");
+                expect(rest).toEqual([]);
+                expect(s.button('Try again')).toBeDefined();
+                s.unmount();
+            }
+        },
+    );
+
     it('LINUXINSTALL-71: a failed or refused word is forgotten after a later check, or for another version, and Install is back', () => {
         const words: LinuxOutcome[] = [
             { kind: 'failed', reason: 'unreachable' },
@@ -614,6 +632,36 @@ describe('UpdatesSection: a version that did not install (UPDATES-43, UPDATES-26
             expect(without.button('Try again')).toBeUndefined();
             without.unmount();
         }
+    });
+
+    it('UPDATES-43: on Linux a version that did not go in stays said after later checks, until a newer one is found', () => {
+        const ways = ['failed', 'interrupted', 'crashed', 'no-answer'] as const;
+        const later = { lastCheckAt: CHECKED_AT + 1 };
+        const finds: UpdateStatus[] = [
+            found('2.7.0'),
+            { kind: 'up-to-date' },
+            { kind: 'failed', reason: 'unreachable' },
+        ];
+        for (const why of ways)
+            for (const on of [true, false]) {
+                const word: LinuxOutcome = { kind: 'put-back', version: '2.7.0', why };
+                const first = section(linux(word, { kind: 'none' }, { on }));
+                const said = first.container.querySelector('.update-warning')?.textContent;
+                expect(said).toContain('Mabel 2.7.0');
+                first.unmount();
+                for (const status of finds) {
+                    const s = section(linux(word, { kind: 'none' }, { ...later, on }, status));
+                    expect(s.container.querySelector('.update-warning')?.textContent).toBe(said);
+                    expect(s.button('Try again')).toBeDefined();
+                    s.unmount();
+                }
+                const newer = section(
+                    linux(word, { kind: 'none' }, { ...later, on }, found('2.7.1')),
+                );
+                expect(lines(newer)).toContain('Mabel 2.7.1 is available.');
+                expect(newer.container.querySelector('.update-warning')).toBeNull();
+                newer.unmount();
+            }
     });
 
     it('LINUXINSTALL-71: code 14 never says it installs once you stop playing, and a later check does not undo it', () => {
