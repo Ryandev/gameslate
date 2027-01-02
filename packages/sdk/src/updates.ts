@@ -121,11 +121,15 @@ export const UpdatesResponseSchema = z.discriminatedUnion('updater', [
             /** when the last check finished (ms since the epoch), or null */
             lastCheckAt: z.number().int().nonnegative().nullable(),
             status: UpdateStatusSchema,
-            /** the build waiting in update/next for the next start, whatever the last check said */
+            /** the build waiting in update/next that installs by itself, whatever the last check said:
+             * null too for one whose install failed, which waits for Try again or the next start */
             staged: z
                 .object({ version: PluginVersionSchema, notes: ReleaseNotesSchema })
                 .strict()
                 .nullable(),
+            /** the last check couldn't finish, where `status` still says a version that didn't install
+             * (UPDATES-43); left out otherwise */
+            checkFailed: UpdateFailureSchema.optional(),
             /** what is new in the version the PC runs; left out when its notes aren't known */
             installedNotes: ReleaseNotesSchema.optional(),
             /** only on Linux, where a unit of its own installs what Mabel asks for (LINUXINSTALL-74) */

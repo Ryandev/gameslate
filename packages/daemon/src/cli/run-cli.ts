@@ -35,6 +35,9 @@ export function runCli(os?: Os, dev?: DevWindows): void {
     } else if (isTrayWorker(job)) {
         runTrayWorker(job);
     } else {
+        /* a fault in a timer or an event would end the command, and Steam would take the game for over; only for
+         * `run`: the daemon notes its own down (crash-record.ts) */
+        if (process.argv[2] === 'run') process.on('uncaughtException', err => void endAfter(err));
         main(os, dev).catch(endAfter);
     }
 }
