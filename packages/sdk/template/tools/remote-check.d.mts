@@ -46,6 +46,7 @@ export interface RemoteDeps {
     repo: string;
     runId: string;
     log(line: string): void;
+    pause(ms: number): void;
     fallback: Check;
 }
 export function ran(r: ReturnType<Spawn>): Ran;
