@@ -8,6 +8,21 @@ const WINE_ELF = /^(?:wineserver|wine(?:64)?(?:-preloader)?)$/i;
  * `explorer.exe` and the rest of what Wine and Proton start themselves (#35). */
 const WINE_OWN_PE = /[/\\](?:drive_c[/\\]windows|lib(?:64)?[/\\]wine)[/\\]/i;
 
+/* a file, or a folder on its way, that names Wine or Proton: a custom build's own names too */
+const WINE_NAMED = /wine|proton/i;
+const WINDOWS_FILE = /\.exe\b/i;
+
+/**
+ * Whether a program can have a Windows image mapped into it (OSPROC-22): Wine's own programs, a
+ * file or folder that names Wine or Proton, a Windows file, or a program whose arguments name
+ * one (Wine gives argv[0] as `Z:\\...\\game.exe`). Only then is its memory map worth reading; a
+ * native program's is not. The arguments are asked only when its file says nothing.
+ */
+export function mayMapWindowsImages(exePath: string, args: () => readonly string[]): boolean {
+    if (WINE_NAMED.test(exePath) || WINDOWS_FILE.test(exePath)) return true;
+    return args().some(arg => WINDOWS_FILE.test(arg));
+}
+
 /** The platforms whose emulator a program is, by its base name: Wine gives `argv[0]` as
  * `Z:\...\xenia_canary.exe`, so both separators split (SETTINGS-532). */
 export function platformsRunning(program: string, platforms: readonly Platform[]): Platform[] {

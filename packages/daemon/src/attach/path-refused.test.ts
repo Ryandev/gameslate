@@ -138,7 +138,12 @@ describe('a process whose path the system refuses', () => {
 
     it('SETTINGS-530: a refused `maps` counts as refused even when the program path was readable', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
-        table.set(7, { exe: '/usr/bin/retroarch', mapsRefused: true, args: ['retroarch', ROM] });
+        /* a Wine program: its map is read (OSPROC-22), and the system refuses it */
+        table.set(7, {
+            exe: '/usr/bin/wine64-preloader',
+            mapsRefused: true,
+            args: ['retroarch', ROM],
+        });
         expect(matchPluginForPid(7, [game], hashes, platforms).kind).toBe('path-refused');
     });
 

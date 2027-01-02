@@ -89,9 +89,10 @@ describe('Mabel itself, by identity', () => {
             const args = ['node', '--max-semi-space-size=4', script, 'run', '--', 'emu', 'g.z64'];
             table.set(904, { exe, args });
             expect(match(904), exe).toEqual({ refused: true });
-            /* the same Node running something else is no Mabel */
+            /* the same Node running something else is no Mabel: it is not refused (a native
+             * program's map holds no Windows image, so nothing matches it) */
             table.set(905, { exe, args: [...args.slice(0, 2), '/x/other.mjs', ...args.slice(2)] });
-            expect(match(905).plugin, exe).toBe(game);
+            expect(match(905), exe).toEqual({});
         }
     });
 

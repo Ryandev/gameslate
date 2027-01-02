@@ -70,6 +70,10 @@ const sources = await vi.importActual<typeof Sources>('@mabelguide/sources');
 vi.mock('@mabelguide/sources', () => ({
     /* the clock the scans are spaced by, as the module has it; the fake timers move it */
     monotonicMs: () => performance.now(),
+    /* what `isUnreadableProgram` judges a program by */
+    get PLATFORMS() {
+        return sources.PLATFORMS;
+    },
     /* the real Linux process table over the fake /proc above, but for the arguments and the
      * reader */
     currentOs: () => ({
@@ -271,6 +275,26 @@ describe('a game running outside a launch wrapper', () => {
         expect(notices).toEqual([
             "Not read: Ocarina of Time. Can't read what you blocked Mabel from reading: damaged.",
         ]);
+    });
+
+    it('OSPROC-18, 19: a later look does not read a program found to be nothing again, but does when its id is reused', () => {
+        const fullLooks: number[] = [];
+        matchOf = pid => {
+            fullLooks.push(pid);
+            return {};
+        };
+        vi.spyOn(fs, 'readlinkSync').mockReturnValue('/usr/bin/sleep');
+        const { direct } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
+        tree[60] = [1, 600];
+        for (let look = 0; look < 3; look++) {
+            direct.pollTick();
+            vi.advanceTimersByTime(1300);
+        }
+        /* each program is asked once about the switched-on sources and once about the blocked ones */
+        expect(fullLooks).toEqual([50, 50, 60, 60]);
+        tree[50] = [1, 501];
+        direct.pollTick();
+        expect(fullLooks).toEqual([50, 50, 60, 60, 50, 50]);
     });
 
     it('names the N64 launcher for an emulated game', () => {

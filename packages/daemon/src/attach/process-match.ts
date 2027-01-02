@@ -17,7 +17,11 @@ import type { FoundVersion } from '../unsupported-version.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { readFailureOf, type PathRefused } from './path-refused.js';
 import { gameCodeBeside, type GameCode } from './game-code.js';
-import { isUnreadableProgram, platformsRunning } from './unreadable-programs.js';
+import {
+    isUnreadableProgram,
+    mayMapWindowsImages,
+    platformsRunning,
+} from './unreadable-programs.js';
 import { readsProgram } from './program-readers.js';
 import { isMabelItself, neverReadRefusal, ownNodePath, withoutDeleted } from './never-read.js';
 
@@ -487,8 +491,11 @@ export function matchPluginForPid(
     try {
         const processes = processesOf(currentOs());
         const exePath = processes.exePath(pid);
-        /* Wine / Proton: PE64 `.exe` images mapped into the process (its memory mappings) */
-        const images = processes.mappedPeExecutables(pid);
+        /* Wine / Proton: PE64 `.exe` images mapped into the process (its memory mappings), read
+         * only of a program that can hold one: a native program's map is the look's biggest cost */
+        const images = mayMapWindowsImages(exePath, () => processes.commandLine(pid))
+            ? processes.mappedPeExecutables(pid)
+            : [];
         /* never read (SETTINGS-104): decided once, before any way of matching runs */
         const refusal =
             neverReadRefusal([exePath, ...images.map(img => img.exePath)], plugins) ??

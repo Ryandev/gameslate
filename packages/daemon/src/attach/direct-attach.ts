@@ -8,6 +8,7 @@ import {
 } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import { openedFirst } from './open-first.js';
+import { PidMatchCache, type PidIdentity } from './pid-match-cache.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
@@ -22,6 +23,7 @@ import { LOOP_TASK } from '../loop-watch.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
 import { linuxGameOnCommandLine, wasGiven } from './linux-command-line.js';
 import { windowsGameOnCommandLine } from './windows-command-line.js';
+import { mayMapImagesOf } from './may-map-images.js';
 import type { MabelDaemon } from '../server.js';
 
 export { isMabelProcess };
@@ -93,6 +95,12 @@ export class DirectAttach {
     private said: string | null = null;
     private enrichInterval = { gameId: '', ms: ENRICH_SCAN_INTERVAL_MS };
     private readonly myUid = process.getuid ? process.getuid() : -1;
+    /* each program is asked once while it runs (OSPROC-18) */
+    private readonly looked = new PidMatchCache({
+        match: (pid, sources) => matchPluginForPid(pid, sources, this.host.hashes),
+        identity: pid => this.identityOf(pid),
+        mayMapImages: mayMapImagesOf,
+    });
 
     constructor(
         private readonly daemon: Pick<
@@ -243,9 +251,11 @@ export class DirectAttach {
         const wrappers = this.daemon.launchWrappers();
         let unsupported: string | null = null;
         let unsupportedFound: FoundVersion | undefined;
-        for (const pid of this.ownProcessIds()) {
+        const own = this.ownProcessIds();
+        this.looked.keepOnly(new Set(own));
+        for (const pid of own) {
             if (wrapperOf(pid, wrappers, this.readStat) !== null) continue;
-            const matched = matchPluginForPid(pid, this.plugins, this.host.hashes);
+            const matched = this.looked.matchFor('live', pid, this.plugins);
             /* its path is refused (SETTINGS-530): a notice from its command line, never opened;
              * one unreadable for another reason is skipped */
             if (matched.kind !== 'matched') {
@@ -292,8 +302,20 @@ export class DirectAttach {
         };
     }
 
+    /* the two cheap reads that tell one run of a program from another */
+    private identityOf(pid: number): PidIdentity | null {
+        const startTime = this.readStat(pid)?.startTime;
+        if (startTime === undefined) return null;
+        try {
+            return { startTime, exePath: processesOf(currentOs()).exePath(pid) };
+        } catch {
+            /* Recovered: a link the system refuses, or one that exited, isn't remembered: the program is asked in full. */
+            return null;
+        }
+    }
+
     private blockedGameOf(pid: number): PinnedSource | undefined {
-        const matched = matchPluginForPid(pid, this.blocked, this.host.hashes);
+        const matched = this.looked.matchFor('blocked', pid, this.blocked);
         return matched.kind === 'matched' ? matched.match.plugin : undefined;
     }
 

@@ -83,6 +83,27 @@ code names neither `/proc` nor kernel32.
 - **OSPROC-17** The demo session (`yarn demo`, `yarn ui:demo`) starts the demo daemon
   (`dist/mabel-demo.mjs`, built by `yarn build` from `tools/demo-daemon-main.ts`), so it runs
   where `osFor` refuses the platform (a Mac), and never starts the shipped bundle.
+- **OSPROC-18** The look for a running game asks each program once: a program the look found to be
+  nothing (no game, no notice, not refused) is not read again by the next looks while it runs, with
+  the same start time, the same program file and the same switched-on sources (#1629: the look held
+  Mabel for 531 to 4,162 ms on a busy machine). A look that meets it again reads two things of it,
+  its start time and its program's link, where it read about eight before.
+- **OSPROC-19** A program whose id was taken by another (a new start time), or that now runs another
+  file (it started one in its place), is read in full again.
+- **OSPROC-20** Nothing is kept for a program that ended: the next look drops every id the process
+  table no longer lists, and a change of the switched-on or blocked sources asks every program again.
+- **OSPROC-21** A program whose answer can change while it runs is never remembered: Wine's own
+  programs (the game's PE is mapped into them after they start), an emulator (its game loads
+  later), any program the look found something in, and any program whose memory map the look reads
+  (OSPROC-22: the same test, so a custom Wine build or a program with a `.exe` in its arguments is
+  asked again, and a game mapped at the second look is found).
+- **OSPROC-22** The look reads a program's memory map, where Wine's Windows images show, only of a
+  program that can hold one: a file or folder that names Wine or Proton, a Windows file (`.exe`),
+  or a program whose arguments name one. A native program's map is not read (it was the largest
+  part of a look, #1629).
+- **OSPROC-23** A look finds what it found when every map was read: a native program, a game under
+  Wine or Proton, and a Windows emulator's own file under Wine give the same plugin, or none, as
+  before OSPROC-22.
 
 ## Security design (`.claude/rules/security-design.md`)
 
