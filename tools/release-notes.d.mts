@@ -14,10 +14,13 @@ export interface ReleaseFacts {
     /* the heading for what belongs to no one game: "All games", or the core's "Everywhere in …" */
     every?: string | undefined;
     previous?: string | undefined;
-    games: { id: string; title: string }[];
+    games: { id: string; title: string; mapsSince?: string | undefined }[];
     changed: string[];
     shared: string[];
     mapsMoved: string[];
+    /* a plugin's: the version being released, and the games new in it (RELPAGE-27) */
+    version?: string | undefined;
+    newGames?: string[] | undefined;
     /* the longest its tag's message may be (the core's, which its updater shows) */
     maxTagChars?: number;
     idPrefixes: string[];

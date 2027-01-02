@@ -364,6 +364,43 @@ describe("a release's notes", () => {
         );
     });
 
+    it('RELPAGE-27: notes that ask for a game’s maps say so only where its mapsSince is this version', () => {
+        released();
+        /* red's code changed, its maps did not: mapsSince stays 1.0.0 */
+        commit('feat(red): doors', {
+            'plugin/red/pack.ts': 'red doors',
+            'plugin/manifest.json': manifest('1.0.1', TWO),
+        });
+        const asked = RED.replace(
+            '\n\n',
+            '\n\nDo this first: Build the maps of The red Game again from the cog.\n\n',
+        );
+        const message = refusal(asked);
+        expect(message).toContain('The red Game');
+        expect(message).toContain('mapsSince is 1.0.0');
+        expect(message).toContain('1.0.1');
+        expect(refusal(RED)).toBe('');
+        /* a game whose mapsSince is this version, with no maps sentence: every value is named */
+        const facts = {
+            noun: 'game',
+            previous: '1.0.0',
+            version: '1.0.1',
+            games: [
+                { id: 'red', title: 'The red Game', mapsSince: '1.0.1' },
+                { id: 'blue', title: 'The blue Game', mapsSince: '1.0.0' },
+            ],
+            changed: ['red'],
+            shared: [],
+            mapsMoved: [],
+            newGames: [],
+            idPrefixes: [],
+            secretPatterns: [],
+        };
+        const unnamed = notesProblems(parseNotes(RED), facts).join('\n');
+        expect(unnamed).toContain('The red Game');
+        expect(unnamed).toContain('mapsSince is 1.0.1');
+    });
+
     it('RELPAGE-03, 06: a longer game’s name is not the shorter one’s', () => {
         const entry = (id: string, title: string, mapsSince: string) => ({ id, title, mapsSince });
         const games = (one: string, three: string) =>
@@ -376,7 +413,7 @@ describe("a release's notes", () => {
         released();
         commit('two', { 'plugin/manifest.json': games('1', '1') });
         git('tag', '-f', 'v1.0.0');
-        commit('three', { 'plugin/manifest.json': games('2', '2'), 'plugin/draw.ts': 'x' });
+        commit('three', { 'plugin/manifest.json': games('1.0.1', '1.0.1'), 'plugin/draw.ts': 'x' });
         const notes = (first: string, left: string) =>
             `# T\n\nDo this first: Build the maps of ${first} again.\n\n## Mario Party\n\n- x\n\n## Mario Party 3\n\n- x\n\nLeft out: plugin/draw.ts: ${left}\n`;
         expect(refusal(notes('Mario Party 3', 'a rename'))).toContain(
@@ -387,6 +424,7 @@ describe("a release's notes", () => {
         );
         expect(refusal(notes('Mario Party and Mario Party 3', 'a rename'))).toBe('');
         /* nor in a shared file's line, which lets a game be listed */
+        commit('reset', { 'plugin/manifest.json': games('1', '1') });
         git('tag', '-f', 'v1.0.0');
         commit('shared', { 'plugin/draw.ts': 'y' });
         const only = (game: string) =>
@@ -681,7 +719,8 @@ feat(red): doors (RED-01)
         const facts = {
             noun: 'game',
             previous: '1.0.0',
-            games: [{ id: 'a', title: 'Alpha' }],
+            games: [{ id: 'a', title: 'Alpha', mapsSince: '1.0.0' }],
+            version: '1.0.1',
             changed: ['a'],
             shared: [],
             mapsMoved: [],
@@ -708,7 +747,8 @@ feat(red): doors (RED-01)
         const facts = {
             noun: 'game',
             previous: '1.0.0',
-            games: [{ id: 'a', title: 'Alpha' }],
+            games: [{ id: 'a', title: 'Alpha', mapsSince: '1.0.0' }],
+            version: '1.0.1',
             changed: ['a'],
             shared: [],
             mapsMoved: [],
