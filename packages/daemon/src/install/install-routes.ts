@@ -11,9 +11,9 @@ import { tryAgainRoute } from './try-again-route.js';
 /*
  * The cog's routes for plugins added by URL, all POST from Mabel's own page (access.ts):
  *   /api/plugins/preview      { url }           → { preview }: what the URL holds, nothing installed
- *   /api/plugins/install      { url, sha256 }   install it, if its zip is still the one previewed
+ *   /api/plugins/install      { url, shown }    install it, if all of it is still what the preview showed
  *   /api/plugins/install-known { pluginId, sha256, fileKeys? }  a known plugin, or its newer pin (the index)
- *   /api/plugins/update       { pluginId, sha256, fileKeys? }  install the pending update the player saw
+ *   /api/plugins/update       { pluginId, shown, fileKeys? }  install the pending update the player saw
  *   /api/plugins/remove       { pluginId }      delete an installed plugin
  *   /api/plugins/hide         { pluginId, hidden }  hide or show a preset
  *   /api/plugins/auto-update  { pluginId, on }
@@ -28,6 +28,9 @@ const MAX_YES_BODY_CHARS = 400 * MAX_FILE_GRANTS + MAX_BODY_CHARS;
 const YES_ROUTES = new Set(['/api/plugins/install-known', '/api/plugins/update']);
 
 const Url = z.string().min(1).max(2000);
+/* the hash of what the card showed (PLUGINS-112); a page that sends none is refused by the installer,
+ * in the words the card shows */
+const Shown = Sha256Schema.optional();
 const Id = z.object({ pluginId: PluginIdSchema });
 
 type Action = (installer: PluginInstaller, body: unknown) => Promise<unknown>;
@@ -36,8 +39,8 @@ const ACTIONS: Record<string, Action> = {
     '/api/plugins/preview': async (i, body) =>
         i.previewAddress(z.object({ url: Url }).parse(body).url),
     '/api/plugins/install': async (i, body) => {
-        const r = z.object({ url: Url, sha256: Sha256Schema }).parse(body);
-        await i.install(r.url, r.sha256);
+        const r = z.object({ url: Url, shown: Shown }).parse(body);
+        await i.install(r.url, r.shown);
         return { ok: true };
     },
     '/api/plugins/install-known': async (i, body) => {
@@ -46,8 +49,8 @@ const ACTIONS: Record<string, Action> = {
         return { ok: true };
     },
     '/api/plugins/update': async (i, body) => {
-        const r = Id.extend({ sha256: Sha256Schema, fileKeys: FileLineKeysSchema }).parse(body);
-        await i.update(r.pluginId, r.sha256, r.fileKeys);
+        const r = Id.extend({ shown: Shown, fileKeys: FileLineKeysSchema }).parse(body);
+        await i.update(r.pluginId, r.shown, r.fileKeys);
         return { ok: true };
     },
     '/api/plugins/remove': async (i, body) => {

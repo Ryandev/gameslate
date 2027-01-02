@@ -5793,6 +5793,27 @@ button.guide-need {
     margin: 0;
     padding-left: 18px;
 }
+/* both addresses of a plugin that changes its address, over Install (PLUGINS-104) */
+.plugin-address-change {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+}
+.plugin-address-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+.plugin-address {
+    display: block;
+    max-height: 6em;
+    overflow-y: auto;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
 /* a folder a plugin reads (FILES-06): apart from the words, in the path style */
 .plugin-files-folder,
 .plugin-looked-folder {
@@ -6154,7 +6175,6 @@ button.guide-need {
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--muted);
-    font-size: 20px;
     cursor: pointer;
 }
 .host-switch-close:hover,
@@ -7507,14 +7527,17 @@ button.guide-need {
     border: 1px solid var(--border-strong);
 }
 .fm-guide-add {
+    /* its sign is drawn and centred: a typed one stood 4 px low, where its font puts it (SHELL-82) */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-width: 44px;
     height: 44px;
+    padding: 0;
     border: 1px solid transparent;
     border-radius: 12px;
     background: transparent;
     color: var(--muted);
-    font-size: 24px;
-    line-height: 1;
     cursor: pointer;
     flex-shrink: 0;
 }

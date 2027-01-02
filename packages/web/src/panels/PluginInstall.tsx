@@ -6,7 +6,8 @@ import {
     type PluginPermission,
     type PluginPreview,
 } from '@mabelguide/sdk';
-import type { PluginsApi } from '../hooks/usePlugins.js';
+import type { PluginsApi, PreviewToAdd } from '../hooks/usePlugins.js';
+import { UpdatesFrom } from './AddressChange.js';
 import { OptionToggle } from './PanelChrome.js';
 import { FileLines } from './PluginFiles.js';
 import type { Pixels } from './qr.js';
@@ -36,7 +37,7 @@ export function PermissionList(props: { permissions: readonly PluginPermission[]
 }
 
 function PreviewCard(props: {
-    preview: PluginPreview;
+    preview: PreviewToAdd;
     onInstall: () => void;
     onCancel: () => void;
     busy: boolean;
@@ -66,11 +67,7 @@ function PreviewCard(props: {
                 </p>
             )}
             <p className="plugin-job-note">{CHECKSUM_NOTE[preview.checksum]}</p>
-            <p className="plugin-job-note">
-                {preview.kind === 'manifest'
-                    ? 'Updates come from this address.'
-                    : 'A plain zip: it gets no updates.'}
-            </p>
+            <UpdatesFrom preview={preview} />
             <div className="plugin-job-line">
                 <button
                     type="button"
@@ -139,7 +136,7 @@ export function AddPlugin(props: {
 }) {
     const { api } = props;
     const [url, setUrl] = useState('');
-    const [preview, setPreview] = useState<PluginPreview | null>(null);
+    const [preview, setPreview] = useState<PreviewToAdd | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     /* the field is locked while a request runs, so a result always belongs to what it shows */
@@ -168,9 +165,9 @@ export function AddPlugin(props: {
         },
         props.pixels,
     );
-    const install = (p: PluginPreview) =>
+    const install = (p: PreviewToAdd) =>
         run(async () => {
-            await api.install(p.url, p.sha256);
+            await api.install(p.url, p.shown);
             setPreview(null);
             setUrl('');
         });
@@ -223,11 +220,11 @@ function OfferLine(props: {
     offer: Offer;
     busy: boolean;
     problem: string | null;
-    onUpdate: (sha256: string, fileKeys: string[]) => void;
+    onUpdate: (fileKeys: string[]) => void;
 }) {
     const { offer } = props;
     const found = offer.from === 'link' ? offer.update : offer.pin;
-    const { version, wants, sha256 } = found;
+    const { version, wants } = found;
     const waitingForGame = offer.from === 'link' && offer.update.waitingForGame;
     const blocked = offer.from === 'pin' ? offer.pin.blocked : null;
     const label = wants.length > 0 ? 'Allow and update' : 'Update';
@@ -244,7 +241,7 @@ function OfferLine(props: {
                         className="spot-action-btn primary"
                         disabled={props.busy}
                         aria-label={offer.from === 'pin' ? `${label} ${props.name}` : undefined}
-                        onClick={() => props.onUpdate(sha256, fileLineKeys(wants))}
+                        onClick={() => props.onUpdate(fileLineKeys(wants))}
                     >
                         {label}
                     </button>
@@ -297,11 +294,11 @@ export function InstalledControls(props: {
                     offer={offer}
                     busy={busy}
                     problem={pinProblem}
-                    onUpdate={(sha256, fileKeys) =>
+                    onUpdate={fileKeys =>
                         run(() =>
                             offer.from === 'link'
-                                ? api.update(id, sha256, fileKeys)
-                                : api.installKnown(id, sha256, fileKeys).then(
+                                ? api.update(id, offer.update.shown, fileKeys)
+                                : api.installKnown(id, offer.pin.sha256, fileKeys).then(
                                       () => setPinProblem(null),
                                       /* Recovered: the refusal is shown at the plugin (setPinProblem). */
                                       (e: unknown) =>

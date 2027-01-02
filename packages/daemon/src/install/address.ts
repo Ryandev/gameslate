@@ -28,11 +28,18 @@ export interface ResolvedAddress {
 }
 
 /** What Add's answer carries beside the preview: the link Mabel will fetch, the host that sees this
- * PC's address at each check (Settings says so), and, when the plugin's id is installed from
- * another address, that old address, so Install names both. */
+ * PC's address at each check (Settings says so), and where the copy it replaces came from: its old
+ * address when that is another one, or why it has none. `shown` is the hash Install sends back. */
 export interface AddressPreview {
     preview: PluginPreview;
-    fetches: { url: string; host: string; replacesUrl: string | null };
+    fetches: {
+        url: string;
+        host: string;
+        replacesUrl: string | null;
+        /** the copy here has no address: it came with Mabel, or was kept with none recorded */
+        replacesNoAddress: 'built-in' | 'unknown' | null;
+    };
+    shown: string;
 }
 
 /** One of ours, shown from the index with nothing fetched: the pin's version and hash. */

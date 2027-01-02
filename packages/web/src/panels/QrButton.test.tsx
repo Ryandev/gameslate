@@ -1,8 +1,7 @@
-import type { PluginPreview } from '@mabelguide/sdk';
 import { act } from 'react';
 import QRCode from 'qrcode';
 import { describe, expect, it, vi } from 'vitest';
-import type { PluginsApi } from '../hooks/usePlugins.js';
+import type { PluginsApi, PreviewToAdd } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
 import { AddPlugin } from './PluginInstall.js';
 import { planAddress, readQr, shrunkSize, type Pixels } from './qr.js';
@@ -33,7 +32,9 @@ const blank = (): Pixels => ({
 });
 
 const URL_TEXT = 'https://github.com/example/plugin/releases/latest/download/manifest.json';
-const preview: PluginPreview = {
+const preview: PreviewToAdd = {
+    cameFrom: null,
+    shown: 'c'.repeat(64),
     id: 'p',
     url: URL_TEXT,
     name: 'P',
@@ -186,9 +187,9 @@ describe('the camera button beside Add', () => {
     });
 
     it('SETTINGS-81: a photo chosen while a Add runs is dropped, not decoded over it', async () => {
-        let finish: (p: PluginPreview) => void = () => undefined;
+        let finish: (p: PreviewToAdd) => void = () => undefined;
         const a = api();
-        a.preview = vi.fn(() => new Promise<PluginPreview>(resolve => (finish = resolve)));
+        a.preview = vi.fn(() => new Promise<PreviewToAdd>(resolve => (finish = resolve)));
         const read = vi.fn(() => Promise.resolve(qrPixels('https://other.example/m.json')));
         const r = render(<AddPlugin api={a} pixels={read} />);
         typeInto(field(r.container), URL_TEXT);

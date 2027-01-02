@@ -26,6 +26,7 @@ const waiting: PluginsResponse = {
                     sha256: 'a'.repeat(64),
                     wants: [],
                     automatic: false,
+                    shown: 'c'.repeat(64),
                     waitingForGame: false,
                 },
                 checkError: null,

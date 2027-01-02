@@ -4,23 +4,23 @@
     {
       "id": "blasphemous",
       "repo": "mabelguide/mabelguide-blasphemous",
-      "version": "0.4.1",
-      "url": "https://github.com/mabelguide/mabelguide-blasphemous/releases/download/v0.4.1/blasphemous-0.4.1.zip",
-      "sha256": "8aa6a7874bddc97fe35aca7644bd438c0b953615376789c3ed6545c5820895d4"
+      "version": "0.4.2",
+      "url": "https://github.com/mabelguide/mabelguide-blasphemous/releases/download/v0.4.2/blasphemous-0.4.2.zip",
+      "sha256": "f106a720df3ef0e235639231ca1850b54caa29d4f2e891d5fe34a8d9747fdffd"
     },
     {
       "id": "dreamcast",
       "repo": "mabelguide/mabelguide-dreamcast",
-      "version": "0.3.6",
-      "url": "https://github.com/mabelguide/mabelguide-dreamcast/releases/download/v0.3.6/dreamcast-0.3.6.zip",
-      "sha256": "932da2625a8466cc83121df5a0f4a2fcaf42b427b87dfeb78fc750bf322ed919"
+      "version": "0.3.7",
+      "url": "https://github.com/mabelguide/mabelguide-dreamcast/releases/download/v0.3.7/dreamcast-0.3.7.zip",
+      "sha256": "590a7d461187abf354ff46b59ba5d16108e24b642ccd579746efa3eb0404db41"
     },
     {
       "id": "gamecube",
       "repo": "mabelguide/mabelguide-gamecube",
-      "version": "0.19.0",
-      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.19.0/gamecube-0.19.0.zip",
-      "sha256": "a0f878266cbc6b91abf0199abb518009f42817c6331e58084ee91764f8b06241"
+      "version": "0.20.0",
+      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.20.0/gamecube-0.20.0.zip",
+      "sha256": "f7deea4856b6080620aaad76db173931e5b312f3320813892f5921948397866f"
     },
     {
       "id": "hollow-knight",
@@ -53,9 +53,9 @@
     {
       "id": "ps1",
       "repo": "mabelguide/mabelguide-ps1",
-      "version": "0.26.1",
-      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.26.1/ps1-0.26.1.zip",
-      "sha256": "fafc8b931c015eafbcc5010f1fa20dec9a3c7978162e10d6184fd026128d69c9"
+      "version": "0.27.0",
+      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.27.0/ps1-0.27.0.zip",
+      "sha256": "e3c2c997f929a8f190515eab9716d477432b841c363c50bfe1216b2fac71babd"
     },
     {
       "id": "ps3",
@@ -74,9 +74,9 @@
     {
       "id": "snes",
       "repo": "mabelguide/mabelguide-snes",
-      "version": "0.12.0",
-      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.12.0/snes-0.12.0.zip",
-      "sha256": "779b927ee7ef4d73799b6bf875873d467d1741eb9ffc63b0e232aadc07bec271"
+      "version": "0.13.0",
+      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.13.0/snes-0.13.0.zip",
+      "sha256": "a856a59b71a688d048c0ea31005e9990c0da72e1e6e7a34a4612a9895f68f8d3"
     },
     {
       "id": "timesplitters-2",

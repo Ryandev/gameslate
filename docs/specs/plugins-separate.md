@@ -638,20 +638,30 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
 - _PLUGINS-103 (not built: #1434) **A newer plugin that needs a newer Mabel** (`minSdk`) waits, and Settings says so in
   the core's words._
 - **PLUGINS-104** (the daemon's half is built, held by `install/address.test.ts` and
-  `install/add-address.test.ts`; **not built: the web wording**, a picture goes to the maintainer first: Settings
-  saying "<host> sees this PC's address each time Mabel checks" from the answer's `fetches.host`, and naming
-  `fetches.replacesUrl` and `fetches.url` before Install) **The QR code holds the repository's address**,
+  `install/add-address.test.ts`; where the copy here came from and where updates will come from are named right
+  over Install, in the core's words, by `panels/AddressChange.tsx`, held by its test and `tools/ui-check-add-address.mjs`; **not built:** Settings
+  saying "<host> sees this PC's address each time Mabel checks" from the answer's `fetches.host`, a picture to
+  the maintainer first) **The QR code holds the repository's address**,
   `https://github.com/<owner>/<repo>`.
   Only exactly that form is turned into a manifest link; a github.com link with a name, password, query or
   fragment, a port, or any link with a name or password in it, is refused at Add with a fixed sentence. A full
   link to a manifest elsewhere still works, typed or scanned. Add's answer carries, beside the preview,
   `fetches`: the link it will fetch, its host, and the old address when the plugin's id is installed from
-  another one; a github.com link keeps its manifest and its zip on GitHub's hosts. The PC fetches a scanned or
+  another one; a github.com link keeps its manifest and its zip on GitHub's hosts, redirects included, at Add, at
+  Install and at every update. The PC fetches a scanned or
   typed address only after the player presses Add: only the preview and install routes take an address, each a
   POST from Mabel's own page, and `public-host.ts` refuses private hosts. The address of one of ours (its
   manifest link, made from the index) is shown from the index with no request and installs the index plugin at
   its pin, never what the link serves; it is refused while the id is installed from another address, and any
-  other link for an installed id names the old and the new address (`fetches.replacesUrl`, SETTINGS-94).
+  other link for an installed id names the old and the new address (`fetches.replacesUrl`, SETTINGS-94). A copy with no address recorded is
+  named too (`fetches.replacesNoAddress`): "It came with Mabel", or "Mabel has no address for the one you have"
+  for one kept from an older install.
+- **PLUGINS-112** **What is installed is what was shown.** Add's answer and a waiting update carry `shown`, a hash over
+  all the card was drawn from: the manifest as read, its zip's address and hash, the copy it replaces and both
+  addresses; for an update also what is installed and accepted. Install and Update send it back, the PC works it
+  out again from what is there then, and refuses any difference, or a request without it, before the zip is
+  asked for, saying to look again. A known plugin's card is drawn from this Mabel's own index, whose zip hash
+  fixes its manifest, so its Install sends that hash (SETTINGS-89). (`install/shown.ts`, `install/shown.test.ts`.)
 - **PLUGINS-105** `mabel-plugin qr <dir>` draws the code from the repository's address, for the README and
   for each release's page; ours get one too. A phone's own camera opens the plugin's page, whose README says
   how to add it. The code's content is exactly `https://github.com/<owner>/<repo>`, read from the `repository`

@@ -18,6 +18,7 @@ import type { AppModel } from '../hooks/useAppModel.js';
 import { buildSpoilerScope, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { guideView } from '../widgets/WalkthroughPassedOver.js';
 import { exitPlaceOf } from './exitTap.js';
+import { wayToPlace, type WayMaps } from './wayToPlace.js';
 import type { NextNaming } from './route-words.js';
 
 /*
@@ -49,7 +50,7 @@ export function nextPinOfModel(
 
 /** `nextNaming` for the app's own pack, state and level, as `nextPinOfModel` asks it. */
 export function nextNamingOfModel(
-    m: Pick<AppModel, 'pack' | 'gameState' | 'spoilers'>,
+    m: Pick<AppModel, 'pack' | 'gameState'> & { spoilers: Pick<AppModel['spoilers'], 'scope'> },
     viewed: { locationId?: string } | null,
 ): NextNaming | null {
     const shownLocationId = viewed?.locationId ?? m.gameState?.locationId ?? '';
@@ -172,19 +173,41 @@ export function nextLiveActor(
         .sort((a, b) => away(a) - away(b))[0];
 }
 
+/** The place the Map shows where it isn't the player's, and the one the visit began on, when exits led on from it. */
+export interface PlaceShown {
+    locationId: string;
+    askedFor?: string | undefined;
+}
+
+/** The ways by exits from the player to the place shown and to Next's step, and the places on them, which
+ * open and are named on the exits to them (MAP-658). None at "Only what I've found". */
+function waysOf(
+    scope: SpoilerScope,
+    maps: WayMaps | null,
+    { shown, next }: { shown: PlaceShown | undefined; next: string | undefined },
+): { back: readonly string[]; next: readonly string[]; places: ReadonlySet<string> } {
+    const wayTo = (to: string | undefined) =>
+        maps && scope.level !== 'found' ? wayToPlace(maps, { from: scope.here, to }) : [];
+    const back = wayTo(shown?.locationId);
+    const toNext = wayTo(next);
+    return { back, next: toNext, places: new Set([...back, ...toNext, ...wayTo(shown?.askedFor)]) };
+}
+
 /**
  * The spoiler scope with what NEXT names (MAP-440), asked with the scope's own level view of the
- * step. Null where the pack or state is not known or the Map's "Next mark" option is off.
+ * step, and the ways there and to the place shown (MAP-658). The goal is null where the pack or state is
+ * not known or the Map's "Next mark" option is off; the ways don't depend on that option.
  */
 export function withNextGoal(
     args: Omit<Parameters<typeof buildSpoilerScope>[0], 'catalogue'>,
     pack: Pick<PackData, 'catalogue'> | undefined,
     markNext: boolean,
+    shown?: PlaceShown,
 ): SpoilerScope {
     const scope = buildSpoilerScope({ ...args, catalogue: pack?.catalogue });
-    const state = args.state;
+    const { state, manifest } = args;
     const goal =
-        markNext && pack && state
+        pack && state
             ? nextGoal({
                   walkthrough: pack.catalogue.walkthrough,
                   shuffling: variantShuffling(state, pack.catalogue),
@@ -194,7 +217,19 @@ export function withNextGoal(
                   shownLocationId: '',
               })
             : null;
-    return { ...scope, nextGoal: goal, nextLeadsTo: placeNextLeadsTo(goal, args.manifest) };
+    const marked = markNext ? goal : null;
+    const maps = state && { manifest, state, pinRules: pack?.catalogue.pinRules ?? [] };
+    const ways = waysOf(scope, maps, { shown, next: goal?.locationId });
+    return {
+        ...scope,
+        nextGoal: marked,
+        nextLeadsTo: placeNextLeadsTo(marked, manifest),
+        wayBack: ways.back,
+        wayToNext: markNext ? ways.next : [],
+        onTheWay: ways.places,
+        reachedName: id =>
+            ways.places.has(id) ? manifest?.locations[id]?.name : scope.reachedName?.(id),
+    };
 }
 
 /** Where the goal's own pin leads, when it is a way out (MAP-573). */

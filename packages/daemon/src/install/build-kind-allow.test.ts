@@ -105,8 +105,8 @@ describe('SETTINGS-906: an Allow for a build id never outlives its kind', () => 
     const updateNow = async (installer: PluginInstaller) => {
         await installer.checkForUpdates();
         /* a version asking for nothing new may have installed at the check; one that waits takes a press */
-        const sha = cardOf(installer)?.sha256;
-        if (sha !== undefined) await installer.update('demo', sha);
+        const shown = cardOf(installer)?.shown;
+        if (shown !== undefined) await installer.update('demo', shown);
     };
 
     it.each(NAMES)(
@@ -186,7 +186,7 @@ describe('SETTINGS-906: an Allow for a build id never outlives its kind', () => 
         fs.writeFileSync(file, '{ not json');
         s.latest({ version: '1.1.0', builds: [OTHER] });
         await installer.checkForUpdates();
-        await expect(installer.update('demo', cardOf(installer)?.sha256 ?? '')).rejects.toThrow(
+        await expect(installer.update('demo', cardOf(installer)?.shown ?? '')).rejects.toThrow(
             /reading-consents.json/,
         );
         expect(versionOn()).toBe('1.0.0');
@@ -230,7 +230,7 @@ describe('SETTINGS-906: an Allow for a build id never outlives its kind', () => 
         s.world.withdrawn = found => found.manifest.version === '1.0.0';
         s.reloadNow();
         s.latest({ version: '1.1.0', builds: [OTHER, IMAGE] });
-        await installer.install(LATEST, (await installer.preview(LATEST)).sha256);
+        await installer.install(LATEST, (await installer.preview(LATEST)).shown);
         expect(versionOn()).toBe('1.1.0');
         expect(consentsOf().now().entries).toEqual([]);
     });
@@ -259,7 +259,7 @@ describe('SETTINGS-906: an Allow for a build id never outlives its kind', () => 
             consentsOf().record(entryFor([OTHER.id], [OTHER.id]), true);
             during = null;
         };
-        await installer.install(LATEST, (await installer.preview(LATEST)).sha256);
+        await installer.install(LATEST, (await installer.preview(LATEST)).shown);
         expect(during).toBeNull();
         expect(versionOn()).toBe('1.1.0');
         expect(consentsOf().now().entries).toEqual([]);
@@ -294,7 +294,7 @@ describe('SETTINGS-906: an Allow for a build id never outlives its kind', () => 
             during = null;
         };
         await expect(
-            installer.install(LATEST, (await installer.preview(LATEST)).sha256),
+            installer.install(LATEST, (await installer.preview(LATEST)).shown),
         ).rejects.toThrow(/1\.1\.0 was not installed, because a saved answer could not be updated/);
         expect(during).toBeNull();
         expect(versionOn()).toBe('1.0.0');
@@ -312,7 +312,7 @@ describe('SETTINGS-906: an Allow for a build id never outlives its kind', () => 
         s.latest({ version: '1.1.0', builds: [OTHER] });
         const reloads = s.world.reloads;
         await expect(
-            installer.install(LATEST, (await installer.preview(LATEST)).sha256),
+            installer.install(LATEST, (await installer.preview(LATEST)).shown),
         ).rejects.toThrow();
         expect(versionOn()).toBe('1.0.0');
         expect(s.world.reloads).toBe(reloads);

@@ -27,6 +27,7 @@ const waiting = {
     sha256: 'a'.repeat(64),
     wants: ['read'],
     automatic: false,
+    shown: 'c'.repeat(64),
     waitingForGame: false,
 };
 const make = over => ({

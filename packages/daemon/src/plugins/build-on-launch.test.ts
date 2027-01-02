@@ -56,6 +56,8 @@ describe('building a game by itself when it launches', () => {
             state: 'running',
             total: 0,
         });
+        /* as the watch on the maps asks it (MAP-663) */
+        expect([control.isBuilding('g'), control.isBuilding('other')]).toEqual([true, false]);
         await settle();
         expect(starts).toHaveLength(1);
     });
