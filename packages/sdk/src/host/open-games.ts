@@ -130,8 +130,8 @@ export class OpenGames {
                 {
                     ...this.opts,
                     limits: this.limits,
-                    onProblem: (record, said, call) => {
-                        this.opts.onProblem?.(record, said, call);
+                    onProblem: (record, said, call, goesOn) => {
+                        this.opts.onProblem?.(record, said, call, goesOn);
                         this.noticeStop(gameId);
                     },
                     onRestartStopped: () => this.noticeStop(gameId),

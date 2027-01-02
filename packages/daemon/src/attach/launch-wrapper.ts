@@ -21,6 +21,7 @@ import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
 import { RUN_USAGE, startGame } from './start-game.js';
+import { runTicks } from './tick-pace.js';
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
@@ -461,16 +462,19 @@ export async function runLaunchWrapper(
     });
     problems.attach(message => link.send(message));
     game = new WrappedGame(reading, link);
-    const timer = setInterval(() => {
+    const wrapped = game;
+    const stopTicks = runTicks(() => {
         link.keepConnected();
-        if (pid !== undefined)
-            game.tick(pid).catch((e: unknown) =>
+        if (pid === undefined) return undefined;
+        return wrapped
+            .tick(pid)
+            .catch((e: unknown) =>
                 console.error(`mabel run: ${e instanceof Error ? e.message : String(e)}`),
             );
     }, POLL_MS);
 
     const code = await ended;
-    clearInterval(timer);
+    stopTicks();
     game.stop();
     link.end();
     return code;

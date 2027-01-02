@@ -17,6 +17,7 @@ import { gameOnCommandLine, matchPluginForPid, type NoticeGame } from './process
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
 import { afterOpen, openStep } from './open-step.js';
+import { TickPace } from './tick-pace.js';
 import { LOOP_TASK } from '../loop-watch.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
 import { windowsGameOnCommandLine } from './windows-command-line.js';
@@ -75,6 +76,9 @@ export class DirectAttach {
     private attached: { pid: number; startTime: string } | null = null;
     private plugin: PinnedSource | null = null;
     private session: PluginSession | null = null;
+    /* what the session last read: it stands while the reader rests (REPORTS-66) */
+    private lastRead: GameState | null = null;
+    readonly pace = new TickPace();
     /* sources the player blocked: never opened, only named when their game runs (SETTINGS-75) */
     private blocked: readonly PinnedSource[] = [];
     private lastScanAt = -Infinity;
@@ -135,6 +139,7 @@ export class DirectAttach {
             }
             this.session = null;
         }
+        this.lastRead = null;
         this.attached = null;
         this.plugin = null;
     }
@@ -211,8 +216,9 @@ export class DirectAttach {
             return state;
         }
         if (this.session && this.plugin?.gameId === gameId) {
-            const fresh = this.session.poll();
-            if (fresh) return enrichBridgeState(state, fresh, mayOmit);
+            const { session } = this;
+            if (this.pace.restMs() === 0) this.lastRead = this.pace.run(() => session.poll());
+            if (this.lastRead) return enrichBridgeState(state, this.lastRead, mayOmit);
         }
         return state;
     }

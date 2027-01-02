@@ -35,7 +35,7 @@ export interface LiveRunOptions {
 }
 
 /**
- * How long one reading may take here (DEMO-79). The PC's limit, 250 ms, keeps a plugin somebody
+ * How long one reading may take here (DEMO-79). The PC's limit, 1 s of work, keeps a plugin somebody
  * installed from holding up a game; this page runs one pinned plugin of our own, and a visitor's
  * busy computer went past it with nothing wrong. Below the sandbox's FAR_OVER_MS, so a call that
  * still runs over counts as a stall, whose first fresh start comes at once.
