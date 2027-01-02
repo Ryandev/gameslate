@@ -86,6 +86,8 @@ beforeAll(async () => {
     write('web/LICENSE.txt', 'the licence');
     write('secret.txt', 'outside every served root');
     write('local/g/icons/a.svg', '<svg/>');
+    write('local/g/.last-run-times.json', '{"builders":2}');
+    write('local/g/.hidden/x.svg', '<svg/>');
     write('plugin/registry/games/g/manifest.json', '{"id":"g"}');
     write('local/g/icons/data.bin', '<svg id="b"/>');
     fs.symlinkSync(path.join(tmp, 'secret.txt'), path.join(tmp, 'local/g/icons/leak.svg'));
@@ -234,6 +236,9 @@ describe('/local-assets', () => {
         ['the root itself', '/local-assets/'],
         ['a symlink out of the root (L6)', '/local-assets/g/icons/leak.svg'],
         ['a NUL in the name', '/local-assets/%00'],
+        ['MAP-656: a dot-named file, the run times', '/local-assets/g/.last-run-times.json'],
+        ['MAP-656: a dot-named file, encoded', '/local-assets/g/%2Elast-run-times.json'],
+        ['MAP-656: a file in a dot-named folder', '/local-assets/g/.hidden/x.svg'],
     ])('answers 404 for %s', async (_, target) => {
         const res = await request(target);
         expect(res.status).toBe(404);
