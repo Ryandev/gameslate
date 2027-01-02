@@ -46,7 +46,7 @@ import {
     describeProblem,
     readDeclared,
 } from './identity-check.mjs';
-import { eslintLint, lintFirst, lintRefusal } from './new-lint-problems.mjs';
+import { eslintLint, eslintLintText, lintFirst, lintRefusal } from './new-lint-problems.mjs';
 import { REMOTE_ENV, remoteCheckFromEnv } from './remote-check.mjs';
 
 export const CHECKED_TREE_ENV = 'MABEL_CHECKED_TREE';
@@ -336,24 +336,37 @@ export function notesFit(paths, spawn) {
 /** The refusal for a problem ESLint finds on the lines `paths` change, or undefined (REMOTE-48). */
 export function newLintProblems({ paths }, spawn) {
     const git = (...args) =>
-        spawn('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+        spawn('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const lintText = eslintLintText(spawn, process.cwd());
     return lintRefusal({
         paths,
+        exists: file => existsSync(file),
         lint: eslintLint(spawn, process.cwd()),
-        readDiff: files =>
-            String(
-                git(
-                    'diff',
-                    '-U0',
-                    '--relative',
-                    '--no-color',
-                    '--no-ext-diff',
-                    '--dst-prefix=b/',
-                    'HEAD',
-                    '--',
-                    ...files,
-                ).stdout ?? '',
-            ),
+        lintHead: file => {
+            const shown = git('show', `HEAD:./${file}`);
+            if (exitStatus(shown) !== 0)
+                return {
+                    kind: 'failed',
+                    reason: `git show HEAD:./${file}: ${String(shown.stderr).trim()}`,
+                };
+            return lintText(file, String(shown.stdout));
+        },
+        readDiff: files => {
+            const diff = git(
+                'diff',
+                '-U0',
+                '--relative',
+                '--no-color',
+                '--no-ext-diff',
+                '--dst-prefix=b/',
+                'HEAD',
+                '--',
+                ...files,
+            );
+            if (exitStatus(diff) !== 0)
+                return { kind: 'failed', reason: `git diff: ${String(diff.stderr).trim()}` };
+            return { kind: 'read', diff: String(diff.stdout ?? '') };
+        },
         isNewFile: file => exitStatus(git('cat-file', '-e', `HEAD:./${file}`)) !== 0,
     });
 }

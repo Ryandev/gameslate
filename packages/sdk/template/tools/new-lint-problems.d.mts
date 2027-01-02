@@ -8,6 +8,7 @@ export interface Problem {
 }
 export type LintResult =
     { kind: 'linted'; problems: Problem[] } | { kind: 'failed'; reason: string };
+export type DiffResult = { kind: 'read'; diff: string } | { kind: 'failed'; reason: string };
 export type LintRun = (files: readonly string[]) => LintResult;
 export function changedRanges(diff: string): Map<string, [number, number][]>;
 export function onChangedLine(
@@ -17,22 +18,26 @@ export function onChangedLine(
 export function lintRefusal(input: {
     paths: readonly string[];
     lint: LintRun;
-    readDiff: (files: readonly string[]) => string;
+    lintHead: (file: string) => LintResult;
+    readDiff: (files: readonly string[]) => DiffResult;
     isNewFile: (file: string) => boolean;
+    exists: (file: string) => boolean;
 }): string | undefined;
 export function lintFirst<Target extends { paths: readonly string[] }, Verdict>(
     check: (target: Target) => Verdict,
     refusalOf: (target: Target) => string | undefined,
 ): (target: Target) => Verdict | { passed: false; reason: string };
-export function eslintLint(
-    spawn: (
-        cmd: string,
-        args: readonly string[],
-        options: object,
-    ) => {
-        status: number | null;
-        stdout?: string | Buffer | null;
-        stderr?: string | Buffer | null;
-    },
+type Spawn = (
+    cmd: string,
+    args: readonly string[],
+    options: object,
+) => {
+    status: number | null;
+    stdout?: string | Buffer | null;
+    stderr?: string | Buffer | null;
+};
+export function eslintLintText(
+    spawn: Spawn,
     cwd: string,
-): LintRun;
+): (file: string, text: string) => LintResult;
+export function eslintLint(spawn: Spawn, cwd: string): LintRun;
