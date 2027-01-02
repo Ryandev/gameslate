@@ -39,6 +39,8 @@ export interface RowsNamingUnseen {
 export interface RowsNamingUnseenOptions {
     /** the level the names are judged at: the default one a new player has */
     level?: SpoilerLevel;
+    /** names a row may say from the start: those the game's manual or its opening gives */
+    allowedNames?: readonly string[];
 }
 
 interface DrawnRow {
@@ -78,9 +80,14 @@ function drawnRows(
 }
 
 /** The problem lines for one sample, and how many rows it drew. */
-function lookAt(cat: Catalogue, sample: RowSample, level: SpoilerLevel): SampleLook {
+function lookAt(
+    cat: Catalogue,
+    sample: RowSample,
+    level: SpoilerLevel,
+    allowed: ReadonlySet<string>,
+): SampleLook {
     const { name, state } = sample;
-    const held = heldInSample(cat, sample, level);
+    const held = heldInSample(cat, sample, level, { allowed });
     const drawn = drawnRows(cat, state, held, level);
     const problems = drawn.flatMap(row => {
         const named = held.heldNameIn(`${row.label}: ${row.detail}`);
@@ -102,6 +109,7 @@ export function rowsNamingUnseen(
     options: RowsNamingUnseenOptions = {},
 ): RowsNamingUnseen {
     const level = options.level ?? DEFAULT_SPOILER_LEVEL;
+    const allowed = new Set(options.allowedNames);
     const {
         problems,
         drawn: rows,
@@ -109,7 +117,7 @@ export function rowsNamingUnseen(
     } = lookAtSamples(cat, samples, {
         one: 'drawn row',
         many: 'drawn rows',
-        look: (resolved, sample) => lookAt(resolved, sample, level),
+        look: (resolved, sample) => lookAt(resolved, sample, level, allowed),
     });
     return { problems, rows, said };
 }

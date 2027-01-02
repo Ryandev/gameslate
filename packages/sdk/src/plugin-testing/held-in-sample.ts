@@ -91,8 +91,10 @@ export function heldInSample(
     const withShort = (names: readonly string[]) =>
         names.flatMap(name => (titles.has(name) ? [name, entryName(name)] : [name]));
     const shown = withShort(lists.shown);
+    /* a chapter or entry that shares a visited area's name is that area: known (The Wind Waker's Tower of the Gods) */
+    const been = new Set(visitedAreas.map(foldName));
     const held = withShort(lists.held)
-        .filter(name => !allowed.has(name))
+        .filter(name => !allowed.has(name) && !been.has(foldName(name)))
         .map(name => ({ name, folded: foldName(name) }));
     return {
         ctx,

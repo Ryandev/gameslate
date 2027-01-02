@@ -110,6 +110,18 @@ describe('TEMPLATE-38: rowsNamingUnseen', () => {
         expect(rowsNamingUnseen(cat, [sample], { level: 'all' }).problems).toEqual([]);
     });
 
+    it('lets a name the game gives from the start be said (TEMPLATE-38, allowedNames)', () => {
+        const cat = pack();
+        const state = at(cat, draft => {
+            draft.flags = { ...draft.flags, story: true };
+        });
+        const sample = { name: 'x', state, unvisitedAreas: ['Kippo Village'] };
+        expect(rowsNamingUnseen(cat, [sample]).problems).toHaveLength(1);
+        const allowed = rowsNamingUnseen(cat, [sample], { allowedNames: ['Kippo Village'] });
+        expect(allowed.rows).toBe(2);
+        expect(allowed.problems).toEqual([]);
+    });
+
     it('says so when it found no drawn row', () => {
         const cat: Catalogue = { ...pack(), reference: [] };
         const found = rowsNamingUnseen(cat, [{ name: 'a', state: newGame(cat) }]);

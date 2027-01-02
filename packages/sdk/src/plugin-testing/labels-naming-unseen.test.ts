@@ -115,6 +115,14 @@ describe('TEMPLATE-39: labelsNamingUnseen', () => {
         expect(labelsNamingUnseen(cat, [sample], { level: 'all' }).problems).toEqual([]);
     });
 
+    it('takes a held-back name a visited area has as its own as known (TEMPLATE-39, The Wind Waker’s Tower of the Gods)', () => {
+        const cat = pack({ choices: [{ label: 'Orrin' }] });
+        expect(labelsNamingUnseen(cat, [at(4)]).problems).toHaveLength(1);
+        const found = labelsNamingUnseen(cat, [at(4, { visitedAreas: ['Orrin'] })]);
+        expect(found.labels).toBe(1);
+        expect(found.problems).toEqual([]);
+    });
+
     it('says so when it found no label', () => {
         expect(labelsNamingUnseen(pack({}), [at(0)]).said).toBe(
             'looked at 1 state and found no drawn choice or tab in them',

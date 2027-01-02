@@ -78,6 +78,12 @@ function samplesOfStory(
     story: Condition | undefined,
 ): NamedSample[] {
     const { cat, story: played } = withStory(input, story);
+    const nameless = [...new Set(choicesOf(cat).flatMap(choicePlaces))].filter(id => !given[id]);
+    guard(
+        nameless.length === 0,
+        () =>
+            `choices stand for places with no name in \`places\`: ${nameless.map(id => `"${id}"`).join(', ')}; give their names, or no label can be held against a place not visited`,
+    );
     const places = withChoices(cat, given);
     const state = newGame(cat);
     const play: Play = {
@@ -108,17 +114,27 @@ function samplesOfStory(
         if (!step.done) break;
         make(step.done, true, play);
     }
+    guard(
+        samples.size > 0 || !walkthrough.chapters.length,
+        'no step of the walkthrough is there: give the story to play',
+    );
     return [...samples.values()];
 }
 
 /**
  * One state before each step of the walkthrough, named `before <step id>`; a pack with `variants` is
  * played once for each, whose id the name then starts with. `places` tells which areas are not visited.
- * Throws when a step stays next, since nothing after it would be looked at. A pack with no walkthrough
- * gives one state, a new game's.
+ * `story` is what makes a story the one played, as `playAsNext` takes it (`{ variant: 'second' }`, or a
+ * `{ ref }` to one of the catalogue's), held from the start; it takes the place of the variants' loop.
+ * Throws when a step stays next, since nothing after it would be looked at, and when no step is there
+ * at all (a walkthrough that waits for a story). A pack with no walkthrough gives one state, a new game's.
  */
-export function storySamples(cat: Catalogue, places: StoryPlaces = {}): NamedSample[] {
-    if (!cat.variants?.length) return samplesOfStory(cat, places, undefined);
+export function storySamples(
+    cat: Catalogue,
+    places: StoryPlaces = {},
+    story?: Condition,
+): NamedSample[] {
+    if (story || !cat.variants?.length) return samplesOfStory(cat, places, story);
     return cat.variants.flatMap(({ id }) =>
         samplesOfStory(cat, places, { variant: id }).map(sample => ({
             ...sample,

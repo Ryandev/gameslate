@@ -114,6 +114,26 @@ describe('TEMPLATE-40: storySamples', () => {
         ]);
     });
 
+    it('refuses a walk that never starts, and plays the story it is given (TEMPLATE-40, Pikmin)', () => {
+        const waits = { ...step('one', 'arl', 1), when: { variant: 'second' } };
+        const waiting = pack([waits, step('two', 'besk', 2)]);
+        expect(() => storySamples(waiting, places)).toThrow('give the story to play');
+        const played = storySamples(waiting, places, { variant: 'second' });
+        expect(played.map(({ name }) => name)).toEqual(['before one', 'before two']);
+        expect(played[0]?.state.variant).toBe('second');
+    });
+
+    it('refuses choices for places it has no names for, since no label could name one (TEMPLATE-40)', () => {
+        /* the choice of pack() stands for `arl`: without the registry's places, nothing is unvisited */
+        expect(() => storySamples(pack())).toThrow('"arl"');
+        expect(() => storySamples(pack(), { cull: { name: 'Cull' } })).toThrow('"arl"');
+        expect(storySamples(pack(), places)).not.toHaveLength(0);
+    });
+
+    it('refuses a story the catalogue doesn’t know', () => {
+        expect(() => storySamples(pack(), places, { variant: 'nope' })).toThrow('no variant');
+    });
+
     it('refuses a walk that stops short, since nothing after it is looked at', () => {
         const stuck = step('stuck', 'arl', 1);
         const held = { ...stuck, done: { all: [stuck.done, { not: stuck.done }] } };

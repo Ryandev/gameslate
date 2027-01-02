@@ -101,11 +101,26 @@ it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
     },
 );
 
+/*
+ * Places a pack's choices stand for that its committed registry has no name for (the towns of a map
+ * built on the player's PC), by pack id: the place's id and its name, as the registry would have it.
+ * Without a name the check has no place to hold a label against, and refuses the pack.
+ */
+const PLACES_GIVEN: Record<string, Record<string, { name: string }>> = {};
+
+/*
+ * Names a choice or a tab may say from the start, by pack id: the name, and why ("the manual's first
+ * page names it"). Each one is a reviewed exception, never a way to quiet the check.
+ */
+const ALLOWED_NAMES: Record<string, Record<string, string>> = {};
+
 /** The game's places, where its registry is committed: none for maps built on the player's PC. */
 function placesOf(id: string) {
     const file = path.join(import.meta.dirname, 'registry/games', id, 'manifest.json');
-    if (!fs.existsSync(file)) return {};
-    return GameManifestSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).locations;
+    const committed = fs.existsSync(file)
+        ? GameManifestSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))).locations
+        : {};
+    return { ...committed, ...PLACES_GIVEN[id] };
 }
 
 /*
@@ -118,6 +133,8 @@ it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
     '%s: no choice above a list, and no tab of Ref, names what is still to come',
     (id, catalogue) => {
         const samples = storySamples(catalogue, placesOf(id));
-        expect(labelsNamingUnseen(catalogue, samples).problems).toEqual([]);
+        expect(samples.length).toBeGreaterThan(0);
+        const allowedNames = Object.keys(ALLOWED_NAMES[id] ?? {});
+        expect(labelsNamingUnseen(catalogue, samples, { allowedNames }).problems).toEqual([]);
     },
 );
