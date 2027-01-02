@@ -2,9 +2,9 @@
 /*
  * github.com as a throwaway Windows machine sees it (docs/specs/windows.md, WINDOWS-30): Mabel's own
  * releases, and those of a plugin made up for the run (WINDOWS-35), come from a folder on that machine,
- * and everything else, the real plugins' releases, is asked of the real GitHub and handed on as it is. It is reached through the machine's hosts file and a
- * certificate only the Mabels of that run are told to trust; Mabel's own rules about which hosts and
- * addresses it asks are as in any release.
+ * and everything else, the real plugins' releases, is asked of the real GitHub and handed on as it is.
+ * It is reached through the machine's hosts file and a certificate only the Mabels of that run are told
+ * to trust; Mabel's own rules about which hosts and addresses it asks are as in any release.
  *   node tools/windows-path-github.mjs <releases folder> <certificates folder> <log file>
  */
 import dns from 'node:dns/promises';

@@ -4,7 +4,7 @@
  */
 import { performance } from 'node:perf_hooks';
 import { openSettingsPage } from './ui-check-nav.mjs';
-import { askIfThere, PAGE, waitFor } from './windows-path-mabel.mjs';
+import { askIfThere, PAGE, waitFor } from './windows-path-ask.mjs';
 
 const OPEN_MS = 60_000;
 /* an open page asks Mabel every 30 s, and a Mabel just started looks for updates a minute later */
@@ -134,6 +134,7 @@ export async function openUpdatesPage(browser) {
     };
     return {
         close: () => page.close(),
+        shot: file => page.screenshot({ path: file }),
         press: label => section.getByRole('button', { name: label, exact: true }).click(),
         pressSwitch: () => section.getByRole('switch').click(),
         shows: async (when, expected) => {

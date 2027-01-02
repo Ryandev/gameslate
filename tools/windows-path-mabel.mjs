@@ -6,23 +6,20 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
+import { PORT } from './windows-path-ask.mjs';
+
+export { askIfThere, askMabel, PAGE, PORT, waitFor } from './windows-path-ask.mjs';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 const SETUP_MS = 300_000;
 const REQUEST_MS = 20_000;
-const POLL_MS = 1000;
 const UNINSTALL_KEY =
     'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{D2D3C5E2-4180-4A75-84D4-E2C3676AC77C}_is1';
 const SILENT = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'];
-
-export const PORT = 4310;
-export const PAGE = `http://localhost:${PORT}/`;
 
 /** Only a machine GitHub throws away: this installs Mabel for the account it runs as. */
 export function refuseOutsideActions(platform, environment) {
@@ -55,66 +52,6 @@ export function placesOfMabel() {
             'Mabel.lnk',
         ),
     };
-}
-
-export async function waitFor(what, check, budgetMs) {
-    const started = performance.now();
-    for (;;) {
-        const found = await check();
-        if (found) return found;
-        if (performance.now() - started > budgetMs)
-            throw new Error(`${what}: not within ${budgetMs / 1000} s`);
-        await new Promise(resolve => setTimeout(resolve, POLL_MS));
-    }
-}
-
-/** Asks Mabel as its own page on this computer does; throws on any answer but a 2xx. Each time over a
- * connection of its own: one kept from before may be closing just as it is used, which Windows answers
- * with a reset. */
-export function askMabel(route, body) {
-    const text = body === undefined ? undefined : JSON.stringify(body);
-    return new Promise((resolve, reject) => {
-        const request = http.request(
-            {
-                host: '127.0.0.1',
-                port: PORT,
-                path: route,
-                method: text === undefined ? 'GET' : 'POST',
-                headers: text === undefined ? {} : { 'Content-Type': 'application/json' },
-                timeout: REQUEST_MS,
-                agent: false,
-            },
-            answer => {
-                let said = '';
-                answer.setEncoding('utf8');
-                answer.on('data', chunk => (said += chunk));
-                answer.on('error', reject);
-                answer.on('end', () => {
-                    if (answer.statusCode >= 200 && answer.statusCode < 300)
-                        resolve(JSON.parse(said));
-                    else
-                        reject(
-                            new Error(
-                                `${route} answered ${answer.statusCode}: ${said.slice(0, 300)}`,
-                            ),
-                        );
-                });
-            },
-        );
-        request.on('timeout', () => request.destroy(new Error(`${route}: no answer`)));
-        request.on('error', reject);
-        request.end(text);
-    });
-}
-
-/** `askMabel`, or null while Mabel is stopped, starting or swapping itself. */
-export async function askIfThere(route) {
-    try {
-        return await askMabel(route);
-    } catch {
-        /* Recovered: not listening at this moment; the caller asks again within its own budget */
-        return null;
-    }
 }
 
 /** What a page is told when it opens its live link. */

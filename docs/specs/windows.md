@@ -264,14 +264,14 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 - **WINDOWS-34** The same run reads Settings → Updates in Edge at each state it can reach
   (UPDATES-40 to 45, 48). At each, the plugins' line must say what the PC's own plugin list does: it may
   be missing for 10 seconds after the rest, and a wrong one fails at once. No warning may stand but the
-  one named here. Switched on, after the
-  update: "Up to date.", "What's new in 999.0.2", and no button but Check now. Switched off: the
-  same. After 999.0.3 was put back: that it didn't start, and Try again, which, pressed, fetches it once
-  more, and it is put back and said again. Then the switch is turned
-  off by a press on the page, and Check now finds 999.0.4, which is today's code again: "Mabel
-  999.0.4 is available.", "What's new in 999.0.4" and Install, and it hadn't been fetched when the
-  page said so (one look). Install pressed, the page left open comes back by itself on 999.0.4 with
-  "What's new in 999.0.4", no Install, the switch still off and nothing lost.
+  one named here. Switched on, after the update: "Up to date.", "What's new in 999.0.2", and no button but
+  Check now. Switched off: the same. After 999.0.3 was put back: that it didn't start, and Try again,
+  through a check that fails, whose own line is under it, and the next good one (UPDATES-26). Pressed, Try
+  again fetches it once more, and it is put back and said again. Then the switch is turned off by a press
+  on the page, and Check now finds 999.0.4, which is today's code again: "Mabel 999.0.4 is available.",
+  "What's new in 999.0.4" and Install, and it hadn't been fetched when the page said so (one look).
+  Install pressed, the page left open comes back by itself on 999.0.4 with "What's new in 999.0.4", no
+  Install, the switch still off and nothing lost.
 
   Not seen by it: the yes a release may ask for.
 

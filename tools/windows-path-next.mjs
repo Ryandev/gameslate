@@ -177,6 +177,7 @@ const pluginRequests = github => github.requests().filter(({ from }) => from ===
 const notesOf = version => ({ version, items: [throwaway.TEST_NOTES] });
 const UP_TO_DATE = { installed: TODAY, says: 'Up to date.', notes: notesOf(TODAY), press: [] };
 const WAS_PUT_BACK = `Mabel ${BROKEN} didn't start, so Mabel ${TODAY} was put back. It won't install by itself again.`;
+const CHECK_FAILED = "The check couldn't reach GitHub. It tries again later.";
 const PUT_BACK = {
     installed: TODAY,
     says: WAS_PUT_BACK,
@@ -259,6 +260,27 @@ async function brokenIsPutBack(places, github, used) {
     );
 }
 
+/** WINDOWS-34: one check that finds no release to read, then a good one: the page goes on saying which
+ * version was put back, with Try again (UPDATES-26). */
+async function saidThroughAFailedCheck(github, used) {
+    const page = await openUpdatesPage(used.open.browser);
+    /* no such folder: every file of the newest release answers 404 */
+    github.release('none');
+    await page.press('Check now');
+    const failed = await page.shows('a check that failed', {
+        ...PUT_BACK,
+        on: true,
+        says: [WAS_PUT_BACK, CHECK_FAILED],
+        warnings: [WAS_PUT_BACK, CHECK_FAILED],
+    });
+    say(`Settings → Updates, after a check that failed: ${failed}`);
+    github.release(BROKEN);
+    await page.press('Check now');
+    const good = await page.shows('the next good check', { ...PUT_BACK, on: true });
+    say(`Settings → Updates, after the next good check: ${good}`);
+    await page.close();
+}
+
 /** WINDOWS-34: Try again after a put back fetches that version once more, and it is put back again. */
 async function triedAgain(github, used) {
     const page = await openUpdatesPage(used.open.browser);
@@ -334,6 +356,7 @@ async function thePath(places, report, { github, setup, checkout }) {
     await offMeansOff(places, github, used);
     await brokenIsPutBack(places, github, used);
     await updatesPageShows(used, 'after the version that did not start', { ...PUT_BACK, on: true });
+    await saidThroughAFailedCheck(github, used);
     await triedAgain(github, used);
     await playerDecides(places, github, used);
     await used.open.browser.close();

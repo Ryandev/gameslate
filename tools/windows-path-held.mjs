@@ -96,6 +96,9 @@ async function gameIsRead(places, used, game) {
         async () => !(await used.open.words()).includes('Ready when you are'),
         MINUTE_MS,
     );
+    /* the first time a game is read, its page asks how much to show */
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('dialog').waitFor({ state: 'detached', timeout: MINUTE_MS });
     await used.open.shot('reads');
     say(mabel.throughTray(places, ['--status', `Watching ${MADE_UP.title}`, 'menu']));
     say('Allow pressed in Edge: the game is read, and the tray names it');
@@ -112,6 +115,7 @@ async function heldWhileRead(places, github, used, game) {
         const waits = waitsForGame({ installed: FIRST, version: HELD });
         const held = await page.shows('while the game is read', waits);
         say(`Settings → Updates, while the game is read: ${held}`);
+        await page.shot(used.picture('updates-wait'));
         await settle(LONG_ENOUGH_MS);
         const still = await mabel.askMabel('/api/updates');
         if (still.installed !== FIRST || still.staged?.version !== HELD)
@@ -171,7 +175,7 @@ async function refusedThenTriedAgain(places, github, used) {
             throw new Error("Mabel's log doesn't say that its folder couldn't be moved");
         const first = await page.shows('the install refused', failed);
         say(`Settings → Updates, the install refused: ${first}`);
-        await used.open.shot('refused');
+        await page.shot(used.picture('updates-refused'));
         await settle(LONG_ENOUGH_MS);
         const later = await page.shows('the install refused, after the next checks', failed);
         say(`Settings → Updates, ${LONG_ENOUGH_MS / 1000} s on: ${later}`);
@@ -219,7 +223,7 @@ async function thePath(places, report, { github, setup, game }) {
     for (const told of await readNoGamePage(open.browser)) say(`no game: ${told}`);
     await open.shot('no-game');
     const phone = await steps.pairThePhone(places, { byDigits: true });
-    const used = { open, phone };
+    const used = { open, phone, picture: name => path.join(report, `${name}.png`) };
     await addPlugin();
     await heldWhileRead(places, github, used, game);
     await refusedThenTriedAgain(places, github, used);

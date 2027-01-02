@@ -12,6 +12,7 @@ on:
       - 'tools/windows-path-published.mjs'
       - 'tools/windows-path-steps.mjs'
       - 'tools/windows-path-judge.mjs'
+      - 'tools/windows-path-ask.mjs'
       - 'tools/windows-path-mabel.mjs'
       - 'tools/windows-path-page.mjs'
       - 'tools/windows-path-phone.mjs'

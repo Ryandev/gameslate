@@ -2,9 +2,8 @@ name: Windows path
 
 # The next release before it is one, on a real Windows (docs/specs/windows.md, WINDOWS-30 to 36):
 # 2.6.0's source updated to today's code, what Setup does about updates, what holds an update, and Setup's
-# own pages. By hand,
-# and when a change touches what it runs: never on every push, for it builds Mabel and a game's maps. It
-# publishes nothing and holds no secret; its signing keys are made in the run, trusted by its own test
+# own pages. By hand, and when a change touches what it runs: never on every push, for it builds Mabel
+# and a game's maps. It publishes nothing and holds no secret; its signing keys are made in the run, trusted by its own test
 # builds alone, and never written down. The published release's path is windows-path-published.yml.
 on:
   workflow_dispatch:
