@@ -303,7 +303,11 @@ and the step stay the maintainer's.
   named their place in a link, and a tap opened nothing)_
 - _SUPPORT-53 (not built: #1372) A plugin's release runs `support --maps` on the games it releases, and a mark higher than
   the code finds stops it._
-- **SUPPORT-67** In a README's support table, a pin feature the record marks `partial` reads `<word> (partial)` in the Pins & Wayfind
-  cell (`wayfind (partial)`), as an inventory's items already read `items (partial)`; a `yes` reads the bare word, as before. The top
-  README's table and a game's block say the same. _(2027-01-02, #1608: a game whose routes are a straight line printed `wayfind`,
-  for `flagsFromStates` makes `yes` and `partial` alike the flag the cell prints)_
+- **SUPPORT-67** In a README's support table, every word a cell prints from a feature's mark reads `<word> (partial)` when the
+  record marks that feature `partial`, as an inventory's items already read `items (partial)`; a `yes` reads the bare word, as
+  before. The cells: Camera (2D rotate, 3D tilt), Live on Map (player, heading, room), Pins & Wayfind (exits, items, objectives,
+  POIs, auto-hide, wayfind), Inventory & Missions (gear, counters, main, side, collectibles) and Ref & AI (timeline, chips,
+  hints, wayfind UI). One mark reads in each cell that prints it: `map.routes` gives `wayfind (partial)` and `wayfind UI (partial)`.
+  The top README's table and a game's block say the same. _(2027-01-02, #1608: a game whose routes are a straight line printed
+  `wayfind`, for `flagsFromStates` makes `yes` and `partial` alike the flag the cell prints; the lead's review found the same in
+  `wayfind UI` and 19 of 65 games' other cells)_
