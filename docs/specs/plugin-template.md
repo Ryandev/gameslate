@@ -146,3 +146,15 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   letters are. In a plugin by game it names the game whose file it is, and says that the others aren't touched (#1249).
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.
+- **TEMPLATE-52** The template's `plugin/card-names.test.ts` fails, naming the pack, the card and the item, when the card of an item
+  (an entry of a reference section or of the item guide that has an `item`) names the title of another item whose name is held back
+  (the item, or its own card, has a `revealWhen`) and the card has no gate of its own, nor has its item, a gate on the card's own item (`{ has: <that item> }`) being no gate, for the card opens exactly when the thing is held: certain cases only (the lead session's ruling, 2027-01-02: it covers what a player comes upon once, keys, abilities, songs and story things; a card with a gate is left to its author, and what a shop sells again is left out through `BOUGHT_CATEGORIES`, which a plugin fills with its own shop categories). It reads every word of the card (its
+  summary, notes, where, needs text, reward, dropped-by, uses and rows), matches a title as a whole word whatever its capitals, leaves out
+  titles under four letters, the card's own, and any item whose title is the same word as the card's own item (a card and the guardian it summons: the lead's ruling, 2027-01-02), and never reads ids, icons or conditions. Left out on purpose, to keep the noise down, and not because they are safe: an item with no `revealWhen` (the app shows one not yet found as "?" at spoiler level 2 and leaves it out at level 1, SPOILERS-05, so naming it can still be a spoiler), and an item with a `count` (goods held in numbers). A unit test over made-up catalogues holds each of these. _(the lead session, 2027-01-02: Hollow Knight's Delicate
+  Flower named the dreamgate and the Godtuner the dream nail, with the pack's own test looking at places and people only)_
+- **TEMPLATE-53** A card that names such an item stands only on the test's short list (`NAMES_ON_PURPOSE`, by pack, each `card names item`
+  with a reason in words); an entry with no reason fails, and so does one that no card needs any more, so the list only shrinks.
+- **TEMPLATE-54** The test says, by pack, when it could compare nothing (it passes on such a pack, and prints one line for it): `no item card`, `every card gated`
+  (each card has a gate other than its own item's), or `nothing gated` (no item whose name is held back, once goods, things bought again and short titles are left out). _(2027-01-02: in 59 of the 74 pinned packs there was nothing to compare, and all passed without a word)_
+- **TEMPLATE-55** A pack id on `NAMES_ON_PURPOSE`, or a category on `BOUGHT_CATEGORIES`, that the plugin does not have fails the test, so a renamed pack or category leaves no stale list.
+
