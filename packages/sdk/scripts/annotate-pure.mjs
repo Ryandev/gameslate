@@ -9,7 +9,8 @@
  * of another package is never one, even when it is called like a builder, and a list written out is not a name a
  * chain may start from.
  * Only a list written out directly (an array literal of schemas, or a call spelled out in the file) is recognised: a list
- * built any other way (a name bound elsewhere, a spread of one, a call that returns a list) is not looked into.
+ * built any other way (a name bound elsewhere, a spread of one, a call that returns a list) is taken for a schema, so a
+ * push onto it at the top of a file may be marked and then dropped: don't write one.
  * What it leaves alone, and says why in `skipped`: a `new`, an `await`, a call made at once (an IIFE), and a call on a
  * name imported from `node:` or another package, whose effects are not known here. A file the package lists in
  * `sideEffects` is not touched. A second run changes nothing: what the first wrote is an IIFE, which is skipped. */
