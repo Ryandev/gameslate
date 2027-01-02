@@ -263,11 +263,9 @@ describe('SUPPORT-40: named conditions, empty saves and entries without a portra
         expect(count({ reference, conditions, ...people })['ref.fillsInAsYouPlay']).toBe('yes');
     });
 
-    it('counts every entry but how to play: a missing portrait is not no', () => {
+    it('counts every entry of a people page (the how-to-play page is told by its page, SUPPORT-57): a missing portrait is not no', () => {
         const wait = { revealWhen: { flag: 'f' } };
-        const reference = [
-            section('cast', [entry('how'), entry('a', wait), entry('b', wait), entry('c', wait)]),
-        ];
+        const reference = [section('cast', [entry('a', wait), entry('b', wait), entry('c', wait)])];
         expect(count({ reference, ...people })['ref.fillsInAsYouPlay']).toBe('yes');
         expect(count({ reference, ...people })).not.toHaveProperty('ref.people');
     });

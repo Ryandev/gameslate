@@ -9,6 +9,7 @@ import { reachableListIds } from '../counter-opens.js';
 import { collectReferences, evaluate, type Condition } from '../condition.js';
 import { resolveNamedConditions } from '../catalogue/resolve-named-conditions.js';
 import type { GameState } from '../types.js';
+import { STATE_LIMITS } from '../state/state-limits.js';
 import { markForShare, type CountedMark } from './counted-mark.js';
 
 /*
@@ -91,17 +92,29 @@ const EMPTY_STATE: GameState = {
 
 /* A condition not met on an empty save keeps the thing back. A new save reads a counter it names
  * as 0 and a flag as false, so each one the condition names is given that value here; anything
- * else unknown (a flag set, a mission) counts as unmet. */
-export const notMetWhenEmpty = (cond: Condition | undefined): boolean => {
-    if (cond === undefined) return false;
+ * else unknown (a flag set, a mission) counts as unmet, as the app reads a set no state streamed
+ * (TEMPLATE-24). The full count's hidden count asks this (SUPPORT-50). */
+const notMetOnState = (cond: Condition, withSets: boolean): boolean => {
     const refs = collectReferences(cond);
+    const zeroSets = withSets ? refs.flagSets : [];
     const state: GameState = {
         ...EMPTY_STATE,
         counters: Object.fromEntries(refs.counters.map(id => [id, 0])),
         flags: Object.fromEntries(refs.flags.map(id => [id, false])),
+        flagSets: Object.fromEntries(
+            zeroSets.map(id => [id, new Array<number>(STATE_LIMITS.flagSetBytes).fill(0)]),
+        ),
     };
     return evaluate(cond, state) !== 'met';
 };
+
+export const notMetWhenEmpty = (cond: Condition | undefined): boolean =>
+    cond !== undefined && notMetOnState(cond, false);
+
+/* Whether an entry waits for a new save, which also reads each flag set it names as all unset
+ * (SUPPORT-60): only the question of what fills in, never the full count's. */
+export const notMetOnNewSave = (cond: Condition | undefined): boolean =>
+    cond !== undefined && notMetOnState(cond, true);
 
 /** Whether an entry of this page is drawn only once the save reaches it. */
 const waits = (
@@ -109,11 +122,11 @@ const waits = (
     section: ReferenceSection,
     manual: ManualSection | undefined,
 ): boolean =>
-    notMetWhenEmpty(e.revealWhen) ||
-    notMetWhenEmpty(e.when) ||
-    notMetWhenEmpty(section.when) ||
-    notMetWhenEmpty(manual?.revealWhen) ||
-    notMetWhenEmpty(manual?.when);
+    notMetOnNewSave(e.revealWhen) ||
+    notMetOnNewSave(e.when) ||
+    notMetOnNewSave(section.when) ||
+    notMetOnNewSave(manual?.revealWhen) ||
+    notMetOnNewSave(manual?.when);
 
 const manualSections = (cat: Catalogue, kind: ManualSection['kind']): ManualSection[] =>
     (cat.manual?.sections ?? []).filter(s => s.kind === kind);
@@ -181,9 +194,18 @@ function shownCounters(cat: Catalogue): Set<string> {
     return shown;
 }
 
+const isVital = (role: string | undefined): boolean => role === 'health' || role === 'magic';
+
+/* the bar is drawn only against a maximum above 0, or one a counter gives (`vitalsFor`, web) */
+const hasMaximum = ({ max }: Catalogue['counters'][number], cat: Catalogue): boolean =>
+    typeof max === 'string' ? cat.counters.some(other => other.id === max) : (max ?? 0) > 0;
+
 function countsShown(cat: Catalogue): CountedMark {
     const shown = shownCounters(cat);
-    return markForShare(cat.counters.filter(c => shown.has(c.id)).length, cat.counters.length);
+    /* the vitals bar draws a health or magic counter with a maximum whatever the layouts hold (SUPPORT-59) */
+    const isShown = (counter: Catalogue['counters'][number]) =>
+        shown.has(counter.id) || (isVital(counter.role) && hasMaximum(counter, cat));
+    return markForShare(cat.counters.filter(isShown).length, cat.counters.length);
 }
 
 const LEVEL_LABEL = /\b(level|lvl?)\b/i;
@@ -286,13 +308,21 @@ function controllerPicture(cat: Catalogue): CountedMark {
     return markForShare(rows.filter(Boolean).length, rows.length);
 }
 
+const namesButtons = ({ sequence, rows }: ReferenceEntry): boolean =>
+    (sequence?.length ?? 0) > 0 || (rows ?? []).some(row => (row.buttons?.length ?? 0) > 0);
+
+/* Where a game has a moves page, the moves are what is counted, and from the controls pages only the
+ * entries that name buttons, each a move with its buttons; plain text there is not counted against
+ * (SUPPORT-58). With no moves page the controls entries are all there is, each counted, and it is a
+ * half at most, never a yes. */
 function moveButtons(cat: Catalogue): CountedMark {
-    const entries = sectionsOfKind(cat, 'moves').flatMap(s => s.section.entries);
-    const withButtons = entries.filter(
-        e =>
-            (e.sequence?.length ?? 0) > 0 || (e.rows ?? []).some(r => (r.buttons?.length ?? 0) > 0),
-    );
-    return markForShare(withButtons.length, entries.length);
+    const moves = sectionsOfKind(cat, 'moves').flatMap(page => page.section.entries);
+    const controls = sectionsOfKind(cat, 'controls')
+        .flatMap(page => page.section.entries)
+        .filter(entry => !moves.includes(entry));
+    const entries = moves.length === 0 ? controls : [...moves, ...controls.filter(namesButtons)];
+    const share = markForShare(entries.filter(namesButtons).length, entries.length);
+    return moves.length === 0 && share === 'yes' ? 'partial' : share;
 }
 
 /* only the enemies' page has filters that mean enemies: a section's own could be on any page */
@@ -304,16 +334,27 @@ function enemyFilters(cat: Catalogue): CountedMark {
  * which the page's kind cannot tell from a person (a total of people waits for step 4). */
 const isPerson = (e: ReferenceEntry): boolean => e.icon !== undefined;
 
-/* The schema has no mark for a how-to-play entry: it is told by its id or title. */
-const HOW_TO_PLAY = /^how([-_ ]?to[-_ ]?play)?$|\bhow[-_ ]to[-_ ]play\b/i;
-const isHowToPlay = (e: ReferenceEntry): boolean =>
-    HOW_TO_PLAY.test(e.id) || HOW_TO_PLAY.test(e.title);
+/* The schema has no mark for a how-to-play page: it is told by a manual section's title, or its
+ * Reference section's id or title, that begins with how to play; never by an entry's, and never by a
+ * title that has the words elsewhere (SUPPORT-57). */
+const HOW_TO_PLAY = /^how([-_ ]?to[-_ ]?play)?$|^how[-_ ]?to[-_ ]?play\b/i;
+const isHowToPlayPage = ({
+    manual,
+    section,
+}: {
+    manual: ManualSection;
+    section: ReferenceSection;
+}): boolean => [manual.title, section.id, section.title].some(title => HOW_TO_PLAY.test(title));
+
+/* the people pages that are not the how-to-play page */
+const peoplePages = (cat: Catalogue) =>
+    sectionsOfKind(cat, 'people').filter(page => !isHowToPlayPage(page));
 
 /* A people page with no portrait on any entry can't be told from one with no people: not counted. */
 function peopleMark(cat: Catalogue): CountedMark | undefined {
-    const entries = sectionsOfKind(cat, 'people').flatMap(s => s.section.entries);
+    const entries = peoplePages(cat).flatMap(page => page.section.entries);
     if (entries.some(isPerson)) return 'yes';
-    return entries.some(e => !isHowToPlay(e)) ? undefined : 'no';
+    return entries.length > 0 ? undefined : 'no';
 }
 
 function storySoFar(cat: Catalogue): CountedMark {
@@ -329,10 +370,10 @@ function storySoFar(cat: Catalogue): CountedMark {
  * page of actorNotes waits unless the manual names every one (QUEST-14) */
 function fillsIn(cat: Catalogue): CountedMark {
     const pages = [
-        ...sectionsOfKind(cat, 'people').map(({ manual, section }) => ({
+        ...peoplePages(cat).map(({ manual, section }) => ({
             manual,
             section,
-            entries: section.entries.filter(e => !isHowToPlay(e)),
+            entries: section.entries,
         })),
         ...sectionsOfKind(cat, 'story')
             .filter(s => s.soFar)
@@ -379,6 +420,49 @@ function refMarks(cat: Catalogue): CountedMarks {
         'ref.fillsInAsYouPlay': fillsIn(cat),
     };
 }
+
+const NEEDS_PAGE_KIND = [
+    'ref.moveButtons',
+    'ref.storySoFar',
+    'ref.backstory',
+    'ref.people',
+    'ref.fillsInAsYouPlay',
+];
+
+/**
+ * The ids the count leaves out of this game that its record answers as more than `no`, with why,
+ * one line for each reason (SUPPORT-61): nothing is compared for them, and the output says so.
+ */
+export function notChecked(
+    cat: Catalogue,
+    features: Features,
+): Array<{ ids: string[]; why: string }> {
+    const answered = (ids: string[]) =>
+        ids.filter(id => {
+            const state = features[id]?.state;
+            return state !== undefined && state !== 'no' && state !== 'na';
+        });
+    const reasons =
+        cat.manual === undefined
+            ? [
+                  {
+                      ids: NEEDS_PAGE_KIND,
+                      why: 'the game has no manual, so its pages are not known by their kind',
+                  },
+              ]
+            : [
+                  {
+                      ids: peopleMark(cat) === undefined ? ['ref.people'] : [],
+                      why: 'no entry of its people pages has a portrait, so a person cannot be told from an enemy or a rule',
+                  },
+              ];
+    return reasons
+        .map(({ ids, why }) => ({ ids: answered(ids), why }))
+        .filter(({ ids }) => ids.length > 0);
+}
+
+export const notCheckedLines = (cat: Catalogue, features: Features): string[] =>
+    notChecked(cat, features).map(({ ids, why }) => `not checked, ${why}: ${ids.join(', ')}`);
 
 /**
  * The highest mark the pack alone supports, by feature id. Ids that need a built map's files, the
