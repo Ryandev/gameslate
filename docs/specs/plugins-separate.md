@@ -493,14 +493,18 @@ Not built here: the installer's files, and the Settings page's "Allow and instal
   mismatch, failed checks); never for what is this PC's (another plugin provides the game, a core
   that can't take the contract, a missing game folder). Held by `install-settle.test.ts`.
 - **PLUGINS-39** A version that stopped the process while loading is not installed again a minute
-  after it is put back: the mark holds its zip's hash, and the start that settles it records that
+  after it is put back: the mark holds its zip's hash once the check has passed, and the start that settles it records that
   hash and the fixed words (`it didn't load`). Held by `install-settle-recovery.test.ts`. A disk
   that fills during an update leaves the mark too, and the next start then blames that zip: accepted
   (the player's Update still works, and a note in the mark that the load had begun would not tell a
   full disk from a crash), decided by the lead on #996.
 - **PLUGINS-40** The mark is written before the plugin's code is run to check it, not after: a
-  version whose check stops the process is settled by the next start like one that stopped it while
-  loading, its zip recorded and not installed again by itself. What this PC can't take
+  version whose check stops the process is settled by the next start, and one whose load stops it
+  has its zip recorded and not installed again by itself. The check runs on a thread, so a stop in the
+  middle of it is no verdict on the zip: the hash joins the mark when the check has passed
+  (PLUGINLOAD-46). A first stop in the check of a hash records nothing, and the check is tried again; a second stop
+  in the check of the same hash records it as a load that stopped does (PLUGINS-39), counted in a file of its own beside
+  `installed.json` (PLUGINLOAD-51). What this PC can't take
   (`pcProblem`) runs no plugin code and is still checked before the mark. Held by
   `install-settle-late.test.ts`, with a check that never returns.
 - **PLUGINS-41** A mark an operation finds that came from an earlier run (the start couldn't settle

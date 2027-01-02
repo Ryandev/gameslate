@@ -430,6 +430,94 @@ much". Only one game is played at a time.
     or while an update swaps them.
   - With no game named it says how it is used, with its plugins broken too.
   - Not covered: a program file that is there and damaged, and a Mabel that hangs or is killed before the start.
+- **PLUGINLOAD-43** **The installer's check of a plugin doesn't hold up the daemon's answers** (#1605). Measured by the
+  lead's agent (2027-01-02, Linux, 12 cores, a first start with all 14 plugins): the daemon answered nothing for about 2 s
+  at a time, 25 to 30 stalls over 300 ms, each one a single synchronous check of one plugin's code.
+  - The check runs on a thread of its own, started from the daemon's entry file as a map build's is, so the daemon's own
+    thread answers its pages while a plugin's code is opened. Held by: `install-check-worker.test.ts`, the turns of the
+    daemon's loop that pass during one check of a real built plugin (none before, at least 10 after).
+  - It gives what the check in the daemon's own thread gives, for a plugin that can run and for one that can't (same words).
+    Held by: `install-check-worker.test.ts`.
+  - The thread gets no more reach than the check had: the folder and the manifest of the plugin and the core's version go in;
+    a reason, as text, and the log's lines come out, and nothing else. The same sandboxes and limits run in it.
+    Held by: `install-check-worker.test.ts`, what the order and the reply hold.
+- **PLUGINLOAD-44** **A thread that fails is a failed check, with a message, never a hang of the daemon.** One that throws,
+  one that ends, and one that doesn't answer within its limit (`INSTALL_THREAD_LIMIT_MS`, the check's own 60 seconds and 30 more, stopped from outside, and the
+  daemon goes on) each refuse the plugin's install with a line that says which. Held by: `install-check-worker.test.ts`.
+- **PLUGINLOAD-45** **The reload's own open of a plugin runs on a thread too.** A reload opens each plugin (its live code's
+  `describe`, its asset code's games, the registry and file checks), about 2 s of one stretch of the daemon's thread for the
+  biggest plugin, so the reload that follows an install stalled the daemon's pages. It is done on a thread of the daemon's entry
+  file, as the installer's check is, wherever the plugin's sessions go through the opener (`route`) and its games are not
+  opened in the loading process (`gamesOpenHere`): the daemon. The start's load, `run` and the extractions open in their own
+  thread, as before.
+  - **What moves, and what stays.** The thread opens the plugin with the same `inspectPlugin`, sandboxes, limits and clock, and gives back
+    plain data: what `describe` said as text, the asset code with its games and WebAssembly, the registry's games and manifests,
+    the warnings and the problems the open met. It keeps no live sandbox: the opener makes its own engine for each session and
+    each view (PLUGINLOAD-14), and the loader already replaced every function of the sandbox's packs and sources with the
+    opener's (`describedModule` is those packs and sources with no sandbox behind them; each function that would call into the
+    code refuses). A plugin by game keeps its `OpenGames` (the games, opened one at a time, running none of their code)
+    in the daemon's thread: no code runs to make it.
+  - Held by: `open-plugin-worker.test.ts`: the longest stretch the daemon's loop is held during the reload's open of a real plugin, as a share of
+    the open's time (under a half with the thread, over a half without it: a share, not a count of turns, which a loaded machine moves); the plugins, packs, sources, asset games, registry, refusals and words a load gives, the same
+    with the thread and without it, for a plugin that loads, one the core refuses, one whose code throws and one by game; the
+    thread used only where the opener serves the sessions; the thread's order and reply read as data, with a refusal's words cut at 500.
+- **PLUGINLOAD-46** **A thread that fails says nothing of the zip's bytes.** The installer marks a zip's hash as failed (PLUGINS-38) only
+  for a verdict of the check about the bytes: a plugin's own code that threw, or a reason the core gave. A thread that could not
+  start, died, timed out, or was cut off by a stop of the service leaves the hash unmarked and is said as another failure
+  (`Mabel couldn't run its checks on it`), tried again at the next check. The mark written before the check (PLUGINS-40) holds no hash
+  until the check has passed; a stop in the middle of the check settles with nothing recorded the first time (PLUGINLOAD-51 for the second).
+  **The reload's open is the same:** a version the reload did not load because the thread that opens it failed (`openFailed`: a
+  `ThreadFailure` in `threadOpener`, not a plugin's own throw or a refusal by its words) is said as the same failure and its hash
+  left unmarked. Held by: `install-settle-late.test.ts`, each
+  of the three failures, the stop of the service mid-check, a plugin's own fault still marking its hash, and the reload's open
+  that failed as a thread (with a plugin that would not load still marking it); `open-plugin-worker.test.ts`, which failures of
+  an open `threadOpener` names as the thread's.
+- **PLUGINLOAD-47** **The daemon's entry runs plugin code on these threads.** The installer's `inspect` and the reload's `openPlugin`
+  are the ones `pluginThreads` gives, and the entry's job dispatch starts the plugin thread for a request of either kind; the tests of the threads bundle an
+  entry of their own and would stay green if the entry went back to running the code itself. Held by: `tests/plugin-threads-wired.test.ts`
+  (the source of the entry, which fails when `cli.ts` goes back to the in-process check), and `plugin-threads.test.ts` (both functions
+  go to one thread of the entry file, as its two kinds of request).
+- **PLUGINLOAD-48** **The checks and opens share one thread.** A thread of the daemon's entry file costs about 165 ms before it can answer
+  (each re-evaluates the 2.2 MB bundle), and a first start with all 14 plugins paid it twice for each: once for the installer's check and once
+  for the reload's open. One long-lived thread (`PluginWorker`, `plugin-worker.ts`, its own side `plugin-worker-run.ts`) is started by the first
+  request and serves every later one, so the start is paid once. Requests go to it one at a time, in the order they were made (one request is on
+  it at once, the rest queue on the daemon's side); each carries an order read with a schema on the thread's side and is answered with a reply read
+  with a schema on the daemon's, as before (500 characters of a failure's words at most, the same sandboxes, limits and clock, no new reach).
+  Held by: `plugin-worker.test.ts` (one thread for requests made together and for later ones, answered in order with a request sent only when the
+  one before it is answered; a check, an open and a check of real plugins on the bundled entry), `plugin-threads.test.ts`.
+  - **Not done: the installer's verdict does not answer the reload's own open.** The verdict is `string | null` (a pass is `null`); what the open
+    needs is what `describe` said, the asset code with its hash, games and WebAssembly, the registry's games and manifests, the warnings and the
+    problem records the live code raised, none of which the check keeps. The check runs on the staged folder and the open on the installed one, and
+    the open knows a folder and a manifest, not the zip's hash, which only the install record has. And the open of the plugin just installed is the
+    only one a reload has to do (the others are kept from the load before, `reusable`), so at most one open is saved by an install, and none by a
+    start that is no first start. Carrying all of an open in the check's reply to keep it in memory is a larger change than a verdict kept by hash.
+- **PLUGINLOAD-49** **A thread that fails ends, and the next request starts another.** A thread that throws, ends, answers unreadably or
+  doesn't answer within its limit (`INSTALL_THREAD_LIMIT_MS`, counted from when the request reaches it) fails the request it was on with the
+  words of PLUGINLOAD-44 (a `ThreadFailure`, which says nothing of the zip's bytes, PLUGINLOAD-46) and is ended from outside; the requests
+  queued behind it are answered by a new thread. A thread whose answer was unreadable is ended too, as what it holds can't be trusted. Held by:
+  `plugin-worker.test.ts` (each of the four, and a request queued behind one that never answers), `install-check-worker.test.ts`,
+  `open-plugin-worker.test.ts` (the words, as PLUGINLOAD-44 says them).
+- **PLUGINLOAD-50** **The thread ends when it has been idle a minute.** A minute (`WORKER_IDLE_MS`) after its last request is answered and with no
+  request waiting, the thread is ended and its memory given back; a request before then starts the minute over and is served by the same thread;
+  one after it starts a new thread. It never keeps the daemon running. Held by: `plugin-worker.test.ts` (the minute counted on a clock of the
+  test's own: stays at 59.999 s, ends at 60 s, not ended while a request waits).
+- **PLUGINLOAD-51** **A check a stop cuts off is no verdict the first time, and is the second time for the same zip.** While a plugin's code
+  is checked, the mark holds no hash (PLUGINLOAD-46), so a version whose check was always cut off by Mabel itself stopping was tried again at
+  every start, with nothing said. Each check begun is counted by plugin, version and hash in `check-stops.json`, beside `installed.json`; a check that ends
+  (its verdict, a thread that failed, the plugin's own fault) takes its count out, so what the next start finds is a check that was cut off. The
+  first leaves the hash unmarked and nothing said; the second for the same hash records it as a load that stopped is (PLUGINS-39, the fixed words),
+  and takes the count out. Another hash or version for the plugin starts the count over.
+  - **A file of its own.** `installed.json` is read by every Mabel and a field added to it is in the way of a roll-back; this file is opened by
+    none that doesn't know it. It is read with a schema and written whole (a temporary file renamed over it); one that is missing, over 64 KB, not
+    JSON or of another shape counts nothing, and what is counted is nothing but this count. It keeps the newest 100 plugins.
+  - Held by: `check-stops.test.ts` (the count, the restart of it by another hash or version, the end of a check, a damaged file, the bound);
+    `install-settle-late.test.ts` (a first stop records nothing and says nothing, a second records with the fixed words, another hash starts over, a
+    verdict or a pass takes the count out, a damaged file counts nothing, the mark keeps the fields an older Mabel reads).
+- **PLUGINLOAD-52** **The plugin thread is given only the environment it uses.** It is started with `DEBUG`, `DEBUG_COLORS`, `NODE_ENV`,
+  `TERM`, `COLORTERM`, `NO_COLOR` and `FORCE_COLOR` from the daemon's environment (`PLUGIN_WORKER_ENV`) and nothing else: a plugin's code
+  runs in a sandbox that has none, and the rest of the daemon's environment (its tokens, folders and hosts) is of no use to a thread that
+  opens plugins. Held by: `plugin-worker.test.ts` (an unrelated variable of the daemon is not in the thread's environment, one it reads is,
+  and the real bundle still checks and opens a plugin with it).
   - On Linux: Windows has no launch wrapper, and `run` there says so (OSDIR-05).
   - Held by: `run-cli.test.ts`, `unread-run.test.ts`, `tests/node-floor.test.ts`, `tests/linux-install-command.test.ts`.
     _(#1513; the lead, 2027-01-01)_

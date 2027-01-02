@@ -121,6 +121,9 @@ export interface InspectOptions {
     ) => void;
     /** what the plugin may spend, kept by whoever opens it again and again (PLUGINLOAD-21) */
     limits?: PluginLimits;
+    /** told what the live code's `describe` said, as text, the moment it said it: a caller that opens the plugin
+     * on another thread sends it on, and builds the plugin's packs and sources from it (`describedModule`) */
+    onDescribed?: (text: string) => void;
     /** an engine for the look at the asset code, which the caller drops after: what that code fills
      * isn't kept for as long as the plugin is loaded. With none, the live code's. */
     assetEngine?: QuickJSWASMModule;
@@ -128,6 +131,20 @@ export interface InspectOptions {
 
 const assetEngineOf = (quickJs: QuickJSWASMModule, opts: InspectOptions) =>
     opts.assetEngine ?? quickJs;
+
+/* what the live code's load is given of the inspection's options */
+function liveOptionsOf(
+    opts: InspectOptions,
+): Pick<InspectOptions, 'log' | 'now' | 'onProblem' | 'limits' | 'onDescribed'> {
+    const { log, now, onProblem, limits, onDescribed } = opts;
+    return {
+        log,
+        ...(now ? { now } : {}),
+        ...(onProblem ? { onProblem } : {}),
+        ...(limits ? { limits } : {}),
+        ...(onDescribed ? { onDescribed } : {}),
+    };
+}
 
 function loadLive(
     quickJs: QuickJSWASMModule,
@@ -138,7 +155,11 @@ function loadLive(
         now,
         onProblem,
         limits,
-    }: { code: string } & Pick<InspectOptions, 'log' | 'now' | 'onProblem' | 'limits'>,
+        onDescribed,
+    }: { code: string } & Pick<
+        InspectOptions,
+        'log' | 'now' | 'onProblem' | 'limits' | 'onDescribed'
+    >,
 ) {
     const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
     const sandbox = new PluginSandbox(quickJs, code, manifest.id, {
@@ -154,6 +175,7 @@ function loadLive(
     });
     try {
         const text = sandbox.describeText();
+        onDescribed?.(text);
         const description = sandbox.parseDescription(text);
         const problem = describedProblem(manifest, description);
         if (!problem) {
@@ -226,13 +248,7 @@ export function inspectPlugin(
               `${manifest.id} ${manifest.version} wasn't tested with core ${opts.coreVersion} (tested: ${manifest.testedWith.join(', ') || 'none'}); it may not work`,
           ];
     const clock = opts.now ? { now: opts.now } : {};
-    const loadedLive = loadLive(quickJs, manifest, {
-        code: textOf(live),
-        log: opts.log,
-        ...clock,
-        ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),
-        ...(opts.limits ? { limits: opts.limits } : {}),
-    });
+    const loadedLive = loadLive(quickJs, manifest, { code: textOf(live), ...liveOptionsOf(opts) });
     if (typeof loadedLive === 'string') return loadedLive;
     let assets: ReturnType<typeof loadAssets>;
     try {
@@ -299,12 +315,38 @@ export function inspectByGame(
         ...clock,
     });
     if (typeof assets === 'string') return assets;
+    const made = byGameOf(quickJs, { dir, manifest }, opts);
+    const tested = manifest.testedWith.includes(opts.coreVersion);
+    return {
+        manifest,
+        live: made.live,
+        assets,
+        registryGames: registry.games,
+        registryManifests: registry.manifests,
+        warnings: tested
+            ? []
+            : [
+                  `${manifest.id} ${manifest.version} wasn't tested with core ${opts.coreVersion} (tested: ${manifest.testedWith.join(', ') || 'none'}); it may not work`,
+              ],
+        byGame: made.byGame,
+        describedSha256: null,
+        dispose: made.dispose,
+    };
+}
+
+/** What a plugin by game holds once its files are checked: its games, opened one at a time, and its sources.
+ * Nothing of its code runs here (GAMECODE-07); a caller that checked the files elsewhere makes this alone. */
+export function byGameOf(
+    quickJs: QuickJSWASMModule,
+    { dir, manifest }: { dir: string; manifest: PluginManifest },
+    opts: Pick<InspectOptions, 'log' | 'now' | 'onProblem'>,
+): { live: PluginModule; byGame: ByGamePlugin; dispose: () => void } {
     const games = new OpenGames(
         quickJs,
         { dir, manifest },
         {
             log: opts.log,
-            ...clock,
+            ...(opts.now ? { now: opts.now } : {}),
             ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),
         },
     );
@@ -316,20 +358,9 @@ export function inspectByGame(
                 : [],
         ),
     );
-    const tested = manifest.testedWith.includes(opts.coreVersion);
     return {
-        manifest,
         live: { id: manifest.id, packs: [], sources },
-        assets,
-        registryGames: registry.games,
-        registryManifests: registry.manifests,
-        warnings: tested
-            ? []
-            : [
-                  `${manifest.id} ${manifest.version} wasn't tested with core ${opts.coreVersion} (tested: ${manifest.testedWith.join(', ') || 'none'}); it may not work`,
-              ],
         byGame: { games, pinCategories },
-        describedSha256: null,
         dispose: () => games.dispose(),
     };
 }

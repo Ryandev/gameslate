@@ -31,6 +31,7 @@ import { WITHDRAWN_REFUSAL } from '../install/withdrawn.js';
 import { monotonicMs } from '@mabelguide/sources';
 import { loadEngines } from './load-engine.js';
 import type { SessionRoute } from './plugin-opener.js';
+import { withWarnings } from './load-warnings.js';
 import { releasePinned } from './release-pin.js';
 
 /*
@@ -109,6 +110,9 @@ export interface LoadOptions {
     /** with a route, a plugin by game still opens its games here: a launch wrapper's, which reads an
      * update when a game's file is refused (GAMECODE-13) */
     gamesOpenHere?: boolean;
+    /** opens a plugin off the daemon's thread (PLUGINLOAD-45): the reload's own open. Used where sessions go through a
+     * `route`, whose opener runs the code; with none, or where games open here, the plugin opens in this thread. */
+    openPlugin?: (candidate: Candidate, opts: LoadOptions) => Promise<InspectedPlugin | string>;
 }
 
 export type Candidate = { manifest: PluginManifest; dir: string };
@@ -164,9 +168,6 @@ export function claimProblem(
     return null;
 }
 
-/* the note `inspectPlugin` makes when `testedWith` doesn't list the core (packages/sdk host/inspect.ts) */
-const NOT_TESTED_WITH = / wasn't tested with core /;
-
 function loadOne(
     quickJs: QuickJSWASMModule,
     candidate: Candidate,
@@ -176,12 +177,7 @@ function loadOne(
     if (tooNew) return tooNew;
     const inspected = inspectPlugin(quickJs, candidate.dir, candidate.manifest, opts);
     if (typeof inspected === 'string') return inspected;
-    /* PLUGINS-50: a plugin this release pins was shipped with this core, so "wasn't tested with
-     * core" says nothing the player or the maintainer can act on; any other warning stays */
-    const shipped = releasePinned(candidate.manifest, opts.known);
-    for (const w of [...inspected.warnings.filter(w => !(shipped && NOT_TESTED_WITH.test(w)))])
-        opts.log(`[plugins] ${w}`);
-    return inspected;
+    return withWarnings(inspected, candidate, opts);
 }
 
 /* the most of a reason that is listed and logged: it can hold the plugin's words */
@@ -213,7 +209,7 @@ export function loadSafely(
 }
 
 /* a load this long is told in the log, so a slow start can be explained (PLUGINLOAD-34) */
-const SLOW_LOAD_MS = 3000;
+export const SLOW_LOAD_MS = 3000;
 
 /* An engine for each plugin: one stopped halfway is no use to the next (PLUGINLOAD-26), and its memory
  * goes when its plugin does (PLUGINLOAD-14). The asset code is only asked its games here, in an engine
@@ -222,6 +218,8 @@ async function loadInOwnEngine(
     candidate: Candidate,
     opts: LoadOptions,
 ): Promise<InspectedPlugin | string> {
+    const { openPlugin, route, gamesOpenHere } = opts;
+    if (openPlugin && route && !gamesOpenHere) return openPlugin(candidate, opts);
     const { engine, ...assetEngine } = await loadEngines(candidate.manifest);
     const started = monotonicMs();
     const loaded = loadSafely(engine, candidate, { ...opts, ...assetEngine });

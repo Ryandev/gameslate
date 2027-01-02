@@ -8,6 +8,7 @@ export * from './live-sandbox.js';
 export * from './asset-sandbox.js';
 export * from './game-check.js';
 export * from './inspect.js';
+export * from './described-module.js';
 export * from './open-game.js';
 export * from './open-games.js';
 export * from './engine-stops.js';

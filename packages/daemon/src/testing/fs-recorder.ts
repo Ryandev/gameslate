@@ -16,6 +16,13 @@ export interface FsRecorder {
     log: string[];
 }
 
+/* the records beside installed.json, and the count of checks a stop cut off (PLUGINLOAD-51), are no step of an install's order */
+const BESIDE: ReadonlySet<string> = new Set([
+    'plugin-player-installs.json',
+    'plugin-update-state.json',
+    'check-stops.json',
+]);
+
 /* the unique folder a zip unpacks into is named by the OS */
 const plain = (rel: string) =>
     rel
@@ -47,8 +54,7 @@ export function recordFs(
         const target = rel(to);
         if (target === 'installed.json') step(recordLine(String(from)));
         /* the update records beside installed.json are no step of an install's order */
-        else if (target !== 'plugin-player-installs.json' && target !== 'plugin-update-state.json')
-            step(`rename ${rel(from)} -> ${target}`);
+        else if (!BESIDE.has(target)) step(`rename ${rel(from)} -> ${target}`);
         realRename(from, to);
     });
     vi.spyOn(fs, 'rmSync').mockImplementation((target, options) => {

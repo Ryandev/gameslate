@@ -8,11 +8,13 @@ import type { InstalledPlugin } from './install-state.js';
  * security-design.md) goes to the PC's log only.
  */
 
-export type RejectedKind = 'unreadable' | 'checks' | 'load';
+export type RejectedKind = 'unreadable' | 'checks' | 'unchecked' | 'load';
 
 const REASONS: Record<RejectedKind, string> = {
     unreadable: "the download isn't a readable plugin",
     checks: "it didn't pass Mabel's checks",
+    /* the thread that runs the checks failed: nothing is known of the zip (PLUGINLOAD-46) */
+    unchecked: "Mabel couldn't run its checks on it",
     load: "it didn't load",
 };
 

@@ -47,7 +47,7 @@ import {
     type LoadOptions,
 } from '../plugins/loader.js';
 import type { EnginePluginOpener } from '../plugins/engine-opener.js';
-import { inspectInOwnEngine } from '../plugins/install-check.js';
+import { pluginThreads } from '../plugins/plugin-threads.js';
 import { updateEngines } from '../plugins/load-engine.js';
 import { wrapperReload } from '../plugins/reload-plugin.js';
 import type { DaemonConfigFile } from '../config/boundaries.js';
@@ -214,17 +214,20 @@ function pluginInstaller(
 } {
     const { opener, ...loading } = loadingAnd;
     const log = (line: string) => console.error(line);
+    /* the check of a plugin and the reload's open of it run on threads of their own (PLUGINLOAD-43, 45) */
+    const threads = pluginThreads({
+        entryFile: fileURLToPath(import.meta.url),
+        home: os.homedir(),
+        coreVersion: CORE_VERSION,
+        log,
+        engineDropped: () => opener.engineDropped(),
+    });
     const installer: PluginInstaller = new PluginInstaller({
         ...paths.installerFolders,
         fetch: publicFetch(),
         now: wallClockMs,
-        inspect: (dir, manifest) =>
-            inspectInOwnEngine(dir, manifest, {
-                coreVersion: CORE_VERSION,
-                log,
-                gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
-                engineDropped: () => opener.engineDropped(),
-            }),
+        inspect: threads.inspect,
+        openFailed: threads.openFailed,
         pcProblem: pcProblemHere(line => console.error(line)),
         loaded: () => control().manifests(),
         isRunning: games => {
@@ -244,6 +247,7 @@ function pluginInstaller(
                 isWithdrawn: installer.isWithdrawn,
                 previous,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
+                openPlugin: threads.openPlugin,
                 ...loading,
             });
             daemon.setPacks(packCatalogOf(loaded, paths));

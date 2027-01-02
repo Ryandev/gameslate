@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
 import { replaceFile } from '../config/replace-file.js';
+import { endCheck, stoppedTwice } from './check-stops.js';
 import { rejectionText } from './install-rejected.js';
 import { readInstallState, writeInstallState } from './install-state.js';
 import { currentDir, WORKING_SUBDIR, workingDir } from './install-files.js';
@@ -36,14 +37,19 @@ export function settleInstall(root: string, how: { recordFailure: boolean }): vo
         replaceFile(working, current);
     }
     /* else: the swap hadn't begun, and the working copy is the one in use */
+    /* a mark with no hash is a check the process stopped in: the second such stop for the same zip is a verdict
+     * (PLUGINLOAD-51), the first is not */
+    const failedSha = how.recordFailure
+        ? (mark.sha256 ?? stoppedTwice(root, { id: mark.id, version: mark.next }))
+        : null;
     const entry = Object.hasOwn(state.plugins, mark.id) ? state.plugins[mark.id] : undefined;
-    const record = how.recordFailure && mark.sha256 !== null && entry !== undefined;
+    const record = failedSha !== null && entry !== undefined;
     const plugins = record
         ? {
               ...state.plugins,
               [mark.id]: {
                   ...entry,
-                  failedSha256: mark.sha256,
+                  failedSha256: failedSha,
                   checkError: rejectionText({ kind: 'load', version: mark.next }, mark.working),
               },
           }
@@ -52,18 +58,20 @@ export function settleInstall(root: string, how: { recordFailure: boolean }): vo
      * doesn't fetch and run the same zip again (PLUGINS-64) */
     const wantedEntry = Object.hasOwn(state.wanted, mark.id) ? state.wanted[mark.id] : undefined;
     const wanted =
-        how.recordFailure && mark.sha256 !== null && entry === undefined && wantedEntry
+        failedSha !== null && entry === undefined && wantedEntry
             ? {
                   ...state.wanted,
                   [mark.id]: {
                       ...wantedEntry,
-                      failedSha256: mark.sha256,
+                      failedSha256: failedSha,
                       reason: rejectionText({ kind: 'load', version: mark.next }, mark.working),
                   },
               }
             : state.wanted;
     log('%s: %s unfinished; %s is in use', mark.id, mark.next, mark.working);
     writeInstallState(root, { ...state, plugins, wanted, loading: null });
+    /* a zip recorded as failed is not checked again, so its count has no more to say */
+    if (failedSha !== null) endCheck(root, mark.id);
 }
 
 /**
