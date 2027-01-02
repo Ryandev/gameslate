@@ -232,6 +232,20 @@ describe('not in this game', () => {
         expect(na(['map.render'], 'a flat board').features['map.render']?.state).toBe('na');
     });
 
+    it('SUPPORT-66: floors drawn apart do not make "not in this game" for the floors shown faintly', () => {
+        const apart = "No place's floors lie over each other";
+        const id = 'map.floorsBelow';
+        const says = NOT_IN_GAME.floorsApart.says;
+        expect(says).toMatch(/in the game/);
+        expect(says).toMatch(/drawn apart on sheets of their own do not count/);
+        expect(says).toMatch(/a no\b/);
+        /* the words before the rule was said are no reason any more */
+        expect(() => na([id], apart, { list: 2 })).toThrow(
+            /notInGameReasons\.map\.floorsBelow: is na/,
+        );
+        expect(na([id], says, { list: 2 }).features[id]?.state).toBe('na');
+    });
+
     it('SUPPORT-47: a reason is one of the fixed list, and one that fits the feature', () => {
         const bosses = idsFor('noBosses');
         const fits = /notInGameReasons\.ref\.bosses: is na: .* "The game has no bosses"/;

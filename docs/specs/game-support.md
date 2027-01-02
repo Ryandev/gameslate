@@ -251,6 +251,9 @@ and the step stay the maintainer's.
   by the check, and the proof stands for them. What a side quest
   gives you and how far along it is are `na` only when `missions.side` is, in every record. A game with no Map at all (a puzzle
   game) marks every one of the Map's `na` (what the app gives stays `yes`). _(the maintainer's rule: reasons come from a fixed list, never free text)_
+- **SUPPORT-66** "Other floors shown faintly" is `na` only when no place of the game has one floor over another. Floors that lie over
+  each other in the game and are drawn on sheets of their own are a `no` with a note, never `na`: drawing them apart takes a gap out of
+  the score. The reason's words say so ("drawn apart on sheets of their own do not count"), so whoever writes the next record cannot read it the other way. _(#1497)_
 - **SUPPORT-48** What a game can give the app is read from the contract's own schemas, words of closed
   lists included (a kind of manual page, a kind of picture). Each field is named by a feature of the
   full list or stands on the exempt list (`testing/exempt-fields.ts`) with a reason, never both. A
