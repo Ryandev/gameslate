@@ -30,9 +30,8 @@ describe('PLUGINLOAD-47: the daemon’s entry runs a plugin’s code on threads'
         expect(threads).not.toMatch(/\binspectInOwnEngine\b|\binspectPlugin\b/);
     });
 
-    it('PLUGINLOAD-47: the entry starts each kind of thread, and the open thread is dispatched before any other job', () => {
+    it('PLUGINLOAD-47: the entry starts the plugin thread', () => {
         const run = read('cli/run-cli.ts');
-        expect(run).toMatch(/isInstallCheckWorker\(job\)/);
-        expect(run).toMatch(/isOpenPluginWorker\(job\)\)\s*\{[^}]*runOpenPluginWorker\(\)/);
+        expect(run).toMatch(/isPluginWorker\(job\)\)\s*\{[^}]*runPluginWorker\(\)/);
     });
 });

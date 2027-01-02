@@ -4,6 +4,7 @@ import { monotonicMs } from '@mabelguide/sources';
 import { withWarnings } from './load-warnings.js';
 import { reasonOf, SLOW_LOAD_MS, type Candidate, type LoadOptions } from './loader.js';
 import { openOnThread, type Opened } from './open-plugin-worker.js';
+import type { PluginWorker } from './plugin-worker.js';
 
 /*
  * The reload's open of a plugin on a thread (PLUGINLOAD-45): what the thread answers is made into the plugin as
@@ -14,8 +15,8 @@ import { openOnThread, type Opened } from './open-plugin-worker.js';
  */
 
 export interface ThreadOpener {
-    /** the daemon's own entry file */
-    entryFile: string;
+    /** the thread the daemon's checks and opens share */
+    worker: PluginWorker;
     /** a test gives a short one */
     limitMs?: number;
 }
@@ -39,14 +40,14 @@ async function inspectedFrom(
 /** `LoadOptions.openPlugin`, opening each plugin on a thread of the daemon's entry file, with the checks and words a
  * load in the daemon's own thread has: a plugin the core is too old for, a failure told as a load that threw is. */
 export const threadOpener =
-    ({ entryFile, limitMs }: ThreadOpener): NonNullable<LoadOptions['openPlugin']> =>
+    ({ worker, limitMs }: ThreadOpener): NonNullable<LoadOptions['openPlugin']> =>
     async (candidate, opts) => {
         const tooNew = minSdkProblem(candidate.manifest, opts.sdkVersion);
         if (tooNew) return tooNew;
         const started = monotonicMs();
         try {
             const opened = await openOnThread(candidate.dir, candidate.manifest, {
-                entryFile,
+                worker,
                 coreVersion: opts.coreVersion,
                 log: opts.log,
                 ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),

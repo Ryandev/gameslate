@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LIVE_FILES_SDK } from '@mabelguide/sdk';
-import { bundledWorkerEntry } from '../testing/worker-entry.js';
+import { answering, bundledWorkerEntry, closeWorkers, workerOn } from '../testing/worker-entry.js';
 import { newRigRoot, writeRigByGame, writeRigPlugin } from '../testing/open-rig.js';
 import { posixHost } from '../game-folders/folder-host.js';
 import { loadPlugins, type LoadedPlugins, type LoadOptions } from './loader.js';
@@ -21,6 +21,7 @@ beforeEach(() => {
     root = newRigRoot();
 });
 afterEach(() => {
+    closeWorkers();
     fs.rmSync(home, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });
 });
@@ -94,7 +95,7 @@ describe('PLUGINLOAD-45: the reload opens a plugin on a thread', () => {
     it('PLUGINLOAD-45: the daemon’s loop turns while a plugin is opened, and does not when it is opened in its thread', async () => {
         writeRigPlugin(root, { code: { top: SOME_WORK } });
         const entry = await bundledWorkerEntry(home);
-        const openPlugin = threadOpener({ entryFile: entry });
+        const openPlugin = threadOpener({ worker: workerOn(entry) });
         const apart = await turnsDuring(load({ openPlugin }));
         expect(apart.result.refused).toEqual([]);
         expect(apart.result.plugins).toHaveLength(1);
@@ -128,7 +129,7 @@ describe('PLUGINLOAD-45: the reload opens a plugin on a thread', () => {
         writeRigByGame(root, 'bygame', { 'g-one': {}, 'g-two': {} });
         const entry = await bundledWorkerEntry(home);
         const here = await load();
-        const apart = await load({ openPlugin: threadOpener({ entryFile: entry }) });
+        const apart = await load({ openPlugin: threadOpener({ worker: workerOn(entry) }) });
         expect(here.refused.length).toBeGreaterThanOrEqual(2);
         expect(here.plugins.map(plugin => plugin.manifest.id).sort()).toEqual(['bygame', 'good']);
         expect(dataOf(apart)).toEqual(dataOf(here));
@@ -162,19 +163,25 @@ describe('PLUGINLOAD-45: the reload opens a plugin on a thread', () => {
 
     it('PLUGINLOAD-45: the thread is given a folder, a manifest and a version, and gives back data that is read as data', async () => {
         writeRigPlugin(root);
-        const seen = stubEntry(`import { parentPort, workerData } from 'node:worker_threads';
-parentPort.postMessage({ lines: [JSON.stringify(Object.keys(workerData).sort())], problems: [], answer: { kind: 'refused', reason: 'x'.repeat(900) } });`);
+        const seen = stubEntry(
+            answering(
+                "{ lines: [JSON.stringify(Object.keys(order).sort())], problems: [], answer: { kind: 'refused', reason: 'x'.repeat(900) } }",
+            ),
+        );
         const lines: string[] = [];
         const loaded = await load({
-            openPlugin: threadOpener({ entryFile: seen }),
+            openPlugin: threadOpener({ worker: workerOn(seen) }),
             log: line => lines.push(line),
         });
         expect(lines).toContain(JSON.stringify(['coreVersion', 'dir', 'kind', 'manifest']));
         /* a refusal's words are cut where a plugin's own reasons are */
         expect(loaded.refused[0]?.reason).toHaveLength(500);
-        const odd = stubEntry(`import { parentPort } from 'node:worker_threads';
-parentPort.postMessage({ lines: [], problems: [], answer: { kind: 'opened', opened: { described: 5 } } });`);
-        const unread = await load({ openPlugin: threadOpener({ entryFile: odd }) });
+        const odd = stubEntry(
+            answering(
+                "{ lines: [], problems: [], answer: { kind: 'opened', opened: { described: 5 } } }",
+            ),
+        );
+        const unread = await load({ openPlugin: threadOpener({ worker: workerOn(odd) }) });
         expect(unread.refused[0]?.reason).toMatch(
             /the open of demo gave an answer nobody can read/,
         );
@@ -185,7 +192,10 @@ describe('PLUGINLOAD-44: an open on a thread that fails refuses the plugin, with
     const refusalOf = async (entry: string, limitMs?: number) => {
         writeRigPlugin(root, { id: 'first', game: 'first-game' });
         const loaded = await load({
-            openPlugin: threadOpener({ entryFile: entry, ...(limitMs ? { limitMs } : {}) }),
+            openPlugin: threadOpener({
+                worker: workerOn(entry),
+                ...(limitMs ? { limitMs } : {}),
+            }),
         });
         return loaded.refused.map(refusal => refusal.reason);
     };

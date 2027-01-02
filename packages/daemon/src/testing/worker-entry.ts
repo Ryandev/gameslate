@@ -2,6 +2,7 @@ import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { guard } from '@mabelguide/sdk';
+import { PluginWorker } from '../plugins/plugin-worker.js';
 
 const repo = path.resolve(import.meta.dirname, '../../../..');
 const plugins = path.join(repo, 'packages/daemon/src/plugins');
@@ -14,10 +15,8 @@ export async function bundledWorkerEntry(folder: string): Promise<string> {
     const built = await esbuild.build({
         stdin: {
             contents: `import { workerData } from 'node:worker_threads';
-import { isInstallCheckWorker, runInstallCheckWorker } from ${quoted('install-check-worker.ts')};
-import { isOpenPluginWorker, runOpenPluginWorker } from ${quoted('open-plugin-worker.ts')};
-if (isInstallCheckWorker(workerData)) await runInstallCheckWorker();
-else if (isOpenPluginWorker(workerData)) await runOpenPluginWorker();`,
+import { isPluginWorker, runPluginWorker } from ${quoted('plugin-worker-run.ts')};
+if (isPluginWorker(workerData)) runPluginWorker();`,
             resolveDir: import.meta.dirname,
             loader: 'ts',
         },
@@ -47,3 +46,22 @@ else if (isOpenPluginWorker(workerData)) await runOpenPluginWorker();`,
     );
     return outfile;
 }
+
+const started: PluginWorker[] = [];
+
+/** A plugin thread on `entryFile`, ended by `closeWorkers` (a test's `afterEach`). */
+export function workerOn(entryFile: string, idleMs?: number): PluginWorker {
+    const worker = new PluginWorker({ entryFile, ...(idleMs === undefined ? {} : { idleMs }) });
+    started.push(worker);
+    return worker;
+}
+
+export function closeWorkers(): void {
+    for (const worker of started.splice(0)) worker.close();
+}
+
+/** A thread's file that answers each request with `reply`, an expression over `order` (the request's order). */
+export const answering = (
+    reply: string,
+): string => `import { parentPort } from 'node:worker_threads';
+parentPort.on('message', ({ request, order }) => parentPort.postMessage({ request, reply: ${reply} }));`;

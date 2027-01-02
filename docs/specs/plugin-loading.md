@@ -468,10 +468,34 @@ much". Only one game is played at a time.
   until the check has passed; a stop in the middle of the check settles with nothing recorded. Held by: `install-settle-late.test.ts`, each
   of the three failures, the stop of the service mid-check, and a plugin's own fault still marking its hash.
 - **PLUGINLOAD-47** **The daemon's entry runs plugin code on these threads.** The installer's `inspect` and the reload's `openPlugin`
-  are the ones `pluginThreads` gives, and the entry's job dispatch starts a thread for each kind; the tests of the threads bundle an
+  are the ones `pluginThreads` gives, and the entry's job dispatch starts the plugin thread for a request of either kind; the tests of the threads bundle an
   entry of their own and would stay green if the entry went back to running the code itself. Held by: `tests/plugin-threads-wired.test.ts`
-  (the source of the entry, which fails when `cli.ts` goes back to the in-process check), and `plugin-threads.test.ts` (each function
-  starts a thread of its own kind).
+  (the source of the entry, which fails when `cli.ts` goes back to the in-process check), and `plugin-threads.test.ts` (both functions
+  go to one thread of the entry file, as its two kinds of request).
+- **PLUGINLOAD-48** **The checks and opens share one thread.** A thread of the daemon's entry file costs about 165 ms before it can answer
+  (each re-evaluates the 2.2 MB bundle), and a first start with all 14 plugins paid it twice for each: once for the installer's check and once
+  for the reload's open. One long-lived thread (`PluginWorker`, `plugin-worker.ts`, its own side `plugin-worker-run.ts`) is started by the first
+  request and serves every later one, so the start is paid once. Requests go to it one at a time, in the order they were made (one request is on
+  it at once, the rest queue on the daemon's side); each carries an order read with a schema on the thread's side and is answered with a reply read
+  with a schema on the daemon's, as before (500 characters of a failure's words at most, the same sandboxes, limits and clock, no new reach).
+  Held by: `plugin-worker.test.ts` (one thread for requests made together and for later ones, answered in order with a request sent only when the
+  one before it is answered; a check, an open and a check of real plugins on the bundled entry), `plugin-threads.test.ts`.
+  - **Not done: the installer's verdict does not answer the reload's own open.** The verdict is `string | null` (a pass is `null`); what the open
+    needs is what `describe` said, the asset code with its hash, games and WebAssembly, the registry's games and manifests, the warnings and the
+    problem records the live code raised, none of which the check keeps. The check runs on the staged folder and the open on the installed one, and
+    the open knows a folder and a manifest, not the zip's hash, which only the install record has. And the open of the plugin just installed is the
+    only one a reload has to do (the others are kept from the load before, `reusable`), so at most one open is saved by an install, and none by a
+    start that is no first start. Carrying all of an open in the check's reply to keep it in memory is a larger change than a verdict kept by hash.
+- **PLUGINLOAD-49** **A thread that fails ends, and the next request starts another.** A thread that throws, ends, answers unreadably or
+  doesn't answer within its limit (`INSTALL_THREAD_LIMIT_MS`, counted from when the request reaches it) fails the request it was on with the
+  words of PLUGINLOAD-44 (a `ThreadFailure`, which says nothing of the zip's bytes, PLUGINLOAD-46) and is ended from outside; the requests
+  queued behind it are answered by a new thread. A thread whose answer was unreadable is ended too, as what it holds can't be trusted. Held by:
+  `plugin-worker.test.ts` (each of the four, and a request queued behind one that never answers), `install-check-worker.test.ts`,
+  `open-plugin-worker.test.ts` (the words, as PLUGINLOAD-44 says them).
+- **PLUGINLOAD-50** **The thread ends when it has been idle a minute.** A minute (`WORKER_IDLE_MS`) after its last request is answered and with no
+  request waiting, the thread is ended and its memory given back; a request before then starts the minute over and is served by the same thread;
+  one after it starts a new thread. It never keeps the daemon running. Held by: `plugin-worker.test.ts` (the minute counted on a clock of the
+  test's own: stays at 59.999 s, ends at 60 s, not ended while a request waits).
   - On Linux: Windows has no launch wrapper, and `run` there says so (OSDIR-05).
   - Held by: `run-cli.test.ts`, `unread-run.test.ts`, `tests/node-floor.test.ts`, `tests/linux-install-command.test.ts`.
     _(#1513; the lead, 2027-01-01)_

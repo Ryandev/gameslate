@@ -1,19 +1,13 @@
-import { parentPort, workerData } from 'node:worker_threads';
-import {
-    guard,
-    GameManifestSchema,
-    PluginManifestSchema,
-    ProblemRecordSchema,
-} from '@mabelguide/sdk';
+import { GameManifestSchema, PluginManifestSchema, ProblemRecordSchema } from '@mabelguide/sdk';
 import { inspectPlugin, type InspectedPlugin } from '@mabelguide/sdk/host';
 import { z } from 'zod';
 import { loadEngines } from './load-engine.js';
 import { reasonOf } from './loader.js';
 import { INSTALL_THREAD_LIMIT_MS } from './install-check-worker.js';
-import { callThread, THREAD_WORDS_CHARS } from './worker-call.js';
+import { THREAD_WORDS_CHARS, type PluginWorker } from './plugin-worker.js';
 
 /*
- * The reload's own open of a plugin, on a thread of its own (PLUGINLOAD-45): the live code's `describe` and the
+ * The reload's own open of a plugin, on the daemon's plugin thread (PLUGINLOAD-45, 48): the live code's `describe` and the
  * asset code's games run in the thread's engines, and the daemon's thread gets plain data back, read with zod:
  * what `describe` said as text, the asset code with its games and WebAssembly, the registry data and the
  * warnings. It runs the very `inspectPlugin` the daemon's thread ran (the same sandboxes, limits and clock), so
@@ -21,16 +15,16 @@ import { callThread, THREAD_WORDS_CHARS } from './worker-call.js';
  * kept: a plugin's code runs through the daemon's opener (PLUGINLOAD-14), which opens its own.
  */
 
-const OPEN_KIND = 'mabel-open-plugin';
+export const OPEN_KIND = 'mabel-open-plugin';
 
 /** What an open needs: all plain data, so it crosses as it is. */
-const OpenOrderSchema = z.object({
+export const OpenOrderSchema = z.object({
     kind: z.literal(OPEN_KIND),
     dir: z.string(),
     manifest: PluginManifestSchema,
     coreVersion: z.string(),
 });
-type OpenOrder = z.infer<typeof OpenOrderSchema>;
+export type OpenOrder = z.infer<typeof OpenOrderSchema>;
 
 const cut = z.string().transform(words => words.slice(0, THREAD_WORDS_CHARS));
 /* a copy that is the plain buffer a sandbox takes */
@@ -70,10 +64,7 @@ const OpenReplySchema = z.object({
         z.object({ kind: z.literal('failed'), why: cut }),
     ]),
 });
-type OpenReply = z.infer<typeof OpenReplySchema>;
-
-export const isOpenPluginWorker = (data: unknown): boolean =>
-    typeof data === 'object' && data !== null && Reflect.get(data, 'kind') === OPEN_KIND;
+export type OpenReply = z.infer<typeof OpenReplySchema>;
 
 const openedOf = (inspected: InspectedPlugin, described: string | null): Opened => ({
     described,
@@ -84,15 +75,11 @@ const openedOf = (inspected: InspectedPlugin, described: string | null): Opened 
     warnings: inspected.warnings,
 });
 
-/** The thread's side: one open, its answer posted, and the thread ends with it. */
-export async function runOpenPluginWorker(): Promise<void> {
-    const port = parentPort;
-    guard(port, 'not in a worker');
-    const order = OpenOrderSchema.parse(workerData);
+/** The thread's side: one open, and what it came to as the reply. */
+export async function openReplyOf(order: OpenOrder): Promise<OpenReply> {
     const lines: string[] = [];
     const problems: OpenReply['problems'] = [];
     let described: string | null = null;
-    let reply: OpenReply;
     try {
         const { engine, ...assetEngine } = await loadEngines(order.manifest);
         const inspected = inspectPlugin(engine, order.dir, order.manifest, {
@@ -108,30 +95,27 @@ export async function runOpenPluginWorker(): Promise<void> {
             },
             ...assetEngine,
         });
-        if (typeof inspected === 'string') {
-            reply = { lines, problems, answer: { kind: 'refused', reason: inspected } };
-        } else {
-            try {
-                reply = {
-                    lines,
-                    problems,
-                    answer: { kind: 'opened', opened: openedOf(inspected, described) },
-                };
-            } finally {
-                /* nothing of the live code is kept: it runs through the opener */
-                inspected.dispose();
-            }
+        if (typeof inspected === 'string')
+            return { lines, problems, answer: { kind: 'refused', reason: inspected } };
+        try {
+            return {
+                lines,
+                problems,
+                answer: { kind: 'opened', opened: openedOf(inspected, described) },
+            };
+        } finally {
+            /* nothing of the live code is kept: it runs through the opener */
+            inspected.dispose();
         }
     } catch (fault) {
         /* Reported: the daemon's side refuses the plugin with these words, as it does for a load that threw */
-        reply = { lines, problems, answer: { kind: 'failed', why: reasonOf(fault) } };
+        return { lines, problems, answer: { kind: 'failed', why: reasonOf(fault) } };
     }
-    port.postMessage(reply);
 }
 
 export interface OpenThreadOptions {
-    /** the daemon's own entry file */
-    entryFile: string;
+    /** the thread the daemon's checks and opens share */
+    worker: PluginWorker;
     coreVersion: string;
     log: (line: string) => void;
     onProblem?: (
@@ -144,15 +128,14 @@ export interface OpenThreadOptions {
 }
 
 /** The plugin opened on a thread: what it opened as, or the reason it is refused. A thread that throws, ends or
- * doesn't answer in time is a `ThreadFailure` (PLUGINLOAD-44, 46), and the thread is stopped in every case. */
+ * doesn't answer in time is a `ThreadFailure` (PLUGINLOAD-44, 46), and that thread is ended, the next request starting another. */
 export async function openOnThread(
     dir: string,
     manifest: OpenOrder['manifest'],
     opts: OpenThreadOptions,
 ): Promise<Opened | string> {
     const order: OpenOrder = { kind: OPEN_KIND, dir, manifest, coreVersion: opts.coreVersion };
-    const reply = await callThread({
-        entryFile: opts.entryFile,
+    const reply = await opts.worker.request({
         order,
         reply: OpenReplySchema,
         limitMs: opts.limitMs ?? INSTALL_THREAD_LIMIT_MS,

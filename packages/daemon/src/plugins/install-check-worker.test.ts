@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readPluginManifest } from '@mabelguide/sdk/host';
 import type { PluginManifest } from '@mabelguide/sdk';
 import { newRigRoot, writeRigPlugin } from '../testing/open-rig.js';
-import { bundledWorkerEntry } from '../testing/worker-entry.js';
+import { answering, bundledWorkerEntry, closeWorkers, workerOn } from '../testing/worker-entry.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { inspectInOwnEngine } from './install-check.js';
 import { inspectOnThread } from './install-check-worker.js';
@@ -21,6 +21,7 @@ beforeEach(() => {
     root = newRigRoot();
 });
 afterEach(() => {
+    closeWorkers();
     fs.rmSync(home, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });
 });
@@ -47,7 +48,7 @@ const checkOn = (
     more: { limitMs?: number; log?: (line: string) => void } = {},
 ) =>
     inspectOnThread(dir, manifest, {
-        entryFile: entry,
+        worker: workerOn(entry),
         home,
         coreVersion: '9.9.9',
         log: more.log ?? (() => undefined),
@@ -120,14 +121,18 @@ describe('PLUGINLOAD-43: the installer check on a thread', () => {
     it('PLUGINLOAD-43: the thread is given a folder, a manifest and a version, and gives back text', async () => {
         const dir = writeRigPlugin(root, { id: 'lines', game: 'lines-game' });
         const manifest = manifestOf(dir);
-        const seen = stubEntry(`import { parentPort, workerData } from 'node:worker_threads';
-parentPort.postMessage({ lines: [JSON.stringify(Object.keys(workerData).sort())], answer: { kind: 'done', problem: null } });`);
+        const seen = stubEntry(
+            answering(
+                "{ lines: [JSON.stringify(Object.keys(order).sort())], answer: { kind: 'done', problem: null } }",
+            ),
+        );
         const lines: string[] = [];
         await checkOn(seen, dir, manifest, { log: line => lines.push(line) });
         expect(lines).toEqual([JSON.stringify(['coreVersion', 'dir', 'home', 'kind', 'manifest'])]);
         /* what comes back is read as data: anything else is no answer */
-        const odd = stubEntry(`import { parentPort } from 'node:worker_threads';
-parentPort.postMessage({ lines: [], answer: { kind: 'done', problem: { run: 'this' } } });`);
+        const odd = stubEntry(
+            answering("{ lines: [], answer: { kind: 'done', problem: { run: 'this' } } }"),
+        );
         await expect(checkOn(odd, dir, manifest)).rejects.toThrow(/answer nobody can read/);
     });
 });

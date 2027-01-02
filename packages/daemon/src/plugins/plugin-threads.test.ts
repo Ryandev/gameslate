@@ -21,6 +21,7 @@ const GAME_FOLDERS = {
 /* `pluginThreads` is what the daemon's entry gives the installer and the reload (PLUGINLOAD-47): each of its two
  * functions starts a thread of the entry file it was given, as its own kind of job, and runs none of the code here. */
 
+const threadsMade: Array<ReturnType<typeof pluginThreads>> = [];
 let home = '';
 let root = '';
 beforeEach(() => {
@@ -28,11 +29,12 @@ beforeEach(() => {
     root = newRigRoot();
 });
 afterEach(() => {
+    threadsMade.splice(0).forEach(threads => threads.worker.close());
     fs.rmSync(home, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });
 });
 
-it('PLUGINLOAD-47: the installer’s check and the reload’s open each start a thread of the entry file, of their own kind', async () => {
+it('PLUGINLOAD-47: the installer’s check and the reload’s open go to one thread of the entry file, as each of its two kinds of request', async () => {
     const dir = writeRigPlugin(root);
     const read = readPluginManifest(dir);
     if ('problem' in read) throw new Error(read.problem);
@@ -43,9 +45,12 @@ it('PLUGINLOAD-47: the installer’s check and the reload’s open each start a 
         `import fs from 'node:fs';
 import { parentPort, workerData } from 'node:worker_threads';
 fs.appendFileSync(${JSON.stringify(started)}, workerData.kind + '\\n');
-parentPort.postMessage(workerData.kind === 'mabel-install-check'
-    ? { lines: [], answer: { kind: 'done', problem: 'said here' } }
-    : { lines: [], problems: [], answer: { kind: 'refused', reason: 'said there' } });`,
+parentPort.on('message', ({ request, order }) => {
+    fs.appendFileSync(${JSON.stringify(started)}, order.kind + '\\n');
+    parentPort.postMessage({ request, reply: order.kind === 'mabel-install-check'
+        ? { lines: [], answer: { kind: 'done', problem: 'said here' } }
+        : { lines: [], problems: [], answer: { kind: 'refused', reason: 'said there' } } });
+});`,
     );
     const threads = pluginThreads({
         entryFile: entry,
@@ -54,12 +59,16 @@ parentPort.postMessage(workerData.kind === 'mabel-install-check'
         log: () => undefined,
         engineDropped: () => undefined,
     });
+    threadsMade.push(threads);
     expect(await threads.inspect(dir, read.manifest)).toBe('said here');
     const candidate = { dir, manifest: read.manifest };
     const opts = { coreVersion: '9.9.9', log: () => undefined, gameFolders: GAME_FOLDERS };
     expect(await threads.openPlugin(candidate, opts)).toBe('said there');
+    /* one thread, started once as a plugin thread, asked for a check and then for an open */
     expect(fs.readFileSync(started, 'utf8').trim().split('\n')).toEqual([
+        'mabel-plugin-worker',
         'mabel-install-check',
         'mabel-open-plugin',
     ]);
+    expect(threads.worker.started).toBe(1);
 });
