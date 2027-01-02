@@ -122,6 +122,20 @@ function itemStatus(itemId: string, state: GameState | null, ctx: EvaluationCont
     return r === 'unmet' ? 'not_done' : 'untracked';
 }
 
+/**
+ * The needs a step's card lists (MISSIONS-78): a step not done lists them all; a finished one only
+ * those held now, for the player may have got past it another way and never met the rest.
+ */
+export function stepNeeds(
+    needs: readonly string[],
+    done: boolean,
+    state: GameState | null,
+    ctx: EvaluationContext,
+): readonly string[] {
+    if (!done) return needs;
+    return needs.filter(id => itemStatus(id, state, ctx) === 'done');
+}
+
 interface NeedsProps {
     guide: GuideContext;
     needs: readonly string[];
