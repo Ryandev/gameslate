@@ -71,7 +71,11 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   id alone, in the tab's `sessionStorage`, for that one load. A site already allowed (a second guide of
   it), one that refuses to be shown (GUIDES-14) and an add that failed load nothing. An add answered after
   its box was closed (Cancel, Escape, a press outside) only lists the guide: nothing loads or comes in
-  front, and a box opened since keeps what is typed in it. While something
+  front, and a box opened since keeps what is typed in it. So it is too when the game stopped or
+  changed while the PC was asking the site (the box went with it). A box still open when the game
+  stops or changes goes with it: what comes back, on that game or another, is a closed box, and the
+  address half typed in it is not shown again. "+" pressed again behind an
+  open box is not a new box: the add still closes it. While something
   is half done (SHELL-65: a chat answer arriving, a message or a note not sent) it doesn't load by itself, and the guide's page has GUIDES-22's
   button. _(the maintainer, 2026-12-31: "I also tried the add guide feature and it works but I needed
   to close & reopen mabel for it?")_
@@ -80,7 +84,8 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
 - **GUIDES-22** A guide's page whose site the page's policy doesn't allow yet (another open screen, which
   never loads under somebody's hands) says "Mabel has to load again to show this guide." over a
   button, "Show it here", that does what GUIDES-20 does, and Open in browser. A Chat message typed and
-  not sent is kept in the tab for that one load too, and is back in its box after it. It is a button, never
+  not sent is kept in the tab for that one load too, and is back in its box after it. While a Chat
+  answer is arriving the button is greyed, its label as it was, and works once the answer is in. It is a button, never
   underlined text: only what opens the browser is underlined.
 
 - **GUIDES-11** The header's last tabs, after the panels, are the game's guides: each the site's

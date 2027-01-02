@@ -1426,6 +1426,74 @@ globalThis.__gsAssets = {
         });
     });
 
+    describe('ASSETS-78: a build with a failed part drops nothing an earlier build made', () => {
+        const OTHER: AssetCode = { ...ASSET_CODE, version: '2.0.0', sha256: 'd'.repeat(64) };
+        /* each part builds a place and its map picture, chapter titles, a list and a route */
+        const guest = (ids: string[], failing: string | null) => `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({ assets: ${JSON.stringify(ids)}.map(id => ({ id, label: id })), notes: [] }),
+    buildAsset: (gameId, id) => {
+        if (id === ${JSON.stringify(failing)}) throw new Error('malformed');
+        return JSON.stringify([
+            { kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+            { kind: 'location', id, location: { name: id, map: { viewBox: [1, 1], layers: [{
+                id: 'floor', name: 'Floor', priority: 0, rooms: [], svg: 'maps/' + id + '.svg',
+                affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+                landmarks: ['x', 'y', 'z'].map(p => ({ id: p, label: p, world: [0, 0, 0] })),
+            }] } } },
+            { kind: 'labels', id, missions: {} },
+            { kind: 'notes', id, json: '{}' },
+            { kind: 'nav', id, graph: { schemaVersion: 1, areas: [], links: [] } },
+        ]);
+    },
+};`;
+        const json = (out: string, file: string) => {
+            const written: Record<string, unknown> = JSON.parse(
+                fs.readFileSync(path.join(out, file), 'utf8'),
+            );
+            return written;
+        };
+        const kept = (out: string) => ({
+            places: Object.keys(json(out, 'manifest.json').locations as object),
+            routes: json(out, 'assets-manifest.json').navs,
+            titles: fs.readdirSync(path.join(out, 'labels')).sort(),
+            lists: fs.readdirSync(path.join(out, 'notes')).sort(),
+        });
+        const all = (ids: string[]) => ({
+            places: ids,
+            routes: ids,
+            titles: ids.map(id => `${id}.json`),
+            lists: ids.map(id => `${id}.json`),
+        });
+
+        it('keeps what it did not list, run again adds nothing, and the next clean build drops it', async () => {
+            const dir = tmp();
+            const first = await run({ dir, code: guest(['a', 'b', 'c'], null) });
+            expect(kept(first.out)).toEqual(all(['a', 'b', 'c']));
+
+            const failing = { dir, code: guest(['a', 'b'], 'b'), assetCode: OTHER };
+            const second = await run(failing);
+            expect(second.result).toMatchObject({ built: 1, failed: 1 });
+            expect(kept(second.out)).toEqual(all(['a', 'b', 'c']));
+            /* the maps are still the earlier code's, not called this one's */
+            expect(readMapsBuilt(second.out, OTHER)).toMatchObject({
+                lastBuildFailed: true,
+                code: { state: 'older', builtWith: { version: '1.0.0' } },
+            });
+
+            const index = json(second.out, 'manifest.json');
+            expect((await run(failing)).result).toMatchObject({ upToDate: 1, failed: 1 });
+            expect(json(second.out, 'manifest.json')).toEqual(index);
+            expect(kept(second.out)).toEqual(all(['a', 'b', 'c']));
+
+            const clean = await run({ dir, code: guest(['a', 'b'], null), assetCode: OTHER });
+            expect(clean.result).toMatchObject({ failed: 0 });
+            expect(kept(clean.out)).toEqual(all(['a', 'b']));
+            expect(readMapsBuilt(clean.out, OTHER)).toMatchObject({ code: { state: 'current' } });
+        });
+    });
+
     it('treats stamps from an earlier version as none', async () => {
         const first = await run();
         fs.writeFileSync(

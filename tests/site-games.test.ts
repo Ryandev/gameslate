@@ -680,4 +680,32 @@ describe('the Proton and Windows marks are the release’s own', () => {
         expect(windowsOf(checked('not-on-main', ['not-on-main']))).toEqual(['In testing']);
         expect(windowsPcGames(checked('not-on-main', ['not-on-main'])).length).toBe(1);
     });
+
+    /* the same game, its program named only by the plugins' list the core ships, not by its plugin's own release */
+    const byManifest = (id: string, manifestBuilds?: SupportData['manifestBuilds']) => {
+        const data = withList(id, []);
+        const [plugin] = data.plugins;
+        delete plugin?.programs;
+        return { ...data, ...(manifestBuilds ? { manifestBuilds } : {}) };
+    };
+    /* a program main's list names that Proton runs: found by asking the marks, not by its name */
+    const onMain = KNOWN.plugins
+        .flatMap(plugin =>
+            plugin.manifest.games.flatMap(game =>
+                (game.builds ?? []).filter(build => build.kind === 'program'),
+            ),
+        )
+        .find(build => protonOf(byManifest(build.id))[0] === true);
+
+    it('SITE-63: the release’s plugins’ list names the program, whatever main’s list names', () => {
+        const id = onMain?.id ?? '';
+        /* main's list names a Windows program; the release's list didn't have it: no program, no mark */
+        expect(onMain).toBeDefined();
+        expect(protonOf(byManifest(id))).toEqual([true]);
+        expect(protonOf(byManifest(id, []))).toEqual([false]);
+        /* the release's list names one that main's doesn't */
+        const only = [{ id: 'only-in-release', name: 'Game.exe', kind: 'program' }];
+        expect(protonOf(byManifest('only-in-release'))).toEqual([false]);
+        expect(protonOf(byManifest('only-in-release', only))).toEqual([true]);
+    });
 });

@@ -87,6 +87,12 @@ warnings, so new code should come in under them.
   caller decides in one place with a `switch` (the compiler checks it is exhaustive:
   `switch-exhaustiveness-check`). A `{ kind: 'failed' }` that carries no payload cannot be
   written to state by mistake.
+- **No chained ternaries**: early returns in a small function that decides, then a `switch` that draws
+  (`screenFor` and `Screen` in `packages/web/src/App.tsx`). One `a ? b : c` is fine. `no-nested-ternary`.
+- **No one-letter names** but `x`, `y`, `z` and `_`, in an inline arrow or a loop too: `pins.map(pin => pin.id)`.
+  `id-length`, and `mabel/short-name` for `const { a } = b` and `private a: string`; a type's own parameter names
+  and imports are left. Each rule has a count of its own per area in `lint-caps.json`, so a new one is refused (#1440,
+  the maintainer, 2027-01-01: "single character variables - not great", "I dont want to see chained ternary statements").
 - **Argument shape.** An options object at 5 or more parameters (`max-params: 4`, a capped
   warning), and at 2 or more parameters of the same type, however few: `(siteId, documentId)`
   type-checks swapped, `({ siteId, documentId })` can't be. The same-type half is a review

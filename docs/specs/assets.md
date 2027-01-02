@@ -75,6 +75,12 @@ and other programs' (a virus scanner, a backup).
 - **ASSETS-77** A sandbox that switched itself off is let go of once and never used again, also when the next one can't
   be opened: the part after it opens one of its own. Why: one such failure made every later part of that thread fail
   at once, "Lifetime not alive" (223 parts of 245, 2027-01-01).
+- **ASSETS-78** After a build in which a part failed, everything an earlier build made that this one didn't list stays: its
+  places, pictures, chapter titles and lists. The next build of the whole game with nothing failed drops what it doesn't
+  list. Until then the same build run again adds nothing, and the record still names the code that built the maps before
+  (SETTINGS-46). Walk data found bad once the lists are written fails its part too late to count here. _(#1573: on
+  2027-01-02 a build of Xenogears read the wrong disc, 76 of 140 parts failed, and its World Map, chapter titles and
+  Deathblow list, never listed, were gone)_
 - **ASSETS-64** Every other place the daemon replaces a file that is sent to a page or stays open
   while Mabel runs (the build's stamps and downloads, the problem log, the saved picture hashes, a
   plugin's install state and its folders) goes through it too; a test lists every other way the

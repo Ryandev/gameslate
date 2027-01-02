@@ -79,6 +79,15 @@ const FINE: Record<string, unknown> = {
     [`${MABEL}/contents/packages/daemon/src/attach/windows-programs.json?ref=refs/tags/v2.6.0`]: [
         { buildId: 'b-win' },
     ],
+    [`${MABEL}/contents/packages/daemon/src/install/known-plugins.json?ref=refs/tags/v2.6.0`]: {
+        plugins: [
+            {
+                manifest: {
+                    games: [{ builds: [{ id: 'b-win', name: 'G.exe', kind: 'program' }] }],
+                },
+            },
+        ],
+    },
     [MADE]: { plugins: { snes: '1.1.0', ps1: '1.1.0' } },
     ...Object.fromEntries(
         PINS.flatMap(({ id }) => [
@@ -201,6 +210,8 @@ describe('the plugins the site lists', () => {
         ]);
         expect(support.plugins[0].programs?.map(b => b.name)).toContain('game-0');
         expect([refusals, support.refused]).toEqual([[], {}]);
+        /* SITE-63: the builds of the plugins the release shipped ride with the support data */
+        expect(support.manifestBuilds).toEqual([{ id: 'b-win', name: 'G.exe', kind: 'program' }]);
         for (const at of asked) expect(at).toContain('v1.2.0');
         /* SITE-53: beside the Mabel that is out and what it brings, mixed with neither */
         expect([version, support.release, support.sdk]).toEqual(['2.6.0', 'v2.6.0', '0.60.0']);

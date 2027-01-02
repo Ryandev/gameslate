@@ -292,6 +292,8 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 - **A worktree is one agent's:** before using one that is there, check that no job runs in it (its owner's note, `git worktree list`, a
   build log being written), or make your own. Why: on 2026-12-31 a lessons branch was checked out in a folder where a page test
   was waiting to build, which would have passed on code without the change.
+- **Never edit a shell script while it runs:** bash reads on in the file from where it was, and runs half of the new text. Write a copy and
+  `mv` it over (2027-01-02).
 - **`! grep …` never stops a script under `set -e`:** write `if grep …; then exit 1; fi`, or read the test's own exit code. One went on to
   commit with a test failing (2026-12-31).
 - **`set -e` typed into an agent's shell tool does nothing**: the tool runs the command inside a list, where

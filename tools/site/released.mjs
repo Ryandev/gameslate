@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { notesFile } from '../release-page.mjs';
 import { Misfit, NoAnswer, ask, latestVersion, oneLine } from './github.mjs';
-import { checkedList, windowsBuildsOf } from './list-format.mjs';
+import { checkedList, manifestBuildsOf, windowsBuildsOf } from './list-format.mjs';
 import { readMadeFrom } from './made-from.mjs';
 import { pluginsOut } from './plugins-out.mjs';
 import { REPO_URL } from './shell.mjs';
@@ -50,7 +50,7 @@ export function runGh(args, exec = execFileSync) {
 
 /** The newest Mabel that is out: `{ version, sdk, support, windowsBuilds }`, `sdk` the version a plugin's `minSdk`
  * is held to, `support` the plugins it brings with their games, `windowsBuilds` the core's Windows programs at its
- * tag (SITE-61). Main's own list of games when it is that release's, for it may have been put right since; else
+ * tag (SITE-61), `manifestBuilds` the builds of the plugins it ships (SITE-63). Main's own list of games when it is that release's, for it may have been put right since; else
  * the one its tag holds, which must be in the format read (SITE-60). */
 export async function newestRelease({ fetch, token, root = ROOT, kept = SUPPORT_JSON }) {
     const version = await latestVersion({
@@ -61,13 +61,14 @@ export async function newestRelease({ fetch, token, root = ROOT, kept = SUPPORT_
     });
     if (!fs.existsSync(path.join(root, notesFile(version))))
         throw new Error(`${version} is out, and there is no ${notesFile(version)} here`);
-    const atTag = (what, file) =>
+    const atTag = (what, file, mayLack = false) =>
         ask({
             fetch,
             token,
             what: `${what} of ${version}`,
             url: `https://api.github.com/repos/${REPO}/contents/${file}?ref=refs/tags/v${version}`,
             accept: 'application/vnd.github.raw+json',
+            mayLack,
         });
     const sdk = (await atTag('the sdk', 'packages/sdk/package.json'))?.version;
     if (!isVersion(sdk)) throw new Error(`the sdk of ${version} has no version`);
@@ -75,17 +76,31 @@ export async function newestRelease({ fetch, token, root = ROOT, kept = SUPPORT_
         await atTag('the Windows programs', 'packages/daemon/src/attach/windows-programs.json'),
         `v${version}`,
     );
+    /* an older release may hold none: it brings no builds, and the build goes on (SITE-63) */
+    const known = await atTag(
+        'the plugins',
+        'packages/daemon/src/install/known-plugins.json',
+        true,
+    );
+    const manifestBuilds = known === undefined ? [] : manifestBuildsOf(known, `v${version}`);
     const mine = JSON.parse(fs.readFileSync(kept, 'utf8'));
-    if (mine.release === `v${version}`) return { version, sdk, support: mine, windowsBuilds };
+    if (mine.release === `v${version}`)
+        return { version, sdk, support: mine, windowsBuilds, manifestBuilds };
     const support = await atTag('the games', 'tools/site/support.json');
     if (support?.release !== `v${version}`)
         throw new Error(`the games listed at v${version} are another release's`);
-    return { version, sdk, support: checkedList(support, `v${version}`), windowsBuilds };
+    return {
+        version,
+        sdk,
+        support: checkedList(support, `v${version}`),
+        windowsBuilds,
+        manifestBuilds,
+    };
 }
 
 /** All the published site is made from: Mabel's release, and the plugins as they are out now. */
 export async function siteData({ fetch, token, pins, gh, root, kept, now = () => Date.now() }) {
-    const { version, sdk, support, windowsBuilds } = await newestRelease({
+    const { version, sdk, support, windowsBuilds, manifestBuilds } = await newestRelease({
         fetch,
         token,
         root,
@@ -93,7 +108,7 @@ export async function siteData({ fetch, token, pins, gh, root, kept, now = () =>
     });
     const live = await readMadeFrom({ fetch, now });
     const { release, plugins: brings } = support;
-    const mabel = { release, sdk, brings, windowsBuilds };
+    const mabel = { release, sdk, brings, windowsBuilds, manifestBuilds };
     const { plugins, refusals } = await pluginsOut({ fetch, token, pins, gh, mabel, live });
     const at = now();
     const refused = Object.fromEntries(

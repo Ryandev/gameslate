@@ -1,3 +1,6 @@
+import type { PanelId } from '../packages/web/src/settings/appConfig.js';
+/** The app's own tab names, by panel id. */
+export const PANEL_LABEL: Record<PanelId, string>;
 /** The Playwright page calls `openPanel` makes (a fake page in tests/ui-check-nav.test.ts). */
 export interface TabPage {
     click(selector: string, options?: { timeout: number }): Promise<unknown>;
