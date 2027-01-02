@@ -1,8 +1,11 @@
 import { act } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import type { Guide } from './guides.js';
-import { useGuideTabs } from './useGuideTabs.js';
+
+/* an add that loads the page leaves its guide's id in sessionStorage for the next mount to find */
+vi.mock('../connection/reload-document.js', () => ({ reloadDocument: () => {} }));
+const { useGuideTabs } = await import('./useGuideTabs.js');
 
 const IGN: Guide = {
     id: 'g1',
@@ -14,6 +17,7 @@ const IGN: Guide = {
 const json = (body: unknown, status = 200) =>
     Promise.resolve(new Response(JSON.stringify(body), { status }));
 const flush = () => act(() => new Promise<void>(r => setTimeout(r, 0)));
+beforeEach(() => sessionStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe('useGuideTabs', () => {

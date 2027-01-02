@@ -72,7 +72,9 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   it), one that refuses to be shown (GUIDES-14) and an add that failed load nothing. An add answered after
   its box was closed (Cancel, Escape, a press outside) only lists the guide: nothing loads or comes in
   front, and a box opened since keeps what is typed in it. So it is too when the game stopped or
-  changed while the PC was asking the site (the box went with it), and "+" pressed again behind an
+  changed while the PC was asking the site (the box went with it). A box still open when the game
+  stops or changes goes with it: what comes back, on that game or another, is a closed box, and the
+  address half typed in it is not shown again. "+" pressed again behind an
   open box is not a new box: the add still closes it. While something
   is half done (SHELL-65: a chat answer arriving, a message or a note not sent) it doesn't load by itself, and the guide's page has GUIDES-22's
   button. _(the maintainer, 2026-12-31: "I also tried the add guide feature and it works but I needed
