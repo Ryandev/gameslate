@@ -8,7 +8,7 @@ import { performance } from 'node:perf_hooks';
 import { allowEveryGame, builtManifests } from './demo-consents.mjs';
 
 /*
- * A demo daemon that plays one game after another (DEMO-82), each as one just begun: what a released plugin
+ * A demo daemon that plays one game after another (DEMO-83), each as one just begun: what a released plugin
  * carries of its games is their packs, and no state to play. Its own folder and socket, and never a game
  * running on this machine.
  */
@@ -49,18 +49,19 @@ async function jsonAt(url, what) {
     return JSON.parse(text);
 }
 
-/* what the plugin says its game has, which a state of it may name */
-async function partsOf(url, gameId) {
+/* a game's pack, and what its plugin says the game has, which a state of it may name */
+async function packOf(url, gameId) {
     const game = encodeURIComponent(gameId);
-    const [{ catalogue }, { locations, difficulties }] = await Promise.all([
+    const [pack, { locations, difficulties }] = await Promise.all([
         jsonAt(`${url}api/packs/${game}`, 'pack'),
         jsonAt(`${url}registry/games/${game}/manifest.json`, 'map data'),
     ]);
-    return {
-        counterIds: catalogue.counters.map(counter => counter.id),
+    const parts = {
+        counterIds: pack.catalogue.counters.map(counter => counter.id),
         placeIds: Object.keys(locations),
         difficulties: Object.keys(difficulties ?? {}),
     };
+    return { pack, parts };
 }
 
 async function untilUp({ daemon, url, socket, log }) {
@@ -105,7 +106,7 @@ async function wrapperOn(socket, { url, readingOf, log }) {
                     `the demo daemon is gone (${lost?.message ?? 'closed'}):\n${log()}`,
                 );
             quit();
-            const parts = await partsOf(url, gameId);
+            const { pack, parts } = await packOf(url, gameId);
             playing = gameId;
             write({
                 type: 'bridge:reading',
@@ -117,6 +118,7 @@ async function wrapperOn(socket, { url, readingOf, log }) {
             const stream = () => write(newGameState(gameId, parts));
             stream();
             streaming = setInterval(stream, STREAM_MS);
+            return pack;
         },
         close() {
             quit();
