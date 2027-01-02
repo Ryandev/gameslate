@@ -6,6 +6,7 @@ import { IconExternal } from '../icons.js';
 import { CopyButton } from '../panels/CopyButton.js';
 import { ProblemSheetFromPage } from '../panels/ProblemSheetFromPage.js';
 import type { PcRead } from '../hooks/usePcOs.js';
+import { useSetupAsk } from './SetupAsk.js';
 
 /** Steam's launch options for a game Mabel reads (SHELL-71): the daemon's `STEAM_LAUNCH_OPTION`
  * and docs/install-linux-manual.md say the same, and tests/steam-launch-option.test.ts holds them. */
@@ -16,6 +17,9 @@ const emulatorStep = (read: PcRead | undefined): string | null =>
     read?.pcOs === 'windows' && read.windowsGames !== true
         ? 'Start a PlayStation game in RetroArch or DuckStation. The first time, Mabel asks to read it.'
         : null;
+
+/** What goes before a game's own command in a terminal (SHELL-84), for one that isn't in Steam. */
+export const OUTSIDE_STEAM_LINE = '~/.local/bin/mabel run --';
 
 type System = 'windows' | 'linux';
 
@@ -42,26 +46,46 @@ export function BrowserLink(props: { href: string; button?: boolean; children: s
     );
 }
 
-/** The line to paste into Steam, with a Copy button: the clipboard is written on the tap alone,
- * and nothing is sent. */
-function LaunchLine() {
+/** A line to paste, with a Copy button: the clipboard is written on the tap alone, and nothing is
+ * sent. `copied` is what is written, where it isn't only the line. */
+function LaunchLine({ line, copied = line }: { line: string; copied?: string }) {
     return (
         <div className="no-game-launch" data-launch-line="">
-            <code className="no-game-launch-line">{STEAM_LAUNCH_LINE}</code>
-            <CopyButton text={STEAM_LAUNCH_LINE} className="no-game-copy" />
+            <code className="no-game-launch-line">{line}</code>
+            <CopyButton text={copied} className="no-game-copy" />
         </div>
     );
 }
 
 function LinuxSteps() {
+    /* the game that runs, started without Mabel in an emulator with a launcher of its own */
+    const { hint } = useSetupAsk();
     return (
         <>
+            {hint !== null && (
+                <>
+                    <h4 className="no-game-step-title">In an emulator</h4>
+                    <p>
+                        {hint.charAt(0).toUpperCase() + hint.slice(1)}. Start the game itself, not
+                        the emulator&apos;s menu.
+                    </p>
+                </>
+            )}
             <h4 className="no-game-step-title">From Steam</h4>
             <p>Paste this into the game&apos;s launch options.</p>
-            <LaunchLine />
-            <p className="no-game-note">
-                Using an emulator? Start the game itself, not the emulator&apos;s menu.
+            <LaunchLine line={STEAM_LAUNCH_LINE} />
+            <h4 className="no-game-step-title">Outside Steam</h4>
+            <p>
+                Paste this into a terminal, then type the game&apos;s own command after it and press
+                Enter.
             </p>
+            {/* the space the game's command follows */}
+            <LaunchLine line={OUTSIDE_STEAM_LINE} copied={`${OUTSIDE_STEAM_LINE} `} />
+            {hint === null && (
+                <p className="no-game-note">
+                    Using an emulator? Start the game itself, not the emulator&apos;s menu.
+                </p>
+            )}
         </>
     );
 }

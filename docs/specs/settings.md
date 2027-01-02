@@ -1868,6 +1868,9 @@ missing is the number on the cog.
   says. _(the maintainer, 2026-12-31: "What makes more sense is rolling it into the display where we
   show what game is currently playing & if no game is playing, we say that along with a hint/message
   to the help to set it up"; the drawing: "mock up looks good")_
+- **SETTINGS-914** Where the PC says it isn't Windows, the card's second line with no game running is "On Linux, start
+  your game through Mabel and it’ll appear here." (SHELL-83's reason); on Windows, and until the PC has
+  said, it is SETTINGS-896's. _(#1618)_
 - **SETTINGS-897** The card never says "No game running" when that isn't known or isn't so. While the
   page is still waiting for its first answer it says "Connecting…"; when the PC can't be reached,
   "Can’t reach your PC" and "Trying again…"; when this page can't read the PC's Mabel (SHELL-20),
@@ -2178,7 +2181,10 @@ security review, 2026-12-28):** the sandbox in `deploy/mabel.service` stays as i
 command line only ever gives the notice and is never a way to read. Native ports are out: their
 names come from plugins, so a plugin could choose when a notice appears. **Widened (the lead,
 2026-12-29):** a Windows game under Proton is named too, by its file and never by its name
-(SHELL-73); a Linux program is still out.
+(SHELL-73). **Widened again (the lead, 2027-01-02, #1618):** a Linux program is named too
+(SETTINGS-910 to 913, 915). Its name does come from a plugin; what that lets a plugin do is make this notice, with
+its own game's title, appear on the player's own devices while a program of that name runs, and
+SETTINGS-911 asks for more than the name.
 
 - **SETTINGS-530** A process whose program or mappings the system refuses (`EACCES`, `EPERM`: its
   `exe`, `maps` or anything else the match reads, even when the `exe` itself was readable) is its
@@ -2233,6 +2239,35 @@ names come from plugins, so a plugin could choose when a notice appears. **Widen
 - **SETTINGS-539** (#888) The table of program names recorded from real emulators (the first
   test of SETTINGS-532) holds the AppImage names recorded on the gaming PC, and a second table
   holds the names that must match none; no name is in both.
+
+- **SETTINGS-910** A PC game a plugin reads that runs on Linux without Mabel, its path refused
+  (SETTINGS-530), gets the notice an emulator's game gets: "Launch <title> through Mabel to read it", or the
+  blocked game's "Not read" sentence; how the page says it is SHELL-85. It goes at the next look after the game stops.
+  Why: a newcomer started their game from its icon and was told nothing for six minutes. _(#1618)_
+- **SETTINGS-911** Only `argv[0]` counts, as a whole path with no `..`, and only by a file name a
+  plugin's source declares (`executableHints`) for a game it has builds for. Then one of these: the file there is a
+  build the plugin pins, with the Unity game code it pins (MONO-01), as a readable process's has to be; or
+  it is an AppImage by the format's own mark, named `<declared name>.AppImage`, with a version and anything
+  joined to it between at most; or the path is in an
+  AppImage's mount, `/tmp/.mount_…/`, which the service can't see into, and the name is exactly the declared one.
+  **Accepted:** an AppImage's own build id is its runtime's, so an AppImage of a declared name, and a program of that
+  name in a mount, is named by the plugin's title whatever it holds. A
+  never-read program (SETTINGS-104) and an emulator are never named: before any of the above the file is judged by its
+  own name, as it stands and without its version, processor and `.AppImage`. So a browser tab, an
+  editor, a file manager, a script, Steam's `reaper` and a `sh -c` say nothing, and neither does a
+  relative command (`./game`), whose folder is refused.
+- **SETTINGS-912** It is a notice only: the process is never opened or attached to, and the
+  command line gives no folder and no words of the notice. Of the program's file only its
+  header, its build id and, beside a Unity game, its code's sha1 are read; where that sha1 can't be made or kept, the
+  log names the file by its own name, never its path.
+- **SETTINGS-913** A game started through Mabel never gets the notice of SETTINGS-532 or 910 from a process
+  outside the wrapper's tree: an AppImage's runtime leaves one (it serves the
+  game's files, and its parent is the init process), seen on the newcomer's PC. It is known by its command line: that of
+  a process a connected wrapper launched, or what such a wrapper was itself given after `run --` (its end, where
+  Steam puts a program of its own first), for a script in the AppImage may start the game by another command.
+- **SETTINGS-915** "Launch <title> through Mabel" is said only once two looks in a row (1.2 s apart) find the game, and the
+  count starts anew after a game has streamed: a game starting through Mabel is there before its wrapper has connected, and
+  one that closes can outlast it. _(#1618, the lead's review, 2027-01-02)_
 
 ## Settings → Permissions: every game's state and switches (#546 part 4, the page)
 

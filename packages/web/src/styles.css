@@ -2130,6 +2130,24 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
 /* REPORTS-25: a plugin's failed read, in the danger colour whatever the theme's accent (red is
  * for warnings); the names run to two or three lines on a phone, Details under them. The tint is
  * mixed over the page's own solid colour, so a theme's lighter page can't thin its contrast */
+/* SHELL-85: the line, and its button beside it, or under it where there's no room */
+.not-launched {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+}
+
+.not-launched p {
+    flex: 1 1 240px;
+    margin: 0;
+}
+
+.not-launched-how {
+    flex: none;
+    min-height: 44px;
+}
+
 .reading-stopped {
     padding-bottom: 0;
     background: color-mix(in srgb, var(--danger) 16%, var(--app-bg));
