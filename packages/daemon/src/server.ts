@@ -272,8 +272,11 @@ export class MabelDaemon {
     constructor(opts: DaemonOptions) {
         this.opts = opts;
         this.mapsWatch = opts.localAssetsDir
-            ? new MapsWatch(opts.localAssetsDir, this.activeGame, gameId =>
-                  this.announceAssetsUpdated(gameId),
+            ? new MapsWatch(
+                  opts.localAssetsDir,
+                  this.activeGame,
+                  gameId => this.pluginControl?.isBuilding(gameId) ?? false,
+                  gameId => this.announceAssetsUpdated(gameId),
               )
             : null;
         this.blocks = new ReadingBlocks(opts.configDir, line => console.error(line));

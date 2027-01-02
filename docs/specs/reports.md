@@ -340,7 +340,9 @@ Beside REPORTS-25, from its security review (#137):
     plugin was switched off.
   - **Two minutes of good reading in a row start those waits over,** at 30 seconds. A read is good when it
     gives the game's state. A read that fails, any switch-off, and 5 seconds with no good read start the two
-    minutes again, so a plugin that stalls every few reads gets none of it.
+    minutes again, so a plugin that stalls every few reads gets none of it. For a game started through Mabel
+    the reads are in its own process, so they don't shorten the service's waits after a stall in the plugin's
+    views.
   - **Any other limit, or a call that ran over 2 s,** gets 3 restarts an hour, and stalls don't use
     those up.
   - **A restart whose load fails** is judged by what broke the load.

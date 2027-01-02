@@ -323,7 +323,8 @@
 - **MAP-663** A page that is open draws the maps a command in a terminal builds (`mabel extract-assets`), with no
   reload. The command is a process of its own, so Mabel looks at the live game's built files every 2 seconds and
   says `assets:updated` when another process changed them: as parts land, when the run ends, and when the maps are
-  deleted by hand. What its own build wrote, and said, is not said twice. _(#1619, 2027-01-02: a newcomer's page
+  deleted by hand. Maps built while the game was stopped are told when it is started again. While its own build
+  of the game runs it doesn't look: that build says so itself. _(#1619, 2027-01-02: a newcomer's page
   still said "none are built yet" after the command had built 72)_
 - **MAP-53** While the PC (or the demo page) builds the maps of any game, the cog shows the bar
   (NOTICE-01) and Settings starts with its row (NOTICE-07), from the same job as MAP-45; nothing

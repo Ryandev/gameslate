@@ -29,12 +29,16 @@ const mapsStamp = (outDir: string): string =>
  * Three files' times are asked for, of one game.
  */
 export class MapsWatch {
+    /* kept when the game stops: maps are often built between two runs of it, and an open page goes on
+     * showing what it loaded in the first */
     private last: { gameId: string; stamp: string } | null = null;
     private timer: NodeJS.Timeout | null = null;
 
     constructor(
         private readonly localAssetsDir: string,
         private readonly liveGame: () => string | null,
+        /** whether the daemon's own job builds this game now: it tells of its parts itself */
+        private readonly isBuilding: (gameId: string) => boolean,
         private readonly changed: (gameId: string) => void,
     ) {}
 
@@ -58,10 +62,12 @@ export class MapsWatch {
 
     private look(): void {
         const gameId = this.liveGame();
+        if (gameId === null || this.isBuilding(gameId)) return;
         const before = this.last;
-        this.last = gameId === null ? null : this.seen(gameId);
-        /* a game's first look is where its changes are counted from: a screen loads its maps itself */
-        if (gameId === null || before?.gameId !== gameId) return;
-        if (before.stamp !== this.last?.stamp) this.changed(gameId);
+        const now = this.seen(gameId);
+        this.last = now;
+        /* another game's first look is where its changes are counted from: a screen that changes game
+         * loads its maps itself */
+        if (before?.gameId === gameId && before.stamp !== now.stamp) this.changed(gameId);
     }
 }
