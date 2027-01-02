@@ -17,6 +17,10 @@ const emulatorStep = (read: PcRead | undefined): string | null =>
         ? 'Start a PlayStation game in RetroArch or DuckStation. The first time, Mabel asks to read it.'
         : null;
 
+/** What goes before a game's own command in a terminal (SHELL-84), for one that isn't in Steam: the
+ * daemon's notice says the same, held by the same test. */
+export const OUTSIDE_STEAM_LINE = '~/.local/bin/mabel run --';
+
 type System = 'windows' | 'linux';
 
 /** A link that opens the browser, in a new tab on a tap, saying nothing of the player or their game
@@ -42,13 +46,13 @@ export function BrowserLink(props: { href: string; button?: boolean; children: s
     );
 }
 
-/** The line to paste into Steam, with a Copy button: the clipboard is written on the tap alone,
- * and nothing is sent. */
-function LaunchLine() {
+/** A line to paste, with a Copy button: the clipboard is written on the tap alone, and nothing is
+ * sent. `copied` is what is written, where it isn't only the line. */
+function LaunchLine({ line, copied = line }: { line: string; copied?: string }) {
     return (
         <div className="no-game-launch" data-launch-line="">
-            <code className="no-game-launch-line">{STEAM_LAUNCH_LINE}</code>
-            <CopyButton text={STEAM_LAUNCH_LINE} className="no-game-copy" />
+            <code className="no-game-launch-line">{line}</code>
+            <CopyButton text={copied} className="no-game-copy" />
         </div>
     );
 }
@@ -58,7 +62,14 @@ function LinuxSteps() {
         <>
             <h4 className="no-game-step-title">From Steam</h4>
             <p>Paste this into the game&apos;s launch options.</p>
-            <LaunchLine />
+            <LaunchLine line={STEAM_LAUNCH_LINE} />
+            <h4 className="no-game-step-title">Outside Steam</h4>
+            <p>
+                Paste this into a terminal, then type the game&apos;s own command after it and press
+                Enter.
+            </p>
+            {/* the space the game's command follows */}
+            <LaunchLine line={OUTSIDE_STEAM_LINE} copied={`${OUTSIDE_STEAM_LINE} `} />
             <p className="no-game-note">
                 Using an emulator? Start the game itself, not the emulator&apos;s menu.
             </p>

@@ -5,7 +5,7 @@ import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
 import { NoGameMark } from './NoGameMark.js';
 import { NoGameQuestions } from './NoGameQuestions.js';
 
-export { STEAM_LAUNCH_LINE } from './SetupHelp.js';
+export { OUTSIDE_STEAM_LINE, STEAM_LAUNCH_LINE } from './SetupHelp.js';
 
 /** A game is running that the PC does not read, so the steps to start one are not for it
  * (FIRSTRUN-27): the PC says so by the line under the bar, which is how it tells Never, a blocked
@@ -45,7 +45,12 @@ export function NoGameSteps(props: {
             <div className="no-game-head">
                 <NoGameMark />
                 <h2 className="no-game-steps-title">Ready when you are</h2>
-                <p className="no-game-sub">Start a game and it&apos;ll appear here.</p>
+                {/* SHELL-83: on Linux only a game started through Mabel is read */}
+                <p className="no-game-sub">
+                    {pc?.pcOs === 'other'
+                        ? "On Linux, start your game through Mabel and it'll appear here. “How do I set up Mabel with my game?” says how."
+                        : "Start a game and it'll appear here."}
+                </p>
             </div>
             <NoGameQuestions pc={pc} />
             {/* FIRSTRUN-01: where a first-time player sees it, before any game */}

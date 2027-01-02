@@ -13,12 +13,18 @@ import type { FoundVersion } from '../unsupported-version.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
 import { isMabelProcess, logRefused, neverReadNotice } from './never-read.js';
-import { gameOnCommandLine, matchPluginForPid, type NoticeGame } from './process-match.js';
+import {
+    gameOnCommandLine,
+    matchPluginForPid,
+    type NoticeGame,
+    type PluginMatch,
+} from './process-match.js';
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
 import { afterOpen, openStep } from './open-step.js';
 import { LOOP_TASK } from '../loop-watch.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
+import { linuxGameOnCommandLine, OUTSIDE_STEAM_HINT } from './linux-command-line.js';
 import { windowsGameOnCommandLine } from './windows-command-line.js';
 import type { MabelDaemon } from '../server.js';
 
@@ -45,6 +51,13 @@ export const STEAM_LAUNCH_OPTION = '~/.local/bin/mabel run -- %command%';
 export function launchThroughMabel(title: string, launcherHint?: string): string {
     const steam = `Launch ${title} through Mabel to read it: in Steam, set its launch options to ${STEAM_LAUNCH_OPTION}`;
     return launcherHint ? `${steam} (${launcherHint})` : steam;
+}
+
+/* How a game is started when it isn't in Steam: an emulated one's platform may say; a Windows one has
+ * no way of its own here (Proton is Steam's) */
+function launchHintOf(match: PluginMatch): string | undefined {
+    if (match.console) return match.console.platform.launcherHint;
+    return match.peExePath === undefined ? OUTSIDE_STEAM_HINT : undefined;
 }
 
 /** A game that runs but isn't read, and what the player is told. */
@@ -233,14 +246,8 @@ export class DirectAttach {
                 if (notice) return notice;
                 continue;
             }
-            const {
-                plugin,
-                console: emulated,
-                unsupportedDetail,
-                unsupportedVersion,
-                refused,
-                refusedProgram,
-            } = matched.match;
+            const { plugin, unsupportedDetail, unsupportedVersion, refused, refusedProgram } =
+                matched.match;
             /* never read (SETTINGS-104, 105): named, never opened; the scan goes on to the rest */
             if (refused) {
                 if (refusedProgram !== undefined) {
@@ -253,7 +260,7 @@ export class DirectAttach {
                 const title = this.host.titleOf(plugin.gameId);
                 return {
                     kind: 'not-launched',
-                    notice: launchThroughMabel(title, emulated?.platform.launcherHint),
+                    notice: launchThroughMabel(title, launchHintOf(matched.match)),
                 };
             }
             if (unsupported === null && unsupportedDetail !== undefined) {
@@ -296,11 +303,13 @@ export class DirectAttach {
         return kind === 'path-refused' ? this.noticeFromCommandLine(pid) : null;
     }
 
-    /* an emulator's game (SETTINGS-532), or a Windows game under Proton (SHELL-73) */
+    /* an emulator's game (SETTINGS-532), a Windows game under Proton (SHELL-73), or a Linux one
+     * (SETTINGS-910) */
     private namedByCommandLine(pid: number, among: readonly PinnedSource[]): NoticeGame | null {
         return (
             gameOnCommandLine(pid, among, this.host.hashes) ??
-            windowsGameOnCommandLine(pid, among, this.host)
+            windowsGameOnCommandLine(pid, among, this.host) ??
+            linuxGameOnCommandLine(pid, among, this.host.hashes)
         );
     }
 
@@ -310,6 +319,7 @@ export class DirectAttach {
     private noticeFromCommandLine(pid: number): UnreadGame | null {
         const live = this.namedByCommandLine(pid, this.plugins);
         if (live) {
+            if (this.runsUnderWrapper(pid)) return null;
             return {
                 kind: 'not-launched',
                 notice: launchThroughMabel(
@@ -320,6 +330,19 @@ export class DirectAttach {
         }
         const blocked = this.namedByCommandLine(pid, this.blocked);
         return blocked ? this.blockedNotice(blocked.plugin) : null;
+    }
+
+    /* Whether a connected wrapper launched the same command: an AppImage's runtime leaves a second
+     * process, outside the wrapper's tree, with the game's own command line (SETTINGS-913) */
+    private runsUnderWrapper(pid: number): boolean {
+        const wrappers = this.daemon.launchWrappers();
+        if (wrappers.length === 0) return false;
+        const processes = processesOf(currentOs());
+        const commandOf = (id: number) => processes.commandLine(id).join('\0');
+        const command = commandOf(pid);
+        return this.ownProcessIds().some(
+            id => commandOf(id) === command && wrapperOf(id, wrappers, this.readStat) !== null,
+        );
     }
 
     /* The attached process is the one it attached to, and its wrapper is still connected. */

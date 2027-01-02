@@ -111,7 +111,7 @@ describe("the site's front page", () => {
     });
 
     it('SITE-03: one button gets it, the release with scripts off, and it links the source', () => {
-        const get = [...doc.querySelectorAll('#install li a')];
+        const get = [...doc.querySelectorAll('#install li a.btn')];
         expect(get.map(a => [words(a), a.id, a.getAttribute('href')])).toEqual([
             [`Get ${PRODUCT_NAME}`, 'get', shell.RELEASES_URL],
         ]);
@@ -123,6 +123,17 @@ describe("the site's front page", () => {
         );
         expect(hrefs).toContain(shell.REPO_URL);
         expect(hrefs).toContain(shell.DISCORD_URL);
+    });
+
+    it('SITE-67: "Play" says that on Linux the game is started through Mabel, and links the answer that gives both lines', () => {
+        const play = [...doc.querySelectorAll('#install li')].at(-1);
+        expect(words(play?.querySelector('small'))).toBe('On Linux, start it through Mabel.');
+        const href = play?.querySelector('small a')?.getAttribute('href');
+        expect(href).toBe(`${shell.FAQ_PATH}#start`);
+        const answer = parse(PAGES['the questions']).getElementById('start');
+        const lines = [...(answer?.querySelectorAll('li code') ?? [])].map(words);
+        expect(lines).toContain('~/.local/bin/mabel run -- %command%');
+        expect(lines).toContain('~/.local/bin/mabel run --');
     });
 
     it('SITE-22: reads whole with no script: every control that needs one is hidden in the page', () => {

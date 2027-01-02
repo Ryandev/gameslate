@@ -41,6 +41,8 @@ export interface NowFacts extends NowLink {
     gameTitle: string | null;
     /** what to say of the plugins: `asking` until the PC's list has come, `unread` when it couldn't */
     noPlugins: NoPluginsLine | 'asking' | 'unread';
+    /** the PC's system, which says how a game is started there; absent until the PC says */
+    pcOs?: 'windows' | 'other' | undefined;
 }
 
 const card = (title: string, more: Partial<NowCard> = {}): NowCard => ({
@@ -109,7 +111,11 @@ export function nowCard(f: NowFacts): NowCard {
         });
     if (f.noPlugins !== null) return pluginsCard(f.noPlugins);
     return card('No game running', {
-        hint: 'Start a game and it’ll appear here.',
+        /* on Linux only a game started through Mabel is read (SETTINGS-914) */
+        hint:
+            f.pcOs === 'other'
+                ? 'On Linux, start your game through Mabel and it’ll appear here.'
+                : 'Start a game and it’ll appear here.',
         action: 'set-up',
     });
 }

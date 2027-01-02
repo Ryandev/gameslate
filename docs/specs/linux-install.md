@@ -149,7 +149,7 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   be" means is LINUXINSTALL-28's.) After a changed
   release, it says what it replaced.
 - **LINUXINSTALL-14** When `kernel.yama.ptrace_scope` is 1 or more (Debian and Ubuntu), it says
-  that Mabel then reads only games it started itself, through `mabel run -- <game>`, and
+  that Mabel then reads only games it started itself, through `~/.local/bin/mabel run -- <game>`, and
   that it leaves the setting alone. At 0 or with no Yama it says nothing.
 - **LINUXINSTALL-15** The install never changes a system setting: the only system programs it calls
   beyond reading and downloading are `systemctl --user`'s; it never calls `sysctl`, `sudo` or writes
@@ -654,6 +654,11 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   silent one put back; the one cut by the power put back at the next start, and installed on the next try. In those two
   runs the slow start was one timer, over at once after the standstill, so they don't show the time given back. The
   page said each.
+
+- **LINUXINSTALL-79** Every `mabel` command the pages of the app, its launch notices, the installer, the site, the
+  README or the Linux guide gives a player is written `~/.local/bin/mabel …`, never `mabel …`: the folder isn't on a fresh install's `PATH`, and a
+  newcomer who typed the installer's own line got "command not found". The line for a game outside Steam is the same
+  in all of them. _(#1618, 2027-01-02)_
 
 ## Testing
 

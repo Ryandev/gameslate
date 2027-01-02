@@ -12,7 +12,7 @@ const base: BodyMeasure = {
     questions: 3,
     open: 1,
     pressed: 'Show Linux Steps',
-    launchLines: 1,
+    launchLines: 2,
 };
 const windows: BodyMeasure = {
     ...base,
@@ -32,8 +32,8 @@ describe('bodyProblem', () => {
     });
 
     it('SHELL-71: fails a launch line shown twice, or missing from the Linux steps', () => {
-        expect(bodyProblem({ ...base, launchLines: 2 })).toMatch(/2 launch lines.*not 1/);
-        expect(bodyProblem({ ...base, launchLines: 0 })).toMatch(/0 launch lines.*not 1/);
+        expect(bodyProblem({ ...base, launchLines: 3 })).toMatch(/3 launch lines.*not 2/);
+        expect(bodyProblem({ ...base, launchLines: 0 })).toMatch(/0 launch lines.*not 2/);
     });
 
     it('SHELL-71: fails a launch line among the Windows steps', () => {

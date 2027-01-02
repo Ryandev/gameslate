@@ -189,12 +189,12 @@ afterEach(() => {
 });
 
 describe('a game running outside a launch wrapper', () => {
-    it('is never opened, and the player is told how to launch it through Mabel', () => {
+    it('SETTINGS-910: is never opened, and the player is told how to launch it through Mabel', () => {
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(opened).toEqual([]);
         expect(notices).toEqual([
-            'Launch Ocarina of Time through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command%',
+            "Launch Ocarina of Time through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command% (outside Steam, type ~/.local/bin/mabel run -- in a terminal, then the game's own command)",
         ]);
     });
 

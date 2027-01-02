@@ -24,6 +24,7 @@ const QUESTIONS = [
     'Still stuck?',
 ] as const;
 const LINE = '~/.local/bin/mabel run -- %command%';
+const OUTSIDE = '~/.local/bin/mabel run --';
 const NOTHING = 'Nothing to set up';
 const EMULATORS =
     'Start a PlayStation game in RetroArch or DuckStation. The first time, Mabel asks to read it.';
@@ -81,6 +82,19 @@ describe('NoGameSteps: the page while no game runs', () => {
             ...QUESTIONS,
         ]);
         expect(r.container.querySelector('a, ol, input')).toBeNull();
+    });
+
+    it('SHELL-83: on a Linux PC it says to start the game through Mabel, and which question says how', async () => {
+        const sub = (drawn: Awaited<ReturnType<typeof page>>) =>
+            drawn.r.container.querySelector('.no-game-sub')?.textContent;
+        const linux = sub(await page(network('other', true)));
+        expect(linux).toBe(
+            `On Linux, start your game through Mabel and it'll appear here. “${QUESTIONS[1]}” says how.`,
+        );
+        expect(linux).not.toMatch(/\bPC\b/);
+        expect(sub(await page(network('windows', true)))).toBe(
+            "Start a game and it'll appear here.",
+        );
     });
 
     it('SHELL-57: every question is closed at first and says so, and opens in place on a tap', async () => {
@@ -315,13 +329,13 @@ describe('NoGameSteps: the page while no game runs', () => {
     });
 
     describe('SHELL-71: the Linux steps', () => {
-        it('SHELL-71: are From Steam with the launch line and a Copy that writes it on a tap alone, then the emulator note', async () => {
+        it('SHELL-71, SHELL-84: are From Steam with the launch line and a Copy that writes it on a tap alone, then the line for a terminal, then the emulator note', async () => {
             const writeText = vi.fn(() => Promise.resolve());
             vi.stubGlobal('navigator', { clipboard: { writeText } });
             const { r, open, shown } = await page(network('other', false));
             open('How do I set up Mabel with my game?');
             expect(shown()).toContain(
-                `From SteamPaste this into the game's launch options.${LINE}CopyUsing an emulator? Start the game itself, not the emulator's menu.`,
+                `From SteamPaste this into the game's launch options.${LINE}CopyOutside SteamPaste this into a terminal, then type the game's own command after it and press Enter.${OUTSIDE}CopyUsing an emulator? Start the game itself, not the emulator's menu.`,
             );
             expect(writeText).not.toHaveBeenCalled();
             act(() => r.click(r.button('Copy')));
@@ -330,13 +344,26 @@ describe('NoGameSteps: the page while no game runs', () => {
             expect(r.text()).toContain('Copied');
         });
 
-        it('SHELL-71: the line is the only one marked data-launch-line, and only the Linux steps hold it', async () => {
+        it('SHELL-84: the second Copy writes the line for a terminal with the space the game’s command follows', async () => {
+            const writeText = vi.fn(() => Promise.resolve());
+            vi.stubGlobal('navigator', { clipboard: { writeText } });
+            const drawn = await page(network('other', false));
+            drawn.open('How do I set up Mabel with my game?');
+            const second = drawn.r.container.querySelectorAll<HTMLElement>(
+                '[data-launch-line] button',
+            )[1];
+            act(() => drawn.r.click(second));
+            await act(async () => {});
+            expect(writeText).toHaveBeenCalledExactlyOnceWith(`${OUTSIDE} `);
+        });
+
+        it('SHELL-71: the two lines are the only ones marked data-launch-line, and only the Linux steps hold it', async () => {
             const { r, open } = await page(network('windows', true));
             open('How do I set up Mabel with my game?');
             expect(r.container.querySelector('[data-launch-line]')).toBeNull();
             expect(r.text()).not.toContain('%command%');
             r.click(r.button('Show Linux Steps'));
-            expect(r.container.querySelectorAll('[data-launch-line]')).toHaveLength(1);
+            expect(r.container.querySelectorAll('[data-launch-line]')).toHaveLength(2);
             r.click(r.button('Show Windows Steps'));
             expect(r.container.querySelector('[data-launch-line]')).toBeNull();
         });
