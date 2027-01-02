@@ -30,6 +30,10 @@ const floorsOf = (built: BuiltGame) => [
 export const builtPinIds = (built: BuiltGame): ReadonlySet<string> =>
     new Set(floorsOf(built).flatMap(layer => layer.landmarks.map(pin => pin.id)));
 
+/** Whether any built map holds a pin. */
+export const hasAnyPin = (built: BuiltGame): boolean =>
+    floorsOf(built).some(layer => layer.landmarks.length > 0);
+
 /** The first mark of an enemy on a built map. */
 export const findEnemyPin = (built: BuiltGame): MapLandmark | undefined =>
     floorsOf(built)

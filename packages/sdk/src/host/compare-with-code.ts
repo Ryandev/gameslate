@@ -3,6 +3,8 @@ import {
     compareWithFullCount,
     countFullList,
     fightsByChanceProblems,
+    isNoBesidePlayer,
+    straightLineProblems,
     uncheckedMarks,
 } from '../game-support/full-count/count-full.js';
 import { leftOutLines } from '../game-support/full-count/open-list.js';
@@ -36,7 +38,11 @@ export function compareWithCode(
             : findBuiltGame(mapsDir, { gameId: file.gameId, catalogue });
     const found = countFullList({ catalogue, theme, built });
     const counts = compareWithFullCount(file, found, id => isHeldToFullList(id, file.featureList));
-    const { needMaps, uncounted } = uncheckedMarks(file, found, Object.keys(counted));
+    const open = uncheckedMarks(file, found, Object.keys(counted));
+    /* a pin decides it, and only the built maps hold pins (SUPPORT-56) */
+    const isRoutesOpen = !built && isNoBesidePlayer(file);
+    const needMaps = isRoutesOpen ? [...open.needMaps, 'map.routes'] : open.needMaps;
+    const { uncounted } = open;
     /* with maps too, when what would settle it is written in the pack's own words */
     const whyNot = built
         ? 'the built maps do not settle it'
@@ -47,6 +53,7 @@ export function compareWithCode(
             ...counts.problems,
             ...(built ? counts.notes : []),
             ...fightsByChanceProblems(file, built),
+            ...straightLineProblems(file, built),
         ],
         notes: [...marks.notes, ...(built ? [] : counts.notes)],
         unchecked: [

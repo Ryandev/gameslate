@@ -158,13 +158,18 @@ describe('a game read from its support.json', () => {
         const { problems, unchecked } = verifyWith(madeUp);
         expect(problems).toEqual([]);
         const notChecked = [
-            expect.stringMatching(/support\.json: not checked.*maps.*: look\.tabIcons$/),
+            expect.stringMatching(
+                /support\.json: not checked.*maps.*: look\.tabIcons, map\.routes$/,
+            ),
         ];
         expect(unchecked).toEqual(notChecked);
         /* a folder without this game's build checks nothing either */
         const empty = path.join(maps([]), 'sample-game');
         expect(verifyWith(madeUp, empty).unchecked).toEqual(notChecked);
-        expect(verifyWith(sampleFile()).unchecked).toEqual([]);
+        /* the sample's "no" on routes beside its player position waits for a pin (SUPPORT-56) */
+        expect(verifyWith(sampleFile()).unchecked).toEqual([
+            expect.stringMatching(/maps.*: map\.routes$/),
+        ]);
         const seenOnly = withMarks({
             'map.overworld': {
                 state: 'yes',
@@ -236,6 +241,20 @@ describe('a game read from its support.json', () => {
         const dir = maps([]);
         markAnEnemy(dir);
         expect(problems(dir).join()).toContain('but the built maps mark an enemy: Imp');
+    });
+
+    it('SUPPORT-56: a "no" on routes beside a player on a map falls where the given maps hold a pin', () => {
+        const file = withMarks({
+            'map.routes': { state: 'no' },
+            'map.playerPosition': { state: 'yes', seen: 'a run' },
+        });
+        const dir = maps([]);
+        markAnEnemy(dir);
+        const said = 'map.routes is "no", but the app draws a straight line';
+        expect(compareWithCode(file, SAMPLE_CONTEXT, dir).problems.join()).toContain(said);
+        const without = compareWithCode(file, SAMPLE_CONTEXT, undefined);
+        expect(without.problems.join()).not.toContain(said);
+        expect(without.unchecked.join()).toMatch(/not checked.*: map\.routes$/);
     });
 
     describe('SUPPORT-54: where the links of the given maps lead', () => {

@@ -11,6 +11,7 @@ import {
     countFullList,
     fightsByChanceProblems,
     recordedCount,
+    straightLineProblems,
     uncheckedMarks,
 } from './count-full.js';
 import { COUNTED_FROM_PACK, COUNTED_WITH_MAPS } from './counted-ids.js';
@@ -376,6 +377,40 @@ describe('a record against the count', () => {
             ids.map(id => `${id} is "na" for "${says}", but the built maps mark an enemy: Imp`),
         );
         expect(fightsByChanceProblems({ ...file, notInGameReasons: {} }, built)).toEqual([]);
+    });
+
+    describe('SUPPORT-56: the straight line the app draws to any pin', () => {
+        const seen = 'a run';
+        const record = (routes: Features[string], position: Features[string]) => ({
+            features: { 'map.routes': routes, 'map.playerPosition': position },
+            notInGameReasons: {},
+        });
+        const no: Features[string] = { state: 'no' };
+        const built = builtSample();
+
+        it.each<[string, Features[string]]>([
+            ['yes', { state: 'yes', seen }],
+            ['partial', { state: 'partial', seen }],
+            ['a count of one', { state: 'no', count: { have: 1 } }],
+        ])('a "no" on routes is refused where the player is shown: %s', (_, position) => {
+            expect(straightLineProblems(record(no, position), built)).toEqual([
+                'map.routes is "no", but the app draws a straight line from the player to any pin of their place, and a straight line alone is a half: "partial" at least',
+            ]);
+        });
+
+        it('leaves alone a game that shows no player, a mark above "no", and a game with no pin', () => {
+            const bare = { ...builtSample(), locations: {}, sharedLayers: [] };
+            const shown: Features[string] = { state: 'yes', seen };
+            expect(straightLineProblems(record(no, { state: 'no' }), built)).toEqual([]);
+            expect(
+                straightLineProblems(record(no, { state: 'no', count: { have: 0 } }), built),
+            ).toEqual([]);
+            expect(straightLineProblems(record({ state: 'partial', seen }, shown), built)).toEqual(
+                [],
+            );
+            expect(straightLineProblems(record(no, shown), bare)).toEqual([]);
+            expect(straightLineProblems(record(no, shown), undefined)).toEqual([]);
+        });
     });
 
     it('SUPPORT-51: names the marks nothing was compared with', () => {

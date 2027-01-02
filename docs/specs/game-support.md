@@ -301,5 +301,17 @@ and the step stay the maintainer's.
   out to a place with no built map it says by name and doesn't refuse: a build of one disc of several has them, and a tap there opens
   its card. The app never refuses a player's maps for either. _(2027-01-01, mabelguide-ps1#20: 458 ways out of two games
   named their place in a link, and a tap opened nothing)_
+- **SUPPORT-56** `support --maps <folder>` refuses a `no` on `map.routes` where the app draws its line: the game shows its player
+  on a map (`map.playerPosition` is `yes` or `partial`, or its count has at least one) and a built map holds a pin. The app draws a
+  straight line from the player to any pin of their place in every game, and a straight line alone is a half (`map.routes`), so
+  the message gives `partial` and says why. Without built maps it can't know a pin is there, so it says that in what it could not
+  check. _(2027-01-02, #1557: six Super Nintendo and two PlayStation records said `partial`, four others `no` with a note
+  describing that same line)_
+- **SUPPORT-57** `node tools/support-compare.mjs [--dir <folder>]... [--offline]` reads every pinned plugin's `support.json` files
+  (`dist/plugins/<id>` when built here, else the pinned release through `gh`) and each folder given (a branch in progress), and lists
+  each feature where the same note, or nearly the same (60% of the words shared), stands beside different marks: the feature, the
+  note, and the games under each mark. It says "nothing to compare" when no note stands beside another game's, and names every game
+  it could not read (a README's table keeps marks and no notes; a pin not built here with `--offline`). It exits 1 while it lists one.
+  _(2027-01-02, #1557)_
 - _SUPPORT-53 (not built: #1372) A plugin's release runs `support --maps` on the games it releases, and a mark higher than
   the code finds stops it._
