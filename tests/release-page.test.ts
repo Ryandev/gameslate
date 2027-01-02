@@ -380,25 +380,56 @@ describe("a release's notes", () => {
         expect(message).toContain('mapsSince is 1.0.0');
         expect(message).toContain('1.0.1');
         expect(refusal(RED)).toBe('');
-        /* a game whose mapsSince is this version, with no maps sentence: every value is named */
-        const facts = {
-            noun: 'game',
-            previous: '1.0.0',
-            version: '1.0.1',
-            games: [
-                { id: 'red', title: 'The red Game', mapsSince: '1.0.1' },
-                { id: 'blue', title: 'The blue Game', mapsSince: '1.0.0' },
-            ],
-            changed: ['red'],
-            shared: [],
-            mapsMoved: [],
-            newGames: [],
-            idPrefixes: [],
-            secretPatterns: [],
+        /* the refusal says what to do, and "map" asks as "maps" does */
+        expect(message).toContain('--maps-changed');
+        const single = asked.replace('the maps of', 'the map of');
+        expect(refusal(single)).toContain('mapsSince is 1.0.0');
+    });
+
+    it('RELPAGE-27: a game new in the release may be named, whatever its mapsSince', () => {
+        released();
+        commit('feat: a new game', {
+            'plugin/manifest.json': manifest('1.0.1', { ...TWO, green: '1.0.0' }),
+        });
+        const green = '# A new game\n\n## The green Game\n\n- A new game.\n';
+        expect(refusal(green)).toBe('');
+        const named = green.replace(
+            '\n\n',
+            '\n\nDo this first: Build the maps of The green Game from the cog.\n\n',
+        );
+        expect(refusal(named)).toBe('');
+    });
+
+    it('RELPAGE-27: the release after a failed one may name the maps the failed one moved', () => {
+        released();
+        commit('feat(red): doors', {
+            'plugin/red/pack.ts': 'red doors',
+            'plugin/manifest.json': manifest('1.0.1', { ...TWO, red: '1.0.1' }),
+        });
+        git('tag', 'v1.0.1');
+        commit('docs: the failed release', {
+            'release-notes/never-released.json': '{ "v1.0.1": "the audit stopped it" }',
+        });
+        commit('fix(blue): keys', {
+            'plugin/blue/pack.ts': 'keys',
+            'plugin/manifest.json': manifest('1.0.2', { ...TWO, red: '1.0.1' }),
+        });
+        const notes = (first: string) =>
+            `# Doors and keys\n\n${first}## The blue Game\n\n- Keys work.\n\n## The red Game\n\n- Doors are red.\n`;
+        const check = (text: string) => {
+            write('release-notes/1.0.2.md', text);
+            try {
+                checkedRelease({ repo, version: '1.0.2', mapsChanged: [] });
+                return '';
+            } catch (error) {
+                return error instanceof Error ? error.message : String(error);
+            }
         };
-        const unnamed = notesProblems(parseNotes(RED), facts).join('\n');
-        expect(unnamed).toContain('The red Game');
-        expect(unnamed).toContain('mapsSince is 1.0.1');
+        const named = 'Do this first: Build the maps of The red Game again from the cog.\n\n';
+        expect(check(notes(named))).toBe('');
+        /* a game whose maps moved in neither release is still refused */
+        const blue = named.replace('The red Game', 'The blue Game');
+        expect(check(notes(blue))).toContain('The blue Game');
     });
 
     it('RELPAGE-03, 06: a longer game’s name is not the shorter one’s', () => {

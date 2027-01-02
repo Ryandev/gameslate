@@ -79,11 +79,12 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
 - **RELPAGE-06** When a game's `mapsSince` moved, "Do this first" says "maps" and names the game (a plugin's
   one game needs no name), each in full. A game the last release didn't have asks for nothing, even when the
   release command is told its maps changed: nobody has built them.
-- **RELPAGE-27** "Do this first" asks for a game's maps only where that game's `mapsSince` (in the manifest the release is
-  made at, or set by `--maps-changed`) is the version being released, and asks for every game whose `mapsSince` is that
-  version, bar one new in the release. The refusal names the game and both versions. It is `mapsSinceProblems`, one line in
-  `notesProblems`; the core has no `mapsSince`, so it is asked nothing. Why: #1679, notes could ask for maps Mabel itself
-  never asks for.
+- **RELPAGE-27** "Do this first" asks for a game's maps ("map" or "maps") only where they moved since the last release
+  players got (its `mapsSince` differs from that release's, in the manifest the release is made at or set by
+  `--maps-changed`; a failed release's moves count, RELPAGE-13), or where the game is new in the release. The refusal
+  names the game, the release it counts from and the version, and says to move `mapsSince` or take the game out of the
+  line. It is `mapsSinceProblems`, one line in `notesProblems`; the core has no `mapsSince`, so it is asked nothing.
+  The other direction (maps moved, not named) is RELPAGE-06. Why: #1679, notes could ask for maps Mabel itself never asks for.
 - **RELPAGE-07** A release in which nobody notices anything says "Nothing you'll notice: <why>", in place of
   every heading.
 - **RELPAGE-08** The page: its title is "<the plugin's name> <version>: <what's new>"; then what to do first,

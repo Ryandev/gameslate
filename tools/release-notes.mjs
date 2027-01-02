@@ -241,37 +241,27 @@ function mapsProblems(notes, facts) {
 }
 
 /*
- * RELPAGE-27: "Do this first" asks for a game's maps only where that game's `mapsSince` is the
- * version released, and every such game is asked for. Read from each game of a plugin (`noun` "game"); the
- * core's areas have no maps, so nothing is asked of it. A game new in this release asks for
- * nothing (nobody has built its maps), and one `mapsProblems` already names isn't named twice.
+ * RELPAGE-27: "Do this first" asks for a game's maps only where they moved since the last release
+ * players got (`mapsMoved`, which counts a failed release's moves), or the game is new in this release.
+ * Read from each game of a plugin (`noun` "game"); the core's areas have no maps, so nothing is asked
+ * of it. The other direction (maps moved, not named) is `mapsProblems`.
  */
 function mapsSinceProblems(notes, facts) {
-    const { version } = facts;
     if (facts.noun !== 'game') return [];
     const said = notes.doFirst ?? '';
-    const asksMaps = /\bmaps\b/i.test(said);
+    const asksMaps = /\bmaps?\b/i.test(said);
     const asked = game =>
         asksMaps && (facts.games.length === 1 || namesGame(said, game.title, facts.games));
     const fresh = id => (facts.newGames ?? []).includes(id);
-    const problems = [];
-    for (const game of facts.games) {
-        const since = game.mapsSince;
-        if (asked(game) && since !== version)
-            problems.push(
-                `"Do this first" asks for the maps of ${game.title} to be built again, but its mapsSince is ${since}, not ${version}`,
-            );
-        if (
-            !asked(game) &&
-            since === version &&
-            !fresh(game.id) &&
-            !facts.mapsMoved.includes(game.id)
-        )
-            problems.push(
-                `the maps of ${game.title} have to be built again (its mapsSince is ${version}), and "Do this first: …" doesn't name them`,
-            );
-    }
-    return problems;
+    return facts.games
+        .filter(game => asked(game) && !facts.mapsMoved.includes(game.id) && !fresh(game.id))
+        .map(
+            game =>
+                `"Do this first" asks for the maps of ${game.title} to be built again, but they did not move ` +
+                `since ${facts.previous ?? 'the last release'} (its mapsSince is ${game.mapsSince}, and ${facts.version} is being released): ` +
+                'move mapsSince (`--maps-changed <id>`, or `yarn release-plugins --maps <plugin>/<game>=changed`), ' +
+                'or take the game out of the line, which says only what must be built',
+        );
 }
 
 /**
