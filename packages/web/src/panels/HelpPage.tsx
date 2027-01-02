@@ -3,11 +3,13 @@
  * open, and the card at the top of Settings with how to set up a game, or what to try. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { NetworkAccessResponse } from '@mabelguide/sdk';
+import { useOpensSetup } from '../banners/SetupAsk.js';
 import { BrowserLink, SetupAnswer, StuckAnswer } from '../banners/SetupHelp.js';
 import { usedKeys } from '../gamepad/keyedInput.js';
 import { GAMES_LIST_URL } from '../settings/appConfig.js';
 import {
     hashOfPlace,
+    hashOfHelpQuestion,
     helpQuestionFromHash,
     type HelpQuestionId,
     type SettingsPageId,
@@ -320,5 +322,17 @@ export function HelpFromAddress() {
         window.addEventListener('hashchange', onHash);
         return () => window.removeEventListener('hashchange', onHash);
     }, []);
-    return <HelpPage key={asked} open={asked === null ? null : ADDRESSED[asked]} />;
+    /* "Show me how" while Help is in front: its steps anew, though the address may be theirs already */
+    const [presses, setPresses] = useState(0);
+    useOpensSetup(() => {
+        window.location.hash = hashOfHelpQuestion('set-up');
+        setAsked('set-up');
+        setPresses(presses + 1);
+    });
+    return (
+        <HelpPage
+            key={`${asked ?? 'list'}-${presses}`}
+            open={asked === null ? null : ADDRESSED[asked]}
+        />
+    );
 }

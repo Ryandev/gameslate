@@ -93,18 +93,19 @@ describe('Help (SETTINGS-846)', () => {
     });
 
     it('SETTINGS-901: how to set up a game, and where to ask, are the no-game page’s own answers', async () => {
+        /* as drawn, but for the name that keeps each switch's radio buttons together on its page */
+        const drawnIn = (root: HTMLElement, answer: string) =>
+            root.querySelector(answer)?.innerHTML.replace(/ name="[^"]+-choice"/g, '');
         for (const pcOs of ['windows', 'other'] as const) {
             const network = { ...NETWORK_ON, pcOs, windowsGames: true };
             const r = await help(network);
             const page = render(<NoGameQuestions pc={network} />);
             for (const question of [SETUP_QUESTION, STUCK_QUESTION]) {
                 page.click(page.button(question));
-                const theirs = page.container.querySelector('.no-game-q-body')?.innerHTML;
+                const theirs = drawnIn(page.container, '.no-game-q-body');
                 r.answer(question);
                 expect(theirs).toBeTruthy();
-                expect(
-                    r.container.querySelector('.unpaired-answer .no-game-q-body')?.innerHTML,
-                ).toBe(theirs);
+                expect(drawnIn(r.container, '.unpaired-answer .no-game-q-body')).toBe(theirs);
             }
         }
     });

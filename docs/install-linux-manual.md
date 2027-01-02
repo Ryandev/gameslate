@@ -28,7 +28,7 @@ on the same network.
    (`http://localhost:4310/`): to open it on your phone, run `mabel connect` (it opens that page with a
    code to scan), or turn on "Let other devices on this network connect" in its Settings → Share
    with another device, in a browser on this PC.
-   `mabel status` then prints the link to open on your phone (`http://mabel-<pc>.local:4310/`),
+   `~/.local/bin/mabel status` then prints the link to open on your phone (`http://mabel-<pc>.local:4310/`),
    Mabel's certificate's fingerprint (to compare, if you like, with the one your phone
    installs) and the devices you've paired. The gaming PC (ChimeraOS), whose own browser is
    on the TV, sets `MABEL_NETWORK_ACCESS=always` (the lines of `mabel.service` between its `# gaming-pc-only` markers), so
@@ -37,8 +37,8 @@ on the same network.
    home network. Follow the page's steps (install Mabel's certificate, or on Android and a
    computer choose Advanced, then Proceed), and the phone then uses Mabel over https. Once other devices can connect (the switch on, or the service's
    `always`), a device sees nothing of Mabel until you add it from
-   Mabel on this PC (Settings → Share with another device → Add a device, or `mabel
-   pairing` in a terminal on the PC); only an added device can open it, change pins and notes,
+   Mabel on this PC (Settings → Share with another device → Add a device, or
+   `~/.local/bin/mabel pairing` in a terminal on the PC); only an added device can open it, change pins and notes,
    or install plugins and build maps. The one exception is the very first device to open Mabel on a new install or after a factory reset: it becomes the primary device. Open Mabel on the PC first and that is the PC. Your AI key stays in your phone's browser and is never
    sent to the PC. Pages from other websites can't change anything. The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
    addresses; list any other name you reach it by in `MABEL_ALLOWED_HOSTS` (comma separated).
@@ -49,7 +49,8 @@ on the same network.
 5. Launch games through Mabel: it reads the memory only of games started through its
    launch wrapper, and adding the wrapper to a game is your consent to read that game (a plugin
    can never reach another program, such as your browser). In Steam, set the game's launch
-   options to `~/.local/bin/mabel run -- %command%`. For console games on ChimeraOS,
+   options to `~/.local/bin/mabel run -- %command%`. For a game that isn't in Steam, open a terminal and
+   type `~/.local/bin/mabel run --`, then the game's own command. For console games on ChimeraOS,
    `n64-mabel`, `ps1-mabel`, `ngc-mabel` and `dreamcast-mabel` do the same for
    the system's N64, PS1, GameCube and Dreamcast launchers, and `ps3-mabel <game folder>`
    runs RPCS3's AppImage (`~/Applications/rpcs3.AppImage`) on a PS3 game, and

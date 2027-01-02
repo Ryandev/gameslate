@@ -5,7 +5,8 @@ import { guard } from '@mabelguide/sdk';
 /*
  * One choice out of a short, fixed list (SETTINGS-354): every choice shown at once as a row, one
  * marked, each with its line where it has one. A tap anywhere on a row picks it at once. Used by
- * the first-open spoiler question (`look="ask"`) and by Settings (`look="settings"`).
+ * the first-open spoiler question (`look="ask"`), by Settings (`look="settings"`), and as a switch of
+ * two sides with the chosen one lit (`look="switch"`, SHELL-76), whose legend is only read out.
  */
 
 export interface ChoiceOption<T extends string> {
@@ -29,6 +30,23 @@ const ARROW_STEP: Record<string, number> = {
 /* Alt or Cmd with an arrow is the browser's Back and assistive tech's: never ours */
 const withModifier = (e: KeyboardEvent) => e.altKey || e.metaKey || e.ctrlKey || e.shiftKey;
 
+/* Up and Down stop at the ends and leave the group (the focus moves on, STEAMENTRY-03): a player with only
+ * the arrow keys, as a controller mapped to them is, could never leave it otherwise. Left and Right wrap,
+ * as radio buttons do. A switch's sides stand side by side, so Up and Down always leave it (SHELL-76). */
+function leavesGroup(key: string, to: { row: number; rows: number; stacked: boolean }): boolean {
+    if (key !== 'ArrowUp' && key !== 'ArrowDown') return false;
+    return !to.stacked || to.row < 0 || to.row >= to.rows;
+}
+
+/* The key goes on to the page: what moves the focus there listens on the window (useArrowFocus) and has
+ * its turn first. Then the browser's own answer is stopped, for it would choose the next radio button. */
+function leaveToPage(pressed: KeyboardEvent): void {
+    const key = pressed.nativeEvent;
+    window.addEventListener('keydown', seen => seen === key && seen.preventDefault(), {
+        once: true,
+    });
+}
+
 export function ChoiceRows<T extends string>(props: {
     /** the group's visible name (Settings); a pop-up names it by its own question instead */
     legend?: string;
@@ -39,7 +57,7 @@ export function ChoiceRows<T extends string>(props: {
     onChange: (value: T, how: ChoiceMade) => void;
     /** a tap on the row already marked: nothing changes, but the player has chosen it */
     onKeep?: () => void;
-    look: 'ask' | 'settings';
+    look: 'ask' | 'settings' | 'switch';
 }) {
     guard(
         (props.legend === undefined) !== (props.labelledBy === undefined),
@@ -51,8 +69,7 @@ export function ChoiceRows<T extends string>(props: {
     const onKeyDown = (e: KeyboardEvent<HTMLFieldSetElement>) => {
         /* a controller's arrows leave the group (they move the focus; A chooses): they never
          * change the choice (STEAMENTRY-03) */
-        if (padKeys.has(e.nativeEvent)) return;
-        if (withModifier(e)) return;
+        if (padKeys.has(e.nativeEvent) || withModifier(e)) return;
         /* the row that has the focus is not always the chosen one: a focus that moved in from
          * outside lands on the first */
         const inputs = [...e.currentTarget.querySelectorAll('input')];
@@ -71,11 +88,8 @@ export function ChoiceRows<T extends string>(props: {
         if (step === undefined) return;
         /* from the row that has the focus, else from the chosen one */
         const at = focused >= 0 ? focused : options.findIndex(o => o.value === props.value);
-        /* Up and Down stop at the ends and leave the group (the focus moves on, STEAMENTRY-03): a
-         * player with only the arrow keys, as a controller mapped to them is, could never leave it
-         * otherwise. Left and Right wrap, as radio buttons do. */
-        const vertical = e.key === 'ArrowDown' || e.key === 'ArrowUp';
-        if (vertical && (at + step < 0 || at + step >= options.length)) return;
+        const to = { row: at + step, rows: options.length, stacked: props.look !== 'switch' };
+        if (leavesGroup(e.key, to)) return leaveToPage(e);
         const next = options[(at + step + options.length) % options.length];
         if (!next) return;
         e.preventDefault();
@@ -89,7 +103,9 @@ export function ChoiceRows<T extends string>(props: {
             onKeyDown={onKeyDown}
         >
             {props.legend !== undefined && (
-                <legend className="choice-legend">{props.legend}</legend>
+                <legend className={props.look === 'switch' ? 'visually-hidden' : 'choice-legend'}>
+                    {props.legend}
+                </legend>
             )}
             {options.map((o, i) => {
                 const chosen = o.value === props.value;
@@ -112,9 +128,11 @@ export function ChoiceRows<T extends string>(props: {
                                 </span>
                             )}
                         </span>
-                        <span className="choice-row-tick" aria-hidden="true">
-                            {chosen ? '✓' : ''}
-                        </span>
+                        {props.look !== 'switch' && (
+                            <span className="choice-row-tick" aria-hidden="true">
+                                {chosen ? '✓' : ''}
+                            </span>
+                        )}
                     </label>
                 );
             })}

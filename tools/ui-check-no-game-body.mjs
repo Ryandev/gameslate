@@ -1,7 +1,7 @@
 /*
  * The body of the no-game page (SHELL-57, 59, 71, 76): "Ready when you are", three questions, at
  * most the Connect card, and, with the setup question open, the steps for the system the PC runs,
- * the Steam launch line in the Linux ones only. The Connect card and the line are marked in the page
+ * the two launch lines (Steam's and a terminal's) in the Linux ones only. The Connect card and the lines are marked in the page
  * (data-connect-card, data-launch-line) and counted apart, so a third thing beside them is still
  * found.
  */
@@ -70,8 +70,9 @@ function measureIn(os) {
             '.fm-main.no-game-steps .no-game-q-button[aria-expanded="true"]',
         ).length,
         pressed:
-            document.querySelector('.fm-main.no-game-steps .no-game-switch[aria-pressed="true"]')
-                ?.textContent ?? null,
+            document
+                .querySelector('.fm-main.no-game-steps .choice-rows-switch input:checked')
+                ?.closest('label')?.textContent ?? null,
         launchLines: document.querySelectorAll('.fm-main.no-game-steps [data-launch-line]').length,
     };
 }
@@ -94,13 +95,13 @@ export const bodyProblem = m => {
     if (m.open !== 1) {
         return `${m.open} questions are open with the setup question asked for, not one at a time (SHELL-57)`;
     }
-    const want = m.pcOs === 'windows' ? 'Show Windows Steps' : 'Show Linux Steps';
+    const want = m.pcOs === 'windows' ? 'Windows' : 'Linux';
     if (m.pressed !== want) {
         return `the steps shown start on "${m.pressed}" where the PC says ${m.pcOs}, not "${want}" (SHELL-59, SHELL-76)`;
     }
-    const lines = m.pcOs === 'windows' ? 0 : 1;
+    const lines = m.pcOs === 'windows' ? 0 : 2;
     if (m.launchLines !== lines) {
-        return `the body holds ${m.launchLines} launch lines where the PC says ${m.pcOs}, not ${lines} (SHELL-71)`;
+        return `the body holds ${m.launchLines} launch lines where the PC says ${m.pcOs}, not ${lines} (SHELL-71, SHELL-84)`;
     }
     return null;
 };
