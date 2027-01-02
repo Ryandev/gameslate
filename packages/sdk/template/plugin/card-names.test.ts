@@ -7,8 +7,16 @@ import plugin from './live.js';
  * Delicate Flower named the dreamgate, and the Godtuner the dream nail, while the pack's own test looked
  * for places and people only (2027-01-02). This reads every word of an item's card, and fails on the
  * title of another item whose name is held back (`revealWhen` on the item or on its own card) unless the
- * card opens under that same gate. A card that names one on purpose stands on the list below, each with
- * its reason: "the flower is only found where the gate is open" is a reason, "fine" is not.
+ * card opens under that same gate. A gate on the card's own item (`{ has: <that item> }`) is no gate: the
+ * card opens exactly when the thing is held. A card that names one on purpose stands on the list below,
+ * each with its reason: "the flower is only found where the gate is open" is a reason, "fine" is not.
+ *
+ * What it leaves out, on purpose and to keep the noise down (counting them all brought back 149 hits on
+ * Final Fantasy VII's and 12 on Ship of Harkinian's characters and materia): an item with no `revealWhen`
+ * (the app shows one not yet found as "?" at spoiler level 2 and leaves it out at level 1, SPOILERS-05, so
+ * naming such an item can still be a spoiler), an item with a `count` (goods held in numbers), a title under
+ * four letters, the category of a thing one buys again, and a card with a gate of its own. A pack it could
+ * compare nothing in is named in the run's output, with why (`lookedAtNothing`).
  */
 
 /* the categories of the things one can buy again (a potion, a bomb): what a shop sells is met more than once, so
@@ -50,41 +58,96 @@ const wordsOf = (value: unknown, found: string[] = []): string[] => {
 };
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gateOf = (condition: unknown) => (condition === undefined ? null : JSON.stringify(condition));
+/* a gate on the card's own item opens the card exactly when the thing is held: no gate at all */
+const gateBeyondOwn = (condition: unknown, itemId: string | undefined) => {
+    const gate = gateOf(condition);
+    return gate === JSON.stringify({ has: itemId }) ? null : gate;
+};
+
+/* the item cards of a catalogue, and the items by id */
+function cardsAndItems(catalogue: Catalogue) {
+    const sections = [
+        ...catalogue.reference,
+        ...(catalogue.itemGuide?.length ? [{ id: 'itemGuide', entries: catalogue.itemGuide }] : []),
+    ];
+    const cards: ReferenceEntry[] = sections.flatMap(s => s.entries).filter(e => e.item);
+    return { cards, items: new Map(catalogue.items.map(item => [item.id, item])) };
+}
+
+/* the gate that holds a card's own opening: its own, else its item's */
+const opensWithOf = (card: ReferenceEntry, items: Map<string, Catalogue['items'][number]>) =>
+    gateBeyondOwn(card.revealWhen, card.item) ??
+    gateBeyondOwn(items.get(card.item ?? '')?.revealWhen, card.item);
+
+/* an item whose title is held back, and which a card may not name: not goods, not a thing bought again */
+const holdsNameBack = (
+    item: Catalogue['items'][number],
+    cards: ReferenceEntry[],
+    bought: ReadonlySet<string>,
+) => {
+    const gate =
+        gateOf(item.revealWhen) ?? gateOf(cards.find(card => card.item === item.id)?.revealWhen);
+    const isGoods = item.count !== undefined || bought.has(item.category ?? '');
+    return gate !== null && !isGoods && item.label.length >= MIN_TITLE_LETTERS;
+};
 
 /** `<card id> names <item id>` for each card that names a held-back item it doesn't open with. */
 export function cardNames(
     catalogue: Catalogue,
     bought: ReadonlySet<string> = BOUGHT_CATEGORIES,
 ): string[] {
-    const sections = [
-        ...catalogue.reference,
-        ...(catalogue.itemGuide?.length ? [{ id: 'itemGuide', entries: catalogue.itemGuide }] : []),
-    ];
-    const cards: ReferenceEntry[] = sections.flatMap(s => s.entries).filter(e => e.item);
-    const items = new Map(catalogue.items.map(item => [item.id, item]));
-    const held = (id: string): string | null => {
-        const own = gateOf(items.get(id)?.revealWhen);
-        return own ?? gateOf(cards.find(card => card.item === id)?.revealWhen);
-    };
+    const { cards, items } = cardsAndItems(catalogue);
     const found: string[] = [];
     for (const card of cards) {
         const text = wordsOf(card).join('\n');
-        const opensWith = gateOf(card.revealWhen) ?? gateOf(items.get(card.item ?? '')?.revealWhen);
         /* certain cases only: a card with a gate of its own may still open after the named thing (the gates can
          * be named conditions), so only a card that opens with no gate at all is reported */
-        if (opensWith !== null) continue;
+        if (opensWithOf(card, items) !== null) continue;
         for (const [id, other] of items) {
-            const gate = held(id);
+            if (!holdsNameBack(other, cards, bought)) continue;
             const name = new RegExp(
                 `(^|[^\\p{L}\\p{N}])${escaped(other.label)}(?![\\p{L}\\p{N}])`,
                 'iu',
             );
-            if (other.label.length < MIN_TITLE_LETTERS || gate === null) continue;
-            if (bought.has(other.category ?? '') || !name.test(text)) continue;
-            found.push(`${card.id} names ${id}`);
+            if (name.test(text)) found.push(`${card.id} names ${id}`);
         }
     }
     return found;
+}
+
+/** Why the check could compare nothing in a catalogue: no item card, every card gated, or nothing whose name is
+ * held back; null when it could. */
+export function lookedAtNothing(
+    catalogue: Catalogue,
+    bought: ReadonlySet<string> = BOUGHT_CATEGORIES,
+): 'no item card' | 'every card gated' | 'nothing gated' | null {
+    const { cards, items } = cardsAndItems(catalogue);
+    if (cards.length === 0) return 'no item card';
+    if (cards.every(card => opensWithOf(card, items) !== null)) return 'every card gated';
+    if (![...items.values()].some(item => holdsNameBack(item, cards, bought)))
+        return 'nothing gated';
+    return null;
+}
+
+/** A pack id on `NAMES_ON_PURPOSE`, or a category on `BOUGHT_CATEGORIES`, that the plugin does not have: a renamed
+ * pack or category leaves a stale list otherwise. */
+export function staleEntries(
+    packs: readonly { id: string; catalogue: Catalogue }[],
+    onPurpose: Record<string, unknown>,
+    bought: ReadonlySet<string>,
+): string[] {
+    const categories = new Set(packs.flatMap(pack => pack.catalogue.items.map(i => i.category)));
+    return [
+        ...Object.keys(onPurpose)
+            .filter(id => !packs.some(pack => pack.id === id))
+            .map(id => `NAMES_ON_PURPOSE names a pack, ${id}, that the plugin does not have`),
+        ...[...bought]
+            .filter(category => !categories.has(category))
+            .map(
+                category =>
+                    `BOUGHT_CATEGORIES names a category, ${category}, that no item of the plugin has`,
+            ),
+    ];
 }
 
 /** What stands in the way: a name with no entry on the list, an entry with no reason, and an entry no card needs any more. */
@@ -137,7 +200,7 @@ describe('the words of an item card', () => {
         expect(cardNames(make(card))).toEqual(['flower-card names nail']);
     });
 
-    it('TEMPLATE-52: leaves alone an item that is never held back, a short title, and the card’s own', () => {
+    it('TEMPLATE-52: leaves out on purpose an item with no revealWhen, a short title, and the card’s own', () => {
         expect(
             cardNames(make({ summary: 'Shown on the Map. A Delicate Flower, an Orb, a Lantern.' })),
         ).toEqual([]);
@@ -155,6 +218,69 @@ describe('the words of an item card', () => {
             ),
         };
         expect(cardNames(itemGated)).toEqual([]);
+    });
+
+    it('TEMPLATE-52: a gate on the card’s own item is no gate: the card opens exactly when the thing is held', () => {
+        const words = { summary: 'Give it to the seer with the dream nail.' };
+        const own = { has: 'flower' };
+        expect(cardNames(make({ ...words, revealWhen: own }))).toEqual(['flower-card names nail']);
+        const gated = make(words);
+        const itemOwn = {
+            ...gated,
+            items: gated.items.map(item =>
+                item.id === 'flower' ? { ...item, revealWhen: own } : item,
+            ),
+        };
+        expect(cardNames(itemOwn)).toEqual(['flower-card names nail']);
+        /* another thing's gate, or a gate with more in it, is still left to its author */
+        expect(cardNames(make({ ...words, revealWhen: { has: 'map' } }))).toEqual([]);
+        expect(cardNames(make({ ...words, revealWhen: { all: [own, { has: 'map' }] } }))).toEqual(
+            [],
+        );
+    });
+
+    it('TEMPLATE-52: finds what #1617 came from: Hollow Knight’s Delicate Flower and Godtuner, as the repo wrote them', () => {
+        /* the shape the unreleased Hollow Knight pack had (its card and its item opening when the thing is held) */
+        const held = (id: string) => ({ has: id });
+        const catalogue = {
+            ...first.catalogue,
+            items: [
+                {
+                    id: 'delicate_flower',
+                    label: 'Delicate Flower',
+                    revealWhen: held('delicate_flower'),
+                },
+                { id: 'godtuner', label: 'Godtuner', revealWhen: held('godtuner') },
+                { id: 'dreamgate', label: 'Dreamgate', revealWhen: held('dreamgate') },
+                { id: 'dream_nail', label: 'Dream Nail', revealWhen: held('dream_nail') },
+            ],
+            itemGuide: [
+                {
+                    id: 'delicate_flower-card',
+                    title: 'Delicate Flower',
+                    item: 'delicate_flower',
+                    revealWhen: held('delicate_flower'),
+                    uses: ['Set it down at the Dreamgate.'],
+                },
+                {
+                    id: 'godtuner-card',
+                    title: 'Godtuner',
+                    item: 'godtuner',
+                    revealWhen: held('godtuner'),
+                    summary: 'Tunes the Dream Nail.',
+                },
+            ],
+            reference: [],
+        } satisfies Catalogue;
+        expect(cardNames(catalogue)).toEqual([
+            'delicate_flower-card names dreamgate',
+            'godtuner-card names dream_nail',
+        ]);
+    });
+
+    it('TEMPLATE-52: an item with a `count` (held in numbers, as goods are) is left out', () => {
+        const words = { summary: 'Give it to the seer with the dream nail.' };
+        expect(cardNames(make(words, { count: 'nail' }))).toEqual([]);
     });
 
     it('TEMPLATE-52: a thing one buys again is not a spoiler: its category is named by the plugin and left out', () => {
@@ -200,6 +326,109 @@ describe('the words of an item card', () => {
         ]);
     });
 });
+
+describe('what the check looked at', () => {
+    const base = () => {
+        if (!first) throw new Error('the plugin has no pack');
+        return first.catalogue;
+    };
+    const item = (id: string, label: string, more = {}) => ({ id, label, ...more });
+    const card = (id: string, more = {}) => ({ id, title: id, item: id, summary: 'x', ...more });
+    const gated = { flag: 'found' };
+    const catalogue = (items: Catalogue['items'], itemGuide: ReferenceEntry[]): Catalogue => ({
+        ...base(),
+        items,
+        itemGuide,
+        reference: [],
+    });
+
+    it.each<[string, Catalogue, string | null]>([
+        ['a pack with no item card', catalogue([item('sword', 'Sword')], []), 'no item card'],
+        [
+            'a pack whose every card is gated',
+            catalogue(
+                [item('sword', 'Sword'), item('bow', 'Longbow', { revealWhen: gated })],
+                [card('sword', { revealWhen: { flag: 'other' } })],
+            ),
+            'every card gated',
+        ],
+        [
+            'a pack where nothing is held back',
+            catalogue([item('sword', 'Sword'), item('bow', 'Longbow')], [card('sword')]),
+            'nothing gated',
+        ],
+        [
+            'a pack whose gated things are goods counted, or bought again',
+            catalogue(
+                [
+                    item('sword', 'Sword'),
+                    item('soft', 'Soft', { revealWhen: gated, count: 'soft' }),
+                ],
+                [card('sword')],
+            ),
+            'nothing gated',
+        ],
+        [
+            'a card that opens when its own thing is held is not gated',
+            catalogue(
+                [item('sword', 'Sword'), item('bow', 'Longbow', { revealWhen: gated })],
+                [card('sword', { revealWhen: { has: 'sword' } })],
+            ),
+            null,
+        ],
+        [
+            'a pack it can compare',
+            catalogue(
+                [item('sword', 'Sword'), item('bow', 'Longbow', { revealWhen: gated })],
+                [card('sword')],
+            ),
+            null,
+        ],
+    ])('TEMPLATE-54: says why it looked at nothing in %s', (_, made, why) => {
+        expect(lookedAtNothing(made, new Set())).toBe(why);
+    });
+
+    it('TEMPLATE-54: a thing one buys again is no comparison either', () => {
+        const made = catalogue(
+            [
+                item('sword', 'Sword'),
+                item('potion', 'Potion', { revealWhen: gated, category: 'shop' }),
+            ],
+            [card('sword')],
+        );
+        expect(lookedAtNothing(made, new Set())).toBeNull();
+        expect(lookedAtNothing(made, new Set(['shop']))).toBe('nothing gated');
+    });
+
+    it('TEMPLATE-55: a pack id or a shop category that does not exist is stale', () => {
+        const packs = [
+            { id: 'a', catalogue: catalogue([item('x', 'Xxxx', { category: 'shop' })], []) },
+        ];
+        expect(staleEntries(packs, { a: { 'c names i': 'why' } }, new Set(['shop']))).toEqual([]);
+        expect(staleEntries(packs, { b: { 'c names i': 'why' } }, new Set())).toEqual([
+            'NAMES_ON_PURPOSE names a pack, b, that the plugin does not have',
+        ]);
+        expect(staleEntries(packs, {}, new Set(['potions']))).toEqual([
+            'BOUGHT_CATEGORIES names a category, potions, that no item of the plugin has',
+        ]);
+    });
+});
+
+describe('the plugin’s own lists', () => {
+    it('TEMPLATE-55: name only packs and categories the plugin has', () => {
+        expect(staleEntries(plugin.packs, NAMES_ON_PURPOSE, BOUGHT_CATEGORIES)).toEqual([]);
+    });
+});
+
+/* one line for each pack the check looked at nothing in, so a pass is never mistaken for a look */
+it.each(plugin.packs.map(pack => [pack.id, pack.catalogue] as const))(
+    'TEMPLATE-54: %s: says when there was nothing to compare',
+    (id, catalogue) => {
+        const why = lookedAtNothing(catalogue, BOUGHT_CATEGORIES);
+        if (why !== null) console.warn(`card-names: ${id}: looked at nothing (${why})`);
+        expect([null, 'no item card', 'every card gated', 'nothing gated']).toContain(why);
+    },
+);
 
 it.each(plugin.packs.map(pack => [pack.id, pack.catalogue] as const))(
     'TEMPLATE-53: %s: no card names an item that is held back, unless it says why',
