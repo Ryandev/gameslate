@@ -108,6 +108,7 @@ function LandmarkPin(props: {
     /** the pin NEXT names (MAP-388) */
     next: NextPin | undefined;
     here?: boolean;
+    back?: boolean;
     lit?: boolean;
     onCard?: (() => void) | undefined;
     done: { done: boolean; auto: boolean; manual: boolean };
@@ -140,6 +141,7 @@ function LandmarkPin(props: {
             isOpen={props.isOpen}
             next={props.next}
             here={props.here}
+            back={props.back}
             lit={props.lit}
             onCard={props.onCard}
             done={props.done}
@@ -307,6 +309,8 @@ function NotePins(props: {
 export interface PlaceMarks {
     next: (lm: MapLandmark) => boolean;
     here: (lm: MapLandmark) => boolean;
+    /** the exit towards the player's own place, on another one (MAP-659) */
+    back?: (lm: MapLandmark) => boolean;
     /** the exit back to the place just left, for a moment (MAP-519) */
     lit?: (lm: MapLandmark) => boolean;
     /** a pin whose tap goes elsewhere (MAP-518): what a long press or right click opens */
@@ -363,6 +367,7 @@ function LandmarkPins(
             isOpen={lm.id === props.openId}
             next={nextOf(lm)}
             here={props.placeMarks?.here(lm)}
+            back={props.placeMarks?.back?.(lm)}
             lit={props.placeMarks?.lit?.(lm)}
             onCard={props.placeMarks?.card?.(lm)}
             done={props.doneState(lm)}

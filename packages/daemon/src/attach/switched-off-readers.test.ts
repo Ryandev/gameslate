@@ -120,8 +120,8 @@ function wrapped(plugin: PinnedSource, problems = new WrapperProblems()) {
     return { game, ticks, said };
 }
 
-/* the wrapper over the real sandbox, whose poll stalls (an endless loop) or returns late (the
- * PC was busy) when told */
+/* the wrapper over the real sandbox, whose poll stalls (an endless loop) or works on past
+ * its time when told */
 async function realSandbox() {
     const control = { now: 'ok' as 'ok' | 'stall' | 'late', ms: 0 };
     const problems = new WrapperProblems();
@@ -145,7 +145,9 @@ async function realSandbox() {
                 describe: () => ${JSON.stringify(JSON.stringify(description))},
                 createSession: () => true,
                 poll: h => {
-                    if (__gsHost.resolveSymbol(h, 'stall') === '1') for (;;) {}
+                    const how = __gsHost.resolveSymbol(h, 'how');
+                    if (how === '1') for (;;) {}
+                    if (how === '2') for (let i = 0; i < 300_000; i++);
                     return ${JSON.stringify(JSON.stringify(STATE))};
                 },
                 closeSession: () => {},
@@ -155,14 +157,14 @@ async function realSandbox() {
         {
             log: line => lines.push(line),
             now: () => ++control.ms,
-            onProblem: (problem, _said, call) => {
+            onProblem: (problem, _said, call, goesOn) => {
                 const record: ProblemRecord = {
                     source: 'plugin',
                     plugin: { id: 'demo', version: '1.0.0', sdkApi: 5 },
                     problem,
                 };
                 problems.add(record);
-                if (call === 'poll') problems.readingFailed(record);
+                if (call === 'poll' && !goesOn) problems.readingFailed(record);
             },
         },
     );
@@ -171,8 +173,9 @@ async function realSandbox() {
     const stalls = (memory: GameMemory): GameMemory => ({
         ...memory,
         resolveSymbol: () => {
-            if (control.now === 'late') control.ms += 3 * SANDBOX_LIMITS.callMs;
-            return control.now === 'stall' ? 1n : 0n;
+            if (control.now === 'ok') return 0n;
+            if (control.now === 'late') control.ms += SANDBOX_LIMITS.pollMs;
+            return control.now === 'stall' ? 1n : 2n;
         },
     });
     const { ticks, said } = wrapped(
@@ -253,15 +256,15 @@ describe('the launch wrapper, its plugin switched off', () => {
     });
 
     /* the whole way, as it happened on the PC: the real sandbox, a poll that stalls, or one that
-     * only returns late, whose state would take the line down over a dead session */
+     * only works past its time */
     it.each(['stall', 'late'] as const)(
-        'REPORTS-53, 54: with the real sandbox, a poll that ends in %s puts the line up and the reading comes back, at once and then after the wait',
+        'REPORTS-53, 54, 64: with the real sandbox, a poll that ends in %s is read on at once with no line, and the next puts it up until the wait is over',
         async how => {
             const { control, lines, ticks, said, pollOnce, sandbox } = await realSandbox();
             await ticks(2);
             expect(said()).toEqual(['bridge:reading', 'bridge:state']);
             await pollOnce(how);
-            expect(said()).toEqual(['bridge:problem', 'bridge:reading-stopped']);
+            expect(said()).toEqual(['bridge:problem']);
             await ticks(1);
             expect(said()).toEqual(['bridge:state']);
             await pollOnce(how);
@@ -281,7 +284,7 @@ describe('the launch wrapper, its plugin switched off', () => {
 
 function directOn(plugin: PinnedSource): DirectAttach {
     table.plugin = plugin;
-    return new DirectAttach(
+    const direct = new DirectAttach(
         {
             activeGame: () => 'g',
             hasIpcBridge: () => true,
@@ -304,6 +307,9 @@ function directOn(plugin: PinnedSource): DirectAttach {
                   ? { ppid: 1, startTime: '200' }
                   : null,
     );
+    /* asked again at once: the rest after a read isn't what is tested here (REPORTS-66) */
+    vi.spyOn(direct.pace, 'restMs').mockReturnValue(0);
+    return direct;
 }
 
 describe('the direct attach, its plugin switched off', () => {

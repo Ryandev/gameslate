@@ -1,9 +1,10 @@
+import { choicePlaces, type ActorFilter } from '../catalogue/actor-filters.js';
 import type { Catalogue } from '../catalogue/catalogue.js';
 import { evaluate, type EvaluationContext } from '../condition.js';
 import { belongsNow, referenceNow } from '../guide.js';
+import { foldName } from '../names-matcher.js';
 import { listedManualSections, manualSectionRevealed } from '../ref-manual.js';
-import { DEFAULT_SPOILER_LEVEL, type SpoilerLevel } from '../spoilers.js';
-import type { GameState } from '../types.js';
+import { DEFAULT_SPOILER_LEVEL, entryName, type SpoilerLevel } from '../spoilers.js';
 import {
     heldInSample,
     lookAtSamples,
@@ -24,6 +25,9 @@ export interface LabelsNamingUnseen {
     problems: string[];
     /** the drawn labels looked at */
     labels: number;
+    /** each drawn choice that stands for no place (`choice <list>/<filter>/<choice> "<label>"`), once: a town it
+     * names can be held against only if the places give it (TEMPLATE-58) */
+    unplaced: string[];
     /** what was looked at, in a sentence, for a test's output */
     said: string;
 }
@@ -39,31 +43,75 @@ interface DrawnLabel {
     /** where it stands: `choice <list>/<filter>/<choice>` or `tab <section>` */
     where: string;
     label: string;
+    /** the names its own page may say (as `foldName` folds them): a tab's own heading, when no place has that name */
+    own?: ReadonlySet<string>;
+    /** a choice that stands for no place */
+    unplaced: boolean;
 }
 
+/* a row of choices that is about places: one of its choices stands for a place, or it is called for them ("Area").
+ * A row of kinds ("Bosses") has no place to stand for, and is not told as one that lacks them. */
+const PLACE_WORDS =
+    /\b(area|areas|place|places|where|location|locations|region|zone|stage|level|world)\b/i;
+const isOfPlaces = ({ id, label, choices }: ActorFilter): boolean =>
+    choices.some(choice => choicePlaces(choice).length > 0) ||
+    PLACE_WORDS.test(id) ||
+    PLACE_WORDS.test(label);
+
 /* The choices the app offers (`offeredChoices`): unmet and unknown both hold one back. */
-function drawnChoices(cat: Catalogue, state: GameState, ctx: EvaluationContext): DrawnLabel[] {
+function drawnChoices(cat: Catalogue, sample: NamedSample, ctx: EvaluationContext): DrawnLabel[] {
+    const { state } = sample;
     const enemies = cat.actorNotes?.reference;
     const lists = [
         ...(enemies ? [enemies] : []),
         ...cat.reference.filter(section => belongsNow(section.when, state, ctx)),
     ];
     return lists.flatMap(({ id, filters = [] }) =>
-        filters.flatMap(filter =>
-            filter.choices
+        filters.flatMap(filter => {
+            const ofPlaces = isOfPlaces(filter);
+            return filter.choices
                 .filter(
                     ({ revealWhen }) => !revealWhen || evaluate(revealWhen, state, ctx) === 'met',
                 )
                 .map(choice => ({
                     where: `choice ${id}/${filter.id}/${choice.id}`,
                     label: choice.label,
-                })),
-        ),
+                    unplaced: ofPlaces && choicePlaces(choice).length === 0,
+                }));
+        }),
     );
 }
 
+/* A tab's own title as a held name, when it equals a mission section's heading and no place has that name
+ * (TEMPLATE-57): the page and its heading are one topic. A title of a thing (a Ref entry, an item, a mission, a
+ * chapter) is never excused, nor one a place is called. */
+function headingsOf(
+    cat: Catalogue,
+    title: string,
+    { areaNames = {}, unvisitedAreas = [], visitedAreas = [] }: NamedSample,
+): ReadonlySet<string> {
+    const folded = foldName(title);
+    const headings = new Set((cat.missionSections ?? []).map(({ section }) => foldName(section)));
+    const places = new Set(
+        [...Object.values(areaNames), ...unvisitedAreas, ...visitedAreas].map(foldName),
+    );
+    if (!headings.has(folded) || places.has(folded)) return new Set();
+    const things = new Set(
+        [
+            ...cat.items.map(item => item.label),
+            ...cat.missions.map(mission => mission.title),
+            ...cat.reference.flatMap(({ entries }) =>
+                entries.flatMap(entry => [entry.title, entryName(entry.title)]),
+            ),
+            ...(cat.walkthrough?.chapters.map(chapter => chapter.title) ?? []),
+        ].map(foldName),
+    );
+    return things.has(folded) ? new Set() : new Set([folded]);
+}
+
 /* The tabs the bar lists. How many enemies the file holds isn't known here, so their tab counts as there. */
-function drawnTabs(cat: Catalogue, state: GameState, ctx: EvaluationContext): DrawnLabel[] {
+function drawnTabs(cat: Catalogue, sample: NamedSample, ctx: EvaluationContext): DrawnLabel[] {
+    const { state } = sample;
     const drawn = new Set(
         referenceNow(cat.reference, state, ctx).flatMap(({ entries }) => entries),
     );
@@ -78,7 +126,12 @@ function drawnTabs(cat: Catalogue, state: GameState, ctx: EvaluationContext): Dr
                 showsAll: false,
             }),
         )
-        .map(section => ({ where: `tab ${section.id}`, label: section.title }));
+        .map(section => ({
+            where: `tab ${section.id}`,
+            label: section.title,
+            own: headingsOf(cat, section.title, sample),
+            unplaced: false,
+        }));
 }
 
 function lookAt(
@@ -86,17 +139,20 @@ function lookAt(
     sample: NamedSample,
     level: SpoilerLevel,
     allowed: ReadonlySet<string>,
-): SampleLook {
-    const { name, state } = sample;
+): SampleLook & { unplaced: string[] } {
+    const { name } = sample;
     const { ctx, heldNameIn } = heldInSample(cat, sample, level, { allowed, shortNames: true });
-    const drawn = [...drawnChoices(cat, state, ctx), ...drawnTabs(cat, state, ctx)];
-    const problems = drawn.flatMap(({ where, label }) => {
-        const named = heldNameIn(label);
+    const drawn = [...drawnChoices(cat, sample, ctx), ...drawnTabs(cat, sample, ctx)];
+    const problems = drawn.flatMap(({ where, label, own }) => {
+        const named = heldNameIn(label, own);
         return named === undefined
             ? []
             : [`${name}: ${where} "${label}" names "${named}", which is held back in this state`];
     });
-    return { problems, drawn: drawn.length };
+    const unplaced = drawn
+        .filter(choice => choice.unplaced)
+        .map(({ where, label }) => `${where} "${label}"`);
+    return { problems, drawn: drawn.length, unplaced };
 }
 
 /**
@@ -110,6 +166,7 @@ export function labelsNamingUnseen(
 ): LabelsNamingUnseen {
     const level = options.level ?? DEFAULT_SPOILER_LEVEL;
     const allowed = new Set(options.allowedNames);
+    const unplaced = new Set<string>();
     const {
         problems,
         drawn: labels,
@@ -117,7 +174,11 @@ export function labelsNamingUnseen(
     } = lookAtSamples(cat, samples, {
         one: 'drawn choice or tab',
         many: 'drawn choices and tabs',
-        look: (resolved, sample) => lookAt(resolved, sample, level, allowed),
+        look: (resolved, sample) => {
+            const look = lookAt(resolved, sample, level, allowed);
+            for (const line of look.unplaced) unplaced.add(line);
+            return look;
+        },
     });
-    return { problems, labels, said };
+    return { problems, labels, unplaced: [...unplaced], said };
 }

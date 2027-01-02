@@ -147,5 +147,6 @@ export function closeFailed(
         { source: 'plugin', plugin: { id, version, sdkApi }, problem: { kind: 'threw' } },
         undefined,
         'closeSession',
+        false,
     );
 }

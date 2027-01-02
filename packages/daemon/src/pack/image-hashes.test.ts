@@ -370,7 +370,9 @@ describe('ImageHashes', () => {
             await game.resolve(SHA1);
             fs.chmodSync(readOnly, 0o700);
             expect(blocked.sha1Of(game)).toEqual({ state: 'hashed', sha1: SHA1 });
-            expect(lines).toEqual([expect.stringMatching(/0\.z64's sha1 wasn't saved: EACCES/)]);
+            expect(lines).toEqual([
+                expect.stringMatching(/^\[images\] [^/]*0\.z64's sha1 wasn't saved: EACCES/),
+            ]);
         },
         SAVE_ALL_TIMEOUT_MS,
     );

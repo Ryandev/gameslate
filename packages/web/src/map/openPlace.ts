@@ -2,13 +2,13 @@ import type { AppModel } from '../hooks/useAppModel.js';
 import type { MapLandmark } from '@mabelguide/sdk';
 import { floorOfWayBack, type CameFrom } from './exitTap.js';
 import type { MapPanelProps } from './map-types.js';
-import { openPlaceMap } from '../hooks/useViewedArea.js';
+import { openPlaceMap, type ShownPlaceModel } from '../hooks/useViewedArea.js';
 
 /** What the Map's pin cards need to offer "Open map" (MAP-499): which places have a map to open,
  * and the way to open one as a visited place. The player's own place is offered too: it goes back
  * to their own floor, with Follow on, as the way back from a visited place does. */
 export function openPlaceOf(
-    m: Pick<AppModel, 'manifest' | 'gameId' | 'gameState' | 'shell' | 'live'>,
+    m: Pick<AppModel, 'manifest' | 'gameId' | 'gameState'> & ShownPlaceModel,
 ) {
     const here = m.gameState?.locationId;
     const memo = m.shell.followMemo;
@@ -22,16 +22,16 @@ export function openPlaceOf(
                 m.live.showSpotlight(null);
                 return;
             }
+            const visit = m.shell.viewedArea;
+            const before = visit?.gameId === m.gameId ? visit : null;
             openPlaceMap(
                 {
                     gameId: m.gameId,
                     setViewedArea: m.shell.setViewedArea,
                     showSpotlight: m.live.showSpotlight,
                     followNow: memo.now,
-                    wasFollowing:
-                        m.shell.viewedArea?.gameId === m.gameId
-                            ? m.shell.viewedArea.wasFollowing
-                            : undefined,
+                    wasFollowing: before?.wasFollowing,
+                    askedFor: cameFrom && (before?.askedFor ?? before?.locationId),
                 },
                 placeId,
                 cameFrom && {

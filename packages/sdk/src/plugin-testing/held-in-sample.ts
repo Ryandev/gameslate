@@ -20,6 +20,8 @@ export interface NamedSample {
     unvisitedAreas?: readonly string[];
     /** the names of those it has: a held-back name inside a longer one of them counts for nothing (SPOILERS-87) */
     visitedAreas?: readonly string[];
+    /** the names of the game's places by id, so a tab's title is no heading when a place has that name (TEMPLATE-57) */
+    areaNames?: Readonly<Record<string, string>>;
 }
 
 export interface SampleLook {
@@ -57,8 +59,9 @@ export function lookAtSamples<S>(
 
 export interface HeldInSample {
     ctx: EvaluationContext;
-    /** the held-back name a text says in this state, if it says one */
-    heldNameIn: (text: string) => string | undefined;
+    /** the held-back name a text says in this state, if it says one; `excused` are names (as `foldName` folds them)
+     * the text may say, being its own */
+    heldNameIn: (text: string, excused?: ReadonlySet<string>) => string | undefined;
 }
 
 export interface HeldOptions {
@@ -98,11 +101,11 @@ export function heldInSample(
         .map(name => ({ name, folded: foldName(name) }));
     return {
         ctx,
-        heldNameIn: text => {
+        heldNameIn: (text, excused) => {
             /* a matcher for each name is slow to build, so only for those the text may hold */
             const said = foldQuotes(text).toLowerCase();
             return held
-                .filter(({ folded }) => said.includes(folded))
+                .filter(({ folded }) => said.includes(folded) && !excused?.has(folded))
                 .find(({ name }) => namesMatcher([name], shown)(text))?.name;
         },
     };

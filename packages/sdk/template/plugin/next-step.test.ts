@@ -104,9 +104,18 @@ it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
 /*
  * Places a pack's choices stand for that its committed registry has no name for (the towns of a map
  * built on the player's PC), by pack id: the place's id and its name, as the registry would have it.
- * Without a name the check has no place to hold a label against, and refuses the pack.
+ * Without a name the check has no place to hold a label against, and refuses the pack. A town a label names
+ * that no choice stands for (a choice with no place id: "Kalm to Junon") goes here too, with a `reachedWhen`
+ * saying when it is visited; without one it counts as not visited in every state.
  */
-const PLACES_GIVEN: Record<string, Record<string, { name: string }>> = {};
+const PLACES_GIVEN: Record<string, Record<string, { name: string; reachedWhen?: Condition }>> = {};
+
+/*
+ * The story a pack's walkthrough waits for, by pack id: a variant (`{ variant: 'second' }`) or a `{ ref }` to
+ * one of the catalogue's, as `playAsNext` takes it. A pack whose steps all wait for one (Pikmin) gives no state
+ * without it and is refused. A pack with no entry is played as it is.
+ */
+const STORY: Record<string, Condition> = {};
 
 /*
  * Names a choice or a tab may say from the start, by pack id: the name, and why ("the manual's first
@@ -132,9 +141,15 @@ function placesOf(id: string) {
 it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
     '%s: no choice above a list, and no tab of Ref, names what is still to come',
     (id, catalogue) => {
-        const samples = storySamples(catalogue, placesOf(id));
+        const samples = storySamples(catalogue, placesOf(id), STORY[id]);
         expect(samples.length).toBeGreaterThan(0);
         const allowedNames = Object.keys(ALLOWED_NAMES[id] ?? {});
-        expect(labelsNamingUnseen(catalogue, samples, { allowedNames }).problems).toEqual([]);
+        const found = labelsNamingUnseen(catalogue, samples, { allowedNames });
+        /* a choice that stands for no place is held against the names the pack has, not against a town nobody named */
+        if (found.unplaced.length)
+            console.warn(
+                `${id}: ${found.unplaced.length} choices stand for no place, so a town they name is not judged unless PLACES_GIVEN lists it: ${found.unplaced.join('; ')}`,
+            );
+        expect(found.problems).toEqual([]);
     },
 );

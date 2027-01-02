@@ -1663,35 +1663,6 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
 .no-game-q-body .no-game-run {
     white-space: nowrap;
 }
-.no-game-switches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    width: 100%;
-}
-.no-game-switch {
-    flex: 1 1 8rem;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0 8px;
-    /* "Show Windows Steps" stays on one line at 390 px */
-    white-space: nowrap;
-}
-/* the other system's button is the live one: brighter, with the stronger edge */
-.no-game-switch[aria-pressed='false'] {
-    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
-    border-color: var(--border-strong);
-}
-/* the steps shown: greyed, edge and all, still readable (muted ink is above 4.5:1 on the page's
- * ground), and it does not light up under a pointer: pressing it changes nothing */
-.no-game-switch[aria-pressed='true'],
-.no-game-switch[aria-pressed='true']:hover {
-    background: color-mix(in srgb, var(--app-bg) 30%, var(--surface));
-    border-color: var(--border-subtle);
-    box-shadow: none;
-    color: var(--muted);
-    cursor: default;
-}
 .no-game-actions {
     display: flex;
     flex-wrap: wrap;
@@ -2130,6 +2101,24 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
 /* REPORTS-25: a plugin's failed read, in the danger colour whatever the theme's accent (red is
  * for warnings); the names run to two or three lines on a phone, Details under them. The tint is
  * mixed over the page's own solid colour, so a theme's lighter page can't thin its contrast */
+/* SHELL-85: the line, and its button beside it, or under it where there's no room */
+.not-launched {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+}
+
+.not-launched p {
+    flex: 1 1 240px;
+    margin: 0;
+}
+
+.not-launched-how {
+    flex: none;
+    min-height: 44px;
+}
+
 .reading-stopped {
     padding-bottom: 0;
     background: color-mix(in srgb, var(--danger) 16%, var(--app-bg));
@@ -5793,6 +5782,27 @@ button.guide-need {
     margin: 0;
     padding-left: 18px;
 }
+/* both addresses of a plugin that changes its address, over Install (PLUGINS-104) */
+.plugin-address-change {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+}
+.plugin-address-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+.plugin-address {
+    display: block;
+    max-height: 6em;
+    overflow-y: auto;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
 /* a folder a plugin reads (FILES-06): apart from the words, in the path style */
 .plugin-files-folder,
 .plugin-looked-folder {
@@ -6154,7 +6164,6 @@ button.guide-need {
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--muted);
-    font-size: 20px;
     cursor: pointer;
 }
 .host-switch-close:hover,
@@ -7012,6 +7021,45 @@ button.guide-need {
     outline-offset: -3px;
     box-shadow: inset 0 0 0 6px var(--ring-light, #fff);
 }
+/* SHELL-76: two sides in one frame, the chosen one filled; the radio is the whole side, unseen */
+.choice-rows-switch {
+    flex-direction: row;
+    gap: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 3px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--app-bg);
+}
+.choice-rows-switch .choice-row {
+    position: relative;
+    flex: 1 1 0;
+    align-items: center;
+    padding: 0 8px;
+    border: none;
+    border-radius: calc(var(--radius-sm) - 3px);
+    background: transparent;
+    text-align: center;
+}
+.choice-rows-switch .choice-row.is-chosen {
+    background: var(--accent);
+}
+.choice-rows-switch .choice-row input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.choice-rows-switch .choice-row-name {
+    color: var(--muted);
+}
+.choice-rows-switch .is-chosen .choice-row-name {
+    color: var(--ink-on-accent);
+}
 .choice-row-text {
     flex: 1;
     min-width: 0;
@@ -7507,14 +7555,17 @@ button.guide-need {
     border: 1px solid var(--border-strong);
 }
 .fm-guide-add {
+    /* its sign is drawn and centred: a typed one stood 4 px low, where its font puts it (SHELL-82) */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-width: 44px;
     height: 44px;
+    padding: 0;
     border: 1px solid transparent;
     border-radius: 12px;
     background: transparent;
     color: var(--muted);
-    font-size: 24px;
-    line-height: 1;
     cursor: pointer;
     flex-shrink: 0;
 }

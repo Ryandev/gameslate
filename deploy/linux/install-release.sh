@@ -1113,7 +1113,9 @@ case "$ptrace_scope" in
     echo
     echo "Note: this computer's kernel.yama.ptrace_scope is $ptrace_scope (Debian and Ubuntu set it to 1)."
     echo "Mabel can then read only games it started itself: launch a game as"
-    echo "  mabel run -- <the game's command>"
+    # the whole path: the folder isn't on a fresh install's PATH (LINUXINSTALL-79). The ~ is the player's shell's
+    # shellcheck disable=SC2088
+    echo "  ~/.local/bin/mabel run -- <the game's command>"
     echo "(or through a Steam launch option that does), not one that is already running."
     echo "This installer leaves that setting alone."
     ;;

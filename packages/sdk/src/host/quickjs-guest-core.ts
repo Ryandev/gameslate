@@ -32,11 +32,14 @@ export interface GuestLimits {
     loadMs: number;
     /** by the clock on the wall */
     loadWallMs: number;
+    /** of the thread's own work, where the host can tell it */
     callMs: number;
+    /** by the clock on the wall */
+    callWallMs: number;
 }
 
-/** A call's time: milliseconds, or the load's, for a call that belongs to it. */
-export type CallBudget = number | 'load';
+/** A call's time: milliseconds of work, a time of its own (a poll's), or the load's, for a call that belongs to it. */
+export type CallBudget = number | CallTime | 'load';
 
 export type HostFunction = (...args: QuickJSHandle[]) => QuickJSHandle | void;
 
@@ -74,7 +77,7 @@ export interface SwitchOff {
     kind: PluginFaultKind;
     /** when the call that broke it ended, by the guest's clock */
     at: number;
-    /** how long that call held the thread */
+    /** how long that call worked: what other programs took of the PC meanwhile isn't in it */
     ranMs: number;
 }
 
@@ -113,6 +116,8 @@ export class QuickJsGuest {
     /* when the guest call running now must end, by `now` */
     private deadline = 0;
     private readonly now: () => number;
+    /* this thread's own work so far */
+    private readonly worked: () => number;
     /* what this call saw: the interrupt fired, a hook threw, the guest was switched off */
     private interruptFired = false;
     private refusedHook: string | null = null;
@@ -148,11 +153,14 @@ export class QuickJsGuest {
             /** the clock the budgets are kept by (milliseconds, monotonic by default); a test passes its
              * own, and then no load is watched from outside: the watchdog knows only real time */
             now?: () => number;
+            /** this thread's work by that clock; without one, a test's clock counts both */
+            worked?: () => number;
         },
     ) {
         if (engineStopped(quickJs))
             throw new PluginFault(`${opts.name}: ${ENGINE_STOPPED}`, 'over-time');
         this.now = opts.now ?? monotonicMs;
+        this.worked = opts.worked ?? opts.now ?? workedMs;
         this.growth = new GuestGrowth(quickJs.getWasmMemory(), opts.limits.memoryBytes);
         this.runtime = quickJs.newRuntime();
         this.runtime.setMemoryLimit(opts.limits.memoryBytes);
@@ -196,14 +204,13 @@ export class QuickJsGuest {
     /* The one door to the guest: `run` may run its code, for the budget's time and no longer. */
     private within<T>(what: string, budget: CallBudget, run: () => T): T {
         const isLoad = budget === 'load';
-        const { loadMs, loadWallMs } = this.opts.limits;
-        const [wallMs, workMs] = isLoad ? [loadWallMs, loadMs] : [budget, budget];
+        const time = this.timeOf(budget);
         const isWatched = isLoad || this.opts.watchCalls === true;
-        const timed = isWatched ? () => this.watched(what, { wallMs, workMs }, run) : run;
+        const timed = isWatched ? () => this.watched(what, time, run) : run;
         this.isWithin = true;
         this.isLoading = isLoad;
         try {
-            return this.withBudget(budget, timed);
+            return this.withBudget(time, timed);
         } finally {
             this.isWithin = false;
             this.isLoading = false;
@@ -235,21 +242,19 @@ export class QuickJsGuest {
         args: ReadonlyArray<string | number>,
         budget: CallBudget = this.opts.limits.callMs,
     ): unknown {
-        const budgetMs = budget === 'load' ? this.opts.limits.loadMs : budget;
         this.refuseIfOff();
         this.interruptFired = false;
         this.refusedHook = null;
         this.disabledKind = null;
         this.lateFault = null;
-        const started = this.now();
-        const took = this.tookOf(budget, started);
+        const before = this.worked();
         let result: unknown;
         try {
             result = this.within(fn, budget, () => this.callGuest(fn, args));
         } catch (e) {
             const caught = e instanceof PluginFault ? e : this.hostFault(e);
-            const slow = this.slowCall(fn, took(), budgetMs);
-            /* a call that ran past twice its budget is over time however it ended, unless it
+            const slow = this.slowCall(fn, this.worked() - before, budget);
+            /* a call that ran past what it is allowed is over time however it ended, unless it
              * broke another limit the host saw first (REPORTS-10) */
             const fault =
                 slow !== null &&
@@ -266,12 +271,12 @@ export class QuickJsGuest {
                 this.disable(fault.message, fault.kind);
             /* the thrown fault is this call's: what switched the guest off is in it */
             this.lateFault = null;
-            this.callEnded(started);
+            this.callEnded(before);
             throw fault;
         }
-        const slow = this.slowCall(fn, took(), budgetMs);
+        const slow = this.slowCall(fn, this.worked() - before, budget);
         if (slow !== null && !this.disabled) this.disable(slow, 'over-time');
-        this.callEnded(started);
+        this.callEnded(before);
         return result;
     }
 
@@ -283,15 +288,17 @@ export class QuickJsGuest {
     }
 
     /* a limit broken during a call leaves the call running: what it held is known at its end */
-    private callEnded(started: number): void {
+    private callEnded(before: number): void {
         if (!this.off) return;
-        const at = this.now();
-        this.off = { ...this.off, at, ranMs: at - started };
+        this.off = { ...this.off, at: this.now(), ranMs: this.worked() - before };
     }
 
-    /* why a call that took over twice its budget was slow, or null */
-    private slowCall(fn: string, ms: number, budget: number): string | null {
-        return ms > budget * 2 ? `${fn} took ${ms} ms (budget ${budget} ms)` : null;
+    /* why a call that worked for more than it is allowed was slow, or null: a poll comes again and again, so nothing
+     * past its time is let pass (REPORTS-65); the others may run to twice theirs */
+    private slowCall(fn: string, ms: number, budget: CallBudget): string | null {
+        const { workMs } = this.timeOf(budget);
+        const allowedMs = typeof budget === 'object' ? workMs : workMs * 2;
+        return ms > allowedMs ? `${fn} took ${ms} ms of work (budget ${workMs} ms)` : null;
     }
 
     /**
@@ -378,33 +385,27 @@ export class QuickJsGuest {
         this.install('__gsWasm', guestWasm(this.vm, wasm, leftMs));
     }
 
-    /* A load is counted in the thread's own work, and a call in the time that passes: the page waits for
-     * the one and the game goes on beside the other. On a clock a test gives, both are counted by that. */
-    private countsWork(budget: CallBudget): boolean {
-        return budget === 'load' && this.opts.now === undefined;
+    /* what a load or a call has. Both are counted in the thread's own work, so a PC that other programs keep busy
+     * stops no good plugin; the clock on the wall ends what hangs (PLUGINLOAD-34, REPORTS-63) */
+    private timeOf(budget: CallBudget): CallTime {
+        const { loadMs, loadWallMs, callWallMs } = this.opts.limits;
+        if (budget === 'load') return { workMs: loadMs, wallMs: loadWallMs };
+        if (typeof budget !== 'number') return budget;
+        return { workMs: budget, wallMs: Math.max(budget, callWallMs) };
     }
 
-    /* how long a call that began at `started` has taken, by its budget's own clock */
-    private tookOf(budget: CallBudget, started: number): () => number {
-        if (!this.countsWork(budget)) return () => this.now() - started;
-        const before = workedMs();
-        return () => workedMs() - before;
+    private isOver(workMs: number, wallMs: number): () => boolean {
+        const isOneClock = this.worked === this.now;
+        const deadline = this.now() + (isOneClock ? Math.min(workMs, wallMs) : wallMs);
+        this.deadline = deadline;
+        /* read once a look: `validate` counts a load's looks by its clock's readings (TEMPLATE-34) */
+        if (isOneClock) return () => this.now() > deadline;
+        const worked = this.worked() + workMs;
+        return () => this.worked() > worked || this.now() > deadline;
     }
 
-    private isOver(budget: CallBudget): () => boolean {
-        const { loadMs, loadWallMs } = this.opts.limits;
-        if (!this.countsWork(budget)) {
-            const deadline = this.now() + (budget === 'load' ? loadMs : budget);
-            this.deadline = deadline;
-            return () => this.now() > deadline;
-        }
-        const worked = workedMs() + loadMs;
-        const wall = this.now() + loadWallMs;
-        return () => workedMs() > worked || this.now() > wall;
-    }
-
-    private withBudget<T>(budget: CallBudget, run: () => T): T {
-        const isOver = this.isOver(budget);
+    private withBudget<T>({ workMs, wallMs }: CallTime, run: () => T): T {
+        const isOver = this.isOver(workMs, wallMs);
         this.runtime.setInterruptHandler(() => {
             if (!isOver()) return false;
             this.interruptFired = true;

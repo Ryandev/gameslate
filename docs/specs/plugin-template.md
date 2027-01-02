@@ -171,5 +171,30 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   then could be held against a place not visited. The template's test gives a pack's own place names in `PLACES_GIVEN` and the names a label may say
   in `ALLOWED_NAMES` (empty; a reason beside each), by pack id. _(the lead session's review of #1593, 2027-01-02: a check over Final Fantasy VII passed
   with its two old labels put back, and Pikmin's 183 steps gave no state)_
+- **TEMPLATE-56** (#1647, #1651) `labelsNamingUnseen` lets no label say an area it opens at: a choice shown by `any: [{ at: besk }, story 3]` is shown by the
+  story with Besk unvisited, so its label "Besk" names a held-back place and is caught, as is a label for a place the choice merely stands for (`locationId`,
+  `locationIds`). Once the sample has been to the area its name is no held name at all (SPOILERS-86), so nothing is left to excuse. Typographic quotes and a
+  leading article are read as the plain ones (`Pirates’ Fortress`, `The village`). A choice that names another area still unseen is found ("Arl to Besk"
+  standing for Arl), and so is a third name beside its own. Each sample carries the places' names as `areaNames`, which `storySamples` fills. The lead's ruling
+  on #1651 keeps every such label a hit, to be mended in the pack: 2 Ship's "Snowhead Mountains" and "Pirates' Fortress" go on the plugin's own
+  `ALLOWED_NAMES`, with Demon's Souls' "Tutorial, part 1", Resident Evil 4's "The village" and Super Mario Sunshine's "Delfino Plaza". Held by:
+  `labels-naming-unseen.test.ts`, `story-samples.test.ts`. _(#1647; the lead, 2027-01-02, and on #1651, replacing its first wording)_
+- **TEMPLATE-57** (#1647, #1651) A tab of Ref whose title equals a mission section's heading (held back until its own gate), and that no place is called, is
+  not a leak for its title: the tab and the heading are one topic ("Best weapons"). A place named "Best Weapons" is still caught. A title of a thing (a Ref
+  entry, an item, a mission, a chapter) is never excused, nor a heading that a longer tab title merely contains. It answers the 127 of Final Fantasy VII. Held
+  by: `labels-naming-unseen.test.ts`. _(#1647; the lead, on #1651)_
+- **TEMPLATE-58** (#1647) `labelsNamingUnseen` says which drawn choices stand for no place: `unplaced`, each as `choice <list>/<filter>/<choice> "<label>"`,
+  once across the samples. A town such a label names is held against only if the places give it (the sample's `unvisitedAreas`), so a pack's choices with no
+  place id ("Kalm to Junon") are told, not passed over: the template's test prints them in one warning for the pack, and the plugin gives the towns in
+  `PLACES_GIVEN` with a `reachedWhen` each. Held by: `labels-naming-unseen.test.ts`. _(#1647)_
+- **TEMPLATE-59** (#1647) The template's `next-step.test.ts` takes `STORY` (pack id to the story its walkthrough waits for) beside `PLACES_GIVEN`, whose places may say
+  `reachedWhen`, so a repo with a pack like Pikmin's does not edit a copied file; a pack with no entry is played as it is. Held by: `template-labels.test.ts`.
+  _(#1647)_
+- **TEMPLATE-62** (#1647, #1651) `storySamples` begins with a brand-new game: its first state is before any step is done (counters at their start,
+  nothing held), with the player in the first step's place and nothing visited but that place and what the game marks there. A choice that
+  stands for that place and for a later one, and names the later one ("Delfino Plaza" over the airstrip, "The village" over the forest road), is
+  judged in it and caught there, and in no later state once the later place is reached. This is the state the walk's first step gives (TEMPLATE-40),
+  held here by name. A game that starts in a place its first step is not in (Demon's Souls' tutorial-1, before the first step's tutorial-2) is not
+  seen: no registry says where a new game starts. Held by: `story-samples.test.ts`. _(the lead, #1647)_
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.

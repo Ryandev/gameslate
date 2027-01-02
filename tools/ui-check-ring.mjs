@@ -62,7 +62,7 @@ function measureRings(pageName) {
     };
     const found = [];
     const controls = document.querySelectorAll(
-        '[data-banners] a[href], [data-banners] button:not([disabled]), .no-game-steps a[href], .no-game-steps button:not([disabled]), .settings-own a[href], .settings-own button:not([disabled]), .settings-own input:not([disabled]), .settings-own summary',
+        '[data-banners] a[href], [data-banners] button:not([disabled]), .no-game-steps a[href], .no-game-steps button:not([disabled]), .no-game-steps input:not([disabled]), .settings-own a[href], .settings-own button:not([disabled]), .settings-own input:not([disabled]), .settings-own summary',
     );
     for (const el of controls) {
         const box = el.getBoundingClientRect();
@@ -176,14 +176,15 @@ async function show(page, what, name, state) {
 }
 
 /* what the no-game page's run must have measured: the bar's button that stands in a sentence, and
- * the controls of each question (the step buttons, Copy, and the two under "Still stuck?") */
+ * the controls of each question (both sides of the switch, Copy, and the two under "Still stuck?") */
 export const NO_GAME_SUBJECTS = [
     {
         what: "the bar's Settings → Plugins button",
         fragment: 'button.text-link-btn "Settings → Plugins"',
     },
     { what: 'the games-list link', fragment: 'a.no-game-link' },
-    { what: 'the "Show Windows Steps" button', fragment: '"Show Windows Steps"' },
+    { what: "the switch's other side", fragment: 'label.choice-row "Windows"' },
+    { what: "the switch's lit side", fragment: 'label.choice-row is-chosen "Linux"' },
     { what: "the launch line's Copy button", fragment: 'no-game-copy' },
     { what: '"Ask on Discord"', fragment: '"Ask on Discord"' },
     { what: '"Report a problem"', fragment: '"Report a problem"' },
@@ -243,10 +244,13 @@ async function measureEngine(browser, { port, game }) {
             await show(bare, `the question "${question}"`, question, 'aria-expanded');
             body.push(...(await measurePage(bare, 'the no-game page', null)));
         }
-        /* the other system's steps, so both step buttons and the Linux steps' Copy have been met */
+        /* the Linux steps, whatever this PC runs, so that their Copy has been met */
         const setup = 'How do I set up Mabel with my game?';
         await show(bare, 'the setup question', setup, 'aria-expanded');
-        await show(bare, 'the Linux steps', 'Show Linux Steps', 'aria-pressed');
+        await reach(bare, 'the Linux steps', async () => {
+            await bare.getByRole('radio', { name: 'Linux' }).check();
+            await bare.waitForSelector('.no-game-q-body [data-launch-line] button');
+        });
         body.push(...(await measurePage(bare, 'the no-game page', null)));
         const unmet = unmetSubjects(body, NO_GAME_SUBJECTS);
         if (unmet.length > 0) throw new Error(unmet.join('; '));
