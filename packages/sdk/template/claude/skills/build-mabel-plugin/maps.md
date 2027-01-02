@@ -413,6 +413,9 @@ Anything with a place to move through, a track or a board still gets one.
   is the sign (Breath of Fire IV, 2026-12-31).
 - **A way out to wherever the player came from carries `backTo: 'came-from'`** (MAP-553, sdk 0.52), or a tap only opens its card. A test over
   every built map holds that each exit worded so has it (2026-12-28).
+- **`opensFloor` works only on a pin of kind `exit`.** On any other kind it passes every check and a tap does nothing (core #1577; this line goes when
+  that lands).
+- **Count from maps already built before starting a build:** they answer in seconds.
 - **A door says the name of the map it opens.** Take its label from the maps' own list of names, never a second table: two drifted until "Haunted
   House" opened "Ghost Hut". Use the name on the game's title card, and list each door that says otherwise with why (2026-12-28).
 - **A way out names its place in `opensPlace`, never in `links`:** a link leads to a pin of the same floor and a tap on it opened nothing in two

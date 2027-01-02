@@ -41,6 +41,9 @@ Before writing code, decide how it will be tested. If a function is hard to test
   "No test files found" and looked like a pass (2026-12-08): pass paths literally or through `xargs -a <file>`.
   Look that the break was really made (`git diff`), and that no other fix covers the same case: a `sed` on macOS
   changed nothing, and two tests of a drag passed without its fix (2027-01-01).
+  Keep a failing run's whole output in a file: cut by `tail`, its cause is lost and the run is made again.
+  In vitest the file comes first and a flag after it, written with `=`: a bare `--disable-console-intercept` or `-u` before the file takes its name
+  as the flag's value and runs the whole suite (2027-01-02).
 
 ## Acceptance criteria
 

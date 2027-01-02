@@ -32,6 +32,7 @@ Next to `tests.md`, which holds for every test.
 - **The story's last step ends on any of the game's endings,** not only the first (Hollow Knight, 2026-12-29).
 - **A step ends on the thing done,** never on standing near it, and one that ends when a scene has played is tested with the
   scene left part way.
+  It ends where its ring ends, so a walk through two doors is two steps: past the first, Show on map pointed behind him (Resident Evil 4, 2027-01-02).
 - **A step ended by holding a thing needs a mark for its use too:** the thing can be given away, used up or taken by the story, and Next then
   goes back for it (Silent Hill, Resident Evil 4, Paper Mario, by 2026-12-31). Rest it on the mark of the pick-up, or pair the thing with the
   mark its use sets. The test uses each thing up (out of the bag, that mark set) and Next must not move back; another fails on a step
@@ -92,6 +93,7 @@ Next to `tests.md`, which holds for every test.
   steps when one later mark could be had on a first visit (Secret of Mana). A walk through the marks in story order never shows it. So a step ends by its
   own mark, and by a later one only where a place has shut behind the player. Also leave out, one at a time, each thing a later step uses: Next, or
   that step, says where it is (Resident Evil 3, 2026-12-31). One counter that the game only raises is safe; a mark that comes down again isn't for "at least".
+  Side quests, bosses and chests are tried early in the same way, not only the story (Spyro 2, Super Mario RPG, Final Fantasy IV, 2026-12-31).
 - **Every mark that ticks is held against the game's scripts, not only the story's:** side quests, bosses, chests, "come back for this". Exactly
   the event that gives the reward sets it, and no room's entry event does. Three wrong ones passed 163 tests in Super Mario RPG, one of them set on walking into
   a town. A mark that shuts a thing isn't one that it was had: a chest the game closes for good stood ticked (2026-12-31; a shared test is ticket #1280 in the core repo).

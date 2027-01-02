@@ -342,6 +342,8 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   gives it back from a copy a moment after the field returns: read places from the copy until then. In
   Legend of Mana a slot holds the last monster's health while the next battle loads: wait for the
   game's own "set up" word (mabelguide-ps1 CT-12, LOM-12, 2026-12-25).
+- **As the place changes, its new number can come first while the player's old spot stays a second or two.** Look for the number the ground was loaded
+  for, and keep the last place until the two agree (Final Fantasy IX, Chrono Trigger, Super Mario RPG, 2026-12-31).
 - **A record's number is not a person.** Guests are lent a later person's record, or stand in a regular's slot, so the page named somebody
   the player hadn't met. Before naming anyone by where their record is, look for the flag that says who holds it, and test each slot with a guest
   in it: a late save has none (Final Fantasy VIII and IX, 2026-12-30).

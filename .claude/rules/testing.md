@@ -39,6 +39,9 @@ Before writing code, decide how it will be tested. If a function is hard to test
   "No test files found" and looked like a pass (2026-12-08): pass paths literally or through `xargs -a <file>`.
   Look that the break was really made (`git diff`), and that no other fix covers the same case: a `sed` on macOS
   changed nothing, and two tests of a drag passed without its fix (2027-01-01).
+  Keep a failing run's whole output in a file: cut by `tail`, its cause is lost and the run is made again.
+  In vitest the file comes first and a flag after it, written with `=`: a bare `--disable-console-intercept` or `-u` before the file takes its name
+  as the flag's value and runs the whole suite (2027-01-02).
 - **Plugin releases and pins** (in the core) take no shell loop, so no word to split:
   `yarn release-plugins` and `node tools/pin-plugin.mjs <id>@<version>...` take every plugin in
   one call. Why: on 2026-12-16 a pin loop over "id version" pairs still passed a pair as one word,
@@ -191,6 +194,8 @@ missing import costs a whole round (2026-12-31).
 A change to where tests write (the temp folder, its name, its removal) is checked on the PC's runner too: its longer path made a socket's
 too long, and every check there failed until #1564, with CI green. On CI's Windows, removing the folder failed a run that had passed (#1548, 2027-01-02).
 A new file in `packages/sdk/src/host` takes `tests/sdk-reach-lint.test.ts` here first (2027-01-01).
+An edit to a skill or rule takes `tests/build-skill.test.ts` (size limits) and `packages/sdk/src/host/template-scaffold.test.ts` (the
+plugin template's copy of a rule, word for word) here first: each cost a whole check on the PC (2027-01-02).
 For a new sdk field, run the tests in `packages/sdk/src/game-support` here first: the full list must name it, a literal as
 `field=true`, or `exempt-fields.ts` exempt it with a reason (2027-01-01).
 A targeted run for a web change takes `tests/no-outbound-requests.test.ts` and
@@ -228,9 +233,12 @@ see if the code were wrong.
   row lost its picture of Bombchus, for the item is called "Bombchu" (2026-12-27).
 - **A file copied to every plugin repo is first run in a scaffold installed with PnP:** a test that wanted `node_modules`
   failed in the first repo to take it (#1480, 2027-01-01).
+- **After a pin, `mabel-plugin validate` is run on the pinned build itself,** not only on the branch it came
+  from: Spyro's and Final Fantasy VII's pinned versions had lists that nothing could open (2027-01-02).
 - **A shared check for the plugins runs over every pinned plugin and the branches in progress before it is kept,**
   and says when it found nothing to look at. One that passed all 13 pins failed two games being built, and
   passed a repo that keeps its pack elsewhere without reading it (#1238, 2026-12-31).
+  A filter prints how many it looked at and how many it left out.
 - **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
   clock (#637, 2026-12-26).
 - **Test the wiring, not only the function:** one test goes through the caller that should use it, or it
@@ -266,6 +274,9 @@ see if the code were wrong.
 - **A tool that reads another program's report is tested against that program,** and its first real use includes a run that fails and one with no
   settings. A stand-in for vitest couldn't show an error its report loses, and those two runs found most of what was wrong (#1433, 2027-01-01).
 - **A new printed list is tried on a real game before its form is settled:** every test passed on a first form nobody could read (#1435, 2027-01-01).
+- **A stand-in's events keep the real order and the real gaps.** Compare them with a recording by the clock: a
+  fake that closed and disconnected at once passed, and the real one says disconnected a turn later
+  (2026-12-31).
 - **What a browser does is read in that browser's source, or seen on the device,** never taken from a fake
   that agrees with the code. Keep the screen awake passed its tests and failed twice on the maintainer's iPad:
   the fake let a silent video hold the screen on, and Safari doesn't (2026-12-28).
@@ -276,6 +287,10 @@ see if the code were wrong.
   granted the lock and sleeps all the same (#838, 2026-12-28).
 - **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28). A wait
   of a day is tested with the clock set back too: a last look ahead of the clock stopped every later one (2027-01-01).
+- **Two versions are timed in turns,** old, new, old, new, on one machine: one after the other, the second
+  meets a warmer or a busier one (2027-01-01).
+- **A test of a file's permissions checks the owner's bit alone** (`mode & 0o100`), and is run once under `umask 077`: the
+  PC's runner unpacks a tree for its owner only, and a test that asked for everybody's run bit failed there (#1599, 2027-01-02).
 - **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
   off the sandbox its session read through, and nothing said so (2026-12-28).
 - **A field the sdk makes optional is sent once through the launch wrapper's road too:** a boss may have no position, and the daemon's own check of what
@@ -312,6 +327,10 @@ see if the code were wrong.
   layout, or a function's new argument (`git grep` its name in `tools/` too), commit, `yarn build:web`, then
   `node tools/ui-checks-for-diff.mjs origin/main`: it runs every standalone check that draws a changed file, which
   the typecheck doesn't see (#1183; two crashed on a prop, 2026-12-31).
+- **After a rename, compare the number of tests run before and after:** a file the pattern no longer matches
+  stops running, and nothing fails.
+- **When a field or key is removed, `git grep` its name in the fixtures and recorded states too:** they go on
+  carrying it, and a test that reads it there proves nothing (2027-01-02).
 - **Words built from another part's string are tested with that part's real string,** never one made up for
   the test: a reason that already ended in a full stop got a second one (#942, #1023, 2026-12-29).
 - **After a reload a check waits for the bar to be live, never only for a tab to exist:** until the game streams
@@ -445,6 +464,7 @@ with no code, spec or README to explain them:
 - Does "on" still hold after a reload, and after the phone was locked and opened again?
 - What would I ask next, and does the screen answer it ("how do I get to that floor")? Is the place
   Missions sends me to on the Map, by name, on the phone too?
+  Press Show on map there with only the earlier places reached, then find the way back to where he stands.
 - Is any number wrong on something untouched (an enemy never hit, a count never started)?
 - Did anyone ask for this? What nobody asked for is off, or isn't there.
 

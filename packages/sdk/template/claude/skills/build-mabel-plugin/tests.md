@@ -164,6 +164,13 @@ Read before you write the plugin's tests.
 - **A proof that some things have a property is run over all of them, and the answer for each is written out.** "She can finish without
   these four bosses" passed for the four, and would have passed for a fifth nobody can skip; a way out walked backwards had made part of
   it empty. Name each one that passes and isn't on the list, with why (Super Metroid, 2026-12-31).
+- **A lookup by id is also tried at a late save:** the early one held only ids below the first gap.
+- **A disc test run over a list of files is offered that game's discs alone:** another game's in the same folder made it pass.
+- **Run the gated tests as soon as states are recorded,** not at the release: skipped for five blocks, each with a green check, they hid a wrong
+  premise (Paper Mario, 2027-01-01).
+- **A test over made-up games takes its ways round from the sources' own sentences,** searched for ("or", "can also",
+  "not necessary", "alternatively"), never remembered, and counts that each was taken. Two hundred games of Hollow Knight
+  passed while four finished steps named things the player never held: the list of ways lacked them (2027-01-02).
 - **`describe.skipIf` and `describe.runIf(false)` still run the describe's body.** Open the disc, the run or the save inside each test, or a
   fresh clone and CI fail before the skip applies. Run a gated file once with its variables unset (Pikmin 2, Final Fantasy VIII, 2026-12-31).
 - **Round as the published data did.** Means of integer corners land exactly on .x5; JavaScript's
@@ -284,6 +291,10 @@ Read before you write the plugin's tests.
   yeses that moved, and a score never justifies a screen that tells the player less (2027-01-01). **A "yes" starts at 80%: do its two "Yes" parts too;** a bare one
   hid five of Metroid Prime's 72 enemies with no picture (2027-01-01). The new score is not published until the
   maintainer has seen every game's before and after.
+- **Before promising a figure, run the sdk's count (`countFullList`) on a pack with the feature in it:** it took 4 points off Pikmin 2's forecast
+  (2027-01-01).
+- **Marks are counted and pictured on maps this version built.** Maps of an older build drew marks that had moved since, and made one count three pins
+  too high, with nothing said (Paper Mario, 2027-01-01).
 - **A claim about the Map in `support.json` is given as a `count`, never a bare "yes" held by a test of the card.**
   The tool compares a count with the built maps; a bare "yes" passes unread. EarthBound and Final Fantasy VI said
   "yes" to enemies' pictures on the Map while only the cards had them (2027-01-01).

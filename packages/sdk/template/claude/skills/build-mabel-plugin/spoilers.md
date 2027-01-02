@@ -213,6 +213,8 @@ Read before you name anything the player may not have met: missions, checklist r
   quiet the check, and test that no group's title holds the title of a waiting page (Final Fantasy VIII, 2026-12-31).
 - **"Met" has one answer, in the reader.** Ref, the Map's mark and the live creature each had a rule of their own, and disagreed. Then read every text at an early state,
   the pins' too: two pin texts named colours not met yet, beside counters that were hidden (Pikmin, Pikmin 2, 2026-12-31).
+- **A door is named from outside only once he may know it, and who stands inside waits for their own time.** Ask both whenever a door is given a place
+  to open.
 - **A chat question never quotes `{location}` where two places share a name:** it is held back while either is unseen, so nearly everywhere (Final Fantasy VIII, 2026-12-31).
 - **Every new page gets the test on a state that has met nothing:** no place, person, colour or creature is named. Next hid an area that the page of
   equipment, made later, named; the Map named a big creature the Manual hid, and two people passed the picture (Pikmin 2, 2026-12-31).

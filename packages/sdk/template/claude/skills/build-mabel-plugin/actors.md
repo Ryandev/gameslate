@@ -380,6 +380,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
   with the head in it (Resident Evil 4, 2027-01-01).
 - **An enemy with no picture stops the build, by name,** and is never passed over: fifteen pages of Metroid Prime and its sequel had none, and it was the
   maintainer who found one, the Hive Mecha. What is scanned there has no shape of its own: draw the parts that stand for it (2027-01-01).
+- **What a pack sends as `npcs` and isn't a person (a cart, a part, a boat) is drawn as a person unless it has a picture.** Test with `findPinPicture`
+  that each has one, named and unnamed (Pikmin 2, 2027-01-02).
 - **A number that many unlike things share is a default, not a fact,** until something live has it: a health of 5 was only the editor's own
   (Metroid Prime, 2027-01-01).
 - **A list of who fights at a touch is collected from the other side too:** everybody on the disc whose script starts a fight and isn't on it must

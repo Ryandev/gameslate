@@ -415,7 +415,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
   Node took about 130 s there (Resident Evil 4), and one middling place timed well while the two largest ran past the ten minutes a part may
   take (Super Mario Sunshine). A build ends 0 with places failed, so read its "failed" count (2026-12-30).
   - **After that, compare whole games' builds in Node, file by file with the last one** (a hash of every output), and a few parts in the sandbox: a
-    room took under a second in Node and 27 s there (Paper Mario, 2026-12-31). Time the whole build with four builders, as the daemon runs it:
+    room took under a second in Node and 27 s there (Paper Mario, 2026-12-31).
+    When a build makes a new file, run the disc tests again too. Time the whole build with four builders, as the daemon runs it:
     one builder's time divided by four is not it.
   - Judge a cure in the sandbox only, old code and new side by side and by processor time: on a loaded laptop one room took from 6 to 30 s, and a
     cure that helped in Node did nothing there. Profile first: the part blamed was a sixth of it.
