@@ -2166,6 +2166,8 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
 - **MAP-652** A person's card (a pin of kind `npc`, live or from the registry) says only what the pack gave it
   (its context, or what it needs): with none it has no line at all, because its heading already gives the
   name and the place. No card says "NPC": the word is ours, not the player's. A live person carries no line
-  of its own in the sdk today, so none is drawn for one. _(#1582, seen on Pikmin's ship parts)_
+  of its own in the sdk today, so none is drawn for one. The word is not said on the Map either: the
+  options switch for them reads "People", and a live person's hover shows its name alone ("Someone"
+  with none). _(#1582, seen on Pikmin's ship parts)_
 - **MAP-657** A live person's card (its id is among the state's `npcs`) offers no "Mark as done": it only passes by,
   and nothing can be done with it. A pin from the registry keeps the button. _(#1582)_
