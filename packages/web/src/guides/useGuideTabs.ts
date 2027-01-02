@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepDraft } from '../chat/draftKept.js';
 import { reloadDocument } from '../connection/reload-document.js';
 import { reloadIsHeld } from '../session/reloadHold.js';
@@ -20,6 +20,8 @@ export interface GuideTabs extends Omit<GuidesApi, 'add'> {
     /** whether the add box is up */
     adding: boolean;
     setAdding: (adding: boolean) => void;
+    /** the box left the screen without being closed (the game stopped): its add is no longer its own */
+    boxGone: () => void;
 }
 
 /** The game's guides with what the shell tracks of them: the one in front and the add box. `draft` is
@@ -32,6 +34,11 @@ export function useGuideTabs(gameId: string | null, readAgain: number, draft: st
     const [adding, setAdding] = useState(false);
     /* counts the box's openings and closings, so an answer knows whether its own box is still up */
     const boxes = useRef(0);
+    const game = useRef(gameId);
+    game.current = gameId;
+    const boxGone = useCallback(() => {
+        boxes.current += 1;
+    }, []);
     /* a failed removal is said on its own guide's page, and left behind with it (GUIDES-11) */
     const openGuide = (id: string | null) => {
         if (id !== openId) api.clearErrors();
@@ -52,7 +59,8 @@ export function useGuideTabs(gameId: string | null, readAgain: number, draft: st
          * loop (GUIDES-21); with something half done the player presses for it (SHELL-65) */
         add: async (url, name) => {
             const box = boxes.current;
-            const stillUp = () => boxes.current === box;
+            const sentFor = gameId;
+            const stillUp = () => boxes.current === box && game.current === sentFor;
             const added = await api.add(url, name, stillUp);
             /* closed while the PC was asking the site: the guide is only listed, wherever the player
              * is by now, and a box opened since is not this add's to close */
@@ -66,9 +74,11 @@ export function useGuideTabs(gameId: string | null, readAgain: number, draft: st
         /* a fresh box shows no old failure */
         setAdding: next => {
             if (next) api.clearErrors();
-            boxes.current += 1;
+            /* only a real change is a new box: "+" pressed behind an open one is not */
+            if (next !== adding) boxes.current += 1;
             setAdding(next);
         },
+        boxGone,
         /* the page closes only once the PC has removed the guide: a failure stays where it was seen */
         remove: async id => {
             const removed = await api.remove(id);

@@ -261,6 +261,27 @@ describe('a guide’s page', () => {
         expect(note?.textContent).toContain('doesn’t let other apps show it');
         expect(note?.querySelector('button')).toBeNull();
     });
+
+    it('GUIDES-22: its button waits while a Chat answer is arriving, and works once it is in', () => {
+        let loads = 0;
+        const page = (arriving: boolean) => (
+            <GuidePage
+                guide={guide()}
+                needsReload
+                answerArriving={arriving}
+                onLoad={() => (loads += 1)}
+                onRemove={() => Promise.resolve(true)}
+            />
+        );
+        const r = render(page(true));
+        expect(r.button('Show it here')?.disabled).toBe(true);
+        r.click(r.button('Show it here'));
+        expect(loads).toBe(0);
+        r.rerender(page(false));
+        expect(r.button('Show it here')?.disabled).toBe(false);
+        r.click(r.button('Show it here'));
+        expect(loads).toBe(1);
+    });
 });
 
 describe('guide names', () => {
