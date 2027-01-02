@@ -183,6 +183,11 @@ export class AssetStamps {
         return [...ids].every(id => covered.has(id));
     }
 
+    /** Whether each of these parts has a stamp carrying this run's key: built or kept by this code. */
+    coversParts(ids: Iterable<string>): boolean {
+        return [...ids].every(id => this.assets[id]?.key === this.key);
+    }
+
     /** The index entries an earlier run recorded for this asset (none if it never built). */
     indexOf(assetId: string): AssetIndex {
         return (

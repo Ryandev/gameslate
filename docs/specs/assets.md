@@ -86,11 +86,20 @@ and other programs' (a virus scanner, a backup).
   titles and Deathblow list, never listed, were gone)_
 - **ASSETS-79** Walk data found bad once the lists are written (a floor whose links lead nowhere, MAP-14) fails its part
   like any other, and a run it fails drops nothing an earlier build made (ASSETS-78). The lists that replace the
-  earlier ones are written only after that check, so a run that fails there has written only lists that add. The check
-  reads this run's own places; an earlier build's are left to the run that made them. (#1607)
+  earlier ones are written only after that check, so a run that fails there has written only lists that add. A run that
+  may replace judges only the walk data of its own places and parts (written this run, or kept as up to date), never
+  what the lists still hold of an earlier build that this one no longer makes: an upgrade that drops a floor's walk
+  data builds clean. An earlier build's places are left to the run that made them. (#1607)
 - **ASSETS-80** `mabel extract-assets <game> --part <id>` (repeatable, with `--input`, `--input-dir` or the offered
   folder) builds only the named parts, a developer's ask: the run is partial, so it drops nothing an earlier build made,
-  and its count is of those parts. A part the plugin doesn't list stops the run before anything is written, naming it. (#1607)
+  and its count is of those parts. A part the plugin doesn't list stops the run before anything is written, naming it.
+  It fails only the parts asked for: another part's bad walk data is left to the run that built it, though the walk data
+  is judged on everything, for a link may lead to a floor of another part. A part that draws the floorplan of one not
+  asked for uses its file when that part is up to date, and when it is not the failure says to name the parts with
+  `--part`. The maps are recorded as built (their first time and code) only once this code holds a stamp for every part
+  the plugin lists, so one part into an empty folder isn't read as a built game. A build whose pictures are in another
+  format than those of the parts not asked for (MAP-118) is refused before that part is written, saying the whole game
+  must be built: the index names files of one format only and would drop their pictures. (#1607)
 - **ASSETS-64** Every other place the daemon replaces a file that is sent to a page or stays open
   while Mabel runs (the build's stamps and downloads, the problem log, the saved picture hashes, a
   plugin's install state and its folders) goes through it too; a test lists every other way the

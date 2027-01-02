@@ -426,6 +426,7 @@ globalThis.__gsAssets = {
                 coreVersion?: string;
                 cancelAfterStarts?: number;
                 webp?: WebpEncoder;
+                onlyParts?: string[];
             } = {},
         ) {
             const ids = Object.keys(plan);
@@ -463,6 +464,7 @@ globalThis.__gsAssets = {
                     code: GUEST.replace("['a', 'bad', 'c']", JSON.stringify(ids)),
                     inputs: [input],
                     pick: 'files',
+                    ...(opts.onlyParts ? { partial: true, onlyParts: opts.onlyParts } : {}),
                     outDir: out,
                 },
                 {
@@ -577,6 +579,38 @@ globalThis.__gsAssets = {
             expect(result).toMatchObject({ built: 2, upToDate: 0, failed: 0 });
             expect(indexOf(out)).toMatchObject({ imageExt: 'webp', icons: ['a', 'b'] });
             expect(fs.existsSync(path.join(out, 'icons', 'a.webp'))).toBe(true);
+        });
+
+        it('refuses a build of some parts in the other format, before anything is written, for it would drop the pictures of the rest (ASSETS-80)', async () => {
+            const webp = await loadWebpEncoder();
+            const dir = tmp();
+            const first = await runOrdered({ a: icon('a'), b: icon('b') }, { dir, last: 'b' });
+            const listsBefore = fs.readFileSync(
+                path.join(first.out, 'assets-manifest.json'),
+                'utf8',
+            );
+            await expect(
+                runOrdered(
+                    { a: icon('a', 80), b: icon('b', 80) },
+                    { dir, last: 'b', webp, coreVersion: 'newer', onlyParts: ['a'] },
+                ),
+            ).rejects.toThrow(/whole game/);
+            expect(fs.readFileSync(path.join(first.out, 'assets-manifest.json'), 'utf8')).toBe(
+                listsBefore,
+            );
+            expect(fs.existsSync(path.join(first.out, 'icons', 'a.webp'))).toBe(false);
+            expect(fs.existsSync(path.join(first.out, 'icons', 'a.png'))).toBe(true);
+        });
+
+        it('builds the parts asked for in the format the rest are in', async () => {
+            const dir = tmp();
+            await runOrdered({ a: icon('a'), b: icon('b') }, { dir, last: 'b' });
+            const { result, out } = await runOrdered(
+                { a: icon('a'), b: icon('b') },
+                { dir, last: 'b', coreVersion: 'newer', onlyParts: ['a'] },
+            );
+            expect(result).toMatchObject({ built: 1, failed: 0 });
+            expect(indexOf(out)).toMatchObject({ imageExt: 'png', icons: ['a', 'b'] });
         });
 
         it('says in the log why a build failed (MAP-119)', async () => {
@@ -1539,6 +1573,81 @@ globalThis.__gsAssets = {
             expect(clean.result).toMatchObject({ failed: 0 });
             expect(places(clean.out)).toEqual(['a', 'b']);
         });
+
+        it('fails, in a build of some parts, only the parts asked for', async () => {
+            const dir = tmp();
+            const whole = await run({ dir, code: guest(['a', 'b'], 'b') });
+            expect(whole.result).toMatchObject({ failed: 1 });
+
+            const good = await run({
+                dir,
+                code: guest(['a', 'b'], 'b'),
+                coreVersion: 'next',
+                onlyParts: ['a'],
+                partial: true,
+            });
+            expect(good.result).toMatchObject({ built: 1, failed: 0 });
+
+            const bad = await run({
+                dir,
+                code: guest(['a', 'b'], 'b'),
+                coreVersion: 'next',
+                onlyParts: ['b'],
+                partial: true,
+            });
+            expect(bad.result).toMatchObject({ built: 0, failed: 1 });
+        });
+    });
+
+    describe("ASSETS-79: the walk data judged is the run's own, not what the index still holds of an earlier build", () => {
+        const NEXT: AssetCode = { ...ASSET_CODE, version: '2.0.0', sha256: 'e'.repeat(64) };
+        /* one place of floors x and y; version 1: x has two areas and y links to x's second; version 2: x has one area and y has no walk data */
+        const place = (version: 1 | 2, badLink = false) => `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({ assets: [{ id: 'p', label: 'p' }], notes: [] }),
+    buildAsset: () => {
+        const area = { floor: 0, loops: [[0, 0, 10, 0, 10, 10, 0, 10]] };
+        const link = (toLayer, to) => ({ from: 0, to, toLayer, a: [5, 0], b: [5, 10], kind: 'walk', dest: [2, 5] });
+        const floor = id => ({ id, name: id, priority: 0, rooms: [], svg: 'maps/' + id + '.svg',
+            affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+            landmarks: ['a', 'b', 'c'].map(l => ({ id: l, label: l, world: [0, 0, 0] })) });
+        const plan = id => ({ kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } });
+        const x = { schemaVersion: 1, areas: ${version === 1 ? '[area, area]' : '[area]'}, links: [${badLink ? "link('y', 5)" : ''}] };
+        const y = { schemaVersion: 1, areas: [area], links: [link('x', 1)] };
+        return JSON.stringify([
+            plan('x'), plan('y'),
+            { kind: 'location', id: 'p', location: { name: 'p', map: { viewBox: [1, 1], layers: [floor('x'), floor('y')] } } },
+            { kind: 'nav', id: 'x', graph: x },
+            ${version === 1 ? "{ kind: 'nav', id: 'y', graph: y }," : ''}
+        ]);
+    },
+};`;
+
+        it("builds clean when an upgrade drops the walk data of a floor that linked to one of the earlier build's areas", async () => {
+            const dir = tmp();
+            const first = await run({ dir, code: place(1) });
+            expect(first.result).toMatchObject({ failed: 0 });
+
+            const second = await run({ dir, code: place(2), assetCode: NEXT });
+            expect(second.result).toMatchObject({ failed: 0 });
+            expect(readMapsBuilt(second.out, NEXT)).toMatchObject({
+                state: 'built',
+                code: { state: 'current' },
+            });
+        });
+
+        it('still fails the part that writes a bad graph of its own, and keeps the earlier maps', async () => {
+            const dir = tmp();
+            await run({ dir, code: place(1) });
+            const second = await run({ dir, code: place(2, true), assetCode: NEXT });
+            expect(second.result).toMatchObject({ failed: 1 });
+            expect(readMapsBuilt(second.out, NEXT)).toMatchObject({ lastBuildFailed: true });
+            const index: unknown = JSON.parse(
+                fs.readFileSync(path.join(second.out, 'assets-manifest.json'), 'utf8'),
+            );
+            expect(index).toMatchObject({ navs: expect.arrayContaining(['x', 'y']) });
+        });
     });
 
     describe('ASSETS-80: a build asked for some parts builds those and nothing else', () => {
@@ -1580,6 +1689,58 @@ globalThis.__gsAssets = {
                 'b',
                 'c',
             ]);
+        });
+
+        it('builds a part that draws the floorplan of a part not asked for, which is up to date, and says which part to add when it is not', async () => {
+            /* part a writes the floorplan `fp`; part b is a place whose floor draws it, and writes a floorplan of its own */
+            const DRAWS = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({ assets: ['a', 'b'].map(id => ({ id, label: id })), notes: [] }),
+    buildAsset: (gameId, id) => JSON.stringify(id === 'a'
+        ? [{ kind: 'floorplan', id: 'fp', drawing: { width: 1, height: 1, background: '#000000', layers: [] } }]
+        : [
+            { kind: 'floorplan', id: 'fb', drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+            { kind: 'location', id: 'b', location: { name: 'b', map: { viewBox: [1, 1], layers: [{
+                id: 'floor-b', name: 'Floor', priority: 0, rooms: [], svg: 'maps/fp.svg',
+                affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+                landmarks: ['x', 'y', 'z'].map(p => ({ id: p, label: p, world: [0, 0, 0] })),
+            }] } } },
+        ]),
+};`;
+            const dir = tmp();
+            const first = await run({ dir, code: DRAWS });
+            expect(first.result).toMatchObject({ built: 2, failed: 0 });
+            fs.rmSync(path.join(first.out, 'maps', 'fb.svg'));
+            const alone = await run({ dir, code: DRAWS, onlyParts: ['b'], partial: true });
+            expect(alone.result).toMatchObject({ built: 1, upToDate: 0, failed: 0 });
+
+            fs.rmSync(path.join(first.out, 'maps', 'fb.svg'));
+            fs.rmSync(path.join(first.out, 'maps', 'fp.svg'));
+            const missing = await run({ dir, code: DRAWS, onlyParts: ['b'], partial: true });
+            expect(missing.result).toMatchObject({ built: 0, failed: 1 });
+            expect(missing.events.find(event => event.kind === 'failed')).toMatchObject({
+                kind: 'failed',
+                error: expect.stringContaining('name the parts'),
+            });
+        });
+
+        it('does not record a game built when the parts asked for are not all of it', async () => {
+            const dir = tmp();
+            const asked = await run({ dir, code: PARTS, onlyParts: ['b'], partial: true });
+            expect(asked.result).toMatchObject({ built: 1, failed: 0 });
+            expect(readMapsBuilt(asked.out, ASSET_CODE)).toMatchObject({ state: 'none' });
+        });
+
+        it('records it built once the stamps cover every part the plugin lists', async () => {
+            const dir = tmp();
+            await run({ dir, code: PARTS, onlyParts: ['a', 'b'], partial: true });
+            const last = await run({ dir, code: PARTS, onlyParts: ['c'], partial: true });
+            expect(last.result).toMatchObject({ built: 1, upToDate: 0, failed: 0 });
+            expect(readMapsBuilt(last.out, ASSET_CODE)).toMatchObject({
+                state: 'built',
+                code: { state: 'current' },
+            });
         });
 
         it('refuses a part the plugin does not list, naming it, and writes nothing', async () => {
