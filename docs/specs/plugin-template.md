@@ -146,3 +146,13 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   letters are. In a plugin by game it names the game whose file it is, and says that the others aren't touched (#1249).
 - **TEMPLATE-37** (#1513) The template's `ci.yml` and `release.yml` run on Node 24, as its `audit.yml` does: a plugin's own check
   and release ran on Node 22, older than the 22.19 the core needs to open a plugin.
+- **TEMPLATE-52** The template's `plugin/card-names.test.ts` fails, naming the pack, the card and the item, when the card of an item
+  (an entry of a reference section or of the item guide that has an `item`) names the title of another item whose name is held back
+  (the item, or its own card, has a `revealWhen`) and the card doesn't open under that same gate. It reads every word of the card (its
+  summary, notes, where, needs text, reward, dropped-by, uses and rows), matches a title as a whole word whatever its capitals, leaves out
+  titles under four letters and the card's own, and never reads ids, icons or conditions. A card that names an item that is never held
+  back is left alone. A unit test over made-up catalogues holds each of these. _(the lead session, 2027-01-02: Hollow Knight's Delicate
+  Flower named the dreamgate and the Godtuner the dream nail, with the pack's own test looking at places and people only)_
+- **TEMPLATE-53** A card that names such an item stands only on the test's short list (`NAMES_ON_PURPOSE`, by pack, each `card names item`
+  with a reason in words); an entry with no reason fails, and so does one that no card needs any more, so the list only shrinks.
+
