@@ -2,14 +2,16 @@
 /*
  * Offline check of the no-game page (docs/specs/shell.md, SHELL-57, 77, 78, 81; first-run.md,
  * FIRSTRUN-01) and of Settings → Help (settings.md, SETTINGS-846, 901), in the built CSS with
- * the app's own typeface, in Chromium and WebKit, on two phones and an iPad: every question is opened
+ * the app's own typeface, in Chromium and WebKit, on two phones, an iPad and a TV: every question is opened
  * in turn (the steps also by the line over the page that a game runs without Mabel, SHELL-85), and every control is a finger's size, clear of the next one, inside the window and with its
  * words unbroken. `--out <folder>` keeps a picture of each; `--and-css <rules>` adds rules to the built
  * CSS, to prove that a breakage fails. Run `yarn build:web` first.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { contrast } from './css-colour.mjs';
 import { builtStylesheet } from './ui-check-built-css.mjs';
+import { effectiveBackground, ringColours, RING_MIN_CONTRAST } from './ui-check-ring-judge.mjs';
 import {
     arg,
     ASSETS,
@@ -26,8 +28,11 @@ const WINDOWS = [
     { width: 360, height: 780 },
     { width: 412, height: 915 },
     { width: 820, height: 1180 },
+    /* a TV */
+    { width: 1920, height: 1080 },
 ];
 const TAP_PX = 44;
+const TEXT_MIN_CONTRAST = 4.5;
 const PICTURE_PX = 1240;
 /* a line under an answer's bullets stands clear of them (PAIRING-146) */
 const UNDER_LIST_PX = 8;
@@ -125,7 +130,8 @@ const network = pcOs => ({
 /** In the page: every control on it, and the halves of a word that stand apart. */
 const measure = () => {
     const box = r => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
-    const controls = [...document.querySelectorAll('button, a')];
+    /* a side of the switch is pressed by its whole label */
+    const controls = [...document.querySelectorAll('button, a, label')];
     /* two texts side by side with no space written between them: how far apart they are drawn */
     const split = el => {
         const walk = document.createTreeWalker(el, window.NodeFilter.SHOW_TEXT);
@@ -232,6 +238,85 @@ async function checkShowMeHow(page, shot) {
     return out.map(wrong => `Show me how: ${wrong}`);
 }
 
+/* in the page: each side of the switch, the steps under it and where the focus is */
+const measureSwitch = () => {
+    const layersFrom = el => {
+        const layers = [];
+        for (let at = el; at; at = at.parentElement)
+            layers.push(window.getComputedStyle(at).backgroundColor);
+        return layers;
+    };
+    return [...document.querySelectorAll('.choice-rows-switch label')].map(label => {
+        const style = window.getComputedStyle(label);
+        const input = label.querySelector('input');
+        return {
+            name: label.textContent,
+            chosen: input.checked,
+            focused: document.activeElement === input,
+            steps: document.querySelector('.no-game-q-body').innerText,
+            fill: layersFrom(label),
+            ink: window.getComputedStyle(label.querySelector('.choice-row-name')).color,
+            ring: {
+                outlineStyle: style.outlineStyle,
+                outlineWidth: style.outlineWidth,
+                outlineColor: style.outlineColor,
+                boxShadow: style.boxShadow,
+            },
+        };
+    });
+};
+
+/** SHELL-76: the lit side is the one whose steps are shown, by eye and by keys, and the focus shows on it. */
+async function checkSwitch(page, scene, shot) {
+    await page.evaluate(name => window.mountScene(name), scene);
+    await page.getByRole('button', { name: NO_GAME[1], exact: true }).click();
+    const out = [];
+    const judgeSides = async (after, want) => {
+        const sides = await page.evaluate(measureSwitch);
+        const lit = sides.filter(side => side.chosen);
+        if (sides.map(side => side.name).join() !== 'Windows,Linux' || lit.length !== 1)
+            return out.push(
+                `${after}: the sides are ${JSON.stringify(sides.map(side => side.name))}`,
+            );
+        const [fill, other] = [lit[0], sides.find(side => !side.chosen)].map(side =>
+            effectiveBackground(side.fill),
+        );
+        if (lit[0].name !== want) out.push(`${after}: ${lit[0].name} is lit, not ${want}`);
+        const words = want === 'Windows' ? 'Nothing to set up' : 'From Steam';
+        if (!lit[0].steps.includes(words)) out.push(`${after}: the steps don't say "${words}"`);
+        if (contrast(fill, other) < RING_MIN_CONTRAST)
+            out.push(
+                `${after}: the lit side is ${contrast(fill, other).toFixed(1)}:1 from the other`,
+            );
+        for (const side of sides) {
+            const ratio = contrast(side.ink, effectiveBackground(side.fill));
+            if (ratio < TEXT_MIN_CONTRAST)
+                out.push(`${after}: "${side.name}" is ${ratio.toFixed(1)}:1 on its side`);
+        }
+        return lit[0];
+    };
+    await judgeSides('opened', 'Linux');
+    const at = name => page.getByRole('radio', { name });
+    await at('Linux').focus();
+    for (const [key, want] of [
+        ['ArrowLeft', 'Windows'],
+        ['ArrowRight', 'Linux'],
+    ]) {
+        await page.keyboard.press(key);
+        const lit = await judgeSides(key, want);
+        if (lit.focused !== true) out.push(`${key}: the focus isn't on the lit side`);
+        const fill = effectiveBackground(lit.fill);
+        if (!ringColours(lit.ring).some(colour => contrast(colour, fill) >= RING_MIN_CONTRAST))
+            out.push(`${key}: no focus ring to see on the lit side`);
+    }
+    if (shot) await page.screenshot({ path: shot });
+    /* the focus brought to the other side, as a controller's arrows bring it, and pressed */
+    await at('Windows').evaluate(input => input.focus());
+    await page.keyboard.press('Enter');
+    await judgeSides('Enter', 'Windows');
+    return out.map(wrong => `the switch, ${scene}: ${wrong}`);
+}
+
 /* the page scrolls inside its own box, so a picture of the whole of it needs a taller window */
 async function picture(page, file) {
     if (!file) return;
@@ -285,7 +370,9 @@ async function main() {
                 ...(await checkScene(page, 'no-game', NO_GAME, { shotAt })),
                 ...(await checkConnect(page)),
                 ...(await checkShowMeHow(page, shotAt('show-me-how'))),
+                ...(await checkSwitch(page, 'no-game', shotAt('switch'))),
                 ...(await checkScene(help, 'help', HELP, { shotAt })),
+                ...(await checkSwitch(help, 'help', shotAt('help-switch'))),
             ];
             failures.push(...wrong.map(w => `${at}: ${w}`));
             /* a Windows PC's own lines */

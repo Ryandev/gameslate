@@ -378,12 +378,15 @@
   page's accent text, the gold of the approved picture. A
   game running that is not read, or waits for an answer or is about to show, has none of this
   (FIRSTRUN-22, 27, SHELL-60), but one started without Mabel has it all (SHELL-85). _(#707; replaced by the maintainer's approved page, 2026-12-31, #1317)_
-- **SHELL-76** "How do I set up Mabel with my game?" opens on two buttons, always in the same place
-  and with the same words: "Show Windows Steps" and "Show Linux Steps". The one whose steps are
-  shown is greyed out (its edge too, and it does not light up under a pointer), still readable (at
-  least 4.5:1 on its card) and says so to a screen reader (`aria-pressed`); the other, brighter,
-  shows its steps when pressed. It starts on the system the PC runs
-  (SHELL-59). _(the maintainer, 2026-12-31, #1317)_
+- **SHELL-76** "How do I set up Mabel with my game?" opens on a switch of two sides, **Windows** and **Linux**, always in
+  that order, with the side lit (the accent's fill, 3:1 or more from the other) whose steps are on the page. It starts on the system
+  the PC runs (SHELL-59). It is a pair of radio buttons named "Show the steps for", so a screen reader says which is chosen; a tap anywhere on
+  a side, Left and Right, or Enter on a side changes it, a controller's arrows move to a side and A chooses it
+  (STEAMENTRY-03), and the focus ring shows on the lit side too. Each side is 44 px high or more and its word 4.5:1 or more.
+  The no-game page and Settings → Help (SETTINGS-901) draw the same one. _(the maintainer, 2027-01-02, #1598: "yes, change it to the
+  Windows | Linux switch". It replaces the decision of 2026-12-31, #1317: two buttons, "Show Windows Steps" and "Show Linux
+  Steps", the shown one greyed. A new player took the bright one for the steps they were reading and followed the
+  wrong ones.)_
 - **SHELL-77** "Is my game supported?" opens to "New games are always being added. For the full list,
   please check the online games list:" and one link, `playwithmabel.com/#games`, which
   opens the site's list in a new tab on a tap (`rel="noopener noreferrer"`), with nothing about

@@ -70,8 +70,9 @@ function measureIn(os) {
             '.fm-main.no-game-steps .no-game-q-button[aria-expanded="true"]',
         ).length,
         pressed:
-            document.querySelector('.fm-main.no-game-steps .no-game-switch[aria-pressed="true"]')
-                ?.textContent ?? null,
+            document
+                .querySelector('.fm-main.no-game-steps .choice-rows-switch input:checked')
+                ?.closest('label')?.textContent ?? null,
         launchLines: document.querySelectorAll('.fm-main.no-game-steps [data-launch-line]').length,
     };
 }
@@ -94,7 +95,7 @@ export const bodyProblem = m => {
     if (m.open !== 1) {
         return `${m.open} questions are open with the setup question asked for, not one at a time (SHELL-57)`;
     }
-    const want = m.pcOs === 'windows' ? 'Show Windows Steps' : 'Show Linux Steps';
+    const want = m.pcOs === 'windows' ? 'Windows' : 'Linux';
     if (m.pressed !== want) {
         return `the steps shown start on "${m.pressed}" where the PC says ${m.pcOs}, not "${want}" (SHELL-59, SHELL-76)`;
     }

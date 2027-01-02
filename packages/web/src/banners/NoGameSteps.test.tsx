@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { act } from 'react';
+import { guardNotNull } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { DISCORD_URL, GAMES_LIST_URL } from '../settings/appConfig.js';
@@ -63,6 +64,20 @@ async function page(reply: Response | null, props: Props = {}) {
     const shown = () => r.container.querySelector('.no-game-q-body')?.textContent ?? null;
     return { r, fetchMock, open, shown };
 }
+
+/* a side of the switch: its radio button, and the one that is chosen */
+type Drawn = Awaited<ReturnType<typeof page>>['r'];
+function side(drawn: Drawn, name: string): HTMLInputElement {
+    const label = [...drawn.container.querySelectorAll('.choice-rows-switch label')].find(
+        each => each.textContent === name,
+    );
+    const input = label?.querySelector('input');
+    guardNotNull(input, `no side ${name}`);
+    return input;
+}
+const chosenSide = (drawn: Drawn) =>
+    drawn.container.querySelector('.choice-rows-switch input:checked')?.closest('label')
+        ?.textContent;
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -185,41 +200,50 @@ describe('NoGameSteps: the page while no game runs', () => {
         expect(r.container.querySelector('[role="dialog"]')).toBeNull();
     });
 
-    describe('SHELL-76: the two buttons for the steps', () => {
-        it('SHELL-76: are always there with the same words, the shown one greyed and said to be pressed, and neither disabled', async () => {
-            const { r, open } = await page(network('other', false));
-            open('How do I set up Mabel with my game?');
-            const win = r.button('Show Windows Steps');
-            const lin = r.button('Show Linux Steps');
-            expect(win?.getAttribute('aria-pressed')).toBe('false');
-            expect(lin?.getAttribute('aria-pressed')).toBe('true');
-            expect(win?.disabled).toBe(false);
-            expect(lin?.disabled).toBe(false);
-            r.click(win);
-            expect(r.button('Show Windows Steps')?.getAttribute('aria-pressed')).toBe('true');
-            expect(r.button('Show Linux Steps')?.getAttribute('aria-pressed')).toBe('false');
-            /* the same buttons, in the same order, with the same words */
-            expect(
-                [...r.container.querySelectorAll('.no-game-switch')].map(b => b.textContent),
-            ).toEqual(['Show Windows Steps', 'Show Linux Steps']);
+    describe('SHELL-76: the switch between the two systems', () => {
+        it('SHELL-76: is a named choice of Windows and Linux in that order, the one lit being the one whose steps are shown', async () => {
+            const drawn = await page(network('other', false));
+            drawn.open('How do I set up Mabel with my game?');
+            const group = drawn.r.container.querySelector('fieldset.choice-rows-switch');
+            expect(group?.querySelector('legend')?.textContent).toBe('Show the steps for');
+            const sides = () =>
+                [...drawn.r.container.querySelectorAll('.choice-rows-switch label')].map(label => [
+                    label.textContent,
+                    label.classList.contains('is-chosen'),
+                    label.querySelector<HTMLInputElement>('input[type="radio"]')?.checked,
+                ]);
+            expect(sides()).toEqual([
+                ['Windows', false, false],
+                ['Linux', true, true],
+            ]);
+            expect(drawn.shown()).toContain('From Steam');
+            drawn.r.click(side(drawn.r, 'Windows'));
+            expect(sides()).toEqual([
+                ['Windows', true, true],
+                ['Linux', false, false],
+            ]);
+            expect(drawn.shown()).toContain('Nothing to set up');
+            expect(drawn.r.text()).not.toContain('Show Windows Steps');
         });
 
-        const SHOWN =
-            ".no-game-switch[aria-pressed='true'], .no-game-switch[aria-pressed='true']:hover";
-        it('SHELL-76: the greyed button is the one pressed, and is still readable: its rule keeps the muted ink, never a faded one', () => {
-            const rule = ruleOf(SHOWN);
-            expect(rule).toContain('color: var(--muted)');
-            expect(rule).not.toMatch(/opacity/);
-        });
-
-        it('SHELL-76: the greyed button fades its edge too and does not light up under a pointer, and the live one is brighter, with the stronger edge', () => {
-            /* one rule for the resting and the hovering state, so a hover cannot change it */
-            expect(ruleOf(SHOWN)).toContain('border-color: var(--border-subtle)');
-            expect(ruleOf(SHOWN)).toContain('background:');
-            const live = ruleOf(".no-game-switch[aria-pressed='false']");
-            expect(live).toContain('border-color: var(--border-strong)');
-            expect(live).toContain('background:');
-            expect(live).not.toBe(ruleOf(SHOWN));
+        it.each([
+            ['ArrowLeft', 'Linux', 'Windows'],
+            ['ArrowRight', 'Windows', 'Linux'],
+            ['Enter', 'Windows', 'Windows'],
+        ])('SHELL-76: %s on %s shows the steps for %s', async (key, from, to) => {
+            const drawn = await page(network('other', false));
+            drawn.open('How do I set up Mabel with my game?');
+            /* an arrow starts from the chosen side; Enter chooses the side the focus was moved to */
+            if (key !== 'Enter') drawn.r.click(side(drawn.r, from));
+            const at = side(drawn.r, from);
+            act(() => {
+                at.focus();
+                at.dispatchEvent(
+                    new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+                );
+            });
+            expect(chosenSide(drawn.r)).toBe(to);
+            expect(document.activeElement).toBe(side(drawn.r, to));
         });
     });
 
@@ -231,13 +255,12 @@ describe('NoGameSteps: the page while no game runs', () => {
             expect(link).toContain('text-decoration: underline');
         });
 
-        it('SHELL-57: the arrow of a link that opens the browser stays with its last letters, and the step buttons never wrap', async () => {
+        it('SHELL-57: the arrow of a link that opens the browser stays with its last letters, whole', async () => {
             const { r, open } = await page(null);
             open('Is my game supported?');
             const arrow = r.container.querySelector('a.no-game-link svg');
             expect(arrow?.parentElement?.className).toBe('no-game-run');
             expect(arrow?.parentElement?.textContent).toBe('ames');
-            expect(ruleOf('.no-game-switch')).toContain('white-space: nowrap');
             expect(ruleOf('.no-game-q-body .no-game-run')).toContain('white-space: nowrap');
         });
 
@@ -265,41 +288,36 @@ describe('NoGameSteps: the page while no game runs', () => {
             p.open('How do I set up Mabel with my game?');
             return p;
         };
-        const pressed = (r: Awaited<ReturnType<typeof page>>['r']) =>
-            r.container
-                .querySelector('.no-game-switch[aria-pressed="true"]')
-                ?.textContent?.replace('Show ', '');
-
         it('SHELL-59: a Windows PC starts on the Windows steps; another system, and a PC that does not answer, on the Linux ones', async () => {
-            expect(pressed((await start(network('windows', true))).r)).toBe('Windows Steps');
-            expect(pressed((await start(network('other', true))).r)).toBe('Linux Steps');
-            expect(pressed((await start(null)).r)).toBe('Linux Steps');
+            expect(chosenSide((await start(network('windows', true))).r)).toBe('Windows');
+            expect(chosenSide((await start(network('other', true))).r)).toBe('Linux');
+            expect(chosenSide((await start(null)).r)).toBe('Linux');
         });
 
         it('SHELL-59: the PC is asked again when the link goes live, not once, and a late answer changes the steps', async () => {
             const { r, open, fetchMock } = await page(null, { live: false });
             expect(fetchMock).not.toHaveBeenCalled();
             open('How do I set up Mabel with my game?');
-            expect(pressed(r)).toBe('Linux Steps');
+            expect(chosenSide(r)).toBe('Linux');
             fetchMock.mockImplementation(() => Promise.resolve(network('windows', true)));
             r.rerender(<NoGameSteps live />);
             await act(async () => {
                 await new Promise(resolve => setTimeout(resolve, 0));
             });
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(pressed(r)).toBe('Windows Steps');
+            expect(chosenSide(r)).toBe('Windows');
         });
 
         it('SHELL-59: a choice the player made is kept when the PC answers afterwards', async () => {
             const { r, open, fetchMock } = await page(null, { live: false });
             open('How do I set up Mabel with my game?');
-            r.click(r.button('Show Windows Steps'));
+            r.click(side(r, 'Windows'));
             fetchMock.mockImplementation(() => Promise.resolve(network('other', false)));
             r.rerender(<NoGameSteps live />);
             await act(async () => {
                 await new Promise(resolve => setTimeout(resolve, 0));
             });
-            expect(pressed(r)).toBe('Windows Steps');
+            expect(chosenSide(r)).toBe('Windows');
         });
     });
 
@@ -321,7 +339,7 @@ describe('NoGameSteps: the page while no game runs', () => {
             /* and asked for from a Linux PC, where the list says nothing, they say it the same way */
             const other = await page(network('other', false));
             other.open('How do I set up Mabel with my game?');
-            other.r.click(other.r.button('Show Windows Steps'));
+            other.r.click(side(other.r, 'Windows'));
             expect(other.shown()).toContain(NOTHING);
         });
     });
@@ -360,9 +378,9 @@ describe('NoGameSteps: the page while no game runs', () => {
             open('How do I set up Mabel with my game?');
             expect(r.container.querySelector('[data-launch-line]')).toBeNull();
             expect(r.text()).not.toContain('%command%');
-            r.click(r.button('Show Linux Steps'));
+            r.click(side(r, 'Linux'));
             expect(r.container.querySelectorAll('[data-launch-line]')).toHaveLength(2);
-            r.click(r.button('Show Windows Steps'));
+            r.click(side(r, 'Windows'));
             expect(r.container.querySelector('[data-launch-line]')).toBeNull();
         });
 
@@ -398,7 +416,7 @@ describe('NoGameSteps: the page while no game runs', () => {
         it('SHELL-71: the 44 px rule is held on Copy, and on the other controls of the page', () => {
             const css = readFileSync(join(process.cwd(), 'packages/web/src/styles.css'), 'utf8');
             expect(css).toMatch(/\.no-game-launch \.no-game-copy \{\s*min-height: 44px;/);
-            expect(css).toMatch(/\.no-game-switch \{[^}]*min-height: 44px;/);
+            expect(css).toMatch(/\n\.choice-row \{[^}]*min-height: 44px;/);
             expect(css).toMatch(/\.no-game-action \{[^}]*min-height: 44px;/);
             expect(css).toMatch(/\.no-game-q-button \{[^}]*min-height: 48px;/);
         });

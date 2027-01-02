@@ -5,7 +5,8 @@ import { guard } from '@mabelguide/sdk';
 /*
  * One choice out of a short, fixed list (SETTINGS-354): every choice shown at once as a row, one
  * marked, each with its line where it has one. A tap anywhere on a row picks it at once. Used by
- * the first-open spoiler question (`look="ask"`) and by Settings (`look="settings"`).
+ * the first-open spoiler question (`look="ask"`), by Settings (`look="settings"`), and as a switch of
+ * two sides with the chosen one lit (`look="switch"`, SHELL-76), whose legend is only read out.
  */
 
 export interface ChoiceOption<T extends string> {
@@ -39,7 +40,7 @@ export function ChoiceRows<T extends string>(props: {
     onChange: (value: T, how: ChoiceMade) => void;
     /** a tap on the row already marked: nothing changes, but the player has chosen it */
     onKeep?: () => void;
-    look: 'ask' | 'settings';
+    look: 'ask' | 'settings' | 'switch';
 }) {
     guard(
         (props.legend === undefined) !== (props.labelledBy === undefined),
@@ -89,7 +90,9 @@ export function ChoiceRows<T extends string>(props: {
             onKeyDown={onKeyDown}
         >
             {props.legend !== undefined && (
-                <legend className="choice-legend">{props.legend}</legend>
+                <legend className={props.look === 'switch' ? 'visually-hidden' : 'choice-legend'}>
+                    {props.legend}
+                </legend>
             )}
             {options.map((o, i) => {
                 const chosen = o.value === props.value;
@@ -112,9 +115,11 @@ export function ChoiceRows<T extends string>(props: {
                                 </span>
                             )}
                         </span>
-                        <span className="choice-row-tick" aria-hidden="true">
-                            {chosen ? '✓' : ''}
-                        </span>
+                        {props.look !== 'switch' && (
+                            <span className="choice-row-tick" aria-hidden="true">
+                                {chosen ? '✓' : ''}
+                            </span>
+                        )}
                     </label>
                 );
             })}
