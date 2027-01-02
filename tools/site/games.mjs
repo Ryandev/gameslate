@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { needsNext } from './reach.mjs';
+import { NO_FEATURES, ON_LABEL, needsNext, systemOf } from './reach.mjs';
 import { FEATURE_LIST, supportGroups, supportStars, worksWhere } from './sdk.mjs';
 
 const DAEMON = path.resolve(import.meta.dirname, '../../packages/daemon/src');
@@ -135,11 +135,7 @@ export const CHECKED_ON_SCREEN = ['live_played', 'live_route', 'tas_verified', '
 
 /* how the records write where a build runs: "(Linux x64)", or ", Windows (not run)" */
 const IN_EMULATOR = /(?: in emulator|, in RetroArch's \w+ core(?: \([^)]*\))?)$/;
-const ON = /(?: \((Linux|Windows) x64\)|, (Linux|Windows)(?: \(not run\))?)$/;
-const systemOf = build => {
-    const on = ON.exec(build.label);
-    return on?.[1] ?? on?.[2] ?? 'Linux';
-};
+const ON = ON_LABEL;
 /* the app opens a program on Windows only when it was run and checked there, and is on its own list: a
  * plugin's release can't add to that */
 const runsOnWindows = (build, listed) =>
@@ -310,9 +306,17 @@ function placed(entries, held) {
 }
 
 function addressed(support, { readsEmulators }) {
+    /* a game of an older release's list may have no `features`: it brought none (SITE-60) */
     const entriesIn = plugins =>
         plugins.flatMap(p =>
-            p.games.flatMap(g => entriesOf({ support, plugin: p, game: g, readsEmulators })),
+            p.games.flatMap(g =>
+                entriesOf({
+                    support,
+                    plugin: p,
+                    game: { ...g, features: g.features ?? NO_FEATURES },
+                    readsEmulators,
+                }),
+            ),
         );
     const held = placed(entriesIn(support.brings ?? []), new Map()).at;
     const entries = entriesIn(support.plugins);
