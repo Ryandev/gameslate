@@ -9,21 +9,27 @@ import {
     type VariantShuffling,
 } from '@mabelguide/sdk';
 import type { PackCatalog } from './pack-views.js';
-import { monotonicMs } from '@mabelguide/sources';
+import { TickPace } from '../attach/tick-pace.js';
 
 /** live-only state recomputes pack views (in the sandbox) at most this often */
 const VIEWS_LIVE_MS = 500;
 
-/** When views were last sent, and the pending send for live-only changes. */
+/** When views were last sent, and the pending send of the latest state. */
 export interface ViewsSchedule {
     /** by the monotonic clock (`monotonicMs`); -Infinity before the first send */
     at: number;
     timer: NodeJS.Timeout | null;
+    /** the rest after each time views were worked out (REPORTS-66), and the clock of them all */
+    readonly pace: TickPace;
 }
 
 /** A schedule with nothing sent yet: the first change sends at once, however soon after the
  * daemon starts (the monotonic clock starts near 0). */
-export const unsentViewsSchedule = (): ViewsSchedule => ({ at: -Infinity, timer: null });
+export const unsentViewsSchedule = (pace = new TickPace()): ViewsSchedule => ({
+    at: -Infinity,
+    timer: null,
+    pace,
+});
 
 /** Where views are computed from and sent to; read at send time, since a deferred send must use
  * the packs and state current when it fires. */
@@ -37,7 +43,8 @@ export interface ViewsTarget {
 /*
  * Views run in the plugin's sandbox, so they're recomputed at once only for a discrete change
  * (location, items, objectives, flags). Live changes (movement, health, timers) recompute
- * them at most every VIEWS_LIVE_MS, always finishing with the latest state.
+ * them at most every VIEWS_LIVE_MS, always finishing with the latest state. Neither comes within the
+ * rest after the last ones (REPORTS-66): a discrete change then waits for its end and no longer.
  */
 export function broadcastChangedViews(
     schedule: ViewsSchedule,
@@ -45,16 +52,25 @@ export function broadcastChangedViews(
     change: { gameId: string; state: GameState; discrete: boolean },
 ): void {
     const { gameId, state, discrete } = change;
-    const wait = VIEWS_LIVE_MS - (monotonicMs() - schedule.at);
-    if (discrete || wait <= 0) {
+    const { pace } = schedule;
+    const liveWait = discrete ? 0 : VIEWS_LIVE_MS - (pace.clock.now() - schedule.at);
+    const wait = Math.max(liveWait, pace.restMs());
+    if (wait <= 0) {
         sendChangedViews(schedule, target, gameId, state);
         return;
     }
+    /* a live change's send may be due later than the end of the rest */
+    if (discrete) dropPending(schedule);
     schedule.timer ??= setTimeout(() => {
         schedule.timer = null;
         const latest = target.stateOf(gameId);
         if (latest) sendChangedViews(schedule, target, gameId, latest);
     }, wait);
+}
+
+function dropPending(schedule: ViewsSchedule): void {
+    if (schedule.timer) clearTimeout(schedule.timer);
+    schedule.timer = null;
 }
 
 function sendChangedViews(
@@ -63,10 +79,9 @@ function sendChangedViews(
     gameId: string,
     state: GameState,
 ): void {
-    if (schedule.timer) clearTimeout(schedule.timer);
-    schedule.timer = null;
-    schedule.at = monotonicMs();
-    const views = target.packs().changedViewsMessage(gameId, state);
+    dropPending(schedule);
+    schedule.at = schedule.pace.clock.now();
+    const views = schedule.pace.run(() => target.packs().changedViewsMessage(gameId, state));
     if (views) target.broadcast(views);
 }
 
