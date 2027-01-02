@@ -377,8 +377,10 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   its own notes say it. Where Windows alone waits, a game's page says "On Windows, some of this needs the next Mabel.",
   never the line for every system, since on Linux the plugin updates by itself. The site reads the plugin ids from that same
   file in the checkout, not from the released tag (unlike SITE-61 and SITE-62), and a test holds them to the app's own
-  `heldWithMabel`. The system of a build is read from the end of its label, a game's own version after it
-  ("Steam, Windows 1.5.12620") included.
+  `heldWithMabel`. The system of a build is read from the end of its label as the records write it; a label that
+  ends in a game's own version ("Steam, Windows 1.5.12620") names the game's Windows program, which Mabel reads on
+  Linux through Proton, so it is not a Windows build (a held plugin's Windows build is told by its id on that list
+  if it ever needs to be).
 - **SITE-54** The site follows the plugins by itself. It states what it was made from in `made-from.json`: the version of
   Mabel and of each plugin, which plugin each game is, and each newest release it refused, with when (SITE-52). A refused one is left
   alone until the plugin has a newer one or a day has passed; a time that hasn't come yet counts as long ago. `.github/workflows/site-follow.yml` compares that with each plugin's newest

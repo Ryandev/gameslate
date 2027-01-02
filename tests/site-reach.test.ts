@@ -242,6 +242,28 @@ describe('what needs the next Mabel', () => {
         ).toBe('');
     });
 
+    it('SITE-68: all is said only where both halves are new: a Linux build that is new beside a Windows build already brought is some', () => {
+        const [listed] = WINDOWS_PROGRAMS;
+        const build = (system: string) => ({
+            id: (system === 'Windows' ? 'e' : 'f').repeat(32),
+            label: `Ship of Harkinian 1.0.0, ${system}`,
+            verification: 'live_route',
+        });
+        const had = game(listed.gameId, { builds: [build('Windows')] });
+        const now = game(listed.gameId, { builds: [build('Windows'), build('Linux')] });
+        const support = {
+            release: 'v2.6.0',
+            sdk: '0.70.0',
+            brings: [plugin('1.0.0', [had], listed.pluginId)],
+            plugins: [plugin('1.1.0', [now], listed.pluginId)],
+        };
+        const [entry] = support.plugins;
+        /* a Mabel that brings no plugin update by itself: the Linux build is new, the Windows one is not */
+        expect(needsNext(support, { plugin: entry, game: now, builds: now.builds }, null)).toBe(
+            'some',
+        );
+    });
+
     it('SITE-60: a released list whose games have no features still builds the pages', () => {
         const { features: _features, ...older } = game('old');
         const support = now({ brings: [plugin('1.0.0', [older as SupportGame])] });
@@ -249,11 +271,12 @@ describe('what needs the next Mabel', () => {
         expect(siteGames(support, READS).entries.length).toBeGreaterThan(0);
     });
 
-    it('SITE-68: the system is read from the label’s end, a version after it too', () => {
+    it('SITE-68: the system is read from the label’s end as the records write it; a game’s own version after it is not a Windows build', () => {
         const build = (label: string) => ({ id: 'x', label, verification: 'live_route' });
-        expect(systemOf(build('Steam, Windows 1.5.12620'))).toBe('Windows');
-        expect(systemOf(build('Steam, Linux 1.5.12620'))).toBe('Linux');
         expect(systemOf(build('Game 1.0 (Windows x64)'))).toBe('Windows');
+        expect(systemOf(build('Game, Windows (not run)'))).toBe('Windows');
+        /* Hollow Knight's Windows program, read on Linux through Proton */
+        expect(systemOf(build('Steam, Windows 1.5.12620'))).toBe('Linux');
         expect(systemOf(build('Steam 1.5.12620'))).toBe('Linux');
     });
 

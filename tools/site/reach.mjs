@@ -23,10 +23,8 @@ export const HELD_WITH_MABEL = new Set(
 
 /* how the records write where a build runs: "(Linux x64)", or ", Windows (not run)" */
 export const ON_LABEL = /(?: \((Linux|Windows) x64\)|, (Linux|Windows)(?: \(not run\))?)$/;
-/* a Steam build's label ends in the game's own version: ", Windows 1.5.12620" */
-const ON_WITH_VERSION = /, (Linux|Windows) \d[\d.]*$/;
 export const systemOf = build => {
-    const on = ON_LABEL.exec(build.label) ?? ON_WITH_VERSION.exec(build.label);
+    const on = ON_LABEL.exec(build.label);
     return on?.[1] ?? on?.[2] ?? 'Linux';
 };
 
@@ -66,7 +64,10 @@ export function needsNext(support, of, updatesSince = UPDATES_PLUGINS_SINCE) {
     const elsewhere = others.length
         ? needsNextOf(support, { ...of, builds: others }, updatesSince)
         : '';
-    if (!others.length || !onWindows) return others.length ? elsewhere : onWindows;
+    if (!others.length) return onWindows;
+    if (!windows.length) return elsewhere;
+    /* the Windows build is already brought, so 'all' would be untrue of the game */
+    if (!onWindows) return elsewhere === 'all' ? 'some' : elsewhere;
     /* Windows alone waits: Linux players get it by themselves, so the page must say which */
     if (!elsewhere) return 'windows';
     return elsewhere === 'all' && onWindows === 'all' ? 'all' : 'some';
