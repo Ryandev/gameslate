@@ -17,6 +17,30 @@ const gamesAt = (tag: string) =>
 const sdkAt = (tag: string) =>
     `https://api.github.com/repos/mabelguide/mabelguide/contents/packages/sdk/package.json?ref=refs/tags/${tag}`;
 const SDK = { [sdkAt('v2.6.0')]: { version: '0.60.0' }, [sdkAt('v2.5.0')]: { version: '0.50.0' } };
+/* the core's list of Windows programs at a tag (SITE-61), as the release had it */
+const programsAt = (tag: string) =>
+    `https://api.github.com/repos/mabelguide/mabelguide/contents/packages/daemon/src/attach/windows-programs.json?ref=refs/tags/${tag}`;
+const WINDOWS = [{ buildId: 'b-one' }, { buildId: 'b-two' }];
+const PROGRAMS = { [programsAt('v2.6.0')]: WINDOWS, [programsAt('v2.5.0')]: WINDOWS };
+/* a games list in the format the code reads (SITE-60) */
+const listOf = (release: string) => ({
+    release,
+    plugins: [
+        {
+            id: 'snes',
+            repo: 'someone/snes',
+            version: '1.0.0',
+            games: [
+                {
+                    gameId: 'g',
+                    title: 'G',
+                    builds: [{ id: 'b', label: 'L', verification: 'unit_only' }],
+                    features: { yes: ['map.outline'], partial: {}, no: [], na: [] },
+                },
+            ],
+        },
+    ],
+});
 
 const out = (version: string, changes: object = {}) => ({
     tag_name: `v${version}`,
@@ -54,7 +78,7 @@ function github(answers: Record<string, unknown>) {
     return { asked, fetch };
 }
 function newest(answers: Record<string, unknown>) {
-    const { asked, fetch } = github({ ...SDK, ...answers });
+    const { asked, fetch } = github({ ...SDK, ...PROGRAMS, ...answers });
     return { asked, release: newestRelease({ fetch, root, kept }) };
 }
 
@@ -65,8 +89,9 @@ describe('the release the site offers', () => {
             version: '2.6.0',
             sdk: '0.60.0',
             support: { release: 'v2.6.0', plugins: ['kept here'] },
+            windowsBuilds: ['b-one', 'b-two'],
         });
-        expect(asked).toEqual([LATEST, sdkAt('v2.6.0')]);
+        expect(asked).toEqual([LATEST, sdkAt('v2.6.0'), programsAt('v2.6.0')]);
     });
 
     it.each([
@@ -74,9 +99,14 @@ describe('the release the site offers', () => {
         ['between releases', 'main'],
     ])('SITE-52: %s: the one before it, with the games of its own tag', async (_what, here) => {
         keep(here);
-        const old = { release: 'v2.5.0', plugins: ['at its tag'] };
+        const old = listOf('v2.5.0');
         const { release } = newest({ [LATEST]: out('2.5.0'), [gamesAt('v2.5.0')]: old });
-        expect(await release).toEqual({ version: '2.5.0', sdk: '0.50.0', support: old });
+        expect(await release).toEqual({
+            version: '2.5.0',
+            sdk: '0.50.0',
+            support: old,
+            windowsBuilds: ['b-one', 'b-two'],
+        });
     });
 
     it.each<[string, unknown, RegExp]>([
@@ -109,7 +139,71 @@ describe('the release the site offers', () => {
         await expect(at(new Response('', { status: 404 }))).rejects.toThrow(
             /answered 404 for the games of 2\.5\.0/,
         );
-        await expect(at({ release: 'v2.4.0' })).rejects.toThrow(/another release's/);
+        await expect(at({ ...listOf('v2.5.0'), release: 'v2.4.0' })).rejects.toThrow(
+            /another release's/,
+        );
+    });
+
+    /* 2.5.0's real list: its games have no `features` at all */
+    const v250 = () => {
+        const list = listOf('v2.5.0');
+        return {
+            ...list,
+            plugins: list.plugins.map(p => ({
+                ...p,
+                games: p.games.map(({ features: _features, ...g }) => ({
+                    ...g,
+                    path: 'plugin/g/README.md',
+                })),
+            })),
+        };
+    };
+    it.each<[string, (list: ReturnType<typeof listOf>) => unknown, RegExp]>([
+        ['an older list, games with no features', () => v250(), /plugins\.0\.games\.0\.features/],
+        [
+            'a newer one, features in another shape',
+            l => ({
+                ...l,
+                plugins: [
+                    { ...l.plugins[0], games: [{ ...l.plugins[0]?.games[0], features: [] }] },
+                ],
+            }),
+            /plugins\.0\.games\.0\.features/,
+        ],
+        ['plugins that are no list', l => ({ ...l, plugins: 'x' }), /plugins/],
+        [
+            'a game with no id',
+            l => ({ ...l, plugins: [{ ...l.plugins[0], games: [{}] }] }),
+            /gameId/,
+        ],
+    ])(
+        'SITE-60: %s stops with one line naming the release and the format',
+        async (_w, make, why) => {
+            const said = await newest({
+                [LATEST]: out('2.5.0'),
+                [gamesAt('v2.5.0')]: make(listOf('v2.5.0')),
+            }).release.then(
+                () => '',
+                (e: Error) => e.message,
+            );
+            expect(said).toMatch(
+                /^the games listed at v2\.5\.0 are not in the format this site reads: /,
+            );
+            expect(said).toMatch(why);
+            expect(said).not.toMatch(/destructure/);
+            expect(said).not.toContain('\n');
+        },
+    );
+
+    it('SITE-61: the core’s Windows programs come from the release’s tag, in the format read', async () => {
+        const at = (programs: unknown) =>
+            newest({ [LATEST]: out('2.6.0'), [programsAt('v2.6.0')]: programs }).release;
+        await expect(at(new Response('', { status: 404 }))).rejects.toThrow(
+            /answered 404 for the Windows programs of 2\.6\.0/,
+        );
+        await expect(at([{ exe: 'x' }])).rejects.toThrow(
+            /the Windows programs listed at v2\.6\.0 are not in the format this site reads/,
+        );
     });
 
     it('SITE-53: the sdk of the release must come, and be a version', async () => {

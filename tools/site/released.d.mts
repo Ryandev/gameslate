@@ -7,7 +7,12 @@ export function newestRelease(options: {
     token?: string;
     root?: string;
     kept?: string;
-}): Promise<{ version: string; sdk: string; support: SupportData }>;
+}): Promise<{
+    version: string;
+    sdk: string;
+    support: SupportData;
+    windowsBuilds: string[];
+}>;
 export function runGh(args: string[], exec?: typeof execFileSync): string;
 export function siteData(options: {
     fetch: Fetch;
