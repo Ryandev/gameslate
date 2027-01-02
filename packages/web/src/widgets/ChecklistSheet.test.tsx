@@ -20,6 +20,7 @@ import { render, spokenText } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { ChecklistSheet } from './ChecklistSheet.js';
 import { focusButton, focusedLabel, pressOnFocus } from '../testing/groupKeys.js';
+import { ArrowPage, layOut } from '../testing/arrowRows.js';
 
 const SET: CollectibleSet = { id: 'jars', title: 'Jars', noun: 'jar' };
 const NO_EXTRAS = {
@@ -1517,5 +1518,39 @@ describe('the Missing | All filter by keyboard', () => {
         pressOnFocus('ArrowRight', { pad: true });
         expect(document.activeElement).toBe(missing);
         expect([missing, all].every(button => button?.tabIndex === 0)).toBe(true);
+    });
+
+    it('STEAMENTRY-34: with the page’s own arrows mounted, Up and Down leave the Missing | All row', () => {
+        const drawn = render(
+            <ArrowPage>
+                {underSpoilers(
+                    <ChecklistSheet
+                        set={SET}
+                        entries={ENTRIES}
+                        state={state({ flags: { got: true, gone: false } })}
+                        locationName={entry => `${entry.name} place`}
+                        currentLocationName={undefined}
+                        findWayfind={() => null}
+                        {...NO_EXTRAS}
+                        hideFound={false}
+                        onAsk={() => undefined}
+                        onClose={() => undefined}
+                    />,
+                    scopeAt('all', {}),
+                )}
+            </ArrowPage>,
+            { attached: true },
+        );
+        layOut(drawn.container);
+        const row = [drawn.button('Missing'), drawn.button('All')];
+        focusButton(row[0]);
+        pressOnFocus('ArrowUp');
+        expect(row).not.toContain(document.activeElement);
+        const rowTop = row[0]?.getBoundingClientRect().top ?? Number.NaN;
+        expect(document.activeElement?.getBoundingClientRect().top).toBeLessThan(rowTop);
+        focusButton(row[0]);
+        pressOnFocus('ArrowDown');
+        expect(row).not.toContain(document.activeElement);
+        expect(document.activeElement?.getBoundingClientRect().top).toBeGreaterThan(rowTop);
     });
 });

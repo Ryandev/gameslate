@@ -206,6 +206,13 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   `packages/web/src/widgets/groupArrows.test.tsx` (each of four groups, through its own component) and
   `packages/web/src/widgets/ChecklistSheet.test.tsx` (the filter); the controller's way is
   `packages/web/src/gamepad/arrowFocus.test.ts` and `SettingsPad.test.tsx`, unchanged. _(#1659, #1652)_
+- **STEAMENTRY-34** **Up and Down leave a row of tabs or choices.** From a tab or a choice button in a
+  horizontal row (the Missions tabs, the Map's floors and viewed places, Chat's Hint style, a
+  checklist's Missing | All), plain Up and Down move the focus to the control above or below, as from
+  any other control; Left and Right keep moving along the row (STEAMENTRY-33). A row that says it is
+  vertical (`aria-orientation="vertical"`) keeps Up and Down for itself. A controller's arrows are
+  unchanged. Held by `packages/web/src/gamepad/arrowFocusRows.test.tsx` (each row, through its own
+  component, under the page's own focus handler) and `ChecklistSheet.test.tsx`. _(#1674)_
 
 ## The sizes
 

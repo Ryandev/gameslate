@@ -44,7 +44,18 @@ function usesArrows(el: Element | null, dir: Dir): boolean {
         const oneLine = el instanceof HTMLInputElement;
         return !(oneLine && (dir === 'up' || dir === 'down'));
     }
-    return ['slider', 'listbox', 'menu', 'tab'].includes(el.getAttribute('role') ?? '');
+    const role = el.getAttribute('role') ?? '';
+    if (role === 'tab' || role === 'radio') return keepsKey(el, dir);
+    return ['slider', 'listbox', 'menu'].includes(role);
+}
+
+/* a row of tabs or choices keeps the keys along it: Left and Right in a horizontal one (the default),
+ * Up and Down in one that says it is vertical; the other two leave it as from any control (STEAMENTRY-34) */
+function keepsKey(el: HTMLElement, dir: Dir): boolean {
+    const vertical =
+        el.closest('[role=tablist], [role=radiogroup]')?.getAttribute('aria-orientation') ===
+        'vertical';
+    return vertical === (dir === 'up' || dir === 'down');
 }
 
 /* a control the player can't see can't take the focus: hidden, inert, in a closed details, under
