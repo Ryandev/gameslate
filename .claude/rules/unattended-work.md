@@ -78,7 +78,8 @@ spent its run finding the bug was CLI-only and in the core.
 - **Before a ticket says what a player sees, follow the code from the screen to the fault.** A function
   run alone isn't proof: read its callers. Why: #627 said another temple's fairies read as found; the
   Map already passes the viewed place, and the MacBook built a fix nobody needed (2026-12-25).
-- **Write "Taken" on a ticket before work on it starts:** two sessions built #1535 at once (2027-01-02).
+- **Write "Taken" on a ticket before work on it starts,** and before handing one out read its comments for "Taken" and the last mails to the
+  other session: two sessions built #1535 at once, and #1610 was given to two machines (2027-01-02).
 - **A limit is read in the repo's own test,** never taken from a message (2027-01-01).
 - **Try a ticket's own example with the tool first:** the enemy that #1435 said the list left out was in it, once the list was given the maps (2027-01-01).
 - **Before saying a game isn't supported, search every plugin repo** (README and `support.json`), not one
@@ -296,6 +297,8 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 - **Never edit a shell script while it runs:** bash reads on in the file from where it was, and runs half of the new text. Write a copy and
   `mv` it over (2027-01-02).
   Its exit code is the work's own: a script that starts others ends with the first failure, never with the 0 of its last `echo`.
+  In one line, the command whose result matters comes last, or its exit code is printed: a clean-up that stopped on an error was reported as done,
+  for `; df` came after it (2027-01-02).
 - **`! grep …` never stops a script under `set -e`:** write `if grep …; then exit 1; fi`, or read the test's own exit code. One went on to
   commit with a test failing (2026-12-31).
 - **`set -e` typed into an agent's shell tool does nothing**: the tool runs the command inside a list, where

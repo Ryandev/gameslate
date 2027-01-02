@@ -441,6 +441,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
   limit and say in words what it means: an enemy's card read "HP 32767" for "can't be killed" (2026-12-27). The program may also swap a
   number as it reads it: Pikmin 2's heaviest treasure is 128 in the list and 1,000 in play, and tests that ask the disc agree with the disc. Search the
   code for each use of a field before showing it, and look twice at a list's largest and smallest (2026-12-31).
+- **A flag's meaning comes from the game's code that reads it, or the chip's fixed format,** never from a count that looks likely. Bit 0x80 of a
+  face's word in Final Fantasy VII was taken for see-through and was its brightness: 26 pictures were called wrong, and one was (2027-01-02).
 - **A picture cut to "all that isn't background" is as large as its farthest stray dot.** One pixel drew an enemy
   2.7 times too small, and 23 of Castlevania's 146 had such a dot, a thrown thing or a glow. Measure each picture's
   parts (size, gap to the body), then look at all of them: each finds what the other misses (2026-12-27).
