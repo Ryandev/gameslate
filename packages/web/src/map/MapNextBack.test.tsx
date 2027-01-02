@@ -67,7 +67,7 @@ describe('MAP-573: Next is never marked on the way back', () => {
     const marked = (scope: ReturnType<typeof scopeFor>, shown: string) =>
         (world.locations[shown]?.map?.layers ?? [])
             .flatMap(l => l.landmarks)
-            .filter(placeMarksOf(scope, shown).next)
+            .filter(placeMarksOf(scope, shown, []).next)
             .map(lm => lm.id);
 
     it('not in the place the step’s own exit leads to', () => {
@@ -80,7 +80,7 @@ describe('MAP-573: Next is never marked on the way back', () => {
         const scope = scopeFor({ locationId: 'town', pinId: 'gate' });
         expect(marked(scope, 'hills')).toEqual(['hill_town']);
         const onWholeMap = pin('place_1', { opensPlace: 'town' });
-        expect(placeMarksOf(scope, 'field').next(onWholeMap)).toBe(true);
+        expect(placeMarksOf(scope, 'field', []).next(onWholeMap)).toBe(true);
     });
 
     it('and as before where the step’s pin is no way out', () => {

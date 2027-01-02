@@ -37,7 +37,12 @@ describe('MAP-502, MAP-504: Next and the player on the world picture', () => {
 
     function draw(
         next: NextGoal | null,
-        over: { level?: 'all' | 'left' | 'found'; visited?: string[]; here?: string } = {},
+        over: {
+            level?: 'all' | 'left' | 'found';
+            visited?: string[];
+            here?: string;
+            pins?: typeof pins;
+        } = {},
     ) {
         const r = render(
             underSpoilers(
@@ -45,7 +50,7 @@ describe('MAP-502, MAP-504: Next and the player on the world picture', () => {
                     {...props({
                         locationId: 'world',
                         gameState: world,
-                        mapConfig: oneLayerMap(pins),
+                        mapConfig: oneLayerMap(over.pins ?? pins),
                         mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
                     })}
                 />,
@@ -98,6 +103,34 @@ describe('MAP-502, MAP-504: Next and the player on the world picture', () => {
         expect(mark.join()).toContain('Sacred Meadow');
         expect(draw(null, { here: 'mountain' }).hereMark.join()).toContain('Death Mountain');
         expect(draw(null, { here: 'nowhere' }).hereMark).toEqual([]);
+    });
+
+    describe('MAP-636: a way out is "you are here" only as the floor\'s one way there', () => {
+        const way = (id: string, at: number, leads: object) =>
+            pin(id, { kind: 'exit', label: id, world: [at, 0, at], ...leads } as never);
+        const here = (...floor: typeof pins) =>
+            draw(null, { here: 'choras', visited: ['choras'], pins: floor }).hereMark;
+        const bridge = way('Bridge', 20, { opensPlace: 'choras' });
+        const other = way('Cave', 50, { opensPlace: 'cave' });
+
+        it('the one way there is marked, beside one to another place', () => {
+            expect(here(bridge, other)).toEqual(['Bridge, you are here']);
+        });
+        it.each([
+            ['by the place it is in', { area: 'choras' }],
+            ['by the place it opens', { opensPlace: 'choras' }],
+            ['kept back by the story', { area: 'choras', revealWhen: { flag: 'later' } }],
+        ])('none is while another leads there, %s', (_, leads) => {
+            expect(here(bridge, way('Cafe', 70, leads), other)).toEqual([]);
+        });
+        it('a pin that is no way out still is', () => {
+            const town = pin('town', {
+                label: 'Town',
+                world: [20, 0, 20],
+                opensPlace: 'choras',
+            } as never);
+            expect(here(town, way('Cafe', 70, { area: 'choras' }))).toEqual(['Town, you are here']);
+        });
     });
 
     it('a pin that is Next and here keeps both in its name: "Next: X, you are here"', () => {
