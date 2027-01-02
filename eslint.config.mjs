@@ -338,7 +338,12 @@ export default tseslint.config(
         languageOptions: {
             parserOptions: {
                 /* vite.config.ts sits outside the web tsconfig (rootDir is src), so it gets the default project. */
-                projectService: { allowDefaultProject: ['packages/web/vite.config.ts'] },
+                projectService: {
+                    allowDefaultProject: [
+                        'packages/web/vite.config.ts',
+                        'packages/sdk/vitest.lib.config.ts',
+                    ],
+                },
                 tsconfigRootDir: import.meta.dirname,
             },
         },
