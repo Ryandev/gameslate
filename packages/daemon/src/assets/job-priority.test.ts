@@ -109,6 +109,74 @@ async function runWithMoves(opts: {
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-prio-'));
 
+/* two lists as real packs make them: a part a place, named by nothing but its id, among others;
+ * and such an outline of each place, then the pictures, which name theirs */
+const listing = (parts: Array<{ id: string; locations?: string[] }>) =>
+    PLACES.replace(
+        /assets: .*,/,
+        `assets: ${JSON.stringify(parts.map(made => ({ label: made.id, ...made })))},`,
+    );
+const BY_ID = [
+    { id: 'icons' },
+    { id: 'kokiri' },
+    { id: 'lake' },
+    { id: 'temple' },
+    { id: 'chart' },
+];
+const OUTLINE_THEN_PICTURES = [
+    ...['villa', 'chicago', 'rescue'].map(id => ({ id })),
+    ...['villa', 'chicago', 'rescue'].map(id => ({ id: `picture.${id}`, locations: [id] })),
+];
+
+describe('MAP-651: parts that name no place, told by their own ids', () => {
+    it('MAP-651: the player in the third place: its part is built first', async () => {
+        const started = await runWithMoves({
+            dir: tmp(),
+            code: listing(BY_ID),
+            firstLocation: 'temple',
+        });
+        expect(started).toEqual(['temple', 'icons', 'kokiri', 'lake', 'chart']);
+    });
+
+    it('MAP-651: a place entered while the build runs is built next, and no part is left out', async () => {
+        const moves: Record<string, string> = { kokiri: 'temple', temple: 'lake' };
+        const started = await runWithMoves({
+            dir: tmp(),
+            code: listing(BY_ID),
+            firstLocation: 'kokiri',
+            onStarted: (id, enter) => {
+                const next = moves[id];
+                if (next) enter(next);
+            },
+        });
+        expect(started).toEqual(['kokiri', 'temple', 'lake', 'icons', 'chart']);
+    });
+
+    it('MAP-651: outlines that name nothing and pictures that do: both of the place come forward, the outline first', async () => {
+        const code = listing(OUTLINE_THEN_PICTURES);
+        const first = await runWithMoves({ dir: tmp(), code, firstLocation: 'rescue' });
+        expect(first.slice(0, 2)).toEqual(['rescue', 'picture.rescue']);
+        const moved = await runWithMoves({
+            dir: tmp(),
+            code,
+            onStarted: (id, enter) => {
+                if (id === 'villa') enter('rescue');
+            },
+        });
+        expect(moved.slice(0, 3)).toEqual(['villa', 'rescue', 'picture.rescue']);
+        expect([...moved].sort()).toEqual(OUTLINE_THEN_PICTURES.map(made => made.id).sort());
+    });
+
+    it('MAP-651: a part that builds two places under an id of its own, unnamed, stays where it is listed', async () => {
+        const started = await runWithMoves({
+            dir: tmp(),
+            code: listing(BY_ID),
+            firstLocation: 'versus',
+        });
+        expect(started).toEqual(BY_ID.map(made => made.id));
+    });
+});
+
 describe('a place entered while the build runs', () => {
     it('MAP-330: the entered place is built next, the part already running finishes first', async () => {
         const started = await runWithMoves({
